@@ -64,9 +64,12 @@
 /* 문구 관리 */
 .btn-sm { margin-left: auto; background: var(--teal); color: #fff; border-radius: 10px; padding: 9px 20px; font-size: 18px; text-decoration: none; }
 .btn-sm.red { background: var(--red); }
-.tbl.manage td { font-size: 16px; white-space: nowrap; }   /* 글자가 세로로 한 글자씩 꺾이지 않게 가로로 (넓으면 가로 스크롤) */
+.tbl.manage td { font-size: 16px; white-space: nowrap; }   /* 짧은 칸(문구·발음·뜻·종류·이름)은 가로 한 줄 — 한 글자씩 세로로 꺾이지 않게 */
 .tbl.manage th { white-space: nowrap; }
+.tbl.manage td.c-proverb, .tbl.manage td.c-proverb_en { white-space: normal; word-break: keep-all; min-width: 160px; }   /* 긴 속담만 단어 단위 줄바꿈 */
 .tbl .act { white-space: nowrap; text-align: right; }
+.tbl.manage .act { position: sticky; right: 0; background: var(--card); box-shadow: -8px 0 8px -8px rgba(0, 0, 0, .15); }   /* 수정·삭제 버튼은 늘 오른쪽에 보이게 */
+.tbl.manage tr.editing .act { background: #fbf6ea; }
 .lnk { font-size: 16px; margin-left: 12px; text-decoration: underline; }
 .lnk.teal { color: var(--teal); } .lnk.red { color: var(--red); }
 .cell-in { font: inherit; font-size: 16px; padding: 6px 8px; border: 1.5px solid #c9bda9; border-radius: 8px; background: #fff; max-width: 100%; }

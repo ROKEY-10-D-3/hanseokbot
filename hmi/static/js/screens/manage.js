@@ -22,7 +22,7 @@ HS.screens.manage = (function () {
   const COLS = {
     phrases: [
       ['text', '문구', 110], ['roman', '발음', 130], ['meaning', '뜻', 120],
-      ['proverb', '속담', 280], ['proverb_en', '속담 영어', 280], ['kind', '종류', 110],
+      ['proverb', '속담', 220], ['proverb_en', '속담 영어', 220], ['kind', '종류', 110],
     ],
     stars: [
       ['tab', '탭', 100], ['grp', '그룹·작품', 190], ['name_ko', '한글 이름', 140], ['name_en', '영어 이름', 180],
@@ -63,19 +63,19 @@ HS.screens.manage = (function () {
       return;
     }
     const cols = COLS[kind];
-    const head = `<tr>${cols.map((c) => `<th>${c[1]}</th>`).join('')}<th></th></tr>`;
+    const head = `<tr>${cols.map((c) => `<th class="c-${c[0]}">${c[1]}</th>`).join('')}<th class="act"></th></tr>`;
     const newRow = editing === 'new'
-      ? `<tr class="editing" data-id="new">${cols.map((c) => `<td>${editCell(c[0], null, c[2])}</td>`).join('')}
+      ? `<tr class="editing" data-id="new">${cols.map((c) => `<td class="c-${c[0]}">${editCell(c[0], null, c[2])}</td>`).join('')}
          <td class="act"><button class="lnk teal" data-act="save">저장</button><button class="lnk" data-act="cancel">취소</button></td></tr>`
       : '';
     const body = rows.map((r) => {
       if (editing === r.id) {
-        return `<tr class="editing" data-id="${r.id}">${cols.map((c) => `<td>${editCell(c[0], r, c[2])}</td>`).join('')}
+        return `<tr class="editing" data-id="${r.id}">${cols.map((c) => `<td class="c-${c[0]}">${editCell(c[0], r, c[2])}</td>`).join('')}
           <td class="act"><button class="lnk teal" data-act="save">저장</button><button class="lnk" data-act="cancel">취소</button></td></tr>`;
       }
       const edit = kind === 'exceptions' ? '' : '<button class="lnk teal" data-act="edit">수정</button>';
       const del = '<button class="lnk red" data-act="del">삭제</button>';
-      return `<tr data-id="${r.id}">${cols.map((c) => `<td>${viewCell(c[0], r)}</td>`).join('')}<td class="act">${edit}${del}</td></tr>`;
+      return `<tr data-id="${r.id}">${cols.map((c) => `<td class="c-${c[0]}">${viewCell(c[0], r)}</td>`).join('')}<td class="act">${edit}${del}</td></tr>`;
     }).join('');
     $('#manageTable').innerHTML = (newRow || body)
       ? `<table class="tbl manage"><thead>${head}</thead><tbody>${newRow}${body}</tbody></table>`
