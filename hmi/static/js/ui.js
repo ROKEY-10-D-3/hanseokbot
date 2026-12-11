@@ -86,10 +86,15 @@ HS.ui = (function () {
   }
 
   /** 오늘 날짜 'YYYY-MM-DD HH:MM:SS' 문자열 (DB와 같은 현지 시각 형식) */
+  /** 속담 종류 → 속담 아래 출처 줄 ('— 한국 속담 · Korean proverb' / '— 사자성어 · Four-character idiom') */
+  function proverbKindLabel(kind) {
+    return kind === '사자성어' ? '— 사자성어 · Four-character idiom' : '— 한국 속담 · Korean proverb';
+  }
+
   function nowStr() {
     const d = new Date(), p = (n) => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
   }
 
-  return { $, $$, esc, setPaper, fitText, toast, confirm, fitStage, nowStr };
+  return { $, $$, esc, setPaper, fitText, toast, confirm, fitStage, nowStr, proverbKindLabel };
 })();

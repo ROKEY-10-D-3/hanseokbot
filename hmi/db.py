@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS phrases (
     meaning    TEXT NOT NULL DEFAULT '',  -- 영어 뜻 (예: Happiness)
     proverb    TEXT NOT NULL DEFAULT '',  -- 관련 속담 (작성 중 화면 아래에 표시)
     proverb_en TEXT NOT NULL DEFAULT '',  -- 속담 영어 번역
+    kind       TEXT NOT NULL DEFAULT '속담', -- 속담 / 사자성어 (화면에 '— 한국 속담' 또는 '— 사자성어'로 표시)
     sort       INTEGER NOT NULL DEFAULT 0 -- 화면 표시 순서
 );
 CREATE TABLE IF NOT EXISTS stars (
@@ -93,6 +94,7 @@ PROVERB_FIXES = [
     ("우정", "벗은 옛 벗이 좋고 옷은 새 옷이 좋다", "In friendship, old friends are the best.", "옷은 새 옷이 좋고 친구는 옛 친구가 좋다", "New clothes are best, but old friends are better — true friendship."),
     ("우정", "옷은 새 옷이 좋고 친구는 옛 친구가 좋다", "Clothes are best new, but friendship is best old.", "옷은 새 옷이 좋고 친구는 옛 친구가 좋다", "New clothes are best, but old friends are better — true friendship."),
     ("건강", "돈을 잃으면 조금 잃고, 건강을 잃으면 모두 잃는다", "Lose money, lose a little. Lose health, lose everything.", "건강을 잃으면 모든 것을 잃는다", "Lose your health, and you lose everything."),
+    ("건강", "건강을 잃으면 모든 것을 잃는다", "Lose your health, and you lose everything.", "밥이 보약이다", "Good food is the best medicine for your health."),
     ("인내", "참을 인(忍) 자 셋이면 살인도 면한다", "With patience, even the worst can be avoided.", "고생 끝에 낙이 온다", "With patience, after hardship comes happiness."),
     ("인내", "인내는 쓰고 그 열매는 달다", "Patience is bitter, but its fruit is sweet.", "고생 끝에 낙이 온다", "With patience, after hardship comes happiness."),
 ]
@@ -124,6 +126,11 @@ def init_db() -> None:
     """테이블을 만들고, 비어 있으면 seed_data.json으로 초기 데이터를 넣는다."""
     with connect() as conn:
         conn.executescript(SCHEMA)
+        # 예전 DB(kind 칸 없음)에 kind 칸을 붙인다. 가화만사성 표시는 속담 갱신(PROVERB_FIXES) 뒤에 한 번만 한다.
+        cols = [r[1] for r in conn.execute("PRAGMA table_info(phrases)")]
+        kind_added = "kind" not in cols
+        if kind_added:
+            conn.execute("ALTER TABLE phrases ADD COLUMN kind TEXT NOT NULL DEFAULT '속담'")
         conn.execute("INSERT OR IGNORE INTO pen (id, count) VALUES (1, 0)")
         conn.execute("INSERT OR IGNORE INTO lock_state (id, locked) VALUES (1, 0)")
 
@@ -131,14 +138,17 @@ def init_db() -> None:
         if conn.execute("SELECT COUNT(*) FROM phrases").fetchone()[0] == 0:
             for i, p in enumerate(seed.get("phrases", [])):
                 conn.execute(
-                    "INSERT INTO phrases (text, roman, meaning, proverb, proverb_en, sort) VALUES (?,?,?,?,?,?)",
-                    (p["text"], p.get("roman", ""), p.get("meaning", ""), p.get("proverb", ""), p.get("proverb_en", ""), i),
+                    "INSERT INTO phrases (text, roman, meaning, proverb, proverb_en, kind, sort) VALUES (?,?,?,?,?,?,?)",
+                    (p["text"], p.get("roman", ""), p.get("meaning", ""), p.get("proverb", ""), p.get("proverb_en", ""),
+                     p.get("kind") or "속담", i),
                 )
         for text, old_pv, old_en, new_pv, new_en in PROVERB_FIXES:
             conn.execute(
                 "UPDATE phrases SET proverb=?, proverb_en=? WHERE text=? AND proverb=? AND proverb_en=?",
                 (new_pv, new_en, text, old_pv, old_en),
             )
+        if kind_added:
+            conn.execute("UPDATE phrases SET kind='사자성어' WHERE proverb LIKE '%가화만사성%'")
         if conn.execute("SELECT COUNT(*) FROM stars").fetchone()[0] == 0:
             for i, s in enumerate(seed.get("stars", [])):
                 conn.execute(
@@ -151,7 +161,8 @@ def init_db() -> None:
 
 
 # ───────────────────────── 추천 문구 ─────────────────────────
-PHRASE_FIELDS = ("text", "roman", "meaning", "proverb", "proverb_en", "sort")
+PHRASE_FIELDS = ("text", "roman", "meaning", "proverb", "proverb_en", "kind", "sort")
+PHRASE_KINDS = ("속담", "사자성어")
 
 
 def list_phrases():
@@ -163,8 +174,10 @@ def add_phrase(data: dict) -> int:
     with connect() as c:
         if data.get("sort") is None:
             data["sort"] = c.execute("SELECT COALESCE(MAX(sort),0)+1 FROM phrases").fetchone()[0]
+        if data.get("kind") not in PHRASE_KINDS:
+            data["kind"] = "속담"
         cur = c.execute(
-            "INSERT INTO phrases (text, roman, meaning, proverb, proverb_en, sort) VALUES (?,?,?,?,?,?)",
+            "INSERT INTO phrases (text, roman, meaning, proverb, proverb_en, kind, sort) VALUES (?,?,?,?,?,?,?)",
             tuple(data.get(k) or ("" if k != "sort" else 0) for k in PHRASE_FIELDS),
         )
         return cur.lastrowid

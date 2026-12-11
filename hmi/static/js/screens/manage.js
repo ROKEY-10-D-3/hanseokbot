@@ -16,12 +16,13 @@ HS.screens.manage = (function () {
   let editing = null;          // 수정 중인 행 id, 새 행은 'new'
 
   const TAB_KO = { idol: '아이돌', character: '캐릭터', drama: '드라마' };
+  const KINDS = ['속담', '사자성어'];   // 추천 문구의 속담 종류 (화면에 '— 한국 속담' / '— 사자성어'로 표시)
 
   // 탭별 열 정의: key, 제목, 입력창 너비
   const COLS = {
     phrases: [
       ['text', '문구', 110], ['roman', '발음', 130], ['meaning', '뜻', 120],
-      ['proverb', '속담', 300], ['proverb_en', '속담 영어', 300],
+      ['proverb', '속담', 280], ['proverb_en', '속담 영어', 280], ['kind', '종류', 110],
     ],
     stars: [
       ['tab', '탭', 100], ['grp', '그룹·작품', 190], ['name_ko', '한글 이름', 140], ['name_en', '영어 이름', 180],
@@ -34,6 +35,7 @@ HS.screens.manage = (function () {
   /** 보기용 셀 */
   function viewCell(key, row) {
     if (key === 'tab') return esc(TAB_KO[row.tab] || row.tab);
+    if (key === 'kind') return `<span class="nowrap">${esc(row.kind || '속담')}</span>`;
     if (key === 'text' || key === 'name_ko' || key === 'ch') return `<span class="gs-cell">${esc(row[key])}</span>`;
     return esc(row[key]);
   }
@@ -41,6 +43,11 @@ HS.screens.manage = (function () {
   /** 입력용 셀 */
   function editCell(key, row, width) {
     const v = row ? row[key] ?? '' : '';
+    if (key === 'kind') {
+      const cur = v || '속담';
+      return `<select data-k="kind" class="cell-in">${KINDS.map((k) =>
+        `<option value="${k}" ${cur === k ? 'selected' : ''}>${k}</option>`).join('')}</select>`;
+    }
     if (key === 'tab') {
       return `<select data-k="tab" class="cell-in">${Object.entries(TAB_KO).map(([k, ko]) =>
         `<option value="${k}" ${v === k ? 'selected' : ''}>${ko}</option>`).join('')}</select>`;

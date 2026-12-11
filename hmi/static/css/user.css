@@ -82,6 +82,9 @@
 .proverb { margin: 22px auto 0; width: 760px; border-top: 1px solid var(--line); padding-top: 16px; }
 .proverb-ko { font-size: 26px; }
 .proverb-en { font-size: 19px; margin-top: 4px; font-style: italic; }
+.proverb-kind { font-size: 16px; margin-top: 6px; color: var(--faint); letter-spacing: .02em; }
+.done-proverb { margin-top: 8px; font-size: 22px; }
+.done-proverb .proverb-kind { margin-left: 12px; }
 
 /* ───── ⑤ 완성 ───── */
 #scr-done { text-align: center; }

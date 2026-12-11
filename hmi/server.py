@@ -52,6 +52,7 @@ class PhraseIn(BaseModel):
     meaning: Optional[str] = None
     proverb: Optional[str] = None
     proverb_en: Optional[str] = None
+    kind: Optional[str] = None     # 속담 / 사자성어
     sort: Optional[int] = None
 
 
@@ -116,6 +117,8 @@ def post_phrase(p: PhraseIn):
 
 @app.put("/api/phrases/{row_id}")
 def put_phrase(row_id: int, p: PhraseIn):
+    if p.kind is not None and p.kind not in db.PHRASE_KINDS:
+        raise HTTPException(400, "kind는 속담 또는 사자성어만 됩니다")
     if not db.update_row("phrases", db.PHRASE_FIELDS, row_id, p.model_dump()):
         raise HTTPException(404, "없는 문구입니다")
     return {"ok": True}
