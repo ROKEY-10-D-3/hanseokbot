@@ -1,0 +1,9 @@
+# HMI 전용 무시 목록 (루트 .gitignore의 *.ttf는 대문자 .TTF를 못 막음)
+fonts/*
+!fonts/README.md
+*.db
+*.db-wal
+*.db-shm
+*.TTF
+*.OTF
+__pycache__/

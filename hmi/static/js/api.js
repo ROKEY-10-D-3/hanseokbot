@@ -1,0 +1,86 @@
+/*
+ * api.js — DB 서버(server.py) REST API 호출 모음
+ *
+ * 화면 코드는 fetch를 직접 쓰지 않고 HS.api.xxx()만 부른다.
+ * 서버가 꺼지면 HS.api.onServerDown 콜백을 부르고(→ lock.js가 잠금), 다시 살아나면 onServerUp을 부른다.
+ */
+window.HS = window.HS || {};
+
+HS.api = (function () {
+  const base = () => HS.CONFIG.API_BASE || '';
+  let serverUp = true;
+
+  /** 공통 요청 함수. 실패하면 예외를 던진다. */
+  async function request(method, path, body) {
+    const opt = { method, headers: {} };
+    if (body !== undefined) {
+      opt.headers['Content-Type'] = 'application/json';
+      opt.body = JSON.stringify(body);
+    }
+    let res;
+    try {
+      res = await fetch(base() + path, opt);
+    } catch (e) {
+      markDown();                         // 네트워크 오류 = 서버 꺼짐으로 판단
+      throw new Error('서버에 연결할 수 없습니다');
+    }
+    markUp();
+    if (!res.ok) {
+      let msg = res.status + '';
+      try { msg = (await res.json()).detail || msg; } catch (_) {}
+      throw new Error(msg);
+    }
+    return res.json();
+  }
+
+  function markDown() {
+    if (serverUp) { serverUp = false; api.onServerDown && api.onServerDown(); }
+  }
+  function markUp() {
+    if (!serverUp) { serverUp = true; api.onServerUp && api.onServerUp(); }
+  }
+
+  /** 서버가 살아 있는지 주기적으로 확인한다 (config.SERVER_PING_MS 간격). */
+  function startHealthCheck() {
+    const ping = () => request('GET', '/api/health').catch(() => {});
+    setInterval(ping, HS.CONFIG.SERVER_PING_MS);
+  }
+
+  const api = {
+    onServerDown: null,
+    onServerUp: null,
+    isServerUp: () => serverUp,
+    startHealthCheck,
+    health:        ()          => request('GET', '/api/health'),
+
+    // 추천 문구
+    phrases:       ()          => request('GET', '/api/phrases'),
+    addPhrase:     (d)         => request('POST', '/api/phrases', d),
+    updatePhrase:  (id, d)     => request('PUT', '/api/phrases/' + id, d),
+    deletePhrase:  (id)        => request('DELETE', '/api/phrases/' + id),
+    // K-스타 이름
+    stars:         ()          => request('GET', '/api/stars'),
+    addStar:       (d)         => request('POST', '/api/stars', d),
+    updateStar:    (id, d)     => request('PUT', '/api/stars/' + id, d),
+    deleteStar:    (id)        => request('DELETE', '/api/stars/' + id),
+    // 예외 글자
+    exceptions:    ()          => request('GET', '/api/exceptions'),
+    addException:  (ch)        => request('POST', '/api/exceptions', { ch }),
+    deleteException:(id)       => request('DELETE', '/api/exceptions/' + id),
+    // 붓펜 횟수
+    penCount:      ()          => request('GET', '/api/pen-count'),
+    penIncrement:  ()          => request('POST', '/api/pen-count/increment'),
+    penReset:      ()          => request('POST', '/api/pen-count/reset'),
+    // 기록
+    logs:          (kind, limit = 200) => request('GET', `/api/logs?kind=${kind}&limit=${limit}`),
+    startLog:      (mode, text)        => request('POST', '/api/logs', { mode, text }),
+    finishLog:     (id, result, detail = '') => request('PUT', '/api/logs/' + id, { result, detail }),
+    csvUrl:        ()          => base() + '/api/logs.csv',
+    stats:         ()          => request('GET', '/api/stats'),
+    // 잠금
+    getLock:       ()          => request('GET', '/api/lock'),
+    setLock:       (reason, detail = '', since = null) => request('POST', '/api/lock', { reason, detail, since }),
+    releaseLock:   ()          => request('POST', '/api/lock/release'),
+  };
+  return api;
+})();

@@ -1,0 +1,46 @@
+{
+  "_설명": "처음 실행할 때(DB가 비어 있을 때) hanseokbot.db에 넣는 초기 데이터. 이미 만들어진 DB에는 다시 넣지 않는다. 운영 중 수정은 관리자 '문구 관리' 화면에서 한다. 초기값을 바꾸고 다시 넣으려면 hanseokbot.db를 지우고 서버를 다시 켠다.",
+
+  "phrases": [
+    {"text": "사랑", "roman": "sa-rang",   "meaning": "Love",       "proverb": "가는 정이 있어야 오는 정이 있다",                 "proverb_en": "Love given is love returned."},
+    {"text": "행복", "roman": "haeng-bok", "meaning": "Happiness",  "proverb": "웃으면 복이 온다",                               "proverb_en": "Smile, and happiness will come to you."},
+    {"text": "가족", "roman": "ga-jok",    "meaning": "Family",     "proverb": "집안이 화목하면 모든 일이 잘 풀린다 (가화만사성)",                             "proverb_en": "When the family is in harmony, everything goes well."},
+    {"text": "꿈",   "roman": "kkum",      "meaning": "Dream",      "proverb": "천 리 길도 한 걸음부터",                         "proverb_en": "Every great dream begins with a single step."},
+    {"text": "우정", "roman": "u-jeong",   "meaning": "Friendship", "proverb": "옷은 새 옷이 좋고 친구는 옛 친구가 좋다",            "proverb_en": "Clothes are best new, but friendship is best old."},
+    {"text": "건강", "roman": "geon-gang", "meaning": "Health",     "proverb": "건강을 잃으면 모든 것을 잃는다", "proverb_en": "Lose your health, and you lose everything."},
+    {"text": "인내", "roman": "in-nae",    "meaning": "Patience",   "proverb": "인내는 쓰고 그 열매는 달다",            "proverb_en": "Patience is bitter, but its fruit is sweet."},
+    {"text": "희망", "roman": "hui-mang",  "meaning": "Hope",       "proverb": "하늘이 무너져도 솟아날 구멍이 있다",             "proverb_en": "Even if the sky falls, there is always hope."}
+  ],
+
+  "_stars_설명": "tab은 idol(아이돌) / character(캐릭터) / drama(드라마) 중 하나. grp는 화면에 그룹 제목과 '영어 이름 · 그룹' 줄에 그대로 나온다.",
+  "stars": [
+    {"tab": "idol", "grp": "BTS", "name_ko": "진",   "name_en": "Jin"},
+    {"tab": "idol", "grp": "BTS", "name_ko": "슈가", "name_en": "Suga"},
+    {"tab": "idol", "grp": "BTS", "name_ko": "제이홉", "name_en": "j-hope"},
+    {"tab": "idol", "grp": "BTS", "name_ko": "지민", "name_en": "Jimin"},
+    {"tab": "idol", "grp": "BTS", "name_ko": "뷔",   "name_en": "V"},
+    {"tab": "idol", "grp": "BTS", "name_ko": "정국", "name_en": "Jung Kook"},
+
+    {"tab": "idol", "grp": "BLACKPINK", "name_ko": "지수", "name_en": "Jisoo"},
+    {"tab": "idol", "grp": "BLACKPINK", "name_ko": "제니", "name_en": "Jennie"},
+    {"tab": "idol", "grp": "BLACKPINK", "name_ko": "로제", "name_en": "Rosé"},
+    {"tab": "idol", "grp": "BLACKPINK", "name_ko": "리사", "name_en": "Lisa"},
+
+    {"tab": "idol", "grp": "aespa", "name_ko": "카리나", "name_en": "Karina"},
+    {"tab": "idol", "grp": "aespa", "name_ko": "윈터",   "name_en": "Winter"},
+
+    {"tab": "idol", "grp": "IVE", "name_ko": "장원영", "name_en": "Jang Wonyoung"},
+    {"tab": "idol", "grp": "IVE", "name_ko": "안유진", "name_en": "An Yujin"},
+
+    {"tab": "character", "grp": "KPop Demon Hunters", "name_ko": "루미", "name_en": "Rumi"},
+    {"tab": "character", "grp": "KPop Demon Hunters", "name_ko": "미라", "name_en": "Mira"},
+    {"tab": "character", "grp": "KPop Demon Hunters", "name_ko": "조이", "name_en": "Zoey"},
+    {"tab": "character", "grp": "KPop Demon Hunters", "name_ko": "진우", "name_en": "Jinu"},
+
+    {"tab": "drama", "grp": "Squid Game", "name_ko": "기훈", "name_en": "Gi-hun"},
+    {"tab": "drama", "grp": "Squid Game", "name_ko": "새벽", "name_en": "Sae-byeok"}
+  ],
+
+  "_exceptions_설명": "로봇이 쓸 수 없는 글자 목록. 처음에는 비워 둔다(각주 1). 관리자 '문구 관리 > 예외 글자'에서 추가한다.",
+  "exceptions": []
+}

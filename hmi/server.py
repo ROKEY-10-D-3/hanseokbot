@@ -1,0 +1,300 @@
+"""
+server.py — 한석봇 HMI 웹 서버 (FastAPI)
+
+하는 일
+  1) 화면 파일(static/)과 폰트(fonts/)를 브라우저에 제공한다.
+  2) DB(hanseokbot.db)를 읽고 쓰는 REST API를 제공한다.
+  ※ 로봇과는 통신하지 않는다. 로봇 통신은 브라우저가 rosbridge(ROS2)로 직접 한다.
+
+실행
+  pip install -r requirements.txt
+  python server.py                  # http://localhost:8000
+  python server.py --port 8080      # 포트 바꾸기
+
+API 요약 (자세한 표는 INTEGRATION.md)
+  GET    /api/health
+  GET/POST        /api/phrases       PUT/DELETE /api/phrases/{id}
+  GET/POST        /api/stars         PUT/DELETE /api/stars/{id}
+  GET/POST        /api/exceptions    DELETE     /api/exceptions/{id}
+  GET  /api/pen-count   POST /api/pen-count/increment   POST /api/pen-count/reset
+  GET  /api/logs?kind=write|error    POST /api/logs     PUT /api/logs/{id}
+  GET  /api/logs.csv
+  GET  /api/stats
+  GET  /api/lock        POST /api/lock    POST /api/lock/release
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import io
+from pathlib import Path
+from typing import Optional
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+import db
+
+HERE = Path(__file__).resolve().parent
+STATIC_DIR = HERE / "static"
+FONTS_DIR = HERE / "fonts"
+
+app = FastAPI(title="한석봇 HMI", docs_url="/api/docs", redoc_url=None)
+
+
+# ───────────────────────── 요청 형식 (입력 검사) ─────────────────────────
+class PhraseIn(BaseModel):
+    text: Optional[str] = None
+    roman: Optional[str] = None
+    meaning: Optional[str] = None
+    proverb: Optional[str] = None
+    proverb_en: Optional[str] = None
+    sort: Optional[int] = None
+
+
+class StarIn(BaseModel):
+    tab: Optional[str] = None      # idol / character / drama
+    grp: Optional[str] = None
+    name_ko: Optional[str] = None
+    name_en: Optional[str] = None
+    sort: Optional[int] = None
+
+
+class ExceptionIn(BaseModel):
+    ch: str
+
+
+class WriteLogIn(BaseModel):
+    mode: str                      # name / word / star
+    text: str
+
+
+class WriteLogResult(BaseModel):
+    result: str                    # done / failed / timeout
+    detail: str = ""
+
+
+class LockIn(BaseModel):
+    reason: str                    # pen_drop / network / timeout / robot_error / write_failed / server
+    detail: str = ""
+    since: Optional[str] = None    # 서버가 꺼져 있던 동안 걸린 잠금을 나중에 올릴 때 발생 시각
+
+
+STAR_TABS = {"idol", "character", "drama"}
+WRITE_RESULTS = {"done", "failed", "timeout"}
+
+
+def _need(value: Optional[str], name: str) -> str:
+    """필수 문자열이 비어 있으면 400 오류를 낸다."""
+    if value is None or not str(value).strip():
+        raise HTTPException(400, f"{name} 값이 필요합니다")
+    return str(value).strip()
+
+
+# ───────────────────────── 상태 확인 ─────────────────────────
+@app.get("/api/health")
+def health():
+    """화면이 서버가 살아 있는지 주기적으로 확인하는 용도."""
+    return {"ok": True}
+
+
+# ───────────────────────── 추천 문구 ─────────────────────────
+@app.get("/api/phrases")
+def get_phrases():
+    return db.list_phrases()
+
+
+@app.post("/api/phrases")
+def post_phrase(p: PhraseIn):
+    data = p.model_dump()
+    data["text"] = _need(p.text, "text")
+    return {"id": db.add_phrase(data)}
+
+
+@app.put("/api/phrases/{row_id}")
+def put_phrase(row_id: int, p: PhraseIn):
+    if not db.update_row("phrases", db.PHRASE_FIELDS, row_id, p.model_dump()):
+        raise HTTPException(404, "없는 문구입니다")
+    return {"ok": True}
+
+
+@app.delete("/api/phrases/{row_id}")
+def del_phrase(row_id: int):
+    if not db.delete_row("phrases", row_id):
+        raise HTTPException(404, "없는 문구입니다")
+    return {"ok": True}
+
+
+# ───────────────────────── K-스타 이름 ─────────────────────────
+@app.get("/api/stars")
+def get_stars():
+    return db.list_stars()
+
+
+@app.post("/api/stars")
+def post_star(s: StarIn):
+    data = s.model_dump()
+    data["name_ko"] = _need(s.name_ko, "name_ko")
+    if s.tab not in STAR_TABS:
+        raise HTTPException(400, "tab은 idol / character / drama 중 하나여야 합니다")
+    return {"id": db.add_star(data)}
+
+
+@app.put("/api/stars/{row_id}")
+def put_star(row_id: int, s: StarIn):
+    if s.tab is not None and s.tab not in STAR_TABS:
+        raise HTTPException(400, "tab은 idol / character / drama 중 하나여야 합니다")
+    if not db.update_row("stars", db.STAR_FIELDS, row_id, s.model_dump()):
+        raise HTTPException(404, "없는 이름입니다")
+    return {"ok": True}
+
+
+@app.delete("/api/stars/{row_id}")
+def del_star(row_id: int):
+    if not db.delete_row("stars", row_id):
+        raise HTTPException(404, "없는 이름입니다")
+    return {"ok": True}
+
+
+# ───────────────────────── 예외 글자 ─────────────────────────
+@app.get("/api/exceptions")
+def get_exceptions():
+    return db.list_exceptions()
+
+
+@app.post("/api/exceptions")
+def post_exception(e: ExceptionIn):
+    ch = _need(e.ch, "ch")
+    if len(ch) != 1:
+        raise HTTPException(400, "예외 글자는 한 글자씩 추가합니다")
+    return {"id": db.add_exception(ch)}
+
+
+@app.delete("/api/exceptions/{row_id}")
+def del_exception(row_id: int):
+    if not db.delete_row("exceptions", row_id):
+        raise HTTPException(404, "없는 글자입니다")
+    return {"ok": True}
+
+
+# ───────────────────────── 붓펜 사용 횟수 ─────────────────────────
+@app.get("/api/pen-count")
+def get_pen():
+    return db.get_pen()
+
+
+@app.post("/api/pen-count/increment")
+def inc_pen():
+    """로봇이 쓰기를 마칠 때마다(/write_done 수신) 화면이 호출한다."""
+    return db.increment_pen()
+
+
+@app.post("/api/pen-count/reset")
+def reset_pen():
+    """관리자가 붓펜을 교체한 뒤 0으로 되돌린다."""
+    return db.reset_pen()
+
+
+# ───────────────────────── 작성·오류 기록 ─────────────────────────
+@app.get("/api/logs")
+def get_logs(kind: str = "write", limit: int = 200):
+    limit = max(1, min(limit, 5000))
+    if kind == "error":
+        return db.list_error_logs(limit)
+    return db.list_write_logs(limit)
+
+
+@app.post("/api/logs")
+def post_log(l: WriteLogIn):
+    """작성 요청을 보낼 때 기록을 만든다(결과는 writing). 돌려준 id로 나중에 결과를 적는다."""
+    return {"id": db.add_write_log(_need(l.mode, "mode"), _need(l.text, "text"))}
+
+
+@app.put("/api/logs/{row_id}")
+def put_log(row_id: int, r: WriteLogResult):
+    if r.result not in WRITE_RESULTS:
+        raise HTTPException(400, "result는 done / failed / timeout 중 하나여야 합니다")
+    if not db.finish_write_log(row_id, r.result, r.detail):
+        raise HTTPException(404, "없는 기록입니다")
+    return {"ok": True}
+
+
+@app.get("/api/logs.csv")
+def logs_csv():
+    """작성 기록과 오류 기록을 한 CSV 파일로 내려준다. 엑셀에서 한글이 깨지지 않게 BOM을 붙인다."""
+    mode_ko = {"name": "이름", "word": "글자", "star": "K-스타"}
+    result_ko = {"writing": "작성 중", "done": "완료", "failed": "실패", "timeout": "타임아웃"}
+    reason_ko = {"pen_drop": "붓펜 낙하", "network": "로봇 통신 끊김", "timeout": "작성 시간 초과",
+                 "robot_error": "로봇 오류", "write_failed": "작성 실패", "server": "DB 서버 끊김"}
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["[작성 기록]"])
+    w.writerow(["번호", "시간", "모드", "글자", "결과", "상세", "종료 시각"])
+    for r in db.list_write_logs(100000):
+        w.writerow([r["id"], r["created_at"], mode_ko.get(r["mode"], r["mode"]), r["text"],
+                    result_ko.get(r["result"], r["result"]), r["detail"], r["ended_at"] or ""])
+    w.writerow([])
+    w.writerow(["[오류 기록]"])
+    w.writerow(["번호", "발생 시각", "사유", "상세", "해제 시각"])
+    for r in db.list_error_logs(100000):
+        w.writerow([r["id"], r["started_at"], reason_ko.get(r["reason"], r["reason"]), r["detail"], r["ended_at"] or "잠금 중"])
+    return Response(
+        content="﻿" + buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="hanseokbot_logs.csv"'},
+    )
+
+
+@app.get("/api/stats")
+def stats():
+    """관리자 대시보드 상단 카드용 숫자."""
+    return {"today": db.today_count(), "pen": db.get_pen()}
+
+
+# ───────────────────────── 잠금 상태 ─────────────────────────
+@app.get("/api/lock")
+def get_lock():
+    return db.get_lock()
+
+
+@app.post("/api/lock")
+def post_lock(l: LockIn):
+    """잠금을 걸고 오류 기록을 남긴다. 이미 잠겨 있으면 기존 잠금을 그대로 돌려준다."""
+    return db.set_lock(_need(l.reason, "reason"), l.detail, l.since)
+
+
+@app.post("/api/lock/release")
+def release_lock():
+    """관리자가 '사용자 모드 복귀'를 누를 때 잠금을 풀고 해제 시각을 기록한다."""
+    return db.release_lock()
+
+
+# ───────────────────────── 화면 파일 ─────────────────────────
+# 폰트: hmi/fonts/ChosunGs.TTF (저장소에 없음, 직접 넣기). 없어도 서버는 뜨고 대체 글꼴로 보인다.
+FONTS_DIR.mkdir(exist_ok=True)
+app.mount("/fonts", StaticFiles(directory=FONTS_DIR), name="fonts")
+# 나머지 경로는 static/ 폴더 (index.html이 첫 화면). API 경로보다 뒤에 둬야 한다.
+app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="한석봇 HMI 서버")
+    parser.add_argument("--host", default="127.0.0.1",
+                        help="기본 127.0.0.1 (이 노트북에서만 접속). API에 인증이 없으므로 0.0.0.0 등으로 외부에 열지 말 것")
+    parser.add_argument("--port", type=int, default=8000)
+    args = parser.parse_args()
+
+    db.init_db()
+    if not (FONTS_DIR / "ChosunGs.TTF").exists() and not (FONTS_DIR / "ChosunGs.ttf").exists():
+        print("⚠ hmi/fonts/ChosunGs.TTF 가 없습니다. 조선궁서체 대신 대체 글꼴로 보입니다. (fonts/README.md 참고)")
+    print(f"한석봇 HMI → http://localhost:{args.port}  (종료: Ctrl+C)")
+
+    import uvicorn
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()

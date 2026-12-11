@@ -1,0 +1,103 @@
+/*
+ * ros.js — rosbridge(웹소켓)로 ROS2 토픽을 주고받는 부분
+ *
+ * - roslibjs(ROSLIB)로 config.ROSBRIDGE_URL에 연결한다.
+ * - 끊기면 config.RECONNECT_MS(5초)마다 다시 연결을 시도한다.
+ * - 로봇 → 웹 토픽을 받으면 HS.ros.on('이벤트', 함수)로 등록한 함수를 부른다.
+ *
+ * 이벤트 이름
+ *   'status'   (state)  연결 상태: 'connected' | 'disconnected' | 'reconnecting'
+ *   'progress' (n)      /write_progress — 완료한 글자 수 (공백 제외)
+ *   'done'     (ok)     /write_done     — 쓰기 끝 (true 성공 / false 실패)
+ *   'pen'      (bool)   /pen_dropped    — true면 붓펜 낙하
+ *   'robot'    (str)    /robot_status   — 'idle' | 'writing' | 'error'
+ */
+window.HS = window.HS || {};
+
+HS.ros = (function () {
+  const listeners = {};
+  let ros = null;
+  let topics = {};
+  let state = 'disconnected';
+  let everConnected = false;
+  let retryTimer = null;
+  let robotStatus = '-';
+
+  /** 이벤트 함수 등록 */
+  function on(evt, fn) { (listeners[evt] = listeners[evt] || []).push(fn); }
+  function emit(evt, arg) { (listeners[evt] || []).forEach((fn) => { try { fn(arg); } catch (e) { console.error(e); } }); }
+
+  function setState(s) {
+    if (state === s) return;
+    state = s;
+    emit('status', s);
+  }
+
+  /** rosbridge에 연결한다. 실패·끊김 시 scheduleRetry()가 다시 부른다. */
+  function connect() {
+    clearTimeout(retryTimer);
+    if (typeof ROSLIB === 'undefined') {
+      console.error('[ros] roslibjs를 불러오지 못했습니다 (CDN·vendor 모두 실패)');
+      setState('disconnected');
+      return;
+    }
+    if (ros) { try { ros.close(); } catch (_) {} }
+    ros = new ROSLIB.Ros({ url: HS.CONFIG.ROSBRIDGE_URL });
+
+    ros.on('connection', () => {
+      everConnected = true;
+      setupTopics();
+      setState('connected');
+      console.info('[ros] 연결됨', HS.CONFIG.ROSBRIDGE_URL);
+    });
+    ros.on('error', () => { /* close 이벤트가 이어서 오므로 거기서 처리 */ });
+    ros.on('close', () => {
+      topics = {};
+      setState('disconnected');
+      scheduleRetry();
+    });
+  }
+
+  function scheduleRetry() {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => { setState('reconnecting'); connect(); }, HS.CONFIG.RECONNECT_MS);
+  }
+
+  /** 토픽 객체를 만들고 구독한다. 토픽명·타입은 config.js의 TOPICS에서 가져온다. */
+  function setupTopics() {
+    const T = HS.CONFIG.TOPICS;
+    const mk = (t) => new ROSLIB.Topic({ ros, name: t.name, messageType: t.type });
+
+    topics.writeText = mk(T.WRITE_TEXT);
+    topics.writeText.advertise();
+
+    topics.progress = mk(T.WRITE_PROGRESS);
+    topics.progress.subscribe((m) => emit('progress', Number(m.data)));
+
+    topics.done = mk(T.WRITE_DONE);
+    topics.done.subscribe((m) => emit('done', !!m.data));
+
+    topics.pen = mk(T.PEN_DROPPED);
+    topics.pen.subscribe((m) => emit('pen', !!m.data));
+
+    topics.status = mk(T.ROBOT_STATUS);
+    topics.status.subscribe((m) => { robotStatus = String(m.data); emit('robot', robotStatus); });
+  }
+
+  /**
+   * 로봇에게 쓸 글자를 보낸다. (std_msgs/String, data = 한글 문자열, 공백 포함 그대로)
+   * 연결이 안 되어 있으면 false.
+   */
+  function sendWriteText(text) {
+    if (state !== 'connected' || !topics.writeText) return false;
+    topics.writeText.publish(new ROSLIB.Message({ data: text }));
+    return true;
+  }
+
+  return {
+    connect, on, sendWriteText,
+    state: () => state,
+    everConnected: () => everConnected,
+    robotStatus: () => robotStatus,
+  };
+})();
