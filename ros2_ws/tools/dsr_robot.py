@@ -29,8 +29,9 @@ class Robot:
         # forever (seen in the emulator, 2026-12-11). Wait a moment before the first call.
         time.sleep(3)
         import DSR_ROBOT2 as D
-        from DR_common2 import posx
-        self.D, self._posx = D, posx
+        from DR_common2 import posx, posj
+        self.D, self._posx, self._posj = D, posx, posj
+        self.home_j = rcfg['home_posj']
         self.tcp = tcp or rcfg['tcp']
         # Team pattern (rokey D_3_drl_*.py): MANUAL mode → set TCP/tool → back to AUTONOMOUS.
         # set_robot_mode/set_tcp/set_tool/add_tcp return 0 on success, -1 on failure (installed DSR_ROBOT2.py).
@@ -61,6 +62,27 @@ class Robot:
             raise RuntimeError('get_current_solution_space failed')
 
     # ---------- motion ----------
+    def home(self, lift_mm=0.0):
+        """Joint move to robot.yaml home_posj (movej, speed.travel_j). With lift_mm, first go straight up
+        that much (movel) so the joint path does not start next to the paper."""
+        if lift_mm:
+            x, y, z = self.current()
+            self.line(x, y, z + lift_mm)
+        v, a = self.speeds['travel_j']
+        self.D.movej(self._posj(*self.home_j), vel=v, acc=a)
+        self.sol = self.D.get_current_solution_space()  # arm configuration at home, used by movejx
+        if self.sol == -1:
+            raise RuntimeError('get_current_solution_space failed')
+
+    def end(self, lift_mm=50.0):
+        """Finish a run: lift, go home, disconnect. Home failure is reported, the connection still closes."""
+        try:
+            self.home(lift_mm)
+        except Exception as e:                          # e.g. after a controller error: report, don't mask
+            print(f'home 복귀 실패: {e} — 펜던트에서 확인')
+        finally:
+            self.close()
+
     def travel(self, x, y, z):
         """Air move with joint interpolation (movejx, robot.yaml speed.travel_j [deg/s, deg/s²]).
         The path is not a straight line: use it only above the paper (approach height or higher).

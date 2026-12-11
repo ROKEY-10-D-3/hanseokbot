@@ -110,6 +110,8 @@ def cmd_workspace(ws, cfg, a):
     else:
         frame = None
     robot = None if a.plan else connect(cfg, tcp=probe_tcp)
+    if robot:
+        robot.home()                                    # every test run starts and ends at home
     probes, log = {}, {}
     try:
         if robot:
@@ -155,7 +157,7 @@ def cmd_workspace(ws, cfg, a):
             robot.line(x, y, contact[2] + cfg['touch']['approach_mm'])
     finally:
         if robot is not None:
-            robot.close()
+            robot.end()
     if a.plan:
         return False
     plane = W.heights_to_plane(probes, old['plane'] if (old and n == 1) else None)
@@ -202,6 +204,8 @@ def cmd_check(ws, cfg, a):
     need_workspace(ws)
     w = ws['workspace']
     robot = None if a.plan else connect(cfg, tcp=w.get('probe_tcp'))
+    if robot:
+        robot.home()                                    # every test run starts and ends at home
     safe = cfg['robot']['safe_height']
     try:
         for name, pt in w['points'].items():
@@ -215,7 +219,7 @@ def cmd_check(ws, cfg, a):
                 robot.line(x, y, z + safe)
     finally:
         if robot:
-            robot.close()
+            robot.end()
     return False
 
 
@@ -228,6 +232,8 @@ def cmd_zero(ws, cfg, a):
     z, m, safe = cfg['zero'], w['margin_mm'], cfg['robot']['safe_height']
     tmp = {**ws, 'pen_zero': None}                     # offsets relative to the touch plane
     robot = None if a.plan else connect(cfg)            # pen TCP (robot.yaml robot.tcp)
+    if robot:
+        robot.home()                                    # every test run starts and ends at home
 
     def draw(row, k, off):
         u, v0 = m + k * z['pitch_mm'], m + row * (z['line_mm'] + 10)
@@ -274,7 +280,7 @@ def cmd_zero(ws, cfg, a):
             draw(1, k, off)
     finally:
         if robot:
-            robot.close()
+            robot.end()
     v = input(f'세밀 줄에서 먹이 처음 묻은 offset(mm)을 입력 (후보 {fine}): ').strip()
     ws['pen_zero'] = {'offset_mm': float(v), 'measured': time.strftime('%Y-%m-%d %H:%M'),
                       'tcp_at_measure': cfg['robot']['tcp'], 'plane_from': w.get('probe_tcp')}

@@ -65,12 +65,14 @@ def main():
     if not a.plan:
         from dsr_robot import Robot
         robot = Robot(rc['robot'], 'brush_lut', tcps=rc.get('tcps'))
+        robot.home()                                        # start at home
     safe = rc['robot']['safe_height']
     sheets = layout(L['depths'], L['repeats'], a.dir, L['length'], L['spacing'], L['gap'], size[0], size[1], margin)
     rows = []
     try:
         for sheet in sheets:
             if robot is not None and sheet[0]['sheet'] > 1:
+                robot.home(lift_mm=50)                          # out of the way while the paper is changed
                 input(f"종이 {sheet[0]['sheet']}장째로 바꾸고(같은 위치에 고정) Enter: ")
             for ln in sheet:
                 (x0, y0), (x1, y1) = W.paper_to_base(ws, *ln['start']), W.paper_to_base(ws, *ln['end'])
@@ -88,7 +90,7 @@ def main():
                 print(f"  {ln['sheet']}장 {ln['index']}번 깊이 {ln['depth']} mm 반복 {ln['repeat']}")
     finally:
         if robot is not None:
-            robot.close()
+            robot.end()                                     # lift and end at home
     path = out / (f'lines_{a.dir}_plan.csv' if a.plan else f'lines_{a.dir}.csv')
     with path.open('w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
