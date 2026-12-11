@@ -2,8 +2,10 @@
 
 **21세기 디지털 서예가, 한석봇**
 
-붓 특성 모델링 및 3차원 궤적 생성 기반 한글 서예 로봇 시스템
-*Robotic Hangul Calligraphy System Based on Brush Modeling and 3D Trajectory Planning*
+- **서비스명:** 한석봇 (HANSEOKBOT)
+- **프로젝트명:** 협동로봇 기반 맞춤형 한글 서예 작품 자동 제작 시스템
+- **기술명:** 붓 특성 모델링 및 3차원 궤적 생성 기반 한글 서예 로봇 시스템
+- **영문명:** *Robotic Hangul Calligraphy System Based on Brush Modeling and 3D Trajectory Planning*
 
 사용자가 입력한 한글 문구를 **조선궁서체 모양 그대로, 올바른 획순으로, 굵기가 변하는 붓펜 글씨로** 종이에 쓰는 협동로봇 시스템입니다.
 DOOSAN ROKEY 협동로봇 프로젝트(1주, 팀 D-3)의 결과물입니다.
