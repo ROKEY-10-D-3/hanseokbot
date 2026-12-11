@@ -32,7 +32,7 @@ docs/
   EVALUATION.md         획순·형상 평가 기준
 data/                   입력 (수정 금지)
   chosun_gs/            조선궁서체 TTF(git 제외), 처음 받은 Raster 출력, manifest(해시·통계)
-  references/           Tegaki 획순 레퍼런스: 채택본(gungseo-fix2), 팀원 원본
+  references/           Tegaki 획순 레퍼런스: 채택본(gungseo-fix2), 팀원 원본, 후보(sujung)
 src/
   hangeul_audit/        형상 평가 (TTF 대비 원형 펜 이동 영역, IoU) — 1단계 기준선
   gungseo_strokes/      획순 검사기, 레퍼런스 규칙 보정, 후처리, 한글 자모 획 수
