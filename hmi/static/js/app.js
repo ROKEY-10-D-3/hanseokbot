@@ -12,7 +12,8 @@
  */
 window.HS = window.HS || {};
 HS.screens = HS.screens || {};
-HS.data = { phrases: [], stars: [], exceptions: [] };   // DB에서 받아 둔 목록 (문구 관리 저장 시 새로 받음)
+HS.data = { phrases: [], stars: [], exceptions: [], available: null };   // DB에서 받아 둔 목록 (문구 관리 저장 시 새로 받음)
+// available: 로봇이 쓸 수 있는 글자 Set (static/available_chars.json, glyph_data/scripts/export_available_chars.py가 만듦)
 
 HS.app = (function () {
   const { $, $$ } = HS.ui;
@@ -49,6 +50,22 @@ HS.app = (function () {
       HS.data.stars = stars;
       HS.data.exceptions = ex.map((e) => e.ch);
     } catch (e) { console.warn('[app] 데이터 불러오기 실패', e); }
+    await loadAvailable();
+  }
+
+  /**
+   * 로봇이 쓸 수 있는 글자 목록(채택 glyphData의 한글)을 받는다.
+   * 못 받으면 이전 목록을 그대로 쓰고, 처음부터 없으면 검사를 건너뛴다(로봇이 write_done(false)로 거절).
+   */
+  async function loadAvailable() {
+    try {
+      const res = await fetch('available_chars.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error(res.status);
+      const d = await res.json();
+      HS.data.available = new Set([...d.chars]);
+    } catch (e) {
+      console.warn('[app] available_chars.json을 불러오지 못했습니다. 쓸 수 있는 글자 검사를 건너뜁니다.', e);
+    }
   }
 
   /** 관리자 화면 열기 (비밀번호 통과 후 lock.js가 부름) */

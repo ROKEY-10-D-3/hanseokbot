@@ -49,10 +49,10 @@ HS.screens.word = (function () {
   function render() {
     const t = text();
     const p = matchedPhrase(t);
-    const v = H.validate(t, HS.data.exceptions);
+    const v = H.validate(t, HS.data.exceptions, HS.data.available);
     $('#wordErr').textContent = !v.ok && t ? `${v.msg} · ${v.msgEn}` : '';
     $('#wordOk').disabled = !v.ok;
-    HS.ui.setPaper($('#wordPaper'), t, 240);
+    HS.ui.setPaper($('#wordPaper'), t, 240, v.bad.filter(H.isSyllable));   // 조합 중인 자모는 빨갛게 하지 않음
     // 추천 문구면 DB의 발음(예: haeng-bok → haeng · bok), 아니면 자동 변환
     $('#wordPron').textContent = !t ? '' : p && p.roman ? p.roman.split('-').join(' · ') : (v.ok ? H.romanize(t) : '');
     $('#wordMeaning').textContent = p ? p.meaning : '';

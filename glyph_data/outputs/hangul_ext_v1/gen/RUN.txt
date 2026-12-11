@@ -1,0 +1,5 @@
+tegaki_commit: bf18556996d9683326e8f2130bd50e7632e9f187
+font_sha256: 4e191bc30d23ce34797dcaf7a0965dedd67a2d85cc5dd87325ee96626cba7bea
+chars: 19 곽샘톰잭셉븐첼슐꽃봄웃쁨믿팽솜엽흠싶녕
+args: --reference-datasets punctuation --reference-file /home/jjk27/ROKEY-10-D-3/hanseokbot/glyph_data/outputs/hangul_ext_v1/reference.strokes.json
+2026-12-11T18:47:20+09:00

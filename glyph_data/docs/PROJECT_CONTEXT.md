@@ -2,7 +2,7 @@
 
 LLM과 팀이 함께 보는 현재 상태 요약. 방식·단계는 `DEVELOPMENT_PLAN.md`, 평가 기준은 `EVALUATION.md`.
 경로는 `glyph_data/` 기준. 저장소: https://github.com/ROKEY-10-D-3/hanseokbot (공개, 프로젝트명 한석봇/HANSEOKBOT)
-마지막 갱신: 2026-12-11.
+마지막 갱신: 2026-12-11 (hangul_ext_v1 채택).
 
 ## 범위
 - 상위 프로젝트: 한석봇(HANSEOKBOT). 두산 M0609 + RG2 + 카트리지 붓펜으로 조선궁서체 한글 쓰기 (ROS 2, 1주, Notion 제출).
@@ -10,7 +10,10 @@ LLM과 팀이 함께 보는 현재 상태 요약. 방식·단계는 `DEVELOPMENT
 - 측정하지 않은 Z·힘·자세를 만들지 않는다. width는 잉크 폭이지 압력이 아니다.
 
 ## 현재 채택안 (2026-12-11 교체)
-- **`stroke_fix_v1 best`** (`data/adopted.json`): 로봇 입력 `outputs/stroke_fix_v1/glyphData_best.json`(783항목, 한글 653 = 650 + 꿈뷔홉), 채점용 한글만 `glyphData_best_hangul.json`.
+- **`stroke_fix_v1 best + hangul_ext_v1`** (2026-12-11, `data/adopted.json`): 아래 653자에 HMI 이름·자유 입력용 19자(곽샘톰잭셉븐첼슐꽃봄웃쁨믿팽솜엽흠싶녕) 추가 → 로봇 입력 `outputs/hangul_ext_v1/glyphData_best.json`(802항목, 한글 672), 레퍼런스 `data/references/hanseokbot-best-ext.strokes.json`.
+  - 19자: 자동 오류 0(통과 18, 검토 1 웃 R7), 전부 그림 확인(수동 수정 8자). 전체 오류 191 / 검토 41 / 통과 440, IoU 0.9676. 방법: 채택 레퍼런스에서 초성+중성·받침을 가져와 조합한 레퍼런스가 hangul-writer보다 나음(오류 11→6자, 자동·수동 수정 전). `outputs/hangul_ext_v1/RESULTS.md`.
+  - HMI는 `hmi/static/available_chars.json`(= `scripts/export_available_chars.py`, 채택안 바꿀 때마다 다시 실행)에 없는 글자를 막는다.
+- 기반: **`stroke_fix_v1 best`**: 로봇 입력 `outputs/stroke_fix_v1/glyphData_best.json`(783항목, 한글 653 = 650 + 꿈뷔홉), 채점용 한글만 `glyphData_best_hangul.json`.
   - 글자별로 Tegaki 원본·Studio·작업 후보·수정본 중 오류 최소 → IoU 최고, 그림으로 확인한 수정 137자(시연 45, ㅈ·ㅊ 55, 세로모음·ㄹ받침 46)는 고정.
   - 결과(현재 검사기: ㅈ3·ㅊ4, R4 예외, X1·X2): 오류 191 / 검토 40 / 통과 422, IoU 0.9678, 넘침 0.45%, 부족 2.78%. 시연 45자 오류 0.
   - 이전 채택 대비 IoU +0.0045(나빠진 글자 34, 0.01 넘게 7). 이전 검사기로는 오류 300 vs 291(best 중 85자는 ㅈ·ㅊ 3·4획 R1만). `outputs/stroke_fix_v1/RESULTS.md`.
@@ -48,7 +51,7 @@ LLM과 팀이 함께 보는 현재 상태 요약. 방식·단계는 `DEVELOPMENT
 1. 팀 결정 반영 후 기준·검사기 갱신, 재채점.
 2. 시연 글자 확정(자동 오류 0 + 육안). 필요하면 Studio에서 그려 레퍼런스에 추가.
    - 현재 상태는 `docs/DEMO_GLYPHS.md`(자동 생성, `scripts/demo_status.py`). 2026-12-11: 45자 중 650자 밖 3(꿈뷔홉), 오류 14, 검토 1. 오류 중 장·정·조·진은 ㅈ을 3획으로 쓴 것(그림 확인) → ㅈ·ㅊ 관례 결정으로 해소 가능.
-   - 이름·자유 입력 대응: 650자 밖 글자 생성 범위와 경고 표시 방식 결정 필요.
+   - 이름·자유 입력 대응(2026-12-11): HMI가 채택 glyphData에 없는 글자를 빨간색·확인 비활성으로 막음(`hmi/static/available_chars.json`). 19자 추가(hangul_ext_v1). 더 넣을 글자는 같은 절차(`outputs/hangul_ext_v1/RESULTS.md`)로.
    - 2026-12-11 `outputs/stroke_fix_v1`: 수정 137자(시연 45 오류 0, 꿈뷔홉 외곽선 추적 추가, ㅈ·ㅊ 55, 세로모음·ㄹ받침 46) + 글자별 선택 → **로봇용 `glyphData_best.json`**(653자, 새 검사기 오류 191, IoU 0.9678). 채택안과 같은 기준 비교·Tegaki 재생성 확인은 남음. 과정 `docs/STROKE_FIX_NOTES.md`.
 3. glyph_db 출력 형식 정의·구현(글자/획/순서/XY/폭/펜 들기/단위/출처·수동 표시).
 

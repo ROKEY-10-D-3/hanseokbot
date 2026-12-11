@@ -9,7 +9,8 @@ Tegaki `--reference-file`(또는 Studio의 Pipeline → References)에 넣는 `t
 | `gungseo-fix2.strokes.json` | 이전 채택 | 아래 절차로 생성 | `e57e21a2ea9d5638784dfb497c510e296bf90b7eb0412f06fb1df1d052685d5d` |
 | `rokey-gungseo-autofix.strokes.json` | 원본 보존 (수정 금지) | 팀원 제공 (2026-12-11, "책" 수동 수정 규칙 기반 재구성) | `42e76051ac08af40eb221f3d81248456d38e4752d5cd1187c516c9fe7f13b715` |
 | `sujung.strokes.json` | 원본 보존 (채택본의 입력) | 팀 수동 수정본 `glyphData_sujung.json`(2026-12-11)을 아래 절차로 변환 | `5f4ba755dbd3ce410bf62ce4e12418e18e0b5a6bd5411ce263e54f39df418fe0` |
-| `hanseokbot-best.strokes.json` | **채택** (2026-12-11~, 짝 glyphData `outputs/stroke_fix_v1/glyphData_best.json`. Tegaki 재생성 미평가) | 글자별로 Tegaki 원본·Studio·작업 후보·수정본 중 오류 최소→IoU 최고, 수정 137자 고정 (`outputs/stroke_fix_v1/RESULTS.md`). 653자(+꿈뷔홉) | `77fb0ce0b593814a455191abb6a9cd8c919ec393376c351b3b3a268c6f8411d9` |
+| `hanseokbot-best-ext.strokes.json` | **채택** (2026-12-11~, 짝 glyphData `outputs/hangul_ext_v1/glyphData_best.json`) | hanseokbot-best + 653자 밖 19자(곽샘톰잭셉븐첼슐꽃봄웃쁨믿팽솜엽흠싶녕, 자동 오류 0·그림 확인, `outputs/hangul_ext_v1/RESULTS.md`). 672자 | `d37c94f1c48a8e851e8ab5df435dc384cfeec9c62818c100f6b0454878b9da85` |
+| `hanseokbot-best.strokes.json` | 이전 채택 (2026-12-11, 짝 glyphData `outputs/stroke_fix_v1/glyphData_best.json`. Tegaki 재생성 미평가) | 글자별로 Tegaki 원본·Studio·작업 후보·수정본 중 오류 최소→IoU 최고, 수정 137자 고정 (`outputs/stroke_fix_v1/RESULTS.md`). 653자(+꿈뷔홉) | `77fb0ce0b593814a455191abb6a9cd8c919ec393376c351b3b3a268c6f8411d9` |
 | `stroke-fix.strokes.json` | 수정본만 (137자) | 시연 45 + ㅈ·ㅊ 55 + 세로모음·ㄹ받침 46, 그림 확인 (`docs/STROKE_FIX_NOTES.md`) | `513ed6f62dc1fd7e322bc4d0ad507b2d01e51165f96eaa34625a2cf6702a3d42` |
 | `hangul-writer-650.strokes.json` | 외부 후보 (미평가) | mirodn/hangul-writer `cb82afa`(MIT, `hangul-writer.LICENSE`) 자모 중심선을 그 저장소 조합 규칙으로 합성, 653자. 인쇄체 모양 | `4647f35baf69c70e88ebf1ab2b5fe566421f92eb56198ff7714398aa3710d592` |
 

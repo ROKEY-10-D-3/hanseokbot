@@ -1,5 +1,5 @@
 """Quick PNG grid: TTF outline + strokes (numbered, arrows, width) for variants.
-usage: python3 scripts/plot_glyphs.py OUT.png CHARS NAME=glyphData.json ..."""
+usage: [PLOT_DPI=150] python3 scripts/plot_glyphs.py OUT.png CHARS NAME=glyphData.json ..."""
 import json, sys
 from pathlib import Path
 import numpy as np
@@ -45,4 +45,4 @@ for r, c in enumerate(chars):
             ax.text(p[0, 0] + 12, p[0, 1] - 12, str(i + 1), color=col, fontsize=10, weight='bold')
         ax.set_xlim(-30, 940); ax.set_ylim(150, -880); ax.set_aspect('equal'); ax.set_xticks([]); ax.set_yticks([])
         ax.set_title(f'{c}  {n}  ({len(d[c]["s"])}획)', fontsize=9)
-plt.tight_layout(); plt.savefig(out, dpi=70)
+plt.tight_layout(); plt.savefig(out, dpi=int(__import__("os").environ.get("PLOT_DPI", 70)))  # PLOT_DPI=150 for close checks

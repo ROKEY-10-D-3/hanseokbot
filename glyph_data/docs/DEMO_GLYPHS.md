@@ -1,7 +1,7 @@
 # 시연 글자 상태
 
 자동 생성 문서 — 고치지 말고 `python3 scripts/demo_status.py`로 다시 만든다. 갱신: 2026-12-11
-채택안: `stroke_fix_v1 best` (레퍼런스 `data/references/hanseokbot-best.strokes.json`, 커밋 be6a415). 시연 목록: `data/demo/demo_words.txt` (Notion "UI 초기 디자인"), 육안 확인: `data/demo/confirmed.txt`.
+채택안: `stroke_fix_v1 best + hangul_ext_v1 (672자)` (레퍼런스 `data/references/hanseokbot-best-ext.strokes.json`, 커밋 미커밋 (aaf1ca8 기준)). 시연 목록: `data/demo/demo_words.txt` (Notion "UI 초기 디자인"), 육안 확인: `data/demo/confirmed.txt`.
 
 정식 사용 조건: 자동 검사 오류 0 + 육안 확인 (docs/EVALUATION.md §5). 자동 통과도 육안 확인 전에는 미확정.
 

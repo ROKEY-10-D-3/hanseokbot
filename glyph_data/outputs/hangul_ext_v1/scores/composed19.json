@@ -1,0 +1,22 @@
+{
+ "name": "composed19",
+ "glyphs": "outputs/hangul_ext_v1/glyphData.composed.post.json",
+ "n": 19,
+ "통과": 12,
+ "검토": 1,
+ "오류": 6,
+ "count_eq": 18,
+ "rule_hits": {
+  "R2b": 5,
+  "R1": 1,
+  "R5": 9,
+  "R3": 1,
+  "R4": 2,
+  "R9": 2,
+  "R6": 6,
+  "R7": 2
+ },
+ "iou": 0.9595809986973035,
+ "excess": 0.004472190721128124,
+ "missing": 0.036126371084287935
+}
