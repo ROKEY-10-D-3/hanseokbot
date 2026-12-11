@@ -19,12 +19,13 @@ def glyph(*strokes):
 def test_decompose_and_standard_counts():
     assert decompose('각') == ('ㄱ', 'ㅏ', 'ㄱ')
     assert decompose('가') == ('ㄱ', 'ㅏ', '')
-    # Tegaki template convention: ㅈ 2, ㅊ 3, ㅇ 1
+    # Tegaki template counts, except team convention ㅈ 3, ㅊ 4 (ㅇ 1)
     assert standard_strokes('가') == 3
     assert standard_strokes('각') == 4
     assert standard_strokes('갈') == 6
-    assert standard_strokes('자') == 4
-    assert standard_strokes('차') == 5
+    assert standard_strokes('자') == 5
+    assert standard_strokes('차') == 6
+    assert standard_strokes('짜') == 8
     assert standard_strokes('왜') == 1 + 2 + 3
     with pytest.raises(ValueError):
         decompose('A')
@@ -87,3 +88,35 @@ def test_postprocess_cuts_short_retrace_only():
     assert len(p) < len(out + back + cont)
     xs = [q[0] for q in p]
     assert max(xs) < 500 + 1e-6
+
+
+def _ji(dx=0):
+    # ㅈ: bar, 삐침 from the bar's middle down-left, 파임 from the 삐침's middle down-right
+    bar = line(120 + dx, -650, 420 + dx, -660)
+    ppi = line(300 + dx, -655, 90 + dx, -330)
+    pa = line(220 + dx, -500, 420 + dx, -340)
+    return bar, ppi, pa
+
+
+def test_reversed_ppi_is_x1_error():
+    bar, ppi, pa = _ji()
+    g = glyph(bar, ppi[::-1], pa, line(640, -820, 660, 100))
+    status, err, rev, _ = check_glyph('지', g, standard_strokes('지'), None)
+    assert any(e.startswith('X1') for e in err), err
+
+
+def test_pa_before_ppi_is_x2_error_and_right_order_passes():
+    bar, ppi, pa = _ji()
+    stem = line(640, -820, 660, 100)
+    status, err, _, _ = check_glyph('지', glyph(bar, pa, ppi, stem), standard_strokes('지'), None)
+    assert any(e.startswith('X2') for e in err), err
+    status, err, rev, _ = check_glyph('지', glyph(bar, ppi, pa, stem), standard_strokes('지'), None)
+    assert err == [], (err, rev)
+
+
+def test_double_consonant_second_letter_may_start_higher():
+    # 짜: left ㅈ complete, then the right ㅈ starts at the top again (R4 skips ㄲㄸㅃㅆㅉ and clusters)
+    l = _ji(); r = _ji(260)
+    g = glyph(*l, *r, line(700, -820, 700, 100), line(700, -320, 860, -330))
+    status, err, rev, _ = check_glyph('짜', g, standard_strokes('짜'), None)
+    assert not any(e.startswith('R4') for e in err), err

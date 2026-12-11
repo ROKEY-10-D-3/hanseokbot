@@ -6,7 +6,7 @@ status: '통과' | '검토' | '오류'. Coordinates are Tegaki glyphData units (
 import math
 import numpy as np
 
-from .hangul import decompose, VERT, HORI
+from .hangul import decompose, VERT, HORI, PAIRS
 
 
 def resample(p, step=10.0):
@@ -48,6 +48,39 @@ def retrace_len(q, k, w):
             break
         r += float(np.linalg.norm(q[j] - q[j - 1]))
     return r
+
+
+def _sweep_class(p):
+    """Chord class of an open stroke (inked points only): 'ppi' ↙ 삐침, 'pa' ↘ 파임, 'up' ↗, 'ring', 'other'."""
+    a = np.asarray(p, float)
+    w = np.median(a[:, 2])
+    keep = a[:, 2] >= 0.2 * w
+    if keep.sum() >= 2:
+        a = a[keep]
+    d = a[-1, :2] - a[0, :2]; c = float(np.hypot(*d)) or 1.0
+    if len(a) > 2 and c < 0.25 * float(np.linalg.norm(np.diff(a[:, :2], axis=0), axis=1).sum()):
+        return 'ring', a
+    if d[0] < -0.35 * c and d[1] > 0.35 * c: return 'ppi', a
+    if d[0] > 0.3 * c and d[1] > 0.3 * c: return 'pa', a
+    if d[0] > 0.35 * c and d[1] < -0.35 * c and c > 60: return 'up', a
+    return 'other', a
+
+
+def sweep_order_errors(S):
+    """X1: a stroke going ↗ (no Hangul stroke does; reversed 삐침).
+    X2: a ↘ stroke (파임) drawn before a ↙ stroke (삐침) it touches (one starts within 45 fu of the other's path)."""
+    C = [_sweep_class(p) for p in S]; e = []
+    for i, (k, _) in enumerate(C):
+        if k == 'up': e.append(f'X1 {i+1}획 ↗ 거꾸로 삐침')
+    for i, (ki, ai) in enumerate(C):
+        if ki != 'pa': continue
+        for j, (kj, aj) in enumerate(C):
+            if kj != 'ppi' or j < i: continue
+            dmin = min(np.min(np.linalg.norm(aj[:, :2] - ai[0, :2], axis=1)),
+                       np.min(np.linalg.norm(ai[:, :2] - aj[0, :2], axis=1)))
+            if dmin <= 45:
+                e.append(f'X2 {i+1}획 파임이 {j+1}획 삐침보다 먼저'); break
+    return e
 
 
 def check_glyph(c, g, ref_n, warnings):
@@ -153,7 +186,8 @@ def check_glyph(c, g, ref_n, warnings):
                 if i != main and cen[i][0] < mx - 0.12 and i > main and not (vow in 'ㅓㅔㅕㅖ' and cen[i][0] > mx - 0.3):
                     err.append(f'R3 초성 획 {i+1}이 모음 기둥 뒤'); break
             for i in top:
-                if cen[i][0] < mx - 0.12: region[i] = 'I'
+                # ㅓㅔㅕㅖ ticks sit left of the stem but belong to the vowel (same exception as R3 above)
+                if cen[i][0] < mx - 0.12 and not (vow in 'ㅓㅔㅕㅖ' and cen[i][0] > mx - 0.3): region[i] = 'I'
     elif vow in HORI:
         cand = [i for i in top if len(Q[i]) > 1 and L[i] > 0.4 * W
                 and abs(Q[i][-1, 0] - Q[i][0, 0]) > 2 * abs(Q[i][-1, 1] - Q[i][0, 1])]
@@ -172,13 +206,16 @@ def check_glyph(c, g, ref_n, warnings):
         pass
     # R4 order within initial / final consonant
     for key, jm in (('I', ini), ('F', fin)):
-        if jm in ('ㅌ', ''):
+        # double/cluster consonants (ㄲ ㅆ ㅉ ㄺ ...): the second letter starts at the top again after the
+        # first one is finished, so 'start above the previous stroke' is the correct order there.
+        if jm in ('ㅌ', '') or jm in PAIRS:
             continue
         idx = [i for i in range(n) if region[i] == key]
         for a, b in zip(idx, idx[1:]):
             if start[b][1] < start[a][1] - 0.12:
                 err.append(f'R4 {"초성" if key == "I" else "받침"} {b+1}획 시작이 앞 획보다 위'); break
 
+    err.extend(sweep_order_errors(S))
     if warnings:
         info.append('R10 Tegaki 경고: ' + ';'.join(map(str, warnings))[:80])
     status = '오류' if err else ('검토' if rev else '통과')
