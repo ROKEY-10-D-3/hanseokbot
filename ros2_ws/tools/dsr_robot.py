@@ -95,6 +95,16 @@ class Robot:
         v, a = self.speeds['fine_l']
         self.D.movel(self._posx(x, y, z, *self.ori), vel=vel or v, acc=acc or a, ref=self.D.DR_BASE)
 
+    def spline(self, pts, vel, acc):
+        """Smooth path through [(x, y, z), ...] with the vertical orientation (movesx, base frame).
+        The installed DSR_ROBOT2.movesx takes a list of posx; at most 100 points per call (split here)."""
+        for i in range(0, len(pts), 100):
+            chunk = [self._posx(x, y, z, *self.ori) for x, y, z in pts[i:i + 100]]
+            if len(chunk) == 1:
+                self.line(*pts[i], vel=vel, acc=acc)
+            else:
+                self.D.movesx(chunk, vel=vel, acc=acc, ref=self.D.DR_BASE)
+
     def move_pose(self, pose):
         """Joint-interpolated move to a full taught pose [x, y, z, rx, ry, rz]."""
         v, a = self.speeds['travel_j']
