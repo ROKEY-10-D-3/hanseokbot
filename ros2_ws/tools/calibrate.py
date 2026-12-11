@@ -107,7 +107,8 @@ def cmd_workspace(ws, cfg, a):
     try:
         if robot:
             print(f'TCP {probe_tcp} (그리퍼 손끝). 붓펜은 아직 집지 않습니다.')
-            input(f"그리퍼 폭이 {rc['probe_grip_width_mm']} mm인지 확인 후 Enter (폭에 따라 손끝 높이가 달라짐): ")
+            gw = rc['probe_grip_width_mm']
+            input(f"그리퍼가 {'완전히 닫혔는지' if gw == 0 else f'폭 {gw} mm인지'} 확인 후 Enter (폭에 따라 손끝 높이가 달라짐): ")
         if frame is None:
             print(f"기준점 TL: 종이 왼쪽 위 모서리에서 오른쪽·아래로 각 {pc['margin_mm']:g} mm인 곳.")
             input('그리퍼를 수직으로 세워 TL 위로 옮기고, 종이 위 5~10 mm까지 내린 뒤 Enter: ')

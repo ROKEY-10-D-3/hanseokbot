@@ -4,8 +4,8 @@ robot:
   model: m0609
   tool: "Tool Weight_1"            # 티치펜던트에 등록한 툴 무게 이름 (붓펜 홀더 기준으로 새로 등록 권장)
   tcp: "BrushPen"                  # 붓 끝을 TCP로 등록한 이름 — 티치펜던트에서 먼저 등록
-  probe_grip_width_mm: 10          # 높이 잴 때 그리퍼 폭. RG2는 폭에 따라 손끝 높이가 달라지므로 측정 내내 같은 폭
-  probe_tcp: "GripperDA_v1"        # 높이 측정용 그리퍼 TCP (펜던트에 등록됨, z 약 208 mm로 기억 — 펜던트에서 확인 필요).
+  probe_grip_width_mm: 0           # 높이 잴 때 그리퍼 폭 (0 = 완전히 닫음). RG2는 폭에 따라 손끝 높이가 달라지므로 측정 내내 같은 폭
+  probe_tcp: "GripperDA_v1"        # 높이 측정용 그리퍼 TCP (펜던트에 등록됨, z 208.4 mm — 2026-12-11 펜던트 확인).
                                    # 정확한 손끝일 필요 없음: 같은 TCP로 기준점·높이를 재면 차이는 일정하고 zero가 보정
   orientation: [0.0, 180.0, 0.0]   # 붓펜 수직(아래) 자세 rx, ry, rz [deg]. ry=180이 아래 방향(교육 자료) — 실기 확인 필요
   speed:                           # 이동 속도 2구간 [vel mm/s, acc mm/s²] — 필요하면 구간을 나중에 추가
@@ -29,13 +29,13 @@ zero:                              # 붓 끝 0점 찾기: 평면 기준 offset�
   speed: 20
 
 touch:                             # 힘·순응 제어로 바닥 찾기 (calibrate.py workspace). 교육 예제 D_3_drl_block_pick_n_place.py 값 기준, 붓펜용으로 낮춤 — 실기에서 조정
-  probe_force_n: 5.0               # 아래로 미는 목표 힘 [N] (그리퍼 손끝용. 블록 예제 8 N). 크면 빨리 내려가지만 닿을 때 충격·눌림 큼
-  touch_threshold_n: 2.5           # 이만큼 Fz가 늘면 접촉으로 판단 [N] (예제와 같음)
+  probe_force_n: 10.0              # 아래로 미는 목표 힘 [N]. 접촉 기준보다 커야 기준에 도달함. 크면 빨리 내려가지만 닿을 때 충격 큼
+  touch_threshold_n: 5.0           # 이만큼 Fz가 늘면 접촉으로 판단 [N]. 로봇 충돌 감지(약 60 N, 안전 모드)보다 훨씬 낮게
   stiffness: [3000, 3000, 3000, 200, 200, 200]
   max_travel_mm: 30                # 시작 높이에서 이보다 더 내려가면 중단
   timeout_s: 20
   interval_s: 0.02
-  force_limit_n: 15
+  force_limit_n: 25                # 이보다 크면 즉시 중단 (충돌 감지 60 N 전에 스스로 멈춤)
   lateral_limit_n: 5               # 옆 방향 힘이 이만큼 변하면 옆 충돌로 보고 중단
   initial_force_limit_n: 5
   backoff_mm: 3                    # 접촉 후 위로 물러나는 거리
