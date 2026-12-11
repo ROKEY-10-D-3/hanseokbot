@@ -64,7 +64,7 @@ def main():
     robot = None
     if not a.plan:
         from dsr_robot import Robot
-        robot = Robot(rc['robot'], 'brush_lut')
+        robot = Robot(rc['robot'], 'brush_lut', tcps=rc.get('tcps'))
     safe = rc['robot']['safe_height']
     sheets = layout(L['depths'], L['repeats'], a.dir, L['length'], L['spacing'], L['gap'], size[0], size[1], margin)
     rows = []

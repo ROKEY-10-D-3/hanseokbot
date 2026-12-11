@@ -12,7 +12,7 @@ import time
 
 
 class Robot:
-    def __init__(self, rcfg, node_name='hanseokbot_tool', tcp=None):
+    def __init__(self, rcfg, node_name='hanseokbot_tool', tcp=None, tcps=None):
         import rclpy
         import DR_init
         DR_init.__dsr__id, DR_init.__dsr__model = rcfg['id'], rcfg['model']
@@ -24,7 +24,17 @@ class Robot:
         self.D, self._posx = D, posx
         D.set_tool(rcfg['tool'])
         self.tcp = tcp or rcfg['tcp']
-        D.set_tcp(self.tcp)
+        spec = (tcps or {}).get(self.tcp)              # robot.yaml top-level `tcps`
+        if spec:                                        # project TCP from robot.yaml → register on the controller
+            import workspace_lib as W
+            pos = W.tcp_pose(spec)
+            # add_tcp/del_tcp return 0 on success, -1 on failure (installed DSR_ROBOT2.py).
+            # Behaviour when the name already exists is not in our notes (확인 필요) → on failure delete and re-add.
+            if D.add_tcp(self.tcp, pos) != 0 and (D.del_tcp(self.tcp) != 0 or D.add_tcp(self.tcp, pos) != 0):
+                raise RuntimeError(f'add_tcp({self.tcp}, {pos}) failed')
+            print(f'TCP {self.tcp} 등록 {pos}')
+        if D.set_tcp(self.tcp) != 0:
+            raise RuntimeError(f'set_tcp({self.tcp}) failed: 펜던트/robot.yaml tcps에 등록됐는지 확인')
         self.ori = rcfg['orientation']
         self.speeds = rcfg['speed']                    # {'fast': [vel, acc], 'slow': [vel, acc]}
 

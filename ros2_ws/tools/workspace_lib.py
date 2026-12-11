@@ -88,6 +88,16 @@ def probe_uv(size_mm, inset, names):
     return [(n, *uv[n]) for n in names]
 
 
+def tcp_pose(spec):
+    """robot.yaml tcps entry → flange-frame TCP [x, y, z, rx, ry, rz] (or the explicit `pos`)."""
+    if 'pos' in spec:
+        return [float(v) for v in spec['pos']]
+    if spec.get('tip_closed_mm') is None:
+        raise ValueError('tip_closed_mm 미입력: robot.yaml tcps에 닫은 손끝 길이를 채우세요')
+    x, y = spec.get('xy_mm', [0, 0])
+    return [float(x), float(y), float(spec['tip_closed_mm']) + float(spec.get('spacer_mm', 0)), 0.0, 0.0, 0.0]
+
+
 def paper_to_base(ws, u, v):
     """Paper (u, v) [mm] → base (x, y) [mm]."""
     o, ex = ws['workspace']['origin'], ws['workspace']['x_axis']

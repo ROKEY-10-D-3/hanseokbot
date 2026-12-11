@@ -78,3 +78,10 @@ def test_save_keeps_history(tmp_path):
     W.save(f, ws, tmp_path / 'history')
     assert W.load(f)['version'] == 2
     assert len(list((tmp_path / 'history').glob('workspace_v1_*.json'))) == 1
+
+
+def test_tcp_pose_adds_spacer_and_needs_length():
+    assert W.tcp_pose({'tip_closed_mm': 200, 'spacer_mm': 8}) == [0.0, 0.0, 208.0, 0.0, 0.0, 0.0]
+    assert W.tcp_pose({'pos': [0, 0, 150, 0, 0, 0]})[2] == 150.0
+    with pytest.raises(ValueError):
+        W.tcp_pose({'tip_closed_mm': None, 'spacer_mm': 8})

@@ -40,7 +40,7 @@ FRAME_KEYS = ('origin', 'x_axis', 'rotation_deg', 'size_mm', 'top_left_xy', 'rig
 
 def connect(cfg, tcp=None):
     from dsr_robot import Robot
-    return Robot(cfg['robot'], 'hanseokbot_calibrate', tcp=tcp)
+    return Robot(cfg['robot'], 'hanseokbot_calibrate', tcp=tcp, tcps=cfg.get('tcps'))
 
 
 def cmd_show(ws, cfg):
