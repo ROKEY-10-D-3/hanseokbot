@@ -23,6 +23,7 @@ HS.lock = (function () {
     network:      { ko: '로봇 통신 끊김 (rosbridge)', en: 'Robot connection lost' },
     timeout:      { ko: '작성 시간 초과',         en: 'Writing timed out' },
     robot_error:  { ko: '로봇 오류',             en: 'Robot error' },
+    robot_silent: { ko: '로봇 응답 없음',         en: 'Robot not responding' },
     write_failed: { ko: '작성 실패',             en: 'Writing failed' },
     server:       { ko: 'DB 서버 연결 끊김',      en: 'Server connection lost' },
   };
@@ -107,7 +108,7 @@ HS.lock = (function () {
 
   /* ───────── 한글 자판으로 친 비밀번호 되돌리기 ─────────
    * 비밀번호 칸은 Chrome 비밀번호 관리자를 피하려고 type="text"라서 한글 입력기가 켜질 수 있다.
-   * 한/영 상태로 'admin'을 치면 'ㅁ드ㅑㅜ'처럼 들어오므로, 두벌식 자판 위치대로 영문으로 되돌려 비교한다.
+   * 한/영 상태로 'admin'을 치면 'ㅁ으ㅑㅜ'처럼 들어오므로, 두벌식 자판 위치대로 영문으로 되돌려 비교한다.
    */
   const KEY = {
     ㄱ: 'r', ㄲ: 'R', ㄴ: 's', ㄷ: 'e', ㄸ: 'E', ㄹ: 'f', ㅁ: 'a', ㅂ: 'q', ㅃ: 'Q', ㅅ: 't', ㅆ: 'T', ㅇ: 'd', ㅈ: 'w', ㅉ: 'W',

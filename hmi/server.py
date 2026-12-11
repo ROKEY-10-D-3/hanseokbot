@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import csv
 import io
+import re
 from pathlib import Path
 from typing import Optional
 
@@ -88,6 +89,23 @@ STAR_TABS = {"idol", "character", "drama"}
 WRITE_RESULTS = {"done", "failed", "timeout"}
 
 
+WRITE_MODES = {"name", "word", "star"}
+HANGUL_RE = re.compile(r"[가-힣 ]+")
+
+
+def _dump(m: BaseModel) -> dict:
+    """pydantic v2(model_dump) / v1(dict) 둘 다 지원 — Ubuntu 24.04 apt의 python3-fastapi는 pydantic 1.10과 같이 깔린다."""
+    return m.model_dump() if hasattr(m, "model_dump") else m.dict()
+
+
+def _hangul(value: Optional[str], name: str) -> str:
+    """로봇이 쓸 글자 검사: 완성된 한글과 띄어쓰기만, 공백만은 안 됨 (화면 hangul.js validate와 같은 규칙). 아니면 400."""
+    v = _need(value, name)
+    if not HANGUL_RE.fullmatch(v):
+        raise HTTPException(400, f"{name}은(는) 완성된 한글과 띄어쓰기만 쓸 수 있습니다")
+    return v
+
+
 def _need(value: Optional[str], name: str) -> str:
     """필수 문자열이 비어 있으면 400 오류를 낸다."""
     if value is None or not str(value).strip():
@@ -110,8 +128,10 @@ def get_phrases():
 
 @app.post("/api/phrases")
 def post_phrase(p: PhraseIn):
-    data = p.model_dump()
-    data["text"] = _need(p.text, "text")
+    data = _dump(p)
+    data["text"] = _hangul(p.text, "text")
+    if p.kind is not None and p.kind not in db.PHRASE_KINDS:
+        raise HTTPException(400, "kind는 속담 또는 사자성어만 됩니다")
     return {"id": db.add_phrase(data)}
 
 
@@ -119,7 +139,10 @@ def post_phrase(p: PhraseIn):
 def put_phrase(row_id: int, p: PhraseIn):
     if p.kind is not None and p.kind not in db.PHRASE_KINDS:
         raise HTTPException(400, "kind는 속담 또는 사자성어만 됩니다")
-    if not db.update_row("phrases", db.PHRASE_FIELDS, row_id, p.model_dump()):
+    data = _dump(p)
+    if p.text is not None:
+        data["text"] = _hangul(p.text, "text")
+    if not db.update_row("phrases", db.PHRASE_FIELDS, row_id, data):
         raise HTTPException(404, "없는 문구입니다")
     return {"ok": True}
 
@@ -139,8 +162,8 @@ def get_stars():
 
 @app.post("/api/stars")
 def post_star(s: StarIn):
-    data = s.model_dump()
-    data["name_ko"] = _need(s.name_ko, "name_ko")
+    data = _dump(s)
+    data["name_ko"] = _hangul(s.name_ko, "name_ko")
     if s.tab not in STAR_TABS:
         raise HTTPException(400, "tab은 idol / character / drama 중 하나여야 합니다")
     return {"id": db.add_star(data)}
@@ -150,7 +173,10 @@ def post_star(s: StarIn):
 def put_star(row_id: int, s: StarIn):
     if s.tab is not None and s.tab not in STAR_TABS:
         raise HTTPException(400, "tab은 idol / character / drama 중 하나여야 합니다")
-    if not db.update_row("stars", db.STAR_FIELDS, row_id, s.model_dump()):
+    data = _dump(s)
+    if s.name_ko is not None:
+        data["name_ko"] = _hangul(s.name_ko, "name_ko")
+    if not db.update_row("stars", db.STAR_FIELDS, row_id, data):
         raise HTTPException(404, "없는 이름입니다")
     return {"ok": True}
 
@@ -173,6 +199,7 @@ def post_exception(e: ExceptionIn):
     ch = _need(e.ch, "ch")
     if len(ch) != 1:
         raise HTTPException(400, "예외 글자는 한 글자씩 추가합니다")
+    _hangul(ch, "ch")
     return {"id": db.add_exception(ch)}
 
 
@@ -213,7 +240,10 @@ def get_logs(kind: str = "write", limit: int = 200):
 @app.post("/api/logs")
 def post_log(l: WriteLogIn):
     """작성 요청을 보낼 때 기록을 만든다(결과는 writing). 돌려준 id로 나중에 결과를 적는다."""
-    return {"id": db.add_write_log(_need(l.mode, "mode"), _need(l.text, "text"))}
+    mode = _need(l.mode, "mode")
+    if mode not in WRITE_MODES:
+        raise HTTPException(400, "mode는 name / word / star 중 하나여야 합니다")
+    return {"id": db.add_write_log(mode, _hangul(l.text, "text"))}
 
 
 @app.put("/api/logs/{row_id}")
@@ -231,7 +261,8 @@ def logs_csv():
     mode_ko = {"name": "이름", "word": "글자", "star": "K-스타"}
     result_ko = {"writing": "작성 중", "done": "완료", "failed": "실패", "timeout": "타임아웃"}
     reason_ko = {"pen_drop": "붓펜 낙하", "network": "로봇 통신 끊김", "timeout": "작성 시간 초과",
-                 "robot_error": "로봇 오류", "write_failed": "작성 실패", "server": "DB 서버 끊김"}
+                 "robot_error": "로봇 오류", "robot_silent": "로봇 응답 없음", "write_failed": "작성 실패",
+                 "server": "DB 서버 끊김"}
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["[작성 기록]"])

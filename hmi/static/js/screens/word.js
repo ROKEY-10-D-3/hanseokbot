@@ -24,7 +24,8 @@ HS.screens.word = (function () {
   function filterInput(e) {
     if (e && e.isComposing) return;                     // 한글 조합 중에는 건드리지 않음
     const el = $('#wordInput');
-    const clean = el.value.replace(/[^가-힣ㄱ-ㅎㅏ-ㅣ ]/g, '');
+    let clean = el.value.replace(/[^가-힣ㄱ-ㅎㅏ-ㅣ ]/g, '');
+    clean = cutToMax(clean);
     if (clean !== el.value) {
       const pos = el.selectionStart - (el.value.length - clean.length);
       el.value = clean;
@@ -32,6 +33,18 @@ HS.screens.word = (function () {
       const hint = $('#wordHint');
       hint.classList.remove('flash'); void hint.offsetWidth; hint.classList.add('flash');
     }
+  }
+
+  /** 공백을 뺀 글자 수가 MAX_CHARS를 넘으면 넘는 글자를 뒤에서 자른다 (로봇이 쓸 수 있는 최대 글자 수). */
+  function cutToMax(v) {
+    const max = HS.CONFIG.MAX_CHARS;
+    if (!max || H.countChars(v) <= max) return v;
+    let n = 0, out = '';
+    for (const ch of v) {
+      if (ch !== ' ' && ++n > max) break;
+      out += ch;
+    }
+    return out;
   }
 
   const text = () => $('#wordInput').value.trim().replace(/\s+/g, ' ');
@@ -76,13 +89,15 @@ HS.screens.word = (function () {
 
   return {
     init() {
+      const max = HS.CONFIG.MAX_CHARS;
+      if (max) $('#wordHint').textContent = `한글만, 최대 ${max}글자까지 쓸 수 있어요 · Korean letters only, up to ${max}`;
       $('#wordInput').addEventListener('input', (e) => { filterInput(e); render(); });
       $('#wordInput').addEventListener('compositionend', () => { filterInput(); render(); });
       $('#wordOk').addEventListener('click', confirm);
       $('#wordSuggest').addEventListener('click', (e) => {
         const b = e.target.closest('.sug');
         if (!b) return;
-        $('#wordInput').value = HS.data.phrases[b.dataset.i].text;
+        $('#wordInput').value = cutToMax(HS.data.phrases[b.dataset.i].text);
         render();
       });
     },

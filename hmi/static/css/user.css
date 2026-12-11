@@ -26,10 +26,10 @@
 
 /* ───── 입력 화면 공통 (왼쪽 입력 / 오른쪽 화선지) ───── */
 .split { display: flex; gap: 60px; padding: 4px 60px 96px; }
-.split .left { width: 620px; display: flex; flex-direction: column; }
+.split .left { width: 620px; flex-shrink: 0; display: flex; flex-direction: column; }
 .split.wide-left .left { width: 820px; }
-.split .right { flex: 1; display: flex; flex-direction: column; justify-content: center; }
-.split .paper { height: 500px; }
+.split .right { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }   /* min-width:0 — 긴 글자가 칸을 밀어내지 않게 */
+.split .paper { height: 500px; max-width: 100%; }
 .scr-title { font-size: 34px; margin-bottom: 18px; display: flex; align-items: baseline; gap: 12px; }
 .back-link { margin-left: auto; align-self: center; border: 2px solid #c9bda9; border-radius: 10px; padding: 6px 16px; font-size: 18px; font-family: var(--sans); color: var(--muted); }
 .back-link:hover { border-color: var(--muted); color: var(--ink); }

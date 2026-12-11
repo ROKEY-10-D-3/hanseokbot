@@ -20,6 +20,7 @@ HS.app = (function () {
   let mode = 'user';
   let current = null;
   let idleTimer = null;
+  let lastRobotAt = Date.now();      // 마지막 /robot_status 수신 시각 (로봇 응답 없음 판단)
   const IDLE_SCREENS = ['name', 'word', 'star'];
 
   /** 화면 전환. 먹이 번지듯 페이드(CSS .screen.active 전환). */
@@ -78,6 +79,11 @@ HS.app = (function () {
       HS.ui.toast('로봇이 쓰는 중입니다. 끝난 뒤에 돌아가 주세요.', 'warn');
       return;
     }
+    const stale = C().ROBOT_STATUS_STALE_MS;
+    if (stale && C().REQUIRE_ROS && Date.now() - lastRobotAt > stale) {
+      HS.ui.toast('로봇 노드에서 상태(/robot_status)가 오지 않아 사용자 모드로 돌아갈 수 없습니다. 로봇 노드를 확인해 주세요.', 'warn');
+      return;
+    }
     if (!(await HS.lock.release())) {
       HS.ui.toast('잠금 해제를 DB에 저장하지 못했습니다. 다시 눌러 주세요.', 'warn');
       return;
@@ -87,7 +93,10 @@ HS.app = (function () {
     $('#adminView').hidden = true;
     $('#userView').hidden = false;
     await reloadData();
-    go('home');
+    // 관리자 화면에 있는 동안 작성이 끝났으면(완성 화면 시간 안) 관람객이 볼 수 있게 완성 화면으로
+    const d = HS.writing.recentDone();
+    if (d && Date.now() - d.at < C().DONE_HOME_MS) go('done', d.job);
+    else go('home');
     HS.lock.refreshOverlay();
   }
 
@@ -119,9 +128,19 @@ HS.app = (function () {
     });
     HS.ros.on('pen', (dropped) => { if (dropped) HS.lock.lock('pen_drop', '/pen_dropped 수신'); });
     HS.ros.on('robot', (st) => {
+      lastRobotAt = Date.now();
       if (st === 'error') HS.lock.lock('robot_error', '/robot_status = error');
       if (HS.screens.admin.onRosStatus) HS.screens.admin.onRosStatus();
     });
+    // 로봇 응답 없음: rosbridge는 연결됐는데 /robot_status가 ROBOT_STATUS_STALE_MS 동안 안 오면 잠금 (로봇 노드가 죽은 경우)
+    HS.ros.on('status', (s) => { if (s === 'connected') lastRobotAt = Date.now(); });   // 연결된 순간부터 잰다
+    setInterval(() => {
+      const stale = C().ROBOT_STATUS_STALE_MS;
+      if (!stale || HS.ros.state() !== 'connected' || HS.lock.isLocked()) return;
+      if (Date.now() - lastRobotAt > stale) {
+        HS.lock.lock('robot_silent', `/robot_status ${Math.round(stale / 1000)}초 이상 수신 없음`);
+      }
+    }, 1000);
   }
 
   /** 시작 */
@@ -135,7 +154,7 @@ HS.app = (function () {
 
     // DB 서버 꺼짐 → 잠금, 다시 켜짐 → 밀린 잠금 기록 올리기
     HS.api.onServerDown = () => HS.lock.lock('server', 'server.py 응답 없음');
-    HS.api.onServerUp = () => { HS.lock.syncToServer(); reloadData(); };
+    HS.api.onServerUp = () => { HS.writing.flushPending(); HS.lock.syncToServer(); reloadData(); };
 
     await HS.lock.init();
     await reloadData();
@@ -144,6 +163,7 @@ HS.app = (function () {
 
     Object.values(HS.screens).forEach((s) => s.init && s.init());
     go('home');
+    HS.writing.flushPending();   // 서버가 꺼진 사이 밀린 작업 기록·붓펜 횟수 보내기
     HS.writing.resume();     // 새로고침 전에 보낸 작업이 있으면 다시 보내지 않고 이어서 기다림
     HS.lock.refreshOverlay();
 

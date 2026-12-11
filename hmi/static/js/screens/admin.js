@@ -22,7 +22,7 @@ HS.screens.admin = (function () {
     failed: '<span class="tag red">실패</span>',
     timeout: '<span class="tag amber">타임아웃</span>',
   };
-  const ROS_KO = { connected: ['연결됨', 'green'], disconnected: ['끊김', 'red'], reconnecting: ['재시도 중', 'amber'] };
+  const ROS_KO = { connected: ['연결됨', 'green'], disconnected: ['끊김', 'red'], reconnecting: ['끊김 · 재시도 중', 'amber'] };
   const hm = (s) => (s ? s.slice(5, 16) : '');           // 'MM-DD HH:MM'
 
   /** 메뉴 전환 */
@@ -72,7 +72,10 @@ HS.screens.admin = (function () {
 
   /** ROS 카드 (ros.js 상태가 바뀔 때도 app.js가 부름) */
   function onRosStatus() {
-    const [txt, color] = ROS_KO[HS.ros.state()] || ['-', 'gray'];
+    // 한 번 연결됐다가 끊긴 뒤에는 5초마다 다시 연결을 시도하므로, 다시 연결될 때까지 계속 '끊김 · 재시도 중'으로 보인다
+    let st = HS.ros.state();
+    if (st === 'disconnected' && HS.ros.everConnected()) st = 'reconnecting';
+    const [txt, color] = ROS_KO[st] || ['-', 'gray'];
     $('#rosValue').textContent = txt;
     $('#rosDot').className = 'dot ' + color;
     $('#robotValue').textContent = HS.ros.robotStatus() === '-' ? '수신 전' : HS.ros.robotStatus();
