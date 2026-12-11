@@ -1,4 +1,4 @@
-# 폰트: 라이선스상 배포 형태 유지 → 저장소에 올리지 않음 (README "준비" 참고)
+# 폰트: 라이선스상 배포 형태 유지 → 저장소에 올리지 않음 (glyph_data/README "준비" 참고)
 *.ttf
 *.otf
 *.ttc
@@ -6,15 +6,19 @@
 *.woff2
 # 원본 ZIP 보관 (폰트 포함)
 .archive/
-# 실행 결과: 문서와 점수 요약만 추적
-/outputs/**
-!/outputs/**/
-!/outputs/**/*.md
-!/outputs/ref_eval_v1/scores/*.json
+# glyph_data 실행 결과: 문서와 점수 요약만 추적
+/glyph_data/outputs/**
+!/glyph_data/outputs/**/
+!/glyph_data/outputs/**/*.md
+!/glyph_data/outputs/ref_eval_v1/scores/*.json
+# 외부에서 받은 당시 계획 문서 사본 (현재 계획과 혼동 방지)
+/glyph_data/outputs/check_review_v1/supplied/*.md
+# ROS 2 빌드 산출물
+/ros2_ws/build/
+/ros2_ws/install/
+/ros2_ws/log/
 # Python / 도구
 __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
-# 외부에서 받은 당시 계획 문서 사본 (현재 계획과 혼동 방지)
-/outputs/check_review_v1/supplied/*.md

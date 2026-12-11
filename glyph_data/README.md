@@ -1,0 +1,91 @@
+# glyph_data — 조선궁서체 획 데이터 (한석봇 오프라인 부분)
+
+[한석봇](../README.md)이 붓펜으로 조선궁서체 한글을 쓰도록, 글자별 **획 위치·굵기·순서·방향** 데이터를 만들고 검증하는 하위 프로젝트입니다.
+로봇 제어, mm 변환, 누름 깊이 보정은 `../ros2_ws/`에서 합니다. 아래 경로는 모두 이 폴더(`glyph_data/`) 기준입니다.
+
+- 현재 상태와 수치: [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md)
+- 방식과 단계: [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md)
+- 평가 기준: [docs/EVALUATION.md](docs/EVALUATION.md)
+
+## 방식 요약
+```
+조선궁서체 TTF ──► Tegaki Geometry ──► 획 데이터 ──► 후처리 ──► 검사·채점 ──► (glyph_db, 예정)
+                   (외곽선→중심선·폭)      ▲            (짧은 되짚기 자르기)   (획순 규칙 + IoU)
+                                          │
+                     획순 레퍼런스 (data/references/gungseo-fix2)
+```
+| 속성 | 출처 |
+|---|---|
+| 획 위치·모양, 목표 굵기 | 폰트 — Tegaki가 외곽선에서 뽑은 중심선과 점별 잉크 폭 |
+| 획 나누기·순서·방향 | 한글 획순 규칙 — 채택 레퍼런스 + 자동 검사 + 시연 글자 육안 확인 |
+| 누름 깊이, 속도 | glyph_data 밖 — ros2_ws (붓펜 실험 LUT, 등속) |
+
+현재 채택안의 결과(650자): 자동 검사 오류 299 / 검토 25 / 통과 326, 원본 대비 IoU 0.963.
+Tegaki 기본(오류 429)과 팀원 레퍼런스(오류 402)보다 오류가 적습니다. 비교 근거는 [outputs/ref_eval_v1/RESULTS.md](outputs/ref_eval_v1/RESULTS.md).
+
+## 폴더 구조
+```
+README.md               이 문서
+docs/
+  PROJECT_CONTEXT.md    진행 상태·결정·측정값
+  DEVELOPMENT_PLAN.md   확정 방식, 단계, 검증 원칙
+  EVALUATION.md         획순·형상 평가 기준
+data/                   입력 (수정 금지)
+  chosun_gs/            조선궁서체 TTF(git 제외), 처음 받은 Raster 출력, manifest(해시·통계)
+  references/           Tegaki 획순 레퍼런스: 채택본(gungseo-fix2), 팀원 원본
+src/
+  hangeul_audit/        형상 평가 (TTF 대비 원형 펜 이동 영역, IoU) — 1단계 기준선
+  gungseo_strokes/      획순 검사기, 레퍼런스 규칙 보정, 후처리, 한글 자모 획 수
+scripts/                실행 진입점 (아래 표)
+tests/                  pytest
+outputs/                실행 결과 (git에는 .md 문서와 점수 요약만)
+  baseline_v2/          Raster 기준선 진단 650자
+  check_review_v1/      Geometry 데이터 독립 재평가
+  tegaki_regen_v1/      Tegaki 재생성·출처 재현
+  ref_eval_v1/          레퍼런스·파라미터 후보 비교, 채택안
+.archive/               원본 ZIP 보관 (git 제외)
+```
+
+| 스크립트 | 하는 일 |
+|---|---|
+| `scripts/run_tegaki.sh OUT [옵션]` | 650자 Tegaki 생성 + 획순 보고서, 실행 정보(RUN.txt) 기록 |
+| `scripts/postprocess.py IN OUT --no-drop` | 짧은 왕복 되짚기 자르기 (채택 설정) |
+| `scripts/evaluate.py NAME glyphData.json [--iou]` | 획순 규칙 검사 + 형상 지표 → CSV/JSON |
+| `scripts/score_all.py` | 채점한 후보들의 순위표 |
+| `scripts/build_reference.py IN OUT NAME` | Tegaki 출력에서 규칙 보정 레퍼런스 만들기 |
+| `scripts/plot_glyphs.py OUT.png 글자 이름=파일 …` | 후보별 획 순서·방향 그림 |
+| `scripts/make_eval_page.py` | 비교 웹 페이지 데이터 |
+| `scripts/compare_variants.py`, `review_check.py`, `verify_report.py` | 이전 단계 비교·검증 (기록 재현용) |
+
+## 준비
+1. Python 3.10+ 와 의존성: `pip install -r requirements.txt`
+2. 폰트: 조선일보 배포처(https://event.chosun.com/100/100font.html)에서 조선궁서체 TTF를 받아 `data/chosun_gs/chosun.ttf`로 둡니다.
+   SHA-256이 `data/chosun_gs/manifest.json`의 값과 같아야 합니다. **폰트는 git에 올리지 않습니다.**
+3. Tegaki (저장소 루트 옆 폴더, 예: `hanseokbot/`과 나란히 `tegaki/`):
+   ```bash
+   curl -fsSL https://bun.sh/install | bash          # bun 1.4.x
+   git clone https://github.com/gkurt/tegaki.git ../../tegaki   # glyph_data/ 기준
+   git -C ../../tegaki checkout bf18556996d9683326e8f2130bd50e7632e9f187
+   (cd ../../tegaki && ~/.bun/bin/bun install --filter tegaki-generator --filter tegaki)
+   ```
+
+## 실행 (채택안 재현)
+```bash
+python3 -m pytest -q
+scripts/run_tegaki.sh outputs/my_run \
+  --reference-datasets punctuation --reference-file data/references/gungseo-fix2.strokes.json   # 약 5분
+python3 scripts/postprocess.py outputs/my_run/glyphData.json outputs/my_run/glyphData.post.json --no-drop
+python3 scripts/evaluate.py my_run outputs/my_run/glyphData.post.json --iou --out outputs/my_run/scores
+python3 scripts/plot_glyphs.py outputs/my_run/check.png 각갈수 mine=outputs/my_run/glyphData.post.json
+```
+`--reference-datasets punctuation`은 Tegaki 내장 한글 참조를 끄기 위한 값입니다(문장부호 참조는 한글에 영향 없음).
+
+## 개발·커밋 규칙
+저장소 공통 규칙은 [루트 README](../README.md#개발-규칙)를 따릅니다. 이 폴더에서 추가로 지킬 것:
+- 레퍼런스·파라미터·후처리를 바꾸면 650자를 `evaluate.py --iou`로 다시 채점하고 `score_all.py`로 이전 후보와 비교합니다.
+- 자동 검사는 근사입니다. 시연 글자는 통과 판정이어도 그림으로 확인합니다.
+- 사람이 고친 글자는 출력에 수동 표시를 남기고, 자동 처리 성능으로 보고하지 않습니다.
+
+## 라이선스·자료 주의
+- 조선궁서체: 무료·상업 사용 가능, 수정본 판매 금지·배포 형태 유지. 폰트에서 뽑은 경로 데이터의 상업 사용 가능 여부는 확인 필요.
+- Tegaki: MIT. Tegaki 코드는 포함하지 않고 저장소 옆 폴더에서 실행합니다.

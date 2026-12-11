@@ -4,11 +4,11 @@
 # usage: scripts/run_tegaki.sh OUT_DIR [tegaki generate options...]
 #   adopted:  scripts/run_tegaki.sh outputs/my_run \
 #               --reference-datasets punctuation --reference-file data/references/gungseo-fix2.strokes.json
-# env: TEGAKI_DIR (default ../tegaki, commit bf18556), BUN (default ~/.bun/bin/bun)
+# env: TEGAKI_DIR (default: tegaki/ next to the repository root, commit bf18556), BUN (default ~/.bun/bin/bun)
 # stroke-order-report accepts only reference options; with --ink-* options the report step is skipped.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-TEGAKI_DIR="${TEGAKI_DIR:-$ROOT/../tegaki}"
+TEGAKI_DIR="${TEGAKI_DIR:-$ROOT/../../tegaki}"
 BUN="${BUN:-$HOME/.bun/bin/bun}"
 OUT="$(realpath -m "$1")"; shift
 [ -e "$OUT" ] && { echo "output exists: $OUT (choose a new directory)" >&2; exit 1; }
