@@ -22,7 +22,7 @@ python3 server.py                         # → http://localhost:8000  (Chrome�
 - 실행 환경은 **ROS 2 Jazzy**(Ubuntu 24.04)입니다. 로봇 통신을 위해 rosbridge가 켜져 있어야 합니다:
   `sudo apt install ros-jazzy-rosbridge-suite` (처음 한 번) → `source /opt/ros/jazzy/setup.bash && export ROS_DOMAIN_ID=70` → `ros2 launch rosbridge_server rosbridge_websocket_launch.xml`
 - 한 PC에서 rosbridge·서버·브라우저를 모두 실행합니다. 서버 API에는 인증이 없으니 외부(`--host 0.0.0.0`)로 열지 마세요.
-- **로봇 없이 확인**: ROS2가 있으면 `python3 tools/fake_robot.py`, ROS2가 없으면(맥북 등) `python3 tools/mock_rosbridge.py`. 자세한 건 [INTEGRATION.md §3](INTEGRATION.md#3-실행-방법).
+- **로봇 없이 확인**: ROS2가 있으면 `python3 tools/fake_robot.py`, ROS2가 없으면(맥북 등) `python3 tools/mock_rosbridge.py`. 명령·자동 테스트·체크리스트는 **[TESTING.md](TESTING.md)**, 로봇과 합칠 때는 [INTEGRATION.md](INTEGRATION.md).
 - 관리자 비밀번호: `admin` (`static/js/config.js`에서 변경)
 
 ## 화면
@@ -37,7 +37,7 @@ python3 server.py                         # → http://localhost:8000  (Chrome�
 | 완성 | 작품 안내, 10초 뒤 처음으로 (`처음으로 · Home` 버튼으로 바로 이동 가능) |
 | 관리자 | 대시보드(붓펜 n/X·ROS 연결·오늘 작성), 작업 기록(작성·오류, CSV), 문구 관리(DB 편집), 사용자 모드 복귀 |
 
-- 로봇이 한 번에 쓸 수 있는 글자는 **최대 20글자**(공백 제외, `config.js`의 `MAX_CHARS`)입니다. 화선지는 글자 수에 맞춰 1~3줄로 줄바꿈합니다.
+- 로봇이 한 번에 쓸 수 있는 글자는 **최대 20글자**(공백 제외, `config.js`의 `MAX_CHARS`)입니다. 화선지는 실제 종이와 같은 **A5 가로 비율(210:148)**이고, 글자 수에 맞춰 1~3줄로 줄바꿈합니다.
 - 화면은 1600×900 기준으로 만들고 창 크기에 맞춰 비율 그대로 확대·축소합니다(1366×768, 1920×1080, F11 모두 스크롤 없음).
 - 입력 화면(내 이름·원하는 글자·K-스타) 오른쪽 위 `← 뒤로 · Back`, Enter = 확인, Esc = 처음으로. 모든 화면 오른쪽 위 연한 ⚙ = 관리자(뒤로가기·30초 자동 닫힘).
 - 붓펜 낙하·통신 끊김·타임아웃·로봇 오류·DB 서버 꺼짐(로봇 응답 없음 잠금은 기본 꺼짐, `config.js`에서 켤 수 있음) → 점검 잠금(비밀번호로만 통과, 새로고침해도 유지).
@@ -49,6 +49,7 @@ python3 server.py                         # → http://localhost:8000  (Chrome�
 hmi/
 ├─ README.md            이 문서 (실행·구조)
 ├─ INTEGRATION.md       ROS2 통합 가이드 (토픽·바꿀 값·체크리스트·문제 해결)
+├─ TESTING.md           로봇 없이 테스트하는 법 (가짜 rosbridge·가짜 로봇·자동 테스트·체크리스트)
 ├─ requirements.txt
 ├─ server.py            FastAPI: 화면 파일 제공 + REST API (python server.py)
 ├─ db.py                SQLite 테이블 생성·초기 데이터·쿼리

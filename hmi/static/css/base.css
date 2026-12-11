@@ -12,6 +12,7 @@
 
 :root {
   --paper-bg: #f5efe0;      /* 한지 미색 */
+  --a5: 210 / 148;          /* 종이 비율: A5 가로 */
   --ink: #2b2622;           /* 먹색 */
   --ink-deep: #1d1a17;
   --red: #b8312f;           /* 단청 붉은색 */
@@ -78,7 +79,7 @@ button { font-family: inherit; font-size: inherit; color: inherit; cursor: point
 .pw::placeholder { -webkit-text-security: none; }
 .err { color: var(--red); font-size: 17px; font-weight: 500; min-height: 24px; margin-top: 8px; }
 
-/* 화선지 미리보기 */
+/* 화선지 미리보기 — 실제 종이는 A5 가로(210×148mm)라서 모든 화선지를 같은 비율로 (--a5) */
 .paper {
   background: #fbf7ec;
   background-image: radial-gradient(rgba(120, 100, 70, .05) 1px, transparent 1px), radial-gradient(rgba(120, 100, 70, .04) 1px, transparent 1px);

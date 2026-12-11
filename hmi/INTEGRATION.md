@@ -2,6 +2,7 @@
 
 ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니다.
 위에서부터 순서대로 하면 됩니다. 더 깊이 볼 것만 아래쪽에 있습니다.
+로봇 없이 화면을 확인하는 방법(가짜 rosbridge, 가짜 로봇, 자동 테스트, 체크리스트)은 [TESTING.md](TESTING.md)에 있습니다.
 
 ```
 [관람객 화면 / 관리자 화면]  ── roslibjs (WebSocket) ──▶  rosbridge_server :9090  ──▶  ROS2 토픽  ◀──▶  로봇 노드 (M0609)
@@ -146,7 +147,7 @@ cd hmi && python3 -m venv .venv --system-site-packages && source .venv/bin/activ
 - 서버는 `127.0.0.1`(이 PC)에서만 열립니다. **API에 인증이 없으므로 `--host 0.0.0.0`으로 외부에 열지 마세요**(같은 와이파이의 누구나 기록 삭제·잠금 해제 가능).
 - (나중에 PC를 나누게 되면) `config.js`의 `ROSBRIDGE_URL`을 `ws://<로봇 PC IP>:9090`으로 바꾸고, 두 PC의 `ROS_DOMAIN_ID`를 같게 맞추세요.
 
-### B. 로봇 없이 ROS2까지 확인 — `tools/fake_robot.py`
+### B. 로봇 없이 ROS2까지 확인 — `tools/fake_robot.py` (자세한 건 [TESTING.md](TESTING.md))
 A의 3번 대신 실행합니다(`source /opt/ros/jazzy/setup.bash`, `export ROS_DOMAIN_ID=70` 먼저). 글자를 받으면 1.5초마다 진행률, 마지막에 완료를 보냅니다.
 ```bash
 python3 tools/fake_robot.py                                 # 글자당 1.5초
@@ -178,7 +179,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
      5분 동안 완료 없음 ─▶ 기록 result=timeout ─▶ 잠금(작성 시간 초과)
 ```
 - **DB 서버가 꺼진 사이 작업이 끝나면** 기록 마무리(`result=done` 등)와 붓펜 +1을 버리지 않고 브라우저 `localStorage`의 `hanseokbot.pending` 대기열에 쌓습니다. 서버가 다시 살아나면(10초마다 확인), 화면을 새로 켤 때, 다음 작업을 시작하기 전에 순서대로 보냅니다. 한 항목이 성공하면 바로 지우므로 두 번 반영되지 않습니다. 다음 작업 전에 먼저 보내기 때문에, 끝난 작업이 '완료 신호 없이 다음 작업 시작'(실패)으로 잘못 바뀌지 않습니다.
-- 화선지(미리보기·작성 중·완성)는 글자 수에 맞춰 **1~3줄로 자동 줄바꿈**합니다. 20글자도 작성 중·완성 화면에 다 들어갑니다.
+- 화선지(미리보기·작성 중·완성)는 **실제 종이와 같은 A5 가로 비율(210:148)**입니다(CSS 변수 `--a5`). 글자 수에 맞춰 **1~3줄로 자동 줄바꿈**하고, 20글자도 작성 중·완성 화면에 다 들어갑니다.
 코드 위치: `static/js/screens/writing.js` (`start` → `onProgress` → `onDone`)
 
 ---
@@ -233,6 +234,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 - [ ] 붓펜 X를 정한 뒤: 80%에서 `교체 준비`, X에서 `붓펜을 교체하세요`, 톱니바퀴 옆 점 색 변화, `리셋` 두 번 클릭 → 0
 - [ ] CSV 다운로드에 작성·오류 기록 둘 다 있음 (엑셀에서 한글 정상)
 - [ ] 1366×768, 1920×1080, F11 전체 화면에서 스크롤 없이 비율 유지 (띄어쓰기 없는 긴 글자도 화선지가 화면 밖으로 안 나감)
+- [ ] 화선지가 A5 가로 비율(210:148)
 
 ### 이번 PR에서 실제로 확인한 것 / 못 한 것
 - ✅ `server.py` + `tools/mock_rosbridge.py`로 위 목록 중 ROS 실물 없이 가능한 항목 전부(정상 흐름, 붓펜 낙하, 타임아웃, 로봇 오류, 통신 끊김·재연결, DB 서버 꺼짐·복구 후 기록, 새로고침 후 잠금 유지, 쓰는 중 새로고침 시 재전송 없음, DB 꺼진 채 복귀·전송 차단, 타임아웃 뒤 늦은 완료의 붓펜 횟수, 예외 글자, 문구 관리, CSV, 1366/1920 화면) — 헤드리스 Chrome 자동 테스트
@@ -308,6 +310,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | QA 반영 | DB 서버가 꺼진 사이 끝난 작업의 기록·붓펜 +1을 `localStorage` 대기열(`hanseokbot.pending`)에 쌓았다가 다시 보냄 | 없음. 서버가 잠깐 꺼져도 기록이 사라지지 않음 |
 | QA 반영 | `server.py` pydantic 1/2 겸용, 한글·`mode` 서버 검증(어기면 400) | apt 설치(pydantic 1.10)로 바로 실행 가능. API를 직접 쓰는 도구가 있다면 한글만 보내야 함 |
 | QA 반영 | 화선지 1~3줄 자동 줄바꿈, 입력 화면 레이아웃 고정 | 없음 |
+| A5 반영 | 종이를 A5 가로로 정함 → 모든 화선지를 210:148 비율로, 문구 관리 표 글자를 가로로(넓으면 가로 스크롤), 로봇 없이 테스트하는 법 `TESTING.md` 추가 | 로봇 쪽 글자 배치도 A5 가로(210×148mm) 기준으로 맞추기 |
 | QA 반영 | 관리자 대시보드 `끊김 · 재시도 중` 표시, 관리자 중 완료 시 복귀하면 완성 화면 | 없음 |
 | QA 반영 | `requirements.txt` `websockets>=10`, `tools/mock_rosbridge.py`에 `robot_status` 1초 발행과 `h` 명령 | 없음 |
 | 속담 정리 | 추천 문구에 `kind`(속담/사자성어) 칸, 건강 = 밥이 보약이다 | 없음 (기존 DB는 서버를 켤 때 자동 갱신) |

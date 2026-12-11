@@ -49,11 +49,11 @@
 .subtabs.pill { gap: 10px; font-size: 18px; }
 .subtabs.pill .subtab { border: 1.5px solid #c9bda9; border-radius: 20px; padding: 7px 20px; color: var(--ink); }
 .subtabs.pill .subtab.active { background: var(--ink); color: #fff; border-color: var(--ink); }
-.table-wrap { flex: 1; overflow-y: auto; min-height: 0; }
+.table-wrap { flex: 1; overflow: auto; min-height: 0; }   /* 표가 넓으면 가로 스크롤 */
 .tbl { width: 100%; border-collapse: collapse; font-size: 18px; }
 .tbl th { position: sticky; top: 0; background: var(--card); text-align: left; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--line); padding: 10px; }
 .tbl td { padding: 9px 10px; border-bottom: 1px solid #eee4d2; vertical-align: middle; }
-.gs-cell { font-family: var(--gs); font-size: 24px; }
+.gs-cell { font-family: var(--gs); font-size: 24px; white-space: nowrap; }
 .muted { color: var(--faint); font-size: 16px; }
 .empty-row { color: var(--faint); padding: 30px; text-align: center; font-size: 18px; }
 .empty-row.err { color: var(--red); }
@@ -64,7 +64,8 @@
 /* 문구 관리 */
 .btn-sm { margin-left: auto; background: var(--teal); color: #fff; border-radius: 10px; padding: 9px 20px; font-size: 18px; text-decoration: none; }
 .btn-sm.red { background: var(--red); }
-.tbl.manage td { font-size: 16px; }
+.tbl.manage td { font-size: 16px; white-space: nowrap; }   /* 글자가 세로로 한 글자씩 꺾이지 않게 가로로 (넓으면 가로 스크롤) */
+.tbl.manage th { white-space: nowrap; }
 .tbl .act { white-space: nowrap; text-align: right; }
 .lnk { font-size: 16px; margin-left: 12px; text-decoration: underline; }
 .lnk.teal { color: var(--teal); } .lnk.red { color: var(--red); }
