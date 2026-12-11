@@ -6,5 +6,5 @@
   "robot_glyphs": "outputs/hangul_ext_v1/glyphData_best.json",
   "scores": "outputs/hangul_ext_v1/scores/best_ext.csv",
   "previous": "stroke_fix_v1 best (653자, data/references/hanseokbot-best.strokes.json, be6a415)",
-  "commit": "미커밋 (aaf1ca8 기준)"
+  "commit": "2cb311b"
 }
