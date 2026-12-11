@@ -94,7 +94,9 @@ HS.screens.manage = (function () {
       else if (kind === 'stars') { id === 'new' ? await HS.api.addStar(data) : await HS.api.updateStar(id, data); }
       else { await HS.api.addException(data.ch); }
       editing = null;
-      HS.ui.toast('저장했습니다');
+      // 로봇이 아직 못 쓰는 글자가 있으면 저장은 하되 알린다 (관람객 화면에서 확인 버튼이 막힘)
+      const av = kind === 'exceptions' ? { ok: true } : HS.hangul.validate(data[koKey], [], HS.data.available);
+      HS.ui.toast(av.ok ? '저장했습니다' : `저장했지만 ${av.msg} (관람객 화면에서 막힘)`, av.ok ? '' : 'warn');
       await HS.app.reloadData();
       render();
     } catch (e) { HS.ui.toast('저장 실패: ' + e.message, 'warn'); }

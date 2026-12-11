@@ -31,6 +31,7 @@ python3 server.py                         # → http://localhost:8000  (Chrome�
 | 첫 화면 | 名 내 이름 / 字 원하는 글자 / 星 K-스타 이름 카드 + 훈민정음 서문. 60초 무입력 시 처음으로 |
 | 내 이름 | 한글 이름은 그대로, 영어 이름은 외래어 표기법 규칙으로 한글 변환(수정 가능) + 글자별 로마자 발음 |
 | 원하는 글자 | 한글만 입력(영어·숫자·기호는 입력 즉시 지움) + 추천 문구 버튼(한글/발음/뜻). 추천 문구로 쓰면 작성 중 화면에 속담+영어 |
+| (입력 화면 공통) | 로봇 획 데이터에 없는 글자는 미리보기에서 빨간색 + '아직 쓸 수 없는 글자예요 · Not available yet: 꿀', 확인 버튼 비활성. 영어 이름은 한글로 바꾼 결과로 확인 |
 | K-스타 이름 | 아이돌·캐릭터·드라마 탭, 그룹별 이름 버튼 |
 | 작성 중 | 흐린 밑글씨 위에 로봇 진행률(`/write_progress`)만큼 먹색으로 채움, 로봇팔 라인아트 |
 | 완성 | 작품 안내, 10초 뒤 처음으로 (`처음으로 · Home` 버튼으로 바로 이동 가능) |
@@ -56,6 +57,7 @@ hmi/
 │  └─ mock_rosbridge.py 가짜 rosbridge + 가짜 로봇 — ROS2 없이 확인
 └─ static/              브라우저가 받는 파일
    ├─ index.html        화면 틀 (모든 화면·모달)
+   ├─ available_chars.json  로봇이 쓸 수 있는 한글 목록 (자동 생성, 직접 고치지 않음 — 아래 '쓸 수 있는 글자')
    ├─ css/  base.css (공통·색·글꼴) / user.css (관람객) / admin.css (관리자)
    ├─ vendor/roslib.min.js   roslibjs 1.4.1 사본 (CDN이 안 될 때 자동 사용, BSD-2)
    └─ js/
@@ -70,6 +72,12 @@ hmi/
       └─ screens/       home, name, word, star, writing(쓰기 흐름), done, admin, manage
 ```
 통합 때 손볼 곳은 `TODO(통합)`으로 표시했습니다: `grep -rn "TODO(통합)" hmi`
+
+## 쓸 수 있는 글자
+- 로봇은 채택 glyphData(`glyph_data/data/adopted.json`의 `robot_glyphs`)에 있는 글자만 씁니다. 화면은 `static/available_chars.json`에 없는 글자를 막습니다.
+- 이 파일은 `glyph_data/`에서 `python3 scripts/export_available_chars.py`로 만듭니다. **채택안이 바뀌거나 글자를 추가하면 다시 실행**하고 서버를 켠 채라면 화면을 새로고침하세요(`--check`로 최신인지 확인).
+- 파일을 못 읽으면 콘솔에 경고만 남기고 이 검사를 건너뜁니다(로봇이 `write_done(false)`로 거절). 관리자 `예외 글자`는 이 목록과 별개로 그대로 동작합니다(목록에 있어도 막고 싶은 글자).
+- 관리자 `문구 관리`에서 목록에 없는 글자가 든 문구·K-스타를 저장하면 저장은 되고 경고가 뜹니다.
 
 ## 데이터·백업
 - DB 파일: `hmi/hanseokbot.db` (커밋 금지). 백업은 서버를 끈 뒤 이 파일을 복사하거나, 관리자 화면에서 CSV를 받으세요.

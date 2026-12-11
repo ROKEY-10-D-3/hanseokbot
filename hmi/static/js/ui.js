@@ -3,7 +3,7 @@
  *
  *  HS.ui.$(sel)            document.querySelector 줄임
  *  HS.ui.esc(str)          HTML에 넣을 문자열 이스케이프 (DB 문구를 innerHTML로 넣을 때 필수)
- *  HS.ui.setPaper(el, txt) 화선지 미리보기에 글자를 넣고, 길이에 맞게 글자 크기를 조절
+ *  HS.ui.setPaper(el, txt, max, bad) 화선지 미리보기에 글자를 넣고, 길이에 맞게 글자 크기를 조절 (bad 글자는 빨간색)
  *  HS.ui.toast(msg)        화면 아래에 잠깐 뜨는 안내
  *  HS.ui.confirm(...)      화면 안 확인 창 (삭제·리셋 전에). await 하면 true/false
  *  HS.ui.fitStage()        1600×900 무대를 창 크기에 맞춰 확대·축소 (16:9 유지, 스크롤 없음)
@@ -21,10 +21,16 @@ HS.ui = (function () {
    * @param {HTMLElement} el   .paper 요소
    * @param {string} text
    * @param {number} maxSize   글자 최대 크기(px)
+   * @param {string[]} bad     빨갛게 표시할 글자 (로봇이 아직 못 쓰는 글자)
    */
-  function setPaper(el, text, maxSize = 240) {
+  function setPaper(el, text, maxSize = 240, bad = []) {
     const t = String(text || '');
-    el.textContent = t;
+    if (bad.length) {
+      const b = new Set(bad);
+      el.innerHTML = [...t].map((ch) => (b.has(ch) ? `<span class="bad">${esc(ch)}</span>` : esc(ch))).join('');
+    } else {
+      el.textContent = t;
+    }
     el.classList.toggle('empty', !t.trim());
     fitText(el, t, maxSize);
   }

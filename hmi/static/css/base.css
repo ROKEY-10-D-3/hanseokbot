@@ -89,6 +89,7 @@ button { font-family: inherit; font-size: inherit; color: inherit; cursor: point
   font-family: var(--gs); color: var(--ink-deep); white-space: nowrap; overflow: hidden;
   line-height: 1;
 }
+.paper .bad { color: var(--red); }   /* 로봇이 아직 못 쓰는 글자 */
 .paper.empty::after { content: '미리보기 · Preview'; font-family: var(--sans); font-size: 22px; color: #cfc4b2; }
 .below { text-align: center; margin-top: 14px; min-height: 64px; }
 .pron { font-size: 26px; letter-spacing: 2px; min-height: 34px; }

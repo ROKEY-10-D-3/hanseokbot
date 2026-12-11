@@ -62,6 +62,7 @@ outputs/                실행 결과 (git에는 .md 문서와 점수 요약만)
 | `scripts/evaluate.py NAME glyphData.json [--iou]` | 획순 규칙 검사 + 형상 지표 → CSV/JSON |
 | `scripts/score_all.py [--dir 점수폴더 …]` | 채점한 후보들의 순위표 |
 | `scripts/demo_status.py [--plot]` | 채택안 기준 시연 글자 상태 → `docs/DEMO_GLYPHS.md` (+ 그림) |
+| `scripts/export_available_chars.py [--check]` | 채택안(로봇 입력)의 한글 목록 → `../hmi/static/available_chars.json` (HMI가 없는 글자 입력을 막음) |
 | `scripts/build_reference.py IN OUT NAME` | Tegaki 출력에서 규칙 보정 레퍼런스 만들기 |
 | `scripts/plot_glyphs.py OUT.png 글자 이름=파일 …` | 후보별 획 순서·방향 그림 |
 | `scripts/make_eval_page.py` | 비교 웹 페이지 데이터 |
@@ -96,6 +97,8 @@ python3 scripts/evaluate.py my_run outputs/my_run/glyphData.fixed.json --iou --o
 python3 scripts/plot_glyphs.py outputs/my_run/check.png 각갈수 mine=outputs/my_run/glyphData.fixed.json
 ```
 `--reference-datasets punctuation`은 Tegaki 내장 한글 참조를 끄기 위한 값입니다(문장부호 참조는 한글에 영향 없음).
+**채택안을 바꾸거나 glyphData_best에 글자를 추가하면** `data/adopted.json`을 고친 뒤 `python3 scripts/demo_status.py`와 `python3 scripts/export_available_chars.py`를 다시 실행합니다. 안 하면 HMI가 새 글자를 막거나, 없는 글자를 로봇에 보냅니다(`--check`로 최신인지 확인).
+
 이전 채택안(gungseo-sujung-fix2)은 같은 명령에서 레퍼런스만 `gungseo-sujung-fix2.strokes.json`으로, 덮기 단계 없이 재현합니다.
 
 ## 개발·커밋 규칙
