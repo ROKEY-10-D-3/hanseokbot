@@ -1,0 +1,10 @@
+실행: stroke_order_v1 (2026-12-11, 브랜치 feat/jsy-stroke-order)
+목적: X3 기둥 가로지르기(자음 끝·ㅘ의 ㅡ가 ㅏ 곁획까지 이어져 기둥을 건넘)를 실제 쓰는 순서로 고침
+입력: outputs/hangul_ext_v1/glyphData_best.json sha256 b8d12fedd901883e…
+명령:
+  python3 scripts/fix_pillar_crossing.py outputs/hangul_ext_v1/glyphData_best.json outputs/stroke_order_v1/glyphData_best.json
+  (한글만) outputs/stroke_order_v1/glyphData_best_hangul.json
+  python3 scripts/evaluate.py before_x3 outputs/hangul_ext_v1/glyphData_best_hangul.json --iou --out outputs/stroke_order_v1/scores
+  python3 scripts/evaluate.py after_x3 outputs/stroke_order_v1/glyphData_best_hangul.json --iou --out outputs/stroke_order_v1/scores
+출력: glyphData_best.json sha256 75df1563e3f442fb…
+설정: 기둥 = 곧은 부분(중앙 x ±25fu) 300fu 이상, 가로지름 = 기둥 위 15% 아래에서 기둥 ±(반폭+15fu) 양쪽, 왼쪽 끝 = 기둥 − 반폭/2, 곁획 시작 = 기둥 중앙
