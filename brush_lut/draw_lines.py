@@ -26,12 +26,11 @@ import workspace_lib as W  # noqa: E402
 from lutlib import layout  # noqa: E402
 
 
-def demo_workspace(size):
+def demo_workspace(size, margin):
     """Flat, unrotated work area for --plan without a measured workspace.json."""
-    cs = {'A': [400, -150, 0], 'B': [400 + size[0], -150, 0], 'C': [400 + size[0], -150 + size[1], 0],
-          'D': [400, -150 + size[1], 0]}
     ws = W.empty_workspace()
-    ws['workspace'] = {**W.frame_from_corners(cs), 'plane': W.fit_plane(list(cs.values()))}
+    frame = W.frame_from_anchor([415, -15], size, margin, '+x', '-y')
+    ws['workspace'] = {**frame, 'plane': {'a': 0.0, 'b': 0.0, 'c': 0.0}}
     ws['pen_zero'] = {'offset_mm': 0.0}
     return ws
 
@@ -41,6 +40,7 @@ def main():
     ap.add_argument('--out', required=True, help='결과 폴더 (예: data/2026-12-12)')
     ap.add_argument('--dir', choices=['h', 'v'], default='h', help='h 가로, v 세로')
     ap.add_argument('--plan', action='store_true', help='로봇을 움직이지 않고 계획만 저장')
+    ap.add_argument('--sheet', type=int, help='이 장만 긋기 (종이를 바꿔 가며 장마다 따로 실행)')
     ap.add_argument('--config', default=str(HERE / 'config.yaml'))
     ap.add_argument('--robot-config', default=str(CONFIG / 'robot.yaml'))
     ap.add_argument('--workspace', default=str(CONFIG / 'workspace.json'))
@@ -53,7 +53,7 @@ def main():
     if not ws.get('workspace') or not ws.get('pen_zero'):
         if not a.plan:
             raise SystemExit('workspace.json에 workspace/pen_zero가 없음: ros2_ws/tools/calibrate.py workspace → zero 먼저')
-        ws = demo_workspace(size)
+        ws = demo_workspace(size, margin)
     if (ws.get('pen_zero') or {}).get('stale'):
         print('경고: pen_zero가 TCP·작업면 변경 뒤 다시 재지 않은 값입니다 (calibrate.py zero 권장)')
 
@@ -65,13 +65,17 @@ def main():
     robot = None
     if not a.plan:
         from dsr_robot import Robot
-        robot = Robot(rc['robot'], 'brush_lut')
+        robot = Robot(rc['robot'], 'brush_lut', tcps=rc.get('tcps'))
+        robot.home()                                        # start at home
     safe = rc['robot']['safe_height']
     sheets = layout(L['depths'], L['repeats'], a.dir, L['length'], L['spacing'], L['gap'], size[0], size[1], margin)
     rows = []
     try:
         for sheet in sheets:
-            if robot is not None and sheet[0]['sheet'] > 1:
+            if a.sheet and sheet[0]['sheet'] != a.sheet:
+                continue
+            if robot is not None and sheet[0]['sheet'] > 1 and not a.sheet:
+                robot.home(lift_mm=50)                          # out of the way while the paper is changed
                 input(f"종이 {sheet[0]['sheet']}장째로 바꾸고(같은 위치에 고정) Enter: ")
             for ln in sheet:
                 (x0, y0), (x1, y1) = W.paper_to_base(ws, *ln['start']), W.paper_to_base(ws, *ln['end'])
@@ -82,15 +86,16 @@ def main():
                                't': time.strftime('%H:%M:%S')})
                 if robot is None:
                     continue
-                robot.move(x0, y0, z0 + safe)
-                robot.move(x0, y0, z0, vel=5, acc=20)              # slow touch-down
-                robot.move(x1, y1, z1, vel=L['speed'], acc=L['acc'])
-                robot.move(x1, y1, z1 + safe, vel=10, acc=20)
+                robot.travel(x0, y0, z0 + safe)                     # movejx in the air
+                robot.line(x0, y0, z0)                              # movel touch-down
+                robot.line(x1, y1, z1, vel=L['speed'], acc=L['acc'])  # stroke
+                robot.line(x1, y1, z1 + safe)
                 print(f"  {ln['sheet']}장 {ln['index']}번 깊이 {ln['depth']} mm 반복 {ln['repeat']}")
     finally:
         if robot is not None:
-            robot.close()
-    path = out / (f'lines_{a.dir}_plan.csv' if a.plan else f'lines_{a.dir}.csv')
+            robot.end()                                     # lift and end at home
+    tag = f'_s{a.sheet}' if a.sheet else ''
+    path = out / (f'lines_{a.dir}{tag}_plan.csv' if a.plan else f'lines_{a.dir}{tag}.csv')
     with path.open('w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()

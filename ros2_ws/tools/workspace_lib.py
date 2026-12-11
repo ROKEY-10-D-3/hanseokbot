@@ -1,10 +1,13 @@
 """Work-area calibration: pure math + workspace.json load/save (no ROS; tested in tests/).
 
-Paper frame (u, v) [mm]: looking at the paper the way the text is written,
-  A = bottom-left (origin), B = bottom-right, C = top-right, D = top-left.
-  u runs A→B (right), v runs A→D (up). The robot base frame is (x, y, z) [mm].
-Heights: `plane` is the z where the pen tip just touches the paper; `pen_zero.offset_mm` is the extra press
-until ink appears; depth is measured from there, positive downward.
+Paper frame (u, v) [mm]: looking at the paper the way the text is written, the origin is the paper's
+bottom-left corner, u runs right, v runs up. The paper is assumed parallel to the robot x/y axes;
+which robot axis is "right" and which is "down" on the paper is set once in robot.yaml (paper.right_axis, down_axis).
+xy is fixed by one hand-aligned point, the ANCHOR = the top-left margin point (margin mm right of and below the
+paper's top-left corner), + the known paper size. The four margin corners and the centre are the named points
+(TL, BL, BR, TR, C); the robot probes their heights itself and stores them for other scripts (`point(ws, 'TL')`).
+Heights: `plane` is the z where the probe touches; `pen_zero.offset_mm` is the extra press until ink appears
+with the pen; depth is measured from there, positive downward.
 """
 from __future__ import annotations
 
@@ -16,8 +19,9 @@ from pathlib import Path
 
 import numpy as np
 
-CORNERS = ('A', 'B', 'C', 'D')
-CORNER_NAMES = {'A': '왼쪽 아래 (원점)', 'B': '오른쪽 아래', 'C': '오른쪽 위', 'D': '왼쪽 위'}
+AXES = {'+x': (1.0, 0.0), '-x': (-1.0, 0.0), '+y': (0.0, 1.0), '-y': (0.0, -1.0)}
+PROBE_NAMES = {'TL': '왼쪽 위', 'BL': '왼쪽 아래', 'BR': '오른쪽 아래', 'TR': '오른쪽 위', 'C': '가운데'}
+PROBE_SETS = {5: ('TL', 'BL', 'BR', 'TR', 'C'), 4: ('TL', 'BL', 'BR', 'TR'), 3: ('TL', 'BL', 'BR'), 1: ('C',)}
 
 
 def fit_plane(points):
@@ -32,24 +36,68 @@ def fit_plane(points):
             'rms_mm': float(np.sqrt(np.mean(resid ** 2))), 'max_resid_mm': float(np.abs(resid).max())}
 
 
-def frame_from_corners(corners):
-    """corners: {'A': (x, y, z), 'B': ..., 'C': ..., 'D': ...} → paper frame + checks."""
-    P = {k: np.asarray(corners[k], float) for k in CORNERS}
-    ex = P['B'][:2] - P['A'][:2]
-    width = float(np.linalg.norm(ex))
-    ex /= width
-    ey = np.array([-ex[1], ex[0]])                        # +90° from ex (right-handed, z up)
-    d = P['D'][:2] - P['A'][:2]
-    height = float(d @ ey)
-    if height <= 0:
-        raise ValueError('D가 A→B 선의 오른쪽에 있음: 모서리 순서(A 왼쪽 아래 → B 오른쪽 아래 → C 오른쪽 위 → D 왼쪽 위)를 확인')
-    skew = math.degrees(math.atan2(float(d @ ex), height))  # 0 if A-D is perpendicular to A-B
-    # C should be A + width*ex + height*ey
-    c_err = float(np.linalg.norm(P['C'][:2] - (P['A'][:2] + width * ex + height * ey)))
-    return {'origin': [float(P['A'][0]), float(P['A'][1])], 'x_axis': [float(ex[0]), float(ex[1])],
-            'rotation_deg': math.degrees(math.atan2(ex[1], ex[0])),
-            'measured_size_mm': [round(width, 2), round(height, 2)], 'skew_deg': round(skew, 3),
-            'c_corner_error_mm': round(c_err, 2)}
+def frame_from_top_left(top_left_xy, size_mm, right_axis, down_axis):
+    """Paper frame from the hand-aligned top-left corner, the paper size and the axis mapping."""
+    if right_axis not in AXES or down_axis not in AXES:
+        raise ValueError(f'axis must be one of {list(AXES)}')
+    ex, dn = np.array(AXES[right_axis]), np.array(AXES[down_axis])
+    if abs(ex @ dn) > 1e-9:
+        raise ValueError('right_axis and down_axis must be perpendicular (one x, one y)')
+    w, h = size_mm
+    origin = np.asarray(top_left_xy, float) + h * dn          # bottom-left corner
+    ey = -dn
+    if ex[0] * ey[1] - ex[1] * ey[0] < 0:
+        raise ValueError('right/down 방향이 거울상: 위에서 볼 때 종이의 "위"는 "오른쪽"에서 반시계 90°여야 함 '
+                         '(예: right=+x면 down=-y, right=+y면 down=+x) — robot.yaml paper 확인')
+    return {'origin': [float(origin[0]), float(origin[1])], 'x_axis': [float(ex[0]), float(ex[1])],
+            'rotation_deg': math.degrees(math.atan2(ex[1], ex[0])), 'size_mm': [float(w), float(h)],
+            'top_left_xy': [float(top_left_xy[0]), float(top_left_xy[1])],
+            'right_axis': right_axis, 'down_axis': down_axis}
+
+
+def frame_from_anchor(anchor_xy, size_mm, inset, right_axis, down_axis):
+    """Paper frame from the hand-taught anchor point, `inset` mm right of and below the paper's top-left corner.
+    margin_mm defaults to the same value; callers may set a different probe/writing margin afterwards."""
+    ex, dn = np.array(AXES[right_axis]), np.array(AXES[down_axis])
+    corner = np.asarray(anchor_xy, float) - inset * ex - inset * dn
+    f = frame_from_top_left(corner, size_mm, right_axis, down_axis)
+    f['anchor_xy'] = [float(anchor_xy[0]), float(anchor_xy[1])]
+    f['anchor_inset_mm'] = float(inset)
+    f['margin_mm'] = float(inset)
+    return f
+
+
+def named_points(ws):
+    """{name: {'uv': [u, v], 'xyz': [x, y, surface z]}} for TL, BL, BR, TR, C (margin corners + centre)."""
+    w = ws['workspace']
+    out = {}
+    for n, u, v in probe_uv(w['size_mm'], w['margin_mm'], PROBE_SETS[5]):
+        x, y = paper_to_base(ws, u, v)
+        out[n] = {'uv': [float(u), float(v)], 'xyz': [round(x, 3), round(y, 3), round(surface_z(ws, x, y), 3)]}
+    return out
+
+
+def point(ws, name):
+    """Base (x, y, surface z) of a named point: TL, BL, BR, TR (margin corners) or C (centre)."""
+    return ws['workspace']['points'][name]['xyz']
+
+
+def probe_uv(size_mm, inset, names):
+    """Paper coordinates of the probe points `inset` mm inside the corners (+ centre)."""
+    w, h = size_mm
+    uv = {'TL': (inset, h - inset), 'BL': (inset, inset), 'BR': (w - inset, inset), 'TR': (w - inset, h - inset),
+          'C': (w / 2, h / 2)}
+    return [(n, *uv[n]) for n in names]
+
+
+def tcp_pose(spec):
+    """robot.yaml tcps entry → flange-frame TCP [x, y, z, rx, ry, rz] (or the explicit `pos`)."""
+    if 'pos' in spec:
+        return [float(v) for v in spec['pos']]
+    if spec.get('tip_closed_mm') is None:
+        raise ValueError('tip_closed_mm 미입력: robot.yaml tcps에 닫은 손끝 길이를 채우세요')
+    x, y = spec.get('xy_mm', [0, 0])
+    return [float(x), float(y), float(spec['tip_closed_mm']) + float(spec.get('spacer_mm', 0)), 0.0, 0.0, 0.0]
 
 
 def paper_to_base(ws, u, v):
@@ -64,38 +112,62 @@ def surface_z(ws, x, y):
 
 
 def pen_z(ws, x, y, depth):
-    """TCP z for pressing `depth` mm (from the first-ink height) at base (x, y)."""
-    return surface_z(ws, x, y) - (ws.get('pen_zero') or {}).get('offset_mm', 0.0) - depth
+    """TCP z for pressing `depth` mm (from the first-ink height) at base (x, y).
+    Refuses to go deeper than pen_zero.max_press_mm below the probed plane (stiff pen grinds beyond it)."""
+    pz = ws.get('pen_zero') or {}
+    press = pz.get('offset_mm', 0.0) + depth
+    lim = pz.get('max_press_mm')
+    if lim is not None and press > lim + 1e-9:
+        raise ValueError(f'누름 {press:.2f} mm > 한계 {lim} mm (평면 기준): 깊이를 줄이세요')
+    return surface_z(ws, x, y) - press
 
 
-def check_workspace(ws_section, expected_size=None, max_rms=0.3, max_c_err=3.0):
+def heights_to_plane(probes, old_plane=None):
+    """probes: {name: (x, y, z)} → plane. With one point, keep the old tilt and only shift the height."""
+    pts = list(probes.values())
+    if len(pts) >= 3:
+        return fit_plane(pts)
+    if old_plane is None:
+        raise ValueError('one-point update needs a previous plane (measure 3 or 5 points first)')
+    x, y, z = pts[0]
+    c = z - old_plane['a'] * x - old_plane['b'] * y
+    return {**old_plane, 'c': float(c), 'shift_mm': float(c - old_plane['c'])}
+
+
+def center_deviation(plane, probes):
+    """How far the centre probe lies from the plane through the corner probes (flatness check)."""
+    corners = {k: v for k, v in probes.items() if k != 'C'}
+    if 'C' not in probes or len(corners) < 3:
+        return None
+    p = fit_plane(list(corners.values()))
+    x, y, z = probes['C']
+    return float(z - (p['a'] * x + p['b'] * y + p['c']))
+
+
+def check_workspace(sec, max_rms=0.3, max_center=0.2, max_tilt_deg=1.0):
     """Human-readable warnings for a freshly measured workspace section."""
-    w = []
-    if ws_section['plane']['rms_mm'] > max_rms:
-        w.append(f"평면 잔차 RMS {ws_section['plane']['rms_mm']:.2f} mm > {max_rms}: 종이가 뜨거나 맞춤이 흔들림 → 다시 측정")
-    if ws_section['c_corner_error_mm'] > max_c_err:
-        w.append(f"C 모서리가 직사각형 가정에서 {ws_section['c_corner_error_mm']} mm 벗어남: 모서리 위치 확인")
-    if expected_size:
-        dw = abs(ws_section['measured_size_mm'][0] - expected_size[0])
-        dh = abs(ws_section['measured_size_mm'][1] - expected_size[1])
-        if max(dw, dh) > 3:
-            w.append(f"잰 크기 {ws_section['measured_size_mm']} ≠ 설정 {expected_size} (3 mm 넘게 다름)")
-    tilt = math.degrees(math.atan(math.hypot(ws_section['plane']['a'], ws_section['plane']['b'])))
-    if tilt > 1.0:
-        w.append(f'작업면 기울기 {tilt:.2f}° > 1°: 판이 기울었는지 확인 (보정은 되지만 붓 수직이 틀어짐)')
+    w, p = [], sec['plane']
+    if p.get('rms_mm', 0) > max_rms:
+        w.append(f"평면 잔차 RMS {p['rms_mm']:.2f} mm > {max_rms}: 한 점이 잘못 찍혔거나 종이가 뜸 → 다시 측정")
+    cd = sec.get('center_dev_mm')
+    if cd is not None and abs(cd) > max_center:
+        w.append(f'가운데가 모서리 평면에서 {cd:+.2f} mm 벗어남 (> {max_center}): 판이 휘었거나 종이가 뜸')
+    tilt = math.degrees(math.atan(math.hypot(p['a'], p['b'])))
+    if tilt > max_tilt_deg:
+        w.append(f'작업면 기울기 {tilt:.2f}° > {max_tilt_deg}°: 판이 기울었는지 확인 (보정은 되지만 붓 수직이 틀어짐)')
     return w
 
 
 # ---------- file ----------
 def empty_workspace():
     return {'version': 0, 'updated': None,
-            'tcp': {'name': None, 'length_mm': None, 'measured': None,
-                    'remeasure_when': '홀더를 바꾸거나 붓펜을 다시 끼웠을 때'},
+            'tcp': {'name': None, 'length_mm': None, 'measured': None},
             'workspace': None,
             'pen_zero': None,
             'remeasure': {'tcp': '홀더 교체·붓펜 재장착 → tcp 다음 zero',
-                          'workspace': '판·종이를 옮겼을 때 → workspace (+ zero)',
-                          'pen_zero': '붓펜 교체, 잉크 상태 변화 → zero만'}}
+                          'workspace': '판·종이 위치를 옮겼을 때 → workspace (높이만이면 --heights 1)',
+                          'pen_zero': '붓펜을 다시 집었거나 교체, 잉크 상태 변화 → zero만',
+                          'poses': '거치대·판 위치를 옮겼을 때 → pose NAME (paper_pick은 판과 같이 움직임)'}}
 
 
 def load(path):
