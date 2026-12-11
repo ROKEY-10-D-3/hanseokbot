@@ -11,7 +11,7 @@
 | Studio (S) | 같은 폰트, Studio에서 레퍼런스 적용 export, 저장소에 없음 | `65293a42b0a3d52b6cd77263558d6ea768ea0dceeb873731d2f1af4adf963bba` |
 | 작업 후보 (F) | O에 규칙 재구성 + 먹 복원 + 글자별 선택, `work_candidate_glyphData.json` | `e6f2b173f620153d24a883a6f408db5b9f156d89a4ab9a390cb66cdbd25be869` |
 
-채택안(`gungseo-sujung-fix2` + 자르기)의 glyph 파일은 저장소에 없어 후보로 넣지 못했다(아래 "채택안과 비교").
+채택안(`gungseo-sujung-fix2` + 자르기)의 glyph 파일은 저장소에 없어 후보로 넣지 못했다(아래 "이전 채택안·다른 후보와 비교").
 
 ## 결과 파일
 | 파일 | 용도 |
@@ -47,10 +47,35 @@
 
 출처(같은 획이면 F로 셈): 작업 후보 428, 수정본 137, Studio 50, Tegaki 원본 38.
 
-### 채택안과 비교
-- **2026-12-11 사용자 결정으로 glyphData_best를 채택안으로 교체**(`data/adopted.json`). 아래 비교는 하지 못한 채 교체했다.
-- 이전 채택안은 이전 검사기로 오류 291 / IoU 0.9633(PROJECT_CONTEXT). 검사기가 바뀌었고 채택안 glyph 파일이 없어 같은 기준 비교는 아직 못 했다.
-- 비교하려면 채택안 glyphData(`outputs/sujung_eval_v1/post/fixsujung2_cut.json`, 로컬)에 `tools/apply_patch.py`로 수정본을 덮은 것과 glyphData_best를 `scripts/evaluate.py --iou`로 함께 채점한다.
+### 이전 채택안·다른 후보와 비교 (2026-12-11)
+IoU는 검사기와 무관하므로 저장소에 남은 모든 채점 결과(`outputs/*/scores/*.csv`, 650자)와 바로 비교할 수 있다. glyphData_best는 650자만 셈(꿈뷔홉 제외).
+
+| 후보 | 평균 IoU | 넘침 | 부족 | 비고 |
+|---|---|---|---|---|
+| ref_eval_v1 / fixrokey_s045j07 | 0.9691 | 0.40% | 2.70% | Studio 설정 + 보정 레퍼런스, 자르기 전 (오류 381, 이전 검사기) |
+| ref_eval_v1 / fix2, sujung_eval_v1 / fixsujung2, rokey_refonly, fixrokey | 0.9681 | 0.41~0.42% | 2.79% | 자르기 전 |
+| sujung_eval_v1 / sujung | 0.9680 | 0.42% | 2.79% | 자르기 전 |
+| **stroke_fix_v1 / best (현재 채택)** | **0.9678** | 0.45% | 2.79% | |
+| ref_eval_v1 / studio_s045_j07 | 0.9666 | 0.64% | 2.73% | |
+| ref_eval_v1 / default (Tegaki 기본) | 0.9651 | 0.69% | 2.83% | 기준선 |
+| ref_eval_v1 / fixrokey_s045j07+cut | 0.9646 | 0.44% | 3.12% | |
+| sujung_eval_v1 / **fixsujung2+cut (이전 채택)** | **0.9633** | 0.46% | 3.23% | |
+| ref_eval_v1 / fix2+cut, fixrokey+cut, sujung+cut, rokey_refonly+cut | 0.9631~0.9633 | 0.46% | 3.23~3.25% | |
+| ref_eval_v1 / default+cut | 0.9568 | 0.75% | 3.61% | |
+
+- **이전 채택안 대비 IoU +0.0045** (0.9633 → 0.9678). 글자별(`scores/iou_vs_prev.csv`): 좋아짐 209 / 같음(±0.001) 407 / 나빠짐 34. 0.01 넘게 좋아짐 100자, 0.01 넘게 나빠짐 7자.
+  - 크게 좋아진 글자: 붙 0.895→0.966, 품 0.907→0.967, 접 0.917→0.975, 름 0.915→0.971, 잡 0.922→0.975, 블 0.912→0.965, 발 0.928→0.977, 단 0.911→0.959
+  - 크게 나빠진 글자: 룹 0.972→0.951, 벤 0.956→0.939, 닉 0.976→0.959, 륙 0.974→0.958, 주 0.959→0.944, 렸 0.966→0.953, 릉 0.954→0.942, 졸 0.967→0.958
+  - 시연 42자(650자 안): 0.9675 → 0.9699
+- 자르기 전 후보들(0.968~0.969)은 IoU가 더 높지만 이전 검사기로도 오류 354~402자라 쓰지 않았다(자르기 `--no-drop`이 먹을 조금 깎는 대신 되짚기 오류를 줄인다).
+
+### 획순 판정: 같은 검사기로 비교
+- 이전 채택안 glyph 파일이 저장소에 없어 **현재 검사기**로는 이전 채택안을 채점할 수 없다.
+- 대신 glyphData_best를 **이전 검사기**(main의 `checker.py`, ㅈ2·ㅊ3, X1·X2 없음)로 채점하면 650자 오류 300 / 검토 27 / 통과 323. 이전 채택안 오류 291 / 검토 25 / 통과 334.
+  - 이 300자 중 85자는 R1(획 수)만 걸림 = 대부분 ㅈ·ㅊ을 3·4획으로 쓴 글자(이전 검사기는 2·3획이 기준). 반대로 이전 채택안의 X1·X2 유형(거꾸로 삐침, 파임 먼저)은 이전 검사기가 못 잡는다.
+  - 즉 어느 한 검사기로만 보면 두 후보가 공정하게 비교되지 않는다. 이전 채택안 glyph 파일로 현재 검사기 채점을 하면 결론이 난다:
+    `scripts/evaluate.py prev outputs/sujung_eval_v1/post/fixsujung2_cut.json --iou --out outputs/stroke_fix_v1/scores` (그 파일이 있는 로컬에서).
+- 2026-12-11 사용자 결정으로 glyphData_best를 채택안으로 교체(`data/adopted.json`).
 
 ## 재현 명령 (작업 환경 경로 기준, tools/README.md 참고)
 ```
