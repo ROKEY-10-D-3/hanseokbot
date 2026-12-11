@@ -22,7 +22,14 @@
 
 현재 채택안(`stroke_fix_v1 best`, 653자): 자동 검사 오류 191 / 검토 40 / 통과 422, 원본 대비 IoU 0.968, 시연 45자 오류 0.
 로봇 입력은 [outputs/stroke_fix_v1/glyphData_best.json](outputs/stroke_fix_v1/RESULTS.md). 이전 채택안(오류 291, 이전 검사기)에서 바뀐 과정은 [docs/STROKE_FIX_NOTES.md](docs/STROKE_FIX_NOTES.md).
-- `.strokes.json`(data/references)은 Tegaki 입력(획 순서·경로), glyphData는 로봇 입력(획 순서·점 `[x, y, 폭]`)입니다.
+
+### 최종으로 쓰는 파일 2개
+| 용도 | 파일 | 내용 |
+|---|---|---|
+| **로봇에 넣는 파일** | [`outputs/stroke_fix_v1/glyphData_best.json`](outputs/stroke_fix_v1/RESULTS.md) | 글자마다 획 목록. 획 순서 = 쓰는 순서, 획 안의 점 `[x, y, 폭]` 순서 = 붓이 지나가는 순서(1000/em, y 아래). 로봇(`ros2_ws/`)이 mm로 바꾸고 폭을 누름 깊이(`brush_lut/`)로 바꿔 씁니다. 한글 653자 + 숫자·자모 |
+| **Tegaki에 넣는 파일** | [`data/references/hanseokbot-best.strokes.json`](data/references/README.md) | 같은 653자의 획 순서·경로만(폭 없음). Tegaki로 획 데이터를 **다시 만들 때만** `--reference-file`로 씁니다. 로봇은 읽지 않습니다 |
+
+평소에는 로봇용 파일만 쓰면 됩니다. Tegaki로 다시 만들면 폭·획 나누기가 새로 계산되므로, 만든 뒤 `outputs/stroke_fix_v1/tools/apply_patch.py`로 수정 137자를 덮고 채점합니다(아래 "실행").
 
 ## 폴더 구조
 ```
