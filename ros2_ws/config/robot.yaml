@@ -1,0 +1,19 @@
+# 로봇 공통 설정 (보정 스크립트, 붓펜 측정, 이후 ROS 노드가 함께 읽는다)
+robot:
+  id: dsr01
+  model: m0609
+  tool: "Tool Weight_1"            # 티치펜던트에 등록한 툴 무게 이름 (붓펜 홀더 기준으로 새로 등록 권장)
+  tcp: "BrushPen"                  # 붓 끝을 TCP로 등록한 이름 — 티치펜던트에서 먼저 등록
+  orientation: [0.0, 180.0, 0.0]   # 붓펜 수직(아래) 자세 rx, ry, rz [deg]. ry=180이 아래 방향(교육 자료) — 실기 확인 필요
+  travel_vel: 60                   # 이동 속도 [mm/s]
+  travel_acc: 120
+  safe_height: 15                  # 종이 위 대기 높이 [mm]
+
+paper:
+  size_mm: [297, 210]              # 글씨 방향 기준 가로(A→B) × 세로(A→D). A4 가로
+  margin_mm: 15
+
+zero:                              # 붓 끝 0점 찾기: 평면 기준 offset에서 짧은 선을 긋고 처음 먹이 묻는 값을 고른다
+  offsets_mm: [-1.0, -0.8, -0.6, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6, 0.8, 1.0]   # +가 더 누름
+  line_mm: 20
+  speed: 20

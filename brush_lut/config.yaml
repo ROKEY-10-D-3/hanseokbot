@@ -1,0 +1,9 @@
+# 붓펜 깊이↔굵기 측정 설정. 로봇·종이·작업면은 ../ros2_ws/config/robot.yaml, workspace.json을 쓴다.
+lines:
+  length: 100               # 직선 길이 [mm]
+  spacing: 13               # 선 사이 간격 [mm] (A4 가로 한 장에 가로선 28개 = 9깊이×3회)
+  gap: 20                   # 같은 줄에 선 두 개를 놓을 때 사이 간격 [mm]
+  speed: 20                 # 필기 속도 [mm/s] — 실제 글씨 쓸 속도와 같게
+  acc: 50
+  depths: [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0]   # 0점 기준 누름 깊이 [mm]
+  repeats: 3

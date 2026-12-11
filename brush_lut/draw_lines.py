@@ -1,0 +1,102 @@
+"""Brush-pen depth↔width lines on the M0609.
+
+Before this: work-area calibration (ros2_ws/tools/calibrate.py workspace → check → zero), which writes
+ros2_ws/config/workspace.json. This script reads it and draws `repeats` x 100 mm lines per depth.
+
+usage (from brush_lut/, after `sod` and a bringup in another terminal):
+  python3 draw_lines.py --out data/2026-12-12 --dir h      (then --dir v)
+  python3 draw_lines.py --out data/2026-12-12 --dir h --plan   # no robot: save the plan only
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+import time
+from pathlib import Path
+
+import yaml
+
+HERE = Path(__file__).resolve().parent
+TOOLS = HERE.parent / 'ros2_ws' / 'tools'
+CONFIG = HERE.parent / 'ros2_ws' / 'config'
+sys.path.insert(0, str(TOOLS))
+import workspace_lib as W  # noqa: E402
+from lutlib import layout  # noqa: E402
+
+
+def demo_workspace(size):
+    """Flat, unrotated work area for --plan without a measured workspace.json."""
+    cs = {'A': [400, -150, 0], 'B': [400 + size[0], -150, 0], 'C': [400 + size[0], -150 + size[1], 0],
+          'D': [400, -150 + size[1], 0]}
+    ws = W.empty_workspace()
+    ws['workspace'] = {**W.frame_from_corners(cs), 'plane': W.fit_plane(list(cs.values()))}
+    ws['pen_zero'] = {'offset_mm': 0.0}
+    return ws
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--out', required=True, help='결과 폴더 (예: data/2026-12-12)')
+    ap.add_argument('--dir', choices=['h', 'v'], default='h', help='h 가로, v 세로')
+    ap.add_argument('--plan', action='store_true', help='로봇을 움직이지 않고 계획만 저장')
+    ap.add_argument('--config', default=str(HERE / 'config.yaml'))
+    ap.add_argument('--robot-config', default=str(CONFIG / 'robot.yaml'))
+    ap.add_argument('--workspace', default=str(CONFIG / 'workspace.json'))
+    a = ap.parse_args()
+    L = yaml.safe_load(Path(a.config).read_text())['lines']
+    rc = yaml.safe_load(Path(a.robot_config).read_text())
+    size, margin = rc['paper']['size_mm'], rc['paper']['margin_mm']
+
+    ws = W.load(a.workspace)
+    if not ws.get('workspace') or not ws.get('pen_zero'):
+        if not a.plan:
+            raise SystemExit('workspace.json에 workspace/pen_zero가 없음: ros2_ws/tools/calibrate.py workspace → zero 먼저')
+        ws = demo_workspace(size)
+    if (ws.get('pen_zero') or {}).get('stale'):
+        print('경고: pen_zero가 TCP·작업면 변경 뒤 다시 재지 않은 값입니다 (calibrate.py zero 권장)')
+
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f'settings_{a.dir}.json').write_text(json.dumps(
+        {'lines': L, 'robot': rc, 'workspace_version': ws.get('version'), 'workspace': ws}, indent=1, ensure_ascii=False))
+
+    robot = None
+    if not a.plan:
+        from dsr_robot import Robot
+        robot = Robot(rc['robot'], 'brush_lut')
+    safe = rc['robot']['safe_height']
+    sheets = layout(L['depths'], L['repeats'], a.dir, L['length'], L['spacing'], L['gap'], size[0], size[1], margin)
+    rows = []
+    try:
+        for sheet in sheets:
+            if robot is not None and sheet[0]['sheet'] > 1:
+                input(f"종이 {sheet[0]['sheet']}장째로 바꾸고(같은 위치에 고정) Enter: ")
+            for ln in sheet:
+                (x0, y0), (x1, y1) = W.paper_to_base(ws, *ln['start']), W.paper_to_base(ws, *ln['end'])
+                z0, z1 = W.pen_z(ws, x0, y0, ln['depth']), W.pen_z(ws, x1, y1, ln['depth'])
+                rows.append({k: ln[k] for k in ('sheet', 'index', 'row', 'col', 'dir', 'depth', 'repeat')}
+                            | {'x0': round(x0, 2), 'y0': round(y0, 2), 'x1': round(x1, 2), 'y1': round(y1, 2),
+                               'z0': round(z0, 3), 'z1': round(z1, 3), 'speed': L['speed'],
+                               't': time.strftime('%H:%M:%S')})
+                if robot is None:
+                    continue
+                robot.move(x0, y0, z0 + safe)
+                robot.move(x0, y0, z0, vel=5, acc=20)              # slow touch-down
+                robot.move(x1, y1, z1, vel=L['speed'], acc=L['acc'])
+                robot.move(x1, y1, z1 + safe, vel=10, acc=20)
+                print(f"  {ln['sheet']}장 {ln['index']}번 깊이 {ln['depth']} mm 반복 {ln['repeat']}")
+    finally:
+        if robot is not None:
+            robot.close()
+    path = out / (f'lines_{a.dir}_plan.csv' if a.plan else f'lines_{a.dir}.csv')
+    with path.open('w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    print(f'기록 {path}: {len(sheets)}장, 선 {len(rows)}개')
+
+
+if __name__ == '__main__':
+    main()

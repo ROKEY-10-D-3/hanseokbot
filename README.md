@@ -39,18 +39,31 @@ docs/         팀 제출물 원본: 아키텍처, 순서도, 인터페이스 정
 ```
 각 폴더의 README에 무엇을 넣는지 적어 두었습니다. 로봇 브링업 단축 명령(`sod`, `sodvir`, `sodreal`)은 [ros2_ws/README.md](ros2_ws/README.md#실행-단축-명령-sod--sodvir--sodreal). 세부 구조는 작업하면서 그 폴더 안에서 정합니다.
 
-현재 상태: 오프라인 획 데이터는 650자 생성·검증까지 진행(자동 검사 오류 299자, 원본 대비 IoU 0.963). 자세한 내용은 [glyph_data/README.md](glyph_data/README.md).
+현재 상태: 오프라인 획 데이터는 650자 생성·검증까지 진행(자동 검사 오류 291자, 원본 대비 IoU 0.963). 자세한 내용은 [glyph_data/README.md](glyph_data/README.md).
+
+## 역할 분담 (2026-12-11 기준, 잠정)
+| 역할 | 담당 | 구역 | 주요 일 |
+|---|---|---|---|
+| A. 글자 데이터 | 정제경 | `glyph_data/` | 시연 글자 확정([상태](glyph_data/docs/DEMO_GLYPHS.md)), glyph_db 형식·내보내기 |
+| B. 보정·측정 | 정성윤 | `brush_lut/`, `ros2_ws`(보정) | 작업 영역·붓 끝 0점·TCP 측정, 깊이↔굵기 측정표 |
+| C. 로봇 실행 | 박수형 | `ros2_ws/` | 인터페이스, 궤적 생성, FSM·재개, 예외 4종 |
+| D. HMI·발표 | 손병현 | `hmi/`, `docs/` | 관람객·관리자 웹앱, rosbridge 연결, 발표 자료 |
+
+주고받는 것: A→C glyph_db, B→C `workspace.json`·LUT, C→D 상태·명령 토픽.
 
 ## 개발 규칙
 - **원본 보존**: `glyph_data/data/`와 `.archive/`의 입력은 수정하지 않습니다. 새 레퍼런스·입력은 새 파일로 추가하고 출처·해시를 기록합니다.
 - **결과 분리**: 실행 결과는 새 폴더(`glyph_data/outputs/<실행명>/`)에 만들고 기존 결과를 덮어쓰지 않습니다.
 - **같은 기준으로 비교**: 방식·파라미터를 바꾸면 같은 평가 기준으로 다시 측정하고, 나빠진 결과도 기록합니다.
 - **성능 기록**: 숫자가 바뀐 변경은 [docs/PERF_LOG.md](docs/PERF_LOG.md)에 한 줄(날짜·커밋·바꾼 것·전→후·판정)로 남깁니다.
+- **시연 글자 상태**: [glyph_data/docs/DEMO_GLYPHS.md](glyph_data/docs/DEMO_GLYPHS.md)는 채택안이 바뀔 때마다 `scripts/demo_status.py`로 다시 만듭니다(채택안 지정: `glyph_data/data/adopted.json`).
+- **가장 좋은 버전 쓰기**: 팀원 누구의 결과든 같은 기준으로 채점해 가장 좋은 것을 채택합니다. 교체할 때 PERF_LOG에 '채택' 줄을 추가하고, 이전 버전 파일은 지우지 않고 남깁니다. 예: 팀원 수동 수정본(sujung)에 규칙 보정을 더한 버전이 이전 채택안보다 좋아 교체(오류 299→291).
 - **기준 변경은 함께**: 평가 규칙을 바꾸면 문서(`glyph_data/docs/EVALUATION.md`)와 코드를 같은 커밋에서 고치고 테스트를 추가합니다.
 - **확인한 것만 완료로**: 실기·측정으로 확인하지 않은 개선이나 로봇 동작은 완료로 적지 않습니다.
-- **테스트**: 코드를 바꾸면 해당 부분 테스트가 통과해야 합니다 (`cd glyph_data && python3 -m pytest -q`).
+- **테스트**: 코드를 바꾸면 해당 부분 테스트가 통과해야 합니다 (`cd glyph_data && python3 -m pytest -q`, `cd brush_lut && python3 -m pytest -q tests`, `cd ros2_ws/tools && python3 -m pytest -q tests`).
 - **커밋 금지 파일**: 폰트(`*.ttf`, `*.otf`), 원본 ZIP, 대용량 생성물, ROS 2 `build/ install/ log/`, HMI DB(`*.db`).
-- **브랜치**: `main`은 동작하는 상태를 유지합니다. 작업은 `feat/…`, `fix/…`, `exp/…` 브랜치에서 하고 PR로 합칩니다.
+- **브랜치·PR**: 작업은 `feat/…`, `fix/…`, `exp/…` 브랜치에서 하고 PR로 합칩니다. 일정상 리뷰 없이 바로 병합해도 됩니다(PR 본문에 무엇을 바꿨는지만 적기).
+- **롤백**: 병합 후 문제가 생기면 `git revert -m 1 <병합 커밋>`(일반 커밋은 `git revert <커밋>`)으로 되돌리는 커밋을 만들어 올립니다. 이력을 지우는 `reset`·force push는 쓰지 않습니다.
 
 ## 충돌이 났을 때
 올리기 전에 항상 `git pull --rebase origin main`으로 최신 내용을 먼저 받습니다.

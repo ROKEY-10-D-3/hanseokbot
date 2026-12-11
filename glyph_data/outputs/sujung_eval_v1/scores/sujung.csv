@@ -1,0 +1,651 @@
+char,status,strokes,ref,errors,reviews,info,iou,excess,missing
+가,검토,3,3,,R6 1획 지그재그,R11 0폭 점 8개,0.9687163700978552,0.0028864012850760503,0.02848752572662015
+각,오류,4,4,R2b 2획 가로 조각 오른→왼,,R11 0폭 점 15개,0.9655164324755449,0.003436668785161123,0.03116540733940635
+간,통과,4,4,,,R11 0폭 점 7개,0.9602138329075598,0.0028227815072229996,0.03707569324192898
+갈,오류,6,6,R5 5획 되짚기(95fu),R6 5획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.962810580821258,0.0037267581233254767,0.03360125702544268
+감,오류,7,6,R1 획 수 7>6,R7 2-3획 불필요한 들기,R11 0폭 점 6개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (3 spli,0.9565405806970841,0.00404027846842367,0.03959472899055196
+갑,오류,7,7,R5 5획 되짚기(157fu) | R5 7획 되짚기(75fu),R6 4획 지그재그 | R6 7획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (2 spli,0.961092830790707,0.0027796664400271966,0.03623565172179338
+값,오류,8,9,R5 6획 되짚기(134fu),R1 획 수 8<9 | R6 6획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 8 matching the dataset (2 spli,0.9505763739556526,0.003289240998797482,0.046296951262644125
+갔,오류,7,7,R4 받침 7획 시작이 앞 획보다 위,,R11 0폭 점 7개,0.9542055339079781,0.0038324772817068353,0.042137495061240614
+강,통과,4,4,,,R11 0폭 점 8개,0.9686630266204933,0.004395791989415957,0.027078932206644903
+갖,오류,7,5,R1 획 수 7>5,,R11 0폭 점 6개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9467832759225263,0.004142416271411114,0.04929475362979226
+같,오류,6,6,R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(118fu),,R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (2 spli,0.959166373767238,0.0038812785388127853,0.03711083437110834
+개,통과,4,4,,,R11 0폭 점 9개,0.9716272998001061,0.0032947917732528394,0.025171390565844675
+객,통과,5,5,,,R11 0폭 점 7개,0.9703321308620475,0.004017401802626923,0.025769655086280468
+거,통과,3,3,,,R11 0폭 점 11개,0.9719530724587142,0.005434510393188079,0.022764838467317805
+건,통과,4,4,,,R11 0폭 점 7개,0.967377813165968,0.0032658239744372914,0.029462901179455853
+걸,오류,6,6,R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(93fu),R6 5획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.9676751094434022,0.004653354538493255,0.02782195519428246
+검,오류,5,6,R2b 5획 가로 조각 오른→왼,R1 획 수 5<6,R11 0폭 점 7개,0.9635558444724333,0.0035063399518897543,0.03306560117421617
+것,통과,5,5,,,R11 0폭 점 2개,0.9727130691195564,0.0027804135313458525,0.024582386300946665
+게,통과,4,4,,,R11 0폭 점 9개,0.9697000446482932,0.0031964492945416047,0.027200358328073784
+겐,통과,5,5,,,R11 0폭 점 5개,0.9679010397143252,0.0026110177034912472,0.02957175353575314
+겠,오류,7,8,R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(125fu),R1 획 수 7<8,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 8 extracted strokes into 7 matching the dataset (0 spli,0.9513026157152592,0.011613108495068405,0.03764980379679712
+겨,통과,4,4,,,R11 0폭 점 11개,0.9761138325169116,0.003018179265810346,0.02094008095271519
+격,오류,5,5,R2b 4획 가로 조각 오른→왼,,R11 0폭 점 15개,0.9732170321219844,0.0038598116411919098,0.02302653344802488
+견,통과,5,5,,,R11 0폭 점 8개,0.9666063787551281,0.005477811536670289,0.02809873367190792
+결,오류,7,7,R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(93fu),R6 6획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (1 spli,0.9696037296037296,0.004570914744946704,0.02596429441186939
+겸,오류,6,7,R2b 6획 가로 조각 오른→왼,R1 획 수 6<7,R11 0폭 점 7개,0.9644784519312312,0.0037531437415360804,0.031901721803056685
+겼,오류,8,8,R4 받침 7획 시작이 앞 획보다 위,,R11 0폭 점 8개,0.9606246264196056,0.004314711289535887,0.035230555659775634
+경,통과,5,5,,,R11 0폭 점 9개,0.9755731304434878,0.004282956647631304,0.020248532132228745
+계,통과,5,5,,,R11 0폭 점 9개,0.9719040414955695,0.0031732891832229582,0.02501182592242195
+고,통과,3,3,,,R11 0폭 점 1개,0.9694620332053647,0.002474072222916406,0.028139447707109834
+곡,통과,4,4,,,R11 0폭 점 1개,0.9744761407402572,0.0032965113740558005,0.022311487578046543
+곤,통과,4,4,,,,0.9751369480156512,0.0032525796321220277,0.021691341408703456
+골,오류,6,6,R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(110fu),,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.971646134978309,0.003508449669360764,0.02494489346069067
+곱,오류,7,7,R5 5획 되짚기(148fu),,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (2 spli,0.9697437761221153,0.002623619866632657,0.02771198484130744
+곳,통과,5,5,,,,0.9757836874164314,0.0027880645298599582,0.021495764695866854
+공,통과,4,4,,,,0.9764762361977917,0.004601812591684585,0.019030203162992584
+과,통과,5,5,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.972376333656644,0.006148140919293452,0.021645359617449008
+관,통과,6,6,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.970150069206673,0.0029408004091548397,0.02699691307286244
+광,통과,6,6,,,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9757817970658059,0.0033243655431225046,0.0209743475504224
+괴,통과,4,4,,,R11 0폭 점 1개,0.9791624147924405,0.0027012646830106824,0.018192608357549215
+교,통과,4,4,,,R11 0폭 점 1개,0.971144147699864,0.003388189738625363,0.025565431664173195
+구,통과,3,3,,,R11 0폭 점 1개,0.9672603258810155,0.003854639515126924,0.029011234245428955
+국,통과,4,4,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 4 matching the dataset (1 spli,0.9765609304194477,0.0032473349458030996,0.02026784914449521
+군,통과,4,4,,,R11 0폭 점 1개,0.9807525199860966,0.002460854983775779,0.016833990287244933
+굴,오류,6,6,R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(95fu),R6 5획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 6 matching the dataset (2 spli,0.976409623227448,0.0035106163290592675,0.020162577205399216
+궁,통과,4,4,,,R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 4 matching the dataset (1 spli,0.9787338559469472,0.004523305302547444,0.016839032012665255
+권,검토,6,6,,R6 3획 지그재그,R11 0폭 점 5개,0.972042048758667,0.0031598825795112464,0.0248864125049081
+귀,통과,4,4,,,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 4 matching the dataset (1 spli,0.9772403693609405,0.00511080219151198,0.01776514841769564
+규,통과,4,4,,,R11 0폭 점 2개,0.968078944545747,0.003811533657780266,0.02823118997372841
+균,통과,5,5,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9780999757340452,0.0021480971102014346,0.01979897053459247
+그,통과,2,2,,,,0.978685564189559,0.004507475813544415,0.016903034300791556
+극,통과,3,3,,,R11 0폭 점 1개,0.9758271215933407,0.00370545197073401,0.02055699787585556
+근,통과,3,3,,,,0.9786281343789331,0.0025965201776311,0.01883083792375452
+글,오류,5,5,R2b 4획 가로 조각 오른→왼 | R5 4획 되짚기(87fu),R6 4획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 5 matching the dataset (1 spli,0.9723375363724539,0.0035430618283756425,0.02421741161812802
+금,오류,4,5,R2b 4획 가로 조각 오른→왼,R1 획 수 4<5,,0.9714636453281278,0.0030885380919698007,0.025535952198312405
+급,오류,5,6,R5 4획 되짚기(89fu) | R5 5획 되짚기(85fu),R1 획 수 5<6 | R6 5획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (2 spli,0.9713101320736528,0.0031720856463124504,0.025608788998278564
+기,검토,2,2,,R6 1획 지그재그,R11 0폭 점 8개,0.9731655958101615,0.0058381079099573685,0.021152958427240885
+긴,검토,3,3,,R6 1획 지그재그,R11 0폭 점 8개,0.9633390577167177,0.002845376263571696,0.03391988019468364
+길,오류,5,5,R2b 4획 가로 조각 오른→왼 | R5 4획 되짚기(93fu),R6 4획 지그재그,R11 0폭 점 6개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 5 matching the dataset (1 spli,0.9690554747218066,0.003970866595341948,0.027096535264587277
+김,통과,5,5,,,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (2 spli,0.9638518265910738,0.0030571886691608766,0.03320149652592197
+까,검토,4,4,,R6 2획 지그재그,R11 0폭 점 11개,0.9586898280183217,0.002708030936545419,0.038714010268853315
+깨,통과,5,5,,,R11 0폭 점 11개,0.968579524644833,0.0031131564699512725,0.02840513574135664
+께,통과,5,5,,,R11 0폭 점 11개,0.9677968396418003,0.003026364288901391,0.029274254563796148
+꾸,검토,3,4,,R1 획 수 3<4,R11 0폭 점 2개,0.9632643421504637,0.0035984399577668126,0.03326940895085005
+끌,오류,6,6,R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(87fu),R6 5획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.9690446206732242,0.002952772704773934,0.028094010821143902
+끝,오류,6,6,R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(105fu),R6 6획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.967485173238997,0.0038296835288792954,0.0288096647286147
+끼,검토,3,3,,R6 2획 지그재그,R11 0폭 점 10개,0.9621331358207573,0.0046740925051740575,0.03336976490012325
+나,통과,3,3,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 2 extracted strokes into 3 matching the dataset (1 spli,0.972093251774879,0.003451080927847758,0.02455197574383119
+낙,통과,4,4,,,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 4 matching the dataset (2 spli,0.9679740183585557,0.003644347865453393,0.02849834759382498
+난,통과,4,4,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 4 matching the dataset (1 spli,0.9629604303428154,0.00310956648984818,0.034045180171940734
+날,오류,6,6,R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(100fu),R6 5획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 6 matching the dataset (2 spli,0.9652101844534818,0.00330677599009901,0.031598081683168314
+남,통과,6,6,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (3 spli,0.9599142721066836,0.0038247011952191236,0.03641434262948207
+났,오류,7,7,R4 받침 7획 시작이 앞 획보다 위,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9562252571363627,0.004318380702355134,0.03964539816611498
+낮,오류,7,5,R1 획 수 7>5,,R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (2 spli,0.9504522373849572,0.00376291635972684,0.04597129034184801
+내,통과,4,4,,,R11 0폭 점 9개,0.9783307242316882,0.002643535729037588,0.019083023543990087
+낸,통과,5,5,,,R11 0폭 점 5개,0.9707981075001939,0.0031121139033688633,0.026180658212090563
+냈,오류,7,8,R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(125fu),R1 획 수 7<8,R11 0폭 점 6개 | R10 Tegaki 경고: stroke order: re-grouped 8 extracted strokes into 7 matching the dataset (0 spli,0.9537424533479693,0.011116313754053727,0.03565544630005376
+냐,통과,4,4,,,R11 0폭 점 1개,0.9647623261988495,0.0027557859828580772,0.03257899530582218
+너,통과,3,3,,,R11 0폭 점 1개,0.972989311795715,0.004347298117789921,0.02278081360048573
+널,오류,6,6,R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(92fu),R6 5획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.9695848825175362,0.004272846254523058,0.02627223034875664
+넘,통과,6,6,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (2 spli,0.9649964180530128,0.0029338389382297177,0.03217243788045105
+네,통과,4,4,,,R11 0폭 점 3개,0.9756024874336916,0.002549546857882681,0.02191016830992929
+넷,통과,6,6,,,R11 0폭 점 2개,0.9714421522958456,0.0027836565044138113,0.025853686438254305
+녀,통과,4,4,,,R11 0폭 점 1개,0.9716662918821678,0.003293926540925909,0.02513311073007851
+년,통과,5,5,,,R11 0폭 점 2개,0.9714812619376935,0.0037019898195279964,0.024922324320750974
+념,통과,7,7,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (2 spli,0.9666506302318868,0.0033984050667130086,0.030064299368591785
+노,통과,3,3,,,,0.9656219761315987,0.0024249609311849975,0.03203642830198847
+녹,통과,4,4,,,R11 0폭 점 1개,0.9732961697536414,0.0036320978184853476,0.023168723351456224
+논,통과,4,4,,,,0.9741561303793064,0.0036322149526182216,0.022305525157745233
+놀,오류,6,6,R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(87fu),R6 5획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.9703338377328177,0.0035056803269468712,0.02626448202167148
+농,통과,4,4,,,,0.9754398978036016,0.004615925979590569,0.020057543830597588
+높,통과,7,7,,,,0.9680423434402227,0.003449534586603395,0.02861836101478372
+놓,오류,7,6,R1 획 수 7>6 | R2b 6획 가로 조각 오른→왼,,R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9667623674911661,0.004677994933712997,0.028715123051605864
+누,통과,3,3,,,R11 0폭 점 1개,0.9691634518292209,0.004656123192175632,0.026324003745708043
+눈,통과,4,4,,,R11 0폭 점 1개,0.9765671281567457,0.002287071448991709,0.021199393046423154
+뉴,통과,4,4,,,R11 0폭 점 2개,0.970341715022566,0.003525133308047567,0.026237701077619864
+늄,통과,7,7,,,R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.969720340072348,0.0032977155490051583,0.027081798084008842
+느,통과,2,2,,,,0.974025974025974,0.002282541640962369,0.023750771128932757
+는,통과,3,3,,,,0.9790743777380748,0.0026994527473066824,0.01828265724312253
+늘,오류,5,5,R2b 4획 가로 조각 오른→왼 | R5 4획 되짚기(87fu),R6 4획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 5 matching the dataset (1 spli,0.9729766404962683,0.0033259423503325942,0.023787295289220835
+능,통과,3,3,,,,0.978933607646479,0.004347826086956522,0.016810159276797246
+니,통과,2,2,,,R11 0폭 점 1개,0.9762261276170962,0.005016236766375373,0.018876890989254692
+닉,오류,3,3,R2b 2획 가로 조각 오른→왼,,R11 0폭 점 8개,0.9779323865538182,0.003599193780593147,0.018547845282656687
+닌,통과,3,3,,,R11 0폭 점 1개,0.9693459834328646,0.0036008603397858817,0.02716353705986128
+님,통과,5,5,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (2 spli,0.9690659829201216,0.002820114048729912,0.028201140487299117
+다,오류,4,4,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(121fu),,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 2 extracted strokes into 4 matching the dataset (1 spli,0.9650535942776833,0.003071938056262756,0.03198182085972184
+단,오류,5,5,R5 1획 되짚기(92fu),R6 1획 지그재그,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 5 matching the dataset (1 spli,0.9587651466836735,0.0031187524990004,0.03824470211915234
+달,오류,7,7,R2b 1획 가로 조각 오른→왼 | R5 1획 되짚기(93fu) | R5 6획 되짚기(91fu),R6 1획 지그재그 | R6 6획 지그재그,R11 0폭 점 6개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 7 matching the dataset (2 spli,0.9613473219215903,0.0033240997229916896,0.03545706371191136
+담,오류,7,7,R5 1획 되짚기(93fu) | R4 받침 6획 시작이 앞 획보다 위,R6 1획 지그재그,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 7 matching the dataset (2 spli,0.9575611826283774,0.0034066713981547197,0.03917672107877928
+답,오류,8,8,R5 1획 되짚기(92fu) | R5 6획 되짚기(151fu),R6 1획 지그재그,R11 0폭 점 5개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 8 matching the dataset (3 spli,0.9600589182338232,0.002369180057684384,0.03766652932289521
+당,오류,5,5,R5 1획 되짚기(93fu),R6 1획 지그재그,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 5 matching the dataset (1 spli,0.9654833781916055,0.00453050785531604,0.030142491779320425
+대,오류,5,5,R5 2획 되짚기(88fu),R6 1획 지그재그,R11 0폭 점 8개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9687773617243243,0.003102049969166371,0.02821744249060976
+더,오류,4,4,R2b 1획 세로 조각 아래→위 | R5 1획 되짚기(91fu),,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 4 matching the dataset (1 spli,0.9745627294320881,0.004533524218563589,0.021019066831522094
+덕,오류,5,5,R5 1획 되짚기(101fu),,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (2 spli,0.9709317572065439,0.003949127141642026,0.025233909838389565
+던,오류,5,5,R5 1획 되짚기(96fu),,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9655625391564439,0.0038139289554297772,0.030754873917189052
+덜,오류,7,7,R5 1획 되짚기(97fu) | R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(81fu),R6 6획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 7 matching the dataset (2 spli,0.9667720969031316,0.004609099479730438,0.028771954328014247
+데,오류,5,5,R5 1획 되짚기(89fu),,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9685943373516286,0.0029529752618676175,0.02854542753138697
+덴,오류,6,6,R2b 1획 세로 조각 아래→위 | R5 1획 되짚기(75fu),,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9639269003266532,0.0031528419859361994,0.03303399047062366
+델,오류,8,8,R5 1획 되짚기(79fu) | R5 7획 되짚기(105fu),R6 7획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 8 matching the dataset (2 spli,0.9630176315063828,0.003842709435805585,0.03328177155418058
+도,오류,4,4,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(109fu),,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 4 matching the dataset (1 spli,0.9649191776703744,0.0034109894189715984,0.03178949322442918
+독,통과,5,5,,,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9709622804945272,0.003933039508271241,0.025218886495246753
+돈,오류,5,5,R2b 1획 가로 조각 오른→왼 | R5 1획 되짚기(93fu),,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9729069015678035,0.004281221466977782,0.02292786851983362
+돌,오류,7,7,R2b 1획 가로 조각 오른→왼 | R5 1획 되짚기(111fu) | R5 6획 되짚기(105fu),R6 1획 지그재그 | R6 6획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 7 matching the dataset (2 spli,0.9692382566667226,0.0038410350578682254,0.02703886520999343
+동,통과,5,5,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9738423600328797,0.004735074421421624,0.02154642391763173
+됐,오류,11,11,R2b 1획 세로 조각 아래→위 | R5 1획 되짚기(130fu) | R5 2획 되짚기(71fu) | R5 7획 되짚기(155fu) | R4 받침 10획 시작이 앞 획보다 위,R6 2획 지그재그 | R6 7획 지그재그 | R7 10-11획 불필요한 들기,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 9 extracted strokes into 11 matching the dataset (4 spl,0.9591333736735688,0.0043132837281000804,0.03672961195268728
+되,통과,5,5,,,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9763604602589906,0.004386299488900756,0.019356930353192463
+된,오류,6,6,R5 1획 되짚기(85fu),,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9701220590836724,0.003924772238896091,0.026070432790495302
+될,오류,8,8,R5 1획 되짚기(73fu) | R2b 7획 가로 조각 오른→왼 | R5 7획 되짚기(87fu),R6 7획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 8 matching the dataset (2 spli,0.9683375644522935,0.004164291595414529,0.02762999556653366
+됨,오류,7,8,R5 1획 되짚기(73fu) | R5 6획 되짚기(72fu),R1 획 수 7<8 | R6 6획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (2 spli,0.9651045889411383,0.0035148240960718585,0.03150323819442184
+두,오류,4,4,R5 1획 되짚기(68fu),,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 4 matching the dataset (1 spli,0.9658310785124891,0.003478143793196302,0.030809622116506598
+둔,통과,5,5,,,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9743059714467863,0.0033728120335730486,0.022407877648335885
+둘,오류,7,7,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(91fu) | R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(95fu),R6 2획 지그재그 | R6 6획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 7 matching the dataset (2 spli,0.9715784871010057,0.0031040183541954855,0.025405715442491313
+둥,통과,5,5,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9771884645590196,0.004494753063770456,0.018419314596022602
+뒤,오류,5,5,R5 1획 되짚기(83fu),,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9734405097051415,0.005962140408406618,0.020755701296765537
+드,오류,3,3,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(109fu),,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 2 extracted strokes into 3 matching the dataset (1 spli,0.974791199837034,0.003064977523498161,0.022221087045361666
+득,통과,4,4,,,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 4 matching the dataset (1 spli,0.9733785190780475,0.004614627343205217,0.022129701792526355
+든,통과,4,4,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 4 matching the dataset (1 spli,0.976175853963279,0.004445673445077853,0.019484386965030204
+들,오류,6,6,R2b 1획 가로 조각 오른→왼 | R5 1획 되짚기(100fu) | R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(87fu),R6 1획 지그재그 | R6 5획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 6 matching the dataset (2 spli,0.9714622151416499,0.004243183082915971,0.024415692821368948
+등,통과,4,4,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 4 matching the dataset (1 spli,0.976233658278546,0.005432511491851233,0.01846294115412377
+디,오류,3,3,R5 1획 되짚기(116fu),,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 2 extracted strokes into 3 matching the dataset (1 spli,0.9654017609616536,0.005553077609277431,0.02923728813559322
+딩,오류,4,4,R5 1획 되짚기(94fu),,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 4 matching the dataset (1 spli,0.9689796227558518,0.00535003712659216,0.0258363002874931
+따,오류,6,6,R5 4획 되짚기(63fu),R6 4획 지그재그,R11 0폭 점 10개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.9603739038257685,0.0031126749671332456,0.03663676436470497
+딸,오류,9,9,R5 1획 되짚기(55fu) | R2b 8획 가로 조각 오른→왼 | R5 8획 되짚기(100fu),R6 8획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 9 matching the dataset (3 spli,0.9526267016041414,0.003527449974345818,0.04401295536172396
+때,오류,7,7,R2b 1획 가로 조각 오른→왼 | R5 1획 되짚기(68fu) | R4 초성 3획 시작이 앞 획보다 위,,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (2 spli,0.9648963004484304,0.0026872749626767364,0.03251075788179503
+떠,통과,6,6,,,R11 0폭 점 9개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9568117580553985,0.003991751641158554,0.03936888703910403
+떤,통과,7,7,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.958960843373494,0.003797354449743544,0.03739764240079187
+떨,오류,9,9,R2b 8획 가로 조각 오른→왼 | R5 8획 되짚기(92fu),R6 8획 지그재그,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 9 matching the dataset (2 spli,0.9626875158911772,0.003908555748767609,0.033549766284319514
+또,오류,6,6,R5 1획 되짚기(96fu),R7 1-2획 불필요한 들기,R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9541246208441545,0.0030823688501769877,0.04293441514536849
+뜻,오류,6,7,R5 1획 되짚기(145fu),R1 획 수 6<7,R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 6 matching the dataset (0 spli,0.9700956286631948,0.005877306660339131,0.02420282183729717
+라,통과,5,5,,,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 5 matching the dataset (1 spli,0.9735185042107704,0.003741832916497024,0.022838752205354893
+락,통과,6,6,,,R11 0폭 점 13개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (2 spli,0.9680311107865333,0.0042721722070445,0.02783329360641009
+란,오류,6,6,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(95fu),,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.9656483641640796,0.0030772065597936245,0.031380136355260733
+람,통과,8,8,,,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (3 spli,0.9616945754523195,0.004025804748469699,0.03443382995924698
+랍,오류,8,9,R2b 7획 세로 조각 아래→위 | R5 7획 되짚기(171fu),R1 획 수 8<9 | R6 6획 지그재그 | R6 7획 지그재그,R11 0폭 점 8개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (3 spli,0.9645322238694148,0.0033587639748572525,0.032228140044463637
+랑,통과,6,6,,,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9707486784550168,0.004921844503657439,0.024473447497496647
+래,오류,6,6,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(78fu),R6 2획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.9723222553760675,0.0027340727366520507,0.025019344854268766
+랙,통과,7,7,,,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9678758440126775,0.0037344398340248964,0.028509681881051175
+랜,오류,7,7,R2b 2획 세로 조각 아래→위 | R5 2획 되짚기(74fu),,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (1 spli,0.9665245591626164,0.0032786339579935425,0.03030656059647838
+램,오류,8,9,R5 7획 되짚기(66fu),R1 획 수 8<9 | R6 7획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 8 matching the dataset (2 spli,0.9646441253666821,0.003423755596523571,0.03205316891044013
+략,통과,7,7,,,R11 0폭 점 13개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (2 spli,0.9643868949335187,0.0038559514254806852,0.03189447604424748
+량,통과,7,7,,,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9669877535214676,0.004701152592928818,0.0284662894937345
+러,오류,4,5,R5 3획 되짚기(92fu) | R4 초성 2획 시작이 앞 획보다 위,R1 획 수 4<5 | R6 3획 지그재그,R11 0폭 점 4개,0.9768776941260603,0.0045296723470487285,0.01869736999640819
+런,오류,6,6,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(94fu),R6 2획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9704847720987979,0.003056776798686718,0.02654867256637168
+럼,오류,8,8,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(96fu),R6 2획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (3 spli,0.9675616896695943,0.003306589680754641,0.029238980831850683
+럽,오류,9,9,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(94fu) | R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(73fu) | R5 9획 되짚기(73fu) | R4 받침 8획 시작이 앞 획보다 위,R6 2획 지그재그 | R6 9획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 9 matching the dataset (3 spli,0.967939651107968,0.0024119554766056615,0.029725721549518424
+렇,오류,9,8,R1 획 수 9>8 | R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(108fu) | R4 초성 5획 시작이 앞 획보다 위,R6 2획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 9 matching the dataset (2 spli,0.9725681284966613,0.004383290763780176,0.02316882260855236
+레,오류,5,6,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(97fu),R1 획 수 5<6 | R6 2획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9666949152542373,0.0066541545811295,0.026872547346869134
+렉,오류,6,7,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(100fu),R1 획 수 6<7,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9653000103273779,0.008453246775789345,0.02654007047265279
+렌,오류,6,7,R5 2획 되짚기(92fu),R1 획 수 6<7 | R6 2획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9631461497468692,0.007381559522211784,0.02974432962018521
+려,오류,6,6,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(90fu) | R4 초성 4획 시작이 앞 획보다 위,,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.97660663507109,0.004111622948947348,0.01937792667605741
+력,오류,7,7,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(94fu),R6 2획 지그재그,R11 0폭 점 11개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (2 spli,0.975921190073119,0.0033610408384531984,0.0207986989519335
+련,오류,7,7,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(94fu),R6 2획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9715940878164985,0.0032772044178888287,0.025221799746514575
+렬,오류,9,9,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(140fu) | R2b 8획 가로 조각 오른→왼 | R5 8획 되짚기(81fu),R6 2획 지그재그 | R6 8획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 9 matching the dataset (3 spli,0.9681548646189565,0.008846756453067877,0.023280105084906706
+렸,오류,9,10,R5 2획 되짚기(102fu) | R3 받침 획 뒤에 다른 획 | R4 받침 8획 시작이 앞 획보다 위,R1 획 수 9<10 | R6 2획 지그재그,R11 0폭 점 3개,0.9659572464450513,0.003717823497904786,0.030451495006143862
+령,오류,7,7,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(96fu),R6 2획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9776329605493425,0.004268211033743975,0.01819429566148902
+례,오류,7,7,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(97fu),R6 2획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (1 spli,0.9708513083598448,0.0024544999165136082,0.02676573718483887
+로,오류,5,5,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(120fu),R6 2획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9610686405371517,0.004040855280524702,0.03504782017178711
+록,오류,6,6,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(86fu),R6 2획 지그재그,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.9721094112192861,0.00381608339538347,0.024180938198064036
+론,오류,6,6,R2 2획 거꾸로(-34°) | R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(116fu),R6 2획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (2 spli,0.9739967472294716,0.0032633855728000606,0.02282472583766554
+롤,오류,8,8,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(112fu) | R5 7획 되짚기(97fu),R6 2획 지그재그 | R6 7획 지그재그,R11 0폭 점 8개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 8 matching the dataset (2 spli,0.9701668333924941,0.003806099476863774,0.026140615130460135
+롭,오류,8,9,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(71fu) | R5 7획 되짚기(145fu) | R5 8획 되짚기(74fu),R1 획 수 8<9 | R6 8획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 8 matching the dataset (3 spli,0.9486182937275929,0.023128235924236767,0.029441838573028418
+롯,오류,7,7,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(86fu) | R5 7획 되짚기(59fu),R6 2획 지그재그 | R6 7획 지그재그,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 7 matching the dataset (2 spli,0.9727789031978006,0.00330272565600842,0.024008274960984285
+료,오류,6,6,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(120fu),R6 2획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9638602750762502,0.004044606228693592,0.03224128965158606
+룡,오류,6,7,R2 2획 거꾸로(-45°) | R2b 2획 세로 조각 아래→위 | R5 2획 되짚기(102fu) | R5 3획 되짚기(99fu),R1 획 수 6<7 | R6 2획 지그재그,R11 0폭 점 6개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9739289881646941,0.004992293774710179,0.021208872210681497
+루,오류,5,5,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(91fu),R6 2획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9618383171874672,0.0040934315194227,0.03422446352836917
+룹,오류,9,9,R2b 3획 가로 조각 오른→왼 | R5 3획 되짚기(97fu) | R2 9획 거꾸로(-57°) | R2b 9획 세로 조각 아래→위 | R5 9획 되짚기(157fu),R6 3획 지그재그 | R8 5획 조각(37fu) | R7 1-2획 불필요한 들기,R11 0폭 점 5개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 9 matching the dataset (2 spli,0.9718041805939834,0.002935326575131528,0.02534325676889516
+류,오류,6,6,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(91fu),R6 2획 지그재그,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9617275149150125,0.0038230475150191155,0.034595755098966084
+륙,오류,7,7,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(97fu) | R2b 7획 가로 조각 오른→왼 | R5 7획 되짚기(117fu),R6 2획 지그재그 | R6 7획 지그재그,R11 0폭 점 5개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 7 matching the dataset (2 spli,0.9739830129637908,0.003949376178080962,0.022170361726954493
+률,오류,9,9,R2b 2획 세로 조각 아래→위 | R5 2획 되짚기(94fu) | R5 7획 되짚기(46fu) | R2b 8획 가로 조각 오른→왼 | R5 8획 되짚기(95fu) | R3 받침 획 뒤에 다른 획,R6 2획 지그재그 | R6 8획 지그재그,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 9 matching the dataset (3 spli,0.9720135767937396,0.0029787703509905595,0.025091017982946932
+르,오류,4,4,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(123fu),,R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 4 matching the dataset (1 spli,0.9684370257966616,0.004485671979792701,0.027218883372528525
+른,오류,5,5,R2 2획 거꾸로(-31°) | R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(94fu),R6 2획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (2 spli,0.9759541835013533,0.004333609108458417,0.019816412559587125
+를,오류,7,7,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(86fu) | R5 6획 되짚기(97fu),R6 2획 지그재그 | R6 6획 지그재그,R11 0폭 점 8개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 7 matching the dataset (2 spli,0.9715036112934997,0.004236519789657616,0.024380594431531576
+름,오류,6,7,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(99fu) | R5 5획 되짚기(66fu),R1 획 수 6<7 | R6 2획 지그재그 | R6 5획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (2 spli,0.9712894560107455,0.003775111230955912,0.02504381825535931
+릉,오류,5,5,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(99fu),R6 2획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 5 matching the dataset (1 spli,0.9772931773672788,0.005303299042213551,0.017523944661227385
+리,오류,4,4,R5 2획 되짚기(61fu),,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 4 matching the dataset (1 spli,0.9751994169332308,0.006500254712175242,0.018461538461538463
+릭,오류,5,5,R2b 4획 가로 조각 오른→왼,,R11 0폭 점 14개,0.9752207673568819,0.003878412716608395,0.020996924017500623
+린,오류,5,5,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(95fu),,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9710568546538285,0.00362381363244176,0.02542421627840092
+릴,오류,7,7,R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(81fu),R6 6획 지그재그,R11 0폭 점 9개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (1 spli,0.9711614044281409,0.004804844336207464,0.024172316198249194
+림,통과,7,7,,,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (2 spli,0.9673476987660172,0.0028348327957901883,0.029910032252588696
+립,오류,7,8,R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(163fu) | R4 받침 7획 시작이 앞 획보다 위,R1 획 수 7<8 | R6 5획 지그재그,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (2 spli,0.9704277213400401,0.0027196756168718786,0.026933030048294847
+링,통과,5,5,,,R11 0폭 점 7개,0.976674798602945,0.0041592499250982535,0.019262966814120302
+마,오류,4,5,R2b 2획 가로 조각 오른→왼,R1 획 수 4<5,R11 0폭 점 1개,0.9679569564554426,0.0028617616218105557,0.029272981475008737
+막,통과,6,6,,,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (3 spli,0.9638098704029437,0.003143633634851742,0.033160264470855474
+만,오류,6,6,R2 3획 거꾸로(174°) | R2b 3획 가로 조각 오른→왼,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9592417635658915,0.002306665047954352,0.03854558698555299
+많,오류,12,9,R1 획 수 12>9,R7 8-9획 불필요한 들기 | R7 11-12획 불필요한 들기,R10 Tegaki 경고: stroke order: re-grouped 8 extracted strokes into 12 matching the dataset (4 spl,0.9645162315983593,0.0034937702407351274,0.032113970294976306
+말,오류,8,8,R2b 7획 가로 조각 오른→왼 | R5 7획 되짚기(92fu),R6 7획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 8 matching the dataset (2 spli,0.9617169987821452,0.002903014532773972,0.035491122793974476
+망,오류,5,6,R2b 2획 가로 조각 오른→왼,R1 획 수 5<6,R11 0폭 점 1개,0.9689264487369985,0.002868531833252617,0.028294154900718994
+맞,오류,7,7,R2b 2획 가로 조각 오른→왼,,,0.9493068450181176,0.0029471324220727564,0.04789542200043393
+맡,오류,8,8,R2b 7획 가로 조각 오른→왼 | R5 7획 되짚기(118fu),,R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 8 matching the dataset (3 spli,0.9585477208493369,0.0029800843145806077,0.03859572612298299
+매,오류,5,6,R2b 2획 가로 조각 오른→왼,R1 획 수 5<6,R11 0폭 점 3개,0.9694048922964585,0.003351832518270235,0.027345824862171915
+맥,오류,6,7,R2b 2획 가로 조각 오른→왼,R1 획 수 6<7,R11 0폭 점 3개,0.9688056550078031,0.0035006909258406263,0.027802855826807922
+맨,오류,6,7,R2b 2획 가로 조각 오른→왼,R1 획 수 6<7,R11 0폭 점 2개,0.9675685110839588,0.0019587953408653678,0.030536220224561893
+맹,오류,6,7,R2b 2획 가로 조각 오른→왼,R1 획 수 6<7,R11 0폭 점 2개,0.970584760779681,0.004100791351058242,0.025435073627844713
+머,오류,4,5,R2b 2획 가로 조각 오른→왼,R1 획 수 4<5,R11 0폭 점 1개,0.9718998298916905,0.004607597127282166,0.023622047244094488
+먹,통과,6,6,,,R11 0폭 점 8개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (3 spli,0.969384286199932,0.0034715254645422806,0.027250471565597786
+먼,오류,7,6,R1 획 수 7>6 | R4 초성 5획 시작이 앞 획보다 위,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (2 spli,0.9646438519697572,0.0027732886414876,0.032680912192494166
+메,오류,5,6,R2b 2획 가로 조각 오른→왼,R1 획 수 5<6,R11 0폭 점 3개,0.9700188515081206,0.0023802169449642966,0.027672293184584914
+멘,오류,6,7,R2b 2획 가로 조각 오른→왼,R1 획 수 6<7,R11 0폭 점 2개,0.9669193659545141,0.0021929445892977396,0.030960233453628718
+며,오류,5,6,R2 2획 거꾸로(-85°) | R2b 2획 세로 조각 아래→위 | R4 초성 4획 시작이 앞 획보다 위,R1 획 수 5<6,R11 0폭 점 1개,0.9710812565955029,0.004771420415154357,0.02428530647200359
+면,오류,8,7,R1 획 수 8>7 | R4 초성 6획 시작이 앞 획보다 위,R7 2-3획 불필요한 들기,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (2 spli,0.9585540725210131,0.013354832590344303,0.028644598311675994
+멸,오류,9,9,R2b 8획 가로 조각 오른→왼 | R5 8획 되짚기(92fu) | R4 초성 5획 시작이 앞 획보다 위,R6 8획 지그재그 | R7 2-3획 불필요한 들기,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 9 matching the dataset (2 spli,0.9608423393227932,0.012749821999238322,0.026907091881509446
+명,오류,6,7,R2b 2획 가로 조각 오른→왼 | R4 초성 4획 시작이 앞 획보다 위,R1 획 수 6<7,"R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: dataset re-grouping rejected (6 strokes vs 7 reference, cost 0.032",0.9710714097866298,0.005252119353531081,0.023828407268369198
+몇,오류,10,9,R1 획 수 10>9 | R2 4획 거꾸로(176°) | R2b 4획 가로 조각 오른→왼 | R4 초성 6획 시작이 앞 획보다 위,,R11 0폭 점 1개,0.9716521652990804,0.002715007035841404,0.025709792235742074
+모,오류,4,5,R2b 2획 가로 조각 오른→왼,R1 획 수 4<5,,0.9615073661516349,0.0018674766565417932,0.036697041286983915
+목,통과,6,6,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (2 spli,0.9688431636172327,0.003225428102275393,0.02803190241613887
+몬,통과,6,6,,,R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (2 spli,0.9693145065867319,0.0034233699416246167,0.027367171267438407
+몰,오류,8,8,R2b 7획 가로 조각 오른→왼 | R5 7획 되짚기(74fu),R6 7획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 8 matching the dataset (3 spli,0.9692171502062769,0.0030995543343497636,0.02777870857487518
+못,통과,7,7,,,R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (2 spli,0.969756227217497,0.0028559460797380146,0.0274742012870797
+몽,통과,6,6,,,R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (2 spli,0.9709859714373409,0.0041517096341419195,0.02498277675042605
+묘,오류,5,6,R2b 2획 가로 조각 오른→왼,R1 획 수 5<6,,0.9632094580629159,0.002382580230799511,0.034495618124184224
+무,오류,4,5,R2b 2획 가로 조각 오른→왼,R1 획 수 4<5,R11 0폭 점 1개,0.9643169926568009,0.003040814487791693,0.032750698261104605
+문,통과,6,6,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (2 spli,0.970955634683861,0.0032246852552714916,0.025913338997451147
+물,오류,7,8,R5 1획 되짚기(69fu) | R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(95fu),R1 획 수 7<8 | R6 1획 지그재그 | R6 6획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (2 spli,0.9693654637516723,0.002955313619919493,0.027769757290622823
+뮤,오류,5,6,R2b 2획 가로 조각 오른→왼,R1 획 수 5<6,R11 0폭 점 2개,0.9650630914826498,0.003085198955778815,0.03195949687524721
+므,오류,3,4,R2b 2획 가로 조각 오른→왼,R1 획 수 3<4,,0.9713053124614816,0.002050293957808409,0.026703226125191444
+미,오류,3,4,R2b 2획 가로 조각 오른→왼,R1 획 수 3<4,R11 0폭 점 1개,0.9726893676164002,0.004911659954840662,0.02253311296817896
+민,오류,5,5,R2 3획 거꾸로(175°) | R2b 3획 가로 조각 오른→왼,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9653731089940804,0.002467297670956078,0.03224502818249495
+밀,오류,7,7,R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(92fu),R6 6획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 7 matching the dataset (2 spli,0.9676992513911798,0.0035288767621646203,0.028885857207821736
+밍,통과,5,5,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9724405609408827,0.003287478230240886,0.024362561884820853
+및,오류,7,7,R2 2획 거꾸로(-84°) | R2b 2획 세로 조각 아래→위,,R11 0폭 점 1개,0.9660250171226704,0.0025116094176318594,0.031548705346656304
+바,오류,5,6,R2b 1획 가로 조각 오른→왼,R1 획 수 5<6,R11 0폭 점 1개,0.9648559636469755,0.0019004657185222314,0.033310360670801745
+박,오류,6,7,R2b 1획 세로 조각 아래→위 | R5 1획 되짚기(185fu) | R2b 2획 세로 조각 아래→위 | R5 2획 되짚기(84fu) | R4 초성 3획 시작이 앞 획보다 위,R1 획 수 6<7 | R6 1획 지그재그 | R6 2획 지그재그,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (3 spli,0.9582430340557275,0.002735792312617629,0.03913541201808339
+밖,오류,7,8,R5 2획 되짚기(186fu) | R2b 3획 세로 조각 아래→위 | R5 3획 되짚기(81fu),R1 획 수 7<8 | R6 2획 지그재그 | R6 3획 지그재그,R11 0폭 점 5개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (3 spli,0.9583880858519492,0.002001369357981777,0.03969382559997191
+반,오류,6,7,R2b 3획 가로 조각 오른→왼 | R4 초성 3획 시작이 앞 획보다 위,R1 획 수 6<7,R11 0폭 점 1개,0.9550120831319479,0.0018982315455091329,0.04317508280550875
+받,오류,7,8,R2b 1획 세로 조각 아래→위 | R5 1획 되짚기(185fu) | R2b 2획 세로 조각 아래→위 | R5 2획 되짚기(84fu) | R5 6획 되짚기(92fu) | R4 초성 3획 시작이 앞 획보다 위,R1 획 수 7<8 | R6 1획 지그재그 | R6 2획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (3 spli,0.9544022880312795,0.0027772231398958086,0.04294712384963061
+발,오류,8,9,R2b 1획 세로 조각 아래→위 | R5 1획 되짚기(182fu) | R2b 2획 세로 조각 아래→위 | R5 2획 되짚기(84fu) | R2b 7획 가로 조각 오른→왼 | R5 7획 되짚기(100fu) | R4 초성 3획 시작이 앞 획보다 위,R1 획 수 8<9 | R6 1획 지그재그 | R6 2획 지그재그 | R6 7획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 8 matching the dataset (3 spli,0.9572245286871299,0.002695601733374279,0.04019517521411267
+밝,오류,9,10,R2b 1획 세로 조각 아래→위 | R5 1획 되짚기(182fu) | R2b 2획 세로 조각 아래→위 | R5 2획 되짚기(84fu) | R5 7획 되짚기(58fu) | R4 초성 3획 시작이 앞 획보다 위 | R4 받침 9획 시작이 앞 획보다 위,R1 획 수 9<10 | R6 1획 지그재그 | R6 2획 지그재그,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 9 matching the dataset (4 spli,0.9590522382126103,0.0031265453269313597,0.03794924149372298
+방,오류,6,7,R5 1획 되짚기(122fu) | R2b 2획 세로 조각 아래→위 | R5 2획 되짚기(83fu) | R4 초성 3획 시작이 앞 획보다 위,R1 획 수 6<7 | R6 1획 지그재그 | R6 2획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (2 spli,0.9640023534865477,0.002807080278920079,0.03329161451814768
+배,오류,6,7,R2b 1획 가로 조각 오른→왼,R1 획 수 6<7,R11 0폭 점 3개,0.9693427825964318,0.0017837274605725587,0.028928174063543085
+백,검토,7,8,,R1 획 수 7<8,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9639107378011887,0.0028554092158332442,0.03333690259485313
+밴,오류,7,8,R5 2획 되짚기(60fu),R1 획 수 7<8 | R6 2획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.964129054111271,0.002223580133754286,0.0337271276776318
+버,오류,5,6,R2b 1획 가로 조각 오른→왼 | R3 초성 획 2이 모음 기둥 뒤,R1 획 수 5<6,R11 0폭 점 1개,0.9687038001041124,0.0032798529288877746,0.028118993899891368
+번,오류,6,7,R2b 3획 가로 조각 오른→왼,R1 획 수 6<7,R11 0폭 점 1개,0.9615222149687032,0.0024058355948187926,0.03616452066131609
+벌,오류,8,9,R2b 2획 세로 조각 아래→위 | R5 2획 되짚기(182fu) | R2b 3획 세로 조각 아래→위 | R5 3획 되짚기(84fu) | R2b 7획 가로 조각 오른→왼 | R5 7획 되짚기(81fu) | R3 초성 획 2이 모음 기둥 뒤,R1 획 수 8<9 | R6 2획 지그재그 | R6 3획 지그재그 | R6 7획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 8 matching the dataset (3 spli,0.9613034964098616,0.0037126633739878374,0.03512750730773107
+범,오류,8,9,R2b 1획 세로 조각 아래→위 | R5 1획 되짚기(186fu) | R2b 2획 세로 조각 아래→위 | R5 2획 되짚기(85fu) | R4 받침 7획 시작이 앞 획보다 위,R1 획 수 8<9 | R6 1획 지그재그 | R6 2획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (3 spli,0.9562657263655192,0.003262866857859216,0.04061410588861603
+법,오류,9,10,R2 3획 거꾸로(-67°) | R2b 3획 세로 조각 아래→위 | R5 3획 되짚기(188fu) | R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(73fu) | R5 6획 되짚기(168fu) | R3 초성 획 3이 모음 기둥 뒤 | R4 받침 8획 시작이 앞 획보다 위,R1 획 수 9<10 | R6 3획 지그재그 | R6 6획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 9 matching the dataset (3 spli,0.9594497945877618,0.0023841280426808937,0.03826275425141714
+베,오류,6,7,R2b 1획 가로 조각 오른→왼,R1 획 수 6<7,R11 0폭 점 3개,0.9687779081373562,0.0018771929824561403,0.029403508771929824
+벤,오류,7,8,R2b 3획 가로 조각 오른→왼,R1 획 수 7<8,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9649282240285421,0.002141869329105812,0.03300502580362263
+벨,오류,9,10,R5 8획 되짚기(107fu),R1 획 수 9<10 | R6 8획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 9 matching the dataset (2 spli,0.9646500777604977,0.003057531511294147,0.03240047422937726
+벽,오류,7,8,R2b 1획 가로 조각 오른→왼 | R2b 6획 가로 조각 오른→왼 | R2 7획 거꾸로(-93°) | R2b 7획 세로 조각 아래→위 | R3 초성 획 2이 모음 기둥 뒤,R1 획 수 7<8,R11 0폭 점 8개,0.9665189652319403,0.0027285632639516234,0.03084382662561531
+변,오류,7,8,R2b 3획 가로 조각 오른→왼 | R4 초성 2획 시작이 앞 획보다 위,R1 획 수 7<8,R11 0폭 점 2개,0.962343478658258,0.0023636763412489005,0.03538185282908238
+별,오류,9,10,R2b 2획 세로 조각 아래→위 | R5 2획 되짚기(188fu) | R5 3획 되짚기(78fu) | R2b 8획 가로 조각 오른→왼 | R5 8획 되짚기(81fu) | R3 초성 획 2이 모음 기둥 뒤,R1 획 수 9<10 | R6 2획 지그재그 | R6 3획 지그재그 | R6 8획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 9 matching the dataset (3 spli,0.9627238416445837,0.004015092879256966,0.03341073271413829
+병,오류,7,8,R2b 1획 가로 조각 오른→왼 | R3 초성 획 2이 모음 기둥 뒤,R1 획 수 7<8,R11 0폭 점 2개,0.969558418601489,0.003222781140762213,0.02731690681217495
+보,오류,5,6,R2b 2획 세로 조각 아래→위 | R5 2획 되짚기(184fu) | R2b 3획 세로 조각 아래→위 | R5 3획 되짚기(96fu),R1 획 수 5<6 | R6 3획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (2 spli,0.9552629264861062,0.0024240821543479217,0.04242143770108863
+복,오류,6,7,R5 2획 되짚기(158fu),R1 획 수 6<7 | R6 2획 지그재그 | R6 3획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (2 spli,0.9642542356282441,0.002986071547845903,0.03286643223385655
+본,오류,6,7,R2b 1획 가로 조각 오른→왼,R1 획 수 6<7,,0.9664852363578363,0.0022580129486052276,0.03133242746383183
+볼,오류,8,9,R5 2획 되짚기(154fu) | R5 7획 되짚기(97fu),R1 획 수 8<9 | R6 2획 지그재그 | R6 7획 지그재그,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 8 matching the dataset (3 spli,0.9627354350907986,0.00338684549210865,0.03400392874077084
+봇,오류,6,8,R5 2획 되짚기(158fu) | R5 3획 되짚기(101fu) | R5 5획 되짚기(151fu),R1 획 수 6<8 | R6 2획 지그재그 | R6 3획 지그재그 | R6 5획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (3 spli,0.9602650263887307,0.008249909078728251,0.031812874452079705
+봉,오류,6,7,R5 2획 되짚기(158fu),R1 획 수 6<7 | R6 2획 지그재그 | R6 3획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (2 spli,0.9654897700525077,0.006139216293516478,0.028582879419962473
+부,오류,5,6,R5 2획 되짚기(133fu),R1 획 수 5<6,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 5 matching the dataset (1 spli,0.9577640304419422,0.002811746853521378,0.03954297955904668
+북,오류,6,7,R5 2획 되짚기(158fu),R1 획 수 6<7 | R6 2획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (2 spli,0.9670124928906235,0.0026940926610556125,0.03038228584913081
+분,오류,6,7,R2b 1획 가로 조각 오른→왼,R1 획 수 6<7,R11 0폭 점 1개,0.9694430659999237,0.0019505851755526658,0.02866595272699457
+불,오류,8,9,R5 2획 되짚기(156fu) | R2b 7획 가로 조각 오른→왼 | R5 7획 되짚기(96fu),R1 획 수 8<9 | R6 3획 지그재그 | R6 7획 지그재그,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 8 matching the dataset (3 spli,0.9657553908242009,0.002692086282211913,0.03164471233618909
+붕,오류,6,7,R5 2획 되짚기(158fu),R1 획 수 6<7 | R6 2획 지그재그 | R6 3획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (2 spli,0.9701676707556072,0.0035693473193473195,0.026369463869463868
+붙,오류,8,9,R5 2획 되짚기(154fu) | R5 7획 되짚기(114fu),R1 획 수 8<9 | R6 2획 지그재그 | R6 7획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (3 spli,0.9646884885160225,0.003259800962417427,0.0321668190206799
+브,오류,4,5,R5 2획 되짚기(194fu) | R2b 3획 세로 조각 아래→위 | R5 3획 되짚기(92fu),R1 획 수 4<5 | R6 2획 지그재그 | R6 3획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 4 matching the dataset (2 spli,0.9633146411573441,0.002551140926914537,0.03422780743610337
+블,오류,7,8,R5 2획 되짚기(159fu) | R5 6획 되짚기(97fu),R1 획 수 7<8 | R6 2획 지그재그 | R6 6획 지그재그,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 7 matching the dataset (3 spli,0.9648869648869649,0.0038455569159668215,0.03140250737208781
+비,오류,4,5,R2b 1획 가로 조각 오른→왼 | R3 초성 획 2이 모음 기둥 뒤,R1 획 수 4<5,R11 0폭 점 1개,0.9686453375638991,0.0040263705145790005,0.02745453740984912
+빈,오류,5,6,R2b 3획 가로 조각 오른→왼,R1 획 수 5<6,R11 0폭 점 1개,0.9597619434514137,0.002157716891259211,0.0381671619916134
+빌,오류,7,8,R2b 1획 세로 조각 아래→위 | R5 1획 되짚기(176fu) | R5 2획 되짚기(84fu) | R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(81fu),R1 획 수 7<8 | R6 1획 지그재그 | R6 2획 지그재그 | R6 6획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 7 matching the dataset (3 spli,0.9620717995348593,0.003632853632853633,0.034433134433134435
+빛,오류,8,8,R2b 1획 세로 조각 아래→위 | R5 1획 되짚기(165fu),R6 1획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 8 matching the dataset (2 spli,0.9604558225572832,0.0025719084610539575,0.03707397298621317
+빠,오류,8,10,R5 2획 되짚기(45fu) | R3 초성 획 5이 모음 기둥 뒤 | R4 초성 5획 시작이 앞 획보다 위,R1 획 수 8<10,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (2 spli,0.9709889090973931,0.0017326069482897204,0.027328748771992498
+뿐,오류,8,11,R2b 1획 세로 조각 아래→위 | R5 1획 되짚기(161fu) | R5 4획 되짚기(86fu) | R4 초성 3획 시작이 앞 획보다 위,R1 획 수 8<11 | R6 1획 지그재그,R11 0폭 점 5개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 8 matching the dataset (2 spli,0.9728997289972899,0.0024297646165527716,0.02473635366573863
+사,통과,4,4,,,R11 0폭 점 1개,0.9623022299738383,0.0030991477343730476,0.03471545325035615
+삭,오류,5,5,R2b 3획 가로 조각 오른→왼,,R11 0폭 점 9개,0.9611472742066721,0.003242556858121131,0.03573615110768463
+산,통과,5,5,,,R11 0폭 점 2개,0.9547868097809986,0.0030859964339596765,0.04226672152882549
+살,오류,8,7,R1 획 수 8>7 | R5 7획 되짚기(95fu),R6 7획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 8 matching the dataset (2 spli,0.9571946701836731,0.0038746105919003114,0.03909657320872274
+삼,오류,8,7,R1 획 수 8>7,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (3 spli,0.9534036624203822,0.003736039797814317,0.043034383553433364
+상,통과,5,5,,,R11 0폭 점 2개,0.9646717908668667,0.003878687848153497,0.03158654838044151
+새,통과,5,5,,,R11 0폭 점 4개,0.9660424120080747,0.002022750941280141,0.03200352479371946
+색,통과,6,6,,,R11 0폭 점 4개,0.9627309236947791,0.0033040535095495206,0.0340881618180353
+생,통과,6,6,,,R11 0폭 점 3개,0.9664101154480483,0.003604663993820576,0.030106300805532057
+샤,통과,5,5,,,R11 0폭 점 1개,0.9553583839132651,0.0029974208239421894,0.04177800497246555
+서,통과,4,4,,,R11 0폭 점 2개,0.9651861624157139,0.005082872928176795,0.029907918968692448
+석,오류,5,5,R2b 4획 가로 조각 오른→왼,,R11 0폭 점 9개,0.9692501348678295,0.003541539780289188,0.027317227222485394
+선,통과,5,5,,,R11 0폭 점 2개,0.9603837471783295,0.002602693221681566,0.03711666855267625
+설,오류,7,7,R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(93fu),R6 6획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (2 spli,0.9627498485766203,0.004544330994619056,0.032875097446428234
+섬,통과,7,7,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (3 spli,0.9595735925221924,0.004013614811025636,0.03657504869459146
+섭,오류,8,8,R5 6획 되짚기(100fu) | R2b 8획 세로 조각 아래→위 | R5 8획 되짚기(88fu),R9 6획 고리 시계방향 | R6 8획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (3 spli,0.9469066115240596,0.02152317880794702,0.03271294816168075
+성,통과,5,5,,,R11 0폭 점 2개,0.9711640644159242,0.004124684492417557,0.02483019022798629
+세,통과,5,5,,,R11 0폭 점 4개,0.9664560418129339,0.0022478059459353807,0.03137155254979379
+센,통과,6,6,,,R11 0폭 점 3개,0.9607964220887367,0.0024198086662915027,0.03687863440255112
+셀,오류,8,8,R5 7획 되짚기(107fu),R6 7획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (1 spli,0.9588052503778166,0.0033905813398759626,0.03794384243167723
+셔,검토,4,5,,R1 획 수 4<5,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 4 matching the dataset (0 spli,0.9556290790427846,0.016539967749366506,0.0285648468094909
+션,검토,5,6,,R1 획 수 5<6,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 5 matching the dataset (0 spli,0.9527316213494461,0.015056328129991269,0.03292373873969802
+소,통과,4,4,,,R11 0폭 점 2개,0.9683484238335855,0.0028036421626626883,0.028936673697206646
+속,통과,5,5,,,R11 0폭 점 1개,0.9717471639738742,0.003168308295794987,0.02517404142509214
+손,통과,5,5,,,,0.9708178930651138,0.003097619258341446,0.02617488273298522
+솔,오류,7,7,R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(96fu),R6 6획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (2 spli,0.9694626356867319,0.002662493028945617,0.027956176803928975
+송,통과,5,5,,,,0.9740917271522654,0.0040708526947059055,0.021942888915365978
+쇄,통과,7,7,,,R11 0폭 점 6개,0.9736773791599606,0.0022548696511890103,0.02412710526772241
+쇼,통과,5,5,,,R11 0폭 점 2개,0.9650566459974824,0.003368105908219114,0.03169294101136736
+수,오류,5,4,R1 획 수 5>4 | R5 3획 되짚기(69fu),R6 3획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (2 spli,0.9601552393272963,0.006536628558035365,0.03356858251516966
+숙,통과,5,5,,,R11 0폭 점 1개,0.9742191811058382,0.002655748589133562,0.02319353767843311
+순,통과,5,5,,,R11 0폭 점 1개,0.972208490059108,0.003710655189523871,0.024183979461954996
+술,오류,7,7,R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(95fu),R6 6획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (1 spli,0.9707720588235295,0.0026725647405769055,0.026633490000921575
+숨,통과,7,7,,,R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (3 spli,0.9682899855083518,0.003232902917264467,0.028579626972740316
+숭,통과,5,5,,,,0.9776830795330613,0.004014924162543596,0.018391597047611324
+슈,통과,5,5,,,R11 0폭 점 2개,0.9644738889753451,0.003144513826940232,0.032493309545049066
+스,통과,3,3,,,R11 0폭 점 2개,0.9767321761583704,0.002358151439335116,0.020964541454576827
+슨,통과,4,4,,,,0.9687351965892942,0.0037802239604384107,0.027602767409238962
+슬,오류,7,6,R1 획 수 7>6 | R4 초성 3획 시작이 앞 획보다 위,R7 2-3획 불필요한 들기,R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 7 matching the dataset (2 spli,0.9709674986803408,0.003898709262273364,0.025246981339187707
+습,오류,7,7,R5 6획 되짚기(153fu) | R4 받침 6획 시작이 앞 획보다 위,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (3 spli,0.968143071402806,0.0032379102146544007,0.02872216825705198
+승,통과,4,4,,,,0.9754429267680466,0.00517230503984357,0.01951178486575135
+시,통과,3,3,,,R11 0폭 점 1개,0.9667628110089764,0.005556760273229968,0.02786511980917272
+식,오류,4,4,R2b 3획 가로 조각 오른→왼,,R11 0폭 점 9개,0.9674824245645399,0.00310190233854356,0.029516539440203562
+신,통과,4,4,,,R11 0폭 점 2개,0.9612395570235088,0.0032893935332959723,0.03559854779366974
+실,오류,7,6,R1 획 수 7>6 | R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(93fu),R6 6획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 7 matching the dataset (2 spli,0.962932438136973,0.004381183121340602,0.03284877851806986
+심,오류,7,6,R1 획 수 7>6,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (3 spli,0.9572194745299359,0.0036233401750932017,0.03931219369161815
+십,오류,6,7,R5 5획 되짚기(159fu) | R5 6획 되짚기(85fu),R1 획 수 6<7 | R6 6획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (2 spli,0.9630234480533881,0.0021417170104863314,0.034914028246418684
+싱,통과,4,4,,,R11 0폭 점 2개,0.9701697726181644,0.0038554216867469878,0.026089813800657176
+싸,통과,6,6,,,R11 0폭 점 9개,0.9675155767951122,0.0031352400987094946,0.029451029572393705
+쌍,통과,7,7,,,R11 0폭 점 9개,0.9664989241958142,0.003246811167603247,0.030363036303630363
+써,통과,6,6,,,R11 0폭 점 3개,0.9678370959151064,0.004796113707004796,0.02752104732302752
+쓰,오류,5,5,R2 1획 거꾸로(-38°) | R4 초성 2획 시작이 앞 획보다 위,,,0.9640125632357525,0.0025478931807802322,0.03353123572819268
+씨,오류,5,5,R3 초성 획 3이 모음 기둥 뒤,,R11 0폭 점 9개,0.9705446342249436,0.005096201602280334,0.02450927465503466
+아,통과,3,3,,,R11 0폭 점 1개,0.9754651810584958,0.004431810551290373,0.02021174205967276
+악,오류,4,4,R2b 2획 가로 조각 오른→왼,,R11 0폭 점 8개,0.9731966558837122,0.0041341489137312806,0.0227800042185193
+안,통과,4,4,,,R11 0폭 점 1개,0.9691042965318161,0.0028950239154149535,0.028090123353192917
+않,오류,8,7,R1 획 수 8>7 | R2 8획 거꾸로(-78°) | R2b 8획 세로 조각 아래→위,R7 7-8획 불필요한 들기,R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (2 spli,0.9673625024235766,0.00467502110252581,0.028115057463801052
+알,오류,6,6,R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(100fu),R6 5획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.9692023071063228,0.004170840542755669,0.02675530461706584
+암,통과,6,6,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9651822013352729,0.004251334394606236,0.030714486375128757
+압,오류,6,7,R5 5획 되짚기(137fu) | R5 6획 되짚기(80fu),R1 획 수 6<7 | R6 6획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (2 spli,0.9672973899240607,0.0033118575358332125,0.029499058925727524
+았,오류,7,7,R4 받침 7획 시작이 앞 획보다 위,,R11 0폭 점 1개,0.9615796615011069,0.004681530376136751,0.03391867410450037
+앙,통과,4,4,,,R11 0폭 점 1개,0.9742437337942956,0.005309905387140375,0.020583124155242324
+앞,통과,7,7,,,R11 0폭 점 1개,0.9613202771814072,0.004329990884229718,0.03451721478157212
+애,통과,4,4,,,R11 0폭 점 3개,0.9770077658417448,0.003638522376912618,0.01943736953982267
+액,통과,5,5,,,R11 0폭 점 3개,0.974517243332012,0.004436607701495933,0.021159205960980604
+앤,통과,5,5,,,R11 0폭 점 2개,0.9725056943522786,0.0033651250674824546,0.02422170235738708
+앨,오류,7,7,R5 6획 되짚기(105fu),R6 6획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (1 spli,0.972334660834367,0.004311122039177117,0.02347348577985411
+앵,통과,5,5,,,R11 0폭 점 2개,0.9764386122844678,0.004923365981802682,0.018754023068492196
+야,통과,4,4,,,R11 0폭 점 1개,0.9683755688222769,0.004255497557805589,0.027503511309561243
+약,오류,5,5,R2b 2획 가로 조각 오른→왼,,R11 0폭 점 8개,0.9683821924061687,0.003985413387003567,0.027758404240479845
+양,통과,5,5,,,R11 0폭 점 1개,0.9696549711868115,0.005132341080724394,0.025368428770437716
+어,통과,3,3,,,R11 0폭 점 1개,0.9802222766654046,0.005824503237079684,0.01406841551110016
+억,오류,4,4,R2b 3획 가로 조각 오른→왼,,R11 0폭 점 8개,0.977109618563388,0.004687828463317217,0.018309859154929577
+언,통과,4,4,,,R11 0폭 점 1개,0.9745038961038961,0.0036287043023086065,0.02195991741569519
+얻,오류,5,5,R5 4획 되짚기(93fu),,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9695110258868648,0.004062457883286162,0.026550376403088237
+얼,오류,6,6,R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(81fu),R6 5획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.9721724315402772,0.005101585772640516,0.022867947414423575
+엄,오류,5,6,R2b 5획 가로 조각 오른→왼,R1 획 수 5<6,R11 0폭 점 1개,0.968460589545781,0.004605652559928973,0.027079017460787214
+업,오류,6,7,R2b 4획 세로 조각 아래→위 | R5 4획 되짚기(163fu) | R5 6획 되짚기(73fu) | R4 받침 5획 시작이 앞 획보다 위,R1 획 수 6<7 | R6 4획 지그재그 | R6 6획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (2 spli,0.9711547043178694,0.0037985343391087776,0.025156331189192093
+없,오류,8,9,R5 5획 되짚기(157fu) | R4 받침 7획 시작이 앞 획보다 위,R1 획 수 8<9 | R6 5획 지그재그 | R6 6획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 8 matching the dataset (2 spli,0.9648709315375982,0.0038467109816355764,0.031417488854195166
+었,오류,7,7,R4 받침 6획 시작이 앞 획보다 위,,R11 0폭 점 2개,0.9654617612356537,0.004868234321950168,0.02983814468176837
+에,검토,3,4,,R1 획 수 3<4 | R9 1획 고리 시계방향,R11 0폭 점 3개,0.9763781026343841,0.00318890946934255,0.02050831598846646
+엔,검토,4,5,,R1 획 수 4<5 | R9 1획 고리 시계방향,R11 0폭 점 2개,0.9721417587526374,0.00380514771870625,0.024159098251785905
+엘,오류,6,7,R5 5획 되짚기(105fu),R1 획 수 6<7 | R9 1획 고리 시계방향 | R6 5획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.97147377348643,0.004505463898946541,0.024149286498353458
+여,통과,4,4,,,R11 0폭 점 1개,0.980629692725093,0.005030755247415925,0.014436999302458306
+역,오류,5,5,R2b 4획 가로 조각 오른→왼,,R11 0폭 점 8개,0.9787288721953148,0.004567570251216364,0.016800714924039322
+연,통과,5,5,,,R11 0폭 점 2개,0.9749487543361716,0.0040966573650774805,0.02105721466880405
+열,오류,7,7,R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(81fu),R6 6획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (1 spli,0.9738726992566503,0.005020251182737143,0.02123821517307103
+염,오류,6,7,R2b 6획 가로 조각 오른→왼,R1 획 수 6<7,R11 0폭 점 1개,0.9705743426462098,0.004639963442712269,0.024922227885477266
+였,오류,8,8,R4 받침 7획 시작이 앞 획보다 위,,R11 0폭 점 2개,0.9682688217779668,0.004546309114837033,0.02732912885197149
+영,통과,5,5,,,R11 0폭 점 2개,0.9805509651878621,0.005551193323959608,0.014005806840384931
+예,검토,4,5,,R1 획 수 4<5,R11 0폭 점 4개,0.9761993306061733,0.00386388665932466,0.020028745823455846
+옛,검토,6,7,,R1 획 수 6<7,R11 0폭 점 4개,0.9735285495024747,0.004765040199611866,0.021832547823676184
+오,통과,3,3,,,,0.9704021633959362,0.004711102248367316,0.025026172790268707
+옥,통과,4,4,,,R11 0폭 점 1개,0.9773739420418329,0.004430782276870893,0.01829552681789273
+온,통과,4,4,,,,0.978852223200292,0.003987756509743059,0.01724435247456458
+올,오류,6,6,R5 5획 되짚기(105fu),R6 5획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.9752401280683031,0.0036597339998214766,0.021190752477015084
+옮,오류,8,9,R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(94fu) | R2b 7획 세로 조각 아래→위 | R5 7획 되짚기(84fu) | R4 받침 7획 시작이 앞 획보다 위,R1 획 수 8<9 | R6 5획 지그재그 | R6 7획 지그재그,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 8 matching the dataset (1 spli,0.9769375710481648,0.003296565946942474,0.01984188982282911
+옹,통과,4,4,,,,0.9797537779333684,0.005062746784471637,0.01528597677782556
+와,통과,5,5,,,R11 0폭 점 1개,0.9753657368168921,0.005595493959831024,0.01917661009412288
+완,통과,6,6,,,R11 0폭 점 1개,0.9719424960066672,0.004306962632303964,0.02387138398228391
+왔,오류,8,9,R5 6획 되짚기(130fu),R1 획 수 8<9,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 9 extracted strokes into 8 matching the dataset (0 spli,0.9580367689372141,0.011627728839525087,0.030823439295289162
+왕,통과,6,6,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9751344850563131,0.005605674315225208,0.01939922860691639
+왜,통과,6,6,,,R11 0폭 점 3개,0.9778262694083089,0.0033177271043147295,0.01892956987436424
+외,통과,4,4,,,R11 0폭 점 1개,0.9777465493676247,0.006178817695823972,0.0162121329511118
+왼,통과,5,5,,,R11 0폭 점 1개,0.9752275025278059,0.004971874432952278,0.019923788786064236
+요,통과,4,4,,,,0.9701830238132575,0.004930211616389014,0.025033768572714995
+욕,검토,5,5,,R9 1획 고리 시계방향,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9728243481043033,0.005266755115989225,0.022052024283359468
+용,검토,5,5,,R9 1획 고리 시계방향,R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9749147769378983,0.006245222870565426,0.01899666300031692
+우,통과,3,3,,,R11 0폭 점 1개,0.97160767861063,0.005641818137218829,0.022910687565923418
+욱,통과,4,4,,,R11 0폭 점 1개,0.9791631516787582,0.004193316108263798,0.01673090770468889
+운,통과,4,4,,,R11 0폭 점 1개,0.9797108592081485,0.0040826425831993075,0.016289331518825518
+울,오류,6,6,R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(95fu),R6 5획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.97499284999285,0.0041462495288352805,0.020964586362249384
+움,통과,6,6,,,R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (2 spli,0.972816423792503,0.004548132871768432,0.022759077852250127
+웅,통과,4,4,,,,0.9810849531479904,0.005783273293739655,0.013241164443579008
+워,통과,5,5,,,R11 0폭 점 2개,0.9773763080176469,0.005683484892930478,0.017068788501026694
+원,통과,6,6,,,R11 0폭 점 2개,0.9732304353068854,0.004273060687841672,0.022610891979793785
+월,오류,8,8,R2b 7획 가로 조각 오른→왼 | R5 7획 되짚기(87fu),R6 7획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (1 spli,0.9728960626982646,0.004263293511360975,0.022956195830405247
+웠,오류,8,9,R4 받침 8획 시작이 앞 획보다 위,R1 획 수 8<9,R11 0폭 점 2개,0.9642913249756496,0.0043706707480631775,0.03149407513766824
+웨,통과,6,6,,,R11 0폭 점 4개,0.9769105160026127,0.0034738152978960476,0.019695877302221932
+웹,오류,9,10,R5 8획 되짚기(130fu) | R5 9획 되짚기(80fu),R1 획 수 9<10 | R6 9획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 8 extracted strokes into 9 matching the dataset (2 spli,0.9674289876183539,0.004418563820448294,0.028296365658102653
+위,통과,4,4,,,R11 0폭 점 2개,0.9782260948115249,0.006382575757575758,0.01553030303030303
+윈,통과,5,5,,,R11 0폭 점 2개,0.9756318974724101,0.004811217828334317,0.01967412494857899
+윌,오류,7,7,R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(87fu),R6 6획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (1 spli,0.973768291903636,0.00467057218521788,0.021683652997351737
+유,통과,4,4,,,R11 0폭 점 2개,0.9728297584867421,0.004431815772174982,0.022858839245955172
+육,오류,5,5,R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(106fu),R6 5획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9767293846215044,0.00541924130621713,0.01797748315235867
+윤,통과,5,5,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.976759910362414,0.0040149737184087516,0.019318424268285585
+율,오류,7,7,R5 5획 되짚기(62fu) | R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(95fu),R6 6획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 7 matching the dataset (2 spli,0.9748125161623998,0.00445037057560435,0.020849206898940223
+융,통과,5,5,,,R11 0폭 점 1개,0.9803632256771773,0.004979405034324943,0.014755148741418764
+으,통과,2,2,,,,0.9790370756035404,0.00556611832134689,0.015513488192664848
+은,통과,3,3,,,,0.984023402340234,0.003998825203894901,0.012041660077265436
+을,오류,5,5,R2b 4획 가로 조각 오른→왼 | R5 4획 되짚기(87fu),R6 4획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 5 matching the dataset (1 spli,0.9753174516046401,0.005408388520971303,0.01940765268579838
+음,오류,4,5,R2b 4획 가로 조각 오른→왼,R1 획 수 4<5,,0.9745070476045743,0.004445801293670934,0.021160487702493846
+읍,오류,5,6,R5 4획 되짚기(150fu),R1 획 수 5<6 | R6 4획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (2 spli,0.9742448388928578,0.003769352406869415,0.022082888978781304
+응,통과,3,3,,,,0.9812997667497788,0.005641720421410228,0.013164014316623866
+의,통과,3,3,,,R11 0폭 점 1개,0.982912272095495,0.004661478119802041,0.012505903854446885
+이,통과,2,2,,,R11 0폭 점 1개,0.9817571616924368,0.006247587803936704,0.012109224237746043
+익,오류,3,3,R2b 2획 가로 조각 오른→왼,,R11 0폭 점 8개,0.9780227150778036,0.004717193045509682,0.017363762972280875
+인,통과,3,3,,,R11 0폭 점 1개,0.9746481374594859,0.003654026112918319,0.021790472795329977
+일,오류,5,5,R2b 4획 가로 조각 오른→왼 | R5 4획 되짚기(81fu),R6 4획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 5 matching the dataset (1 spli,0.9734486705571088,0.005092129830450936,0.021594402429134525
+임,오류,4,5,R2b 4획 가로 조각 오른→왼,R1 획 수 4<5,R11 0폭 점 1개,0.9688579289351987,0.004606578586270436,0.026678950876230054
+입,오류,5,6,R2b 3획 세로 조각 아래→위 | R5 3획 되짚기(170fu) | R5 5획 되짚기(70fu) | R4 받침 4획 시작이 앞 획보다 위,R1 획 수 5<6 | R6 5획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (2 spli,0.9717134332867555,0.0037338185402096247,0.02465836508026762
+있,오류,6,6,R4 받침 5획 시작이 앞 획보다 위,,R11 0폭 점 2개,0.9648396126494174,0.004922737726417425,0.030410734989451276
+잉,통과,3,3,,,R11 0폭 점 1개,0.9783567378624992,0.00590784578273846,0.01586328140970604
+자,오류,6,4,R1 획 수 6>4,R7 1-2획 불필요한 들기,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9663063222719419,0.0026876346593811776,0.0310965993647409
+작,오류,6,5,R1 획 수 6>5 | R2b 4획 가로 조각 오른→왼,,R11 0폭 점 9개,0.9632022124076444,0.0026279305564177375,0.03426655906636042
+잔,오류,6,5,R1 획 수 6>5,,R11 0폭 점 2개,0.9580024813895781,0.002425222312045271,0.0396741496175611
+잘,오류,8,7,R1 획 수 8>7 | R5 7획 되짚기(91fu),R6 7획 지그재그,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (1 spli,0.9567417151530483,0.0029540223635803474,0.04043204842421936
+잠,오류,7,7,R2b 7획 가로 조각 오른→왼,,R11 0폭 점 2개,0.9566997063142437,0.0030932390631904553,0.04034099278244219
+잡,오류,8,8,R5 5획 되짚기(50fu) | R5 7획 되짚기(158fu) | R5 8획 되짚기(83fu),R6 5획 지그재그 | R6 8획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 8 matching the dataset (2 spli,0.9570367218114438,0.0039876809143182665,0.039146921118686916
+장,오류,6,5,R1 획 수 6>5,,R11 0폭 점 2개,0.9630766316188311,0.003269154011366012,0.033774922547659326
+재,오류,6,5,R1 획 수 6>5,,R11 0폭 점 4개,0.9714534344791056,0.002541392455478218,0.02607772109166082
+쟁,오류,7,6,R1 획 수 7>6,,R11 0폭 점 3개,0.9683453997780479,0.004263373903198415,0.027526181715256157
+저,오류,6,4,R1 획 수 6>4,R7 1-2획 불필요한 들기,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9648687562299257,0.0047628586054171956,0.03053571031136632
+적,오류,6,5,R1 획 수 6>5 | R2b 5획 가로 조각 오른→왼 | R2 6획 거꾸로(-93°) | R2b 6획 세로 조각 아래→위,,R11 0폭 점 9개,0.9658513602097673,0.0035358934298166268,0.030733492311487542
+전,오류,6,5,R1 획 수 6>5,,R11 0폭 점 2개,0.9606698859549985,0.003339999587654372,0.036121477022039876
+절,오류,9,7,R1 획 수 9>7 | R2b 8획 가로 조각 오른→왼 | R5 8획 되짚기(93fu),R6 8획 지그재그 | R7 2-3획 불필요한 들기,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 9 matching the dataset (2 spli,0.9611470697165835,0.004072886968532521,0.03493828690832463
+점,오류,10,7,R1 획 수 10>7 | R4 받침 9획 시작이 앞 획보다 위,R7 2-3획 불필요한 들기,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 10 matching the dataset (3 spl,0.9578220720313714,0.0036273282913470086,0.03870359286867258
+접,오류,9,8,R1 획 수 9>8 | R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(73fu) | R2 7획 거꾸로(-149°) | R5 8획 되짚기(148fu),R6 8획 지그재그 | R7 2-3획 불필요한 들기,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 9 matching the dataset (3 spli,0.9514746703678001,0.01329020462696013,0.035880036565642356
+정,오류,6,5,R1 획 수 6>5,,R11 0폭 점 2개,0.9685803895055121,0.004073089325111727,0.027474496049480494
+제,오류,6,5,R1 획 수 6>5,,R11 0폭 점 4개,0.9686208052441432,0.0027450467778379487,0.028720285335474594
+젝,오류,8,6,R1 획 수 8>6 | R5 8획 되짚기(70fu),R6 8획 지그재그 | R7 7-8획 불필요한 들기,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 8 matching the dataset (2 spli,0.9652609650357525,0.0046951012557981675,0.030207036995135196
+젠,오류,7,6,R1 획 수 7>6,,R11 0폭 점 3개,0.9638961605584643,0.0024054231357970696,0.03378526131642248
+젤,오류,9,8,R1 획 수 9>8 | R5 8획 되짚기(107fu),R6 8획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 9 matching the dataset (1 spli,0.9636597895571449,0.003663914586027388,0.03280944328392851
+져,오류,7,5,R1 획 수 7>5,R7 1-2획 불필요한 들기,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9656430590121061,0.0050449381041207395,0.029485331524503985
+졌,통과,9,9,,,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 10 extracted strokes into 9 matching the dataset (1 spl,0.9479638389926095,0.013755439883949143,0.038996501407969966
+조,오류,5,4,R1 획 수 5>4,,,0.9610771667798145,0.0033604286817129105,0.03569320194359929
+족,오류,5,5,R5 1획 되짚기(163fu),R6 1획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 5 matching the dataset (0 spli,0.9664815588861687,0.009564955289862353,0.02427408821460866
+존,오류,6,5,R1 획 수 6>5,,,0.9672800377459125,0.0034376286537669823,0.029394812680115272
+졸,오류,8,7,R1 획 수 8>7 | R5 7획 되짚기(105fu),R6 7획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (1 spli,0.9679544875604993,0.003151618398637138,0.02899488926746167
+종,오류,5,5,R5 1획 되짚기(163fu),R6 1획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 5 matching the dataset (0 spli,0.9688921631826135,0.010045577155613432,0.021374755836666356
+좋,오류,8,7,R1 획 수 8>7 | R2 1획 거꾸로(179°) | R2b 1획 가로 조각 오른→왼 | R3 받침 획 뒤에 다른 획 | R3 초성 획 7이 모음 막대 뒤 | R4 받침 8획 시작이 앞 획보다 위,,,0.9664350686402846,0.003350901712496001,0.03032650243319245
+좌,통과,6,6,,,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 6 matching the dataset (0 spli,0.9455941017238922,0.025888371243262993,0.029926007125239792
+죄,통과,5,5,,,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 5 matching the dataset (0 spli,0.9475086647039094,0.02723809888406102,0.026683000593380933
+주,오류,5,4,R1 획 수 5>4 | R4 초성 3획 시작이 앞 획보다 위,,R11 0폭 점 1개,0.958570725188155,0.004167255262042662,0.03743466591326459
+죽,오류,6,5,R1 획 수 6>5,,R11 0폭 점 1개,0.9695168944955989,0.0032147798486204934,0.027366322129079516
+준,오류,5,5,R5 1획 되짚기(182fu),R6 1획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 5 matching the dataset (0 spli,0.9683895602881549,0.0066773663040678435,0.025144147892765856
+줄,오류,8,7,R1 획 수 8>7 | R2b 7획 가로 조각 오른→왼 | R5 7획 되짚기(95fu),R6 7획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (1 spli,0.9701862925879332,0.0029036105013913135,0.02699666430460257
+중,오류,5,5,R5 1획 되짚기(163fu),R6 1획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 5 matching the dataset (0 spli,0.9706117293009604,0.010815885832316215,0.01889024504741339
+즈,오류,4,3,R1 획 수 4>3,,,0.9686007000332133,0.0028182726550690478,0.028669519100202403
+즉,오류,4,4,R5 1획 되짚기(163fu),R6 1획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 4 matching the dataset (0 spli,0.9664045598269263,0.010722845969471427,0.02323283293385476
+즌,오류,4,4,R5 1획 되짚기(183fu),R6 1획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 4 matching the dataset (0 spli,0.9686913771912802,0.008458728363921022,0.02311472558058624
+즘,오류,6,6,R2b 6획 가로 조각 오른→왼,,,0.9648336777426256,0.003947271792612176,0.03135786149665859
+증,오류,4,4,R5 1획 되짚기(172fu),R6 1획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 4 matching the dataset (0 spli,0.9689977540168545,0.011337824457861733,0.020015919548040148
+지,오류,5,3,R1 획 수 5>3,R7 1-2획 불필요한 들기,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9695178626754689,0.004452636870705958,0.02616522634237426
+직,오류,5,4,R1 획 수 5>4 | R2b 4획 가로 조각 오른→왼 | R2 5획 거꾸로(-93°) | R2b 5획 세로 조각 아래→위,,R11 0폭 점 9개,0.9676194239550404,0.003237528906508094,0.029247880189406453
+진,오류,5,4,R1 획 수 5>4,,R11 0폭 점 2개,0.9630515391535204,0.0027722162328661635,0.034278673736551454
+질,오류,7,6,R1 획 수 7>6 | R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(93fu),R6 6획 지그재그,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (1 spli,0.9613343300317697,0.0038834587171453763,0.03493236778417725
+짐,오류,7,6,R1 획 수 7>6,,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (2 spli,0.9594392164394084,0.003256199302518256,0.037436658253212844
+집,오류,7,7,R5 6획 되짚기(159fu) | R5 7획 되짚기(85fu),R6 7획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (2 spli,0.9629987728236213,0.0024977631971368924,0.03459588428273188
+징,오류,5,4,R1 획 수 5>4,,R11 0폭 점 2개,0.9695230476952305,0.004015661078204999,0.026583676337717098
+짜,오류,6,6,R4 초성 4획 시작이 앞 획보다 위,R6 2획 지그재그,R11 0폭 점 6개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 6 matching the dataset (1 spli,0.9480721508204007,0.017122191037691425,0.03569477669573735
+째,오류,8,7,R1 획 수 8>7 | R2 3획 거꾸로(-66°) | R2b 3획 세로 조각 아래→위 | R2 4획 거꾸로(177°) | R2b 4획 가로 조각 오른→왼 | R4 초성 4획 시작이 앞 획보다 위,,R11 0폭 점 3개,0.9685996150144369,0.002049427365883062,0.029415310427968657
+쪽,검토,7,7,,R6 2획 지그재그 | R6 3획 지그재그,R11 0폭 점 9개,0.9608904719501336,0.0032518582046883932,0.03598484848484849
+차,오류,6,5,R1 획 수 6>5,,R11 0폭 점 2개,0.9632578329116007,0.0026815734647991914,0.03415912044390355
+착,오류,6,6,R2b 5획 세로 조각 아래→위 | R5 5획 되짚기(200fu),,R11 0폭 점 6개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 6 matching the dataset (3 spli,0.9461881660724375,0.005603338492584393,0.04851002135538097
+찬,오류,7,6,R1 획 수 7>6 | R4 초성 4획 시작이 앞 획보다 위,,R11 0폭 점 1개,0.9572772073115662,0.0026181102362204723,0.04021653543307087
+찰,오류,9,8,R1 획 수 9>8 | R2b 8획 가로 조각 오른→왼 | R5 8획 되짚기(103fu),R6 8획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 9 matching the dataset (1 spli,0.9522957252013492,0.003089989469868287,0.04476169103557803
+참,오류,8,8,R2b 8획 가로 조각 오른→왼,,R11 0폭 점 1개,0.955419029615627,0.003530589661168783,0.04120777783632819
+창,오류,6,6,R2b 5획 세로 조각 아래→위 | R5 5획 되짚기(251fu),,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 6 matching the dataset (1 spli,0.9636193526331888,0.00397406022507632,0.03255116602539786
+찾,오류,9,7,R1 획 수 9>7,,,0.9473417633086488,0.003540505486030778,0.04930416798121078
+채,오류,7,6,R1 획 수 7>6,,R11 0폭 점 4개,0.9638845292468302,0.0022446094026157652,0.033951926475786494
+책,오류,8,7,R1 획 수 8>7,,R11 0폭 점 4개,0.9621466219453761,0.0032939249341215012,0.03468413930631721
+처,오류,6,5,R1 획 수 6>5,,R11 0폭 점 2개,0.967343932232521,0.004212213364017424,0.028581408728527987
+척,오류,7,6,R1 획 수 7>6 | R2b 6획 가로 조각 오른→왼 | R2 7획 거꾸로(-93°) | R2b 7획 세로 조각 아래→위 | R4 초성 4획 시작이 앞 획보다 위,,R11 0폭 점 8개,0.966280581262247,0.0032310177705977385,0.03059734900831111
+천,오류,8,6,R1 획 수 8>6,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 8 matching the dataset (1 spli,0.9610767481742682,0.003034402783146502,0.03600695786625435
+철,오류,9,8,R1 획 수 9>8 | R2b 8획 가로 조각 오른→왼 | R5 8획 되짚기(93fu),R6 8획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 9 matching the dataset (1 spli,0.9560173509532937,0.004492332635276633,0.03968790110112815
+첫,검토,7,7,,R6 6획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 8 extracted strokes into 7 matching the dataset (2 spli,0.9658997993012711,0.009208379437744978,0.02520582884792108
+청,오류,7,6,R1 획 수 7>6 | R4 초성 4획 시작이 앞 획보다 위,,R11 0폭 점 1개,0.9686081762247296,0.004016281247748721,0.027501620920682947
+체,오류,8,6,R1 획 수 8>6,R7 2-3획 불필요한 들기,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 8 matching the dataset (1 spli,0.966273659168037,0.002384709801858671,0.03142205856566719
+쳐,통과,6,6,,,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 6 matching the dataset (0 spli,0.9610611563185799,0.012446419442368949,0.026977073420110898
+쳤,오류,10,10,R4 받침 10획 시작이 앞 획보다 위,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 11 extracted strokes into 10 matching the dataset (1 sp,0.9480196018178584,0.010277441913662953,0.04223718179144472
+초,오류,6,5,R1 획 수 6>5,,,0.9633397229241091,0.003102740025346327,0.03367128435956824
+촉,통과,6,6,,,R11 0폭 점 1개,0.9612526841875225,0.003413164518343376,0.03546640225764625
+촌,오류,7,6,R1 획 수 7>6 | R2 2획 거꾸로(179°) | R2b 2획 가로 조각 오른→왼,,"R10 Tegaki 경고: stroke order: dataset re-grouping rejected (6 strokes vs 8 reference, cost 0.030",0.9704100652376515,0.00313577313363068,0.02654694895117153
+총,통과,6,6,,,,0.9631671968893601,0.004402471064403891,0.032592487396151386
+최,통과,6,6,,,R11 0폭 점 5개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 6 matching the dataset (0 spli,0.9533860263699896,0.02391852919971161,0.02381038211968277
+추,오류,6,5,R1 획 수 6>5,,R11 0폭 점 2개,0.9609157266091573,0.0036184429595755544,0.0356072546451484
+축,통과,6,6,,,R11 0폭 점 1개,0.958264838416462,0.003532265890344493,0.038350315380883064
+춘,오류,7,6,R1 획 수 7>6 | R4 초성 4획 시작이 앞 획보다 위,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: 9 reference vs 7 extracted strokes — ordered along the 'sujung' re,0.9716551789255028,0.003943352228562762,0.024513242459286783
+출,오류,9,8,R1 획 수 9>8 | R2b 8획 가로 조각 오른→왼 | R5 8획 되짚기(93fu) | R4 초성 4획 시작이 앞 획보다 위,R6 8획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 9 matching the dataset (1 spli,0.9668032373979918,0.004080118694362018,0.029252090639330996
+충,통과,6,6,,,,0.962807470800366,0.003962750148603131,0.03337716375164364
+취,오류,7,6,R1 획 수 7>6,,R11 0폭 점 2개,0.9694857552409962,0.00448156080704091,0.02616943539533126
+츠,오류,5,4,R1 획 수 5>4 | R4 초성 4획 시작이 앞 획보다 위,,,0.9680712166172106,0.0035496474175719457,0.028492471888698304
+측,통과,5,5,,,R11 0폭 점 1개,0.959035328792767,0.004360348827906232,0.036782942635410834
+층,통과,5,5,,,,0.9620369858214872,0.004779636525315401,0.03336482706237611
+치,오류,5,4,R1 획 수 5>4,,R11 0폭 점 2개,0.9674376676487402,0.004793990942229096,0.027924444935380537
+칙,오류,6,5,R1 획 수 6>5 | R2b 5획 가로 조각 오른→왼 | R2 6획 거꾸로(-93°) | R2b 6획 세로 조각 아래→위 | R4 초성 4획 시작이 앞 획보다 위,,R11 0폭 점 8개,0.9655250858253712,0.0032990974167444757,0.03128955285818031
+친,오류,6,5,R1 획 수 6>5 | R4 초성 4획 시작이 앞 획보다 위,,R11 0폭 점 1개,0.9622501392412897,0.002896332002399818,0.03496286488611209
+칠,오류,8,7,R1 획 수 8>7 | R2b 7획 가로 조각 오른→왼 | R5 7획 되짚기(93fu),R6 7획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (1 spli,0.9570211782278571,0.004232142857142857,0.03892857142857143
+침,오류,7,7,R2b 7획 가로 조각 오른→왼,,R11 0폭 점 1개,0.9591580098414434,0.003346316309177684,0.03763234406714576
+칭,오류,6,5,R1 획 수 6>5 | R4 초성 4획 시작이 앞 획보다 위,,R11 0폭 점 1개,0.9679788428242546,0.004049897797390491,0.02810094179227081
+카,검토,4,4,,R6 1획 지그재그,R11 0폭 점 7개,0.9667139583105969,0.003878346991542136,0.02953678951750734
+칸,오류,6,5,R1 획 수 6>5,,R11 0폭 점 5개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9605298067307496,0.004036719806565304,0.03559280357362403
+칼,오류,7,7,R5 6획 되짚기(95fu),R6 6획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (1 spli,0.9639248875958741,0.0035743988108930687,0.03262966043211297
+캐,통과,5,5,,,R11 0폭 점 3개,0.9744659730137137,0.003023933325957886,0.022587306855478113
+캠,오류,8,8,R5 7획 되짚기(66fu),R6 7획 지그재그,R11 0폭 점 12개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 8 matching the dataset (2 spli,0.9668673707761656,0.0029865522646646317,0.03024502928801254
+커,검토,4,4,,R6 1획 지그재그,R11 0폭 점 7개,0.9707556767755482,0.005441051646462228,0.02396239145101965
+컨,오류,6,5,R1 획 수 6>5 | R4 초성 4획 시작이 앞 획보다 위,,R11 0폭 점 5개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.966581756428918,0.004406359778260605,0.029159136597153128
+컬,오류,7,7,R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(93fu),R6 6획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (1 spli,0.9688758129451843,0.004319878352225601,0.02693876140447885
+컴,오류,6,7,R2b 6획 가로 조각 오른→왼,R1 획 수 6<7,R11 0폭 점 7개,0.9658285551479754,0.0035920438908447557,0.03070214629090194
+컵,오류,7,8,R5 5획 되짚기(159fu) | R5 6획 되짚기(85fu) | R4 받침 7획 시작이 앞 획보다 위,R1 획 수 7<8 | R6 6획 지그재그,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (2 spli,0.9685134621366606,0.0028248098019167116,0.02875067154220751
+케,통과,5,5,,,R11 0폭 점 3개,0.9724234034360733,0.0031821358937571278,0.024482213147923336
+켜,검토,5,5,,R6 1획 지그재그,R11 0폭 점 7개,0.9732741252415608,0.003942127097479928,0.02288910445604838
+켰,오류,9,9,R4 받침 8획 시작이 앞 획보다 위,,R11 0폭 점 8개,0.9631908945026222,0.004319869739312476,0.03264824629903468
+코,통과,4,4,,,,0.9718938579813177,0.0021746784582565293,0.025992585382018516
+콘,통과,5,5,,,R11 0폭 점 1개,0.9774014575963192,0.0032971935064683177,0.019375860664481468
+콜,오류,7,7,R2b 6획 가로 조각 오른→왼 | R5 6획 되짚기(75fu),R6 6획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (1 spli,0.9747130908383583,0.0032850870060172387,0.022084891852333713
+콩,오류,5,5,R4 초성 2획 시작이 앞 획보다 위,,R11 0폭 점 1개,0.9798834896777486,0.0035501077395881167,0.016637818361651773
+쿄,통과,5,5,,,R11 0폭 점 1개,0.9711339408361871,0.0033583103622316264,0.02560468998718795
+쿠,통과,4,4,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 4 matching the dataset (1 spli,0.9737832781046415,0.003529012555140821,0.02278022848094107
+큐,통과,5,5,,,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9717170130023176,0.004280332169556384,0.024123715407223308
+크,통과,3,3,,,,0.9812646899294883,0.003811252268602541,0.01499546279491833
+큰,통과,4,4,,,,0.9798039924318119,0.0038413111675451887,0.01643227555005442
+클,오류,6,6,R5 5획 되짚기(105fu),R6 5획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.9748908485340052,0.004576738380458714,0.020647331102751243
+키,검토,3,3,,R6 1획 지그재그,R11 0폭 점 7개,0.9718083993771353,0.00530373831775701,0.023037383177570092
+킨,오류,5,4,R1 획 수 5>4,,R11 0폭 점 5개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9670490183442884,0.00446630849893197,0.028631842406196734
+킬,오류,6,6,R2b 5획 가로 조각 오른→왼 | R5 5획 되짚기(93fu),R6 5획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.9694666159888509,0.004472320698118353,0.026197618398327426
+킹,통과,4,4,,,R11 0폭 점 7개,0.9752409568033714,0.004428940973583131,0.020439758563925686
+타,오류,6,5,R1 획 수 6>5 | R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(79fu),R6 2획 지그재그,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 6 matching the dataset (1 spli,0.9636623861964776,0.0037912044057785937,0.03268417271929124
+탁,통과,6,6,,,R11 0폭 점 12개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (2 spli,0.9633371717246759,0.003485229708321685,0.03330537694529867
+탄,오류,6,6,R5 2획 되짚기(64fu),R6 2획 지그재그,R11 0폭 점 6개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.9591920472984314,0.0030681159149159075,0.037865040315791444
+탈,오류,8,8,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(88fu) | R2b 7획 가로 조각 오른→왼 | R5 7획 되짚기(100fu),R6 7획 지그재그,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 8 matching the dataset (2 spli,0.960464849448442,0.0039163416761284165,0.035773642033206626
+탐,오류,7,8,R5 2획 되짚기(58fu) | R5 6획 되짚기(58fu),R1 획 수 7<8 | R6 2획 지그재그 | R6 6획 지그재그,R11 0폭 점 6개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (2 spli,0.9579960949885686,0.0031472336151335063,0.03898886749811668
+탑,오류,8,9,R5 2획 되짚기(63fu) | R2b 7획 세로 조각 아래→위 | R5 7획 되짚기(171fu),R1 획 수 8<9 | R6 2획 지그재그 | R6 6획 지그재그 | R6 7획 지그재그,R11 0폭 점 6개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 8 matching the dataset (3 spli,0.96010229351116,0.002628973888771685,0.03737362262864932
+탕,오류,6,6,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(96fu),R6 2획 지그재그,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (1 spli,0.9661543211994373,0.004151378912373176,0.0298348061254371
+태,오류,6,6,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(84fu),R6 2획 지그재그,R11 0폭 점 5개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9702185026962672,0.0029148375768217735,0.026953467954345917
+택,오류,7,7,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(88fu),,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9668567231006017,0.0035807063118724987,0.029681246928315665
+터,오류,5,5,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(91fu),R6 2획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9687001676411662,0.0057366094376477845,0.025742777834892566
+턴,오류,6,6,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(97fu),,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9638113757899854,0.0037279931295624,0.032595542022875436
+털,오류,8,8,R5 2획 되짚기(85fu) | R2b 7획 가로 조각 오른→왼 | R5 7획 되짚기(81fu),R6 2획 지그재그 | R6 7획 지그재그,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 8 matching the dataset (2 spli,0.9662420382165605,0.004596965665886473,0.029316180308821795
+테,오류,6,6,R5 2획 되짚기(74fu),,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9640168387220738,0.002732384005044401,0.03334909708720859
+텍,오류,7,7,R5 2획 되짚기(83fu),,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9636525131491867,0.002409217877094972,0.034025837988826815
+텐,오류,7,7,R5 2획 되짚기(88fu),,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9614581227680076,0.0021608481328921603,0.036464312242555204
+텔,오류,9,9,R5 2획 되짚기(85fu) | R5 8획 되짚기(107fu),R6 8획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 9 matching the dataset (2 spli,0.9625734611815651,0.003305041351808463,0.03424519372507642
+템,오류,7,9,R2b 3획 가로 조각 오른→왼 | R5 3획 되짚기(97fu) | R2b 7획 가로 조각 오른→왼,R1 획 수 7<9,R11 0폭 점 2개,0.9582696639833646,0.002574388780087182,0.039263377345378735
+토,오류,5,5,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(104fu),,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9669333113985482,0.0027218178444027466,0.030434872260139804
+톤,오류,6,6,R5 2획 되짚기(104fu),,R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9684863709647182,0.0026880204515122466,0.028910317863117728
+톨,오류,8,8,R2b 2획 세로 조각 아래→위 | R5 2획 되짚기(106fu) | R5 7획 되짚기(97fu),R6 2획 지그재그 | R6 7획 지그재그,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 8 matching the dataset (2 spli,0.9652061237222249,0.003580143847932186,0.031338299511944515
+통,오류,7,6,R1 획 수 7>6 | R2b 3획 가로 조각 오른→왼 | R5 3획 되짚기(93fu),R6 3획 지그재그 | R7 1-2획 불필요한 들기,R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (2 spli,0.9702400441143527,0.00363189844520157,0.026236142577956107
+퇴,오류,6,6,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(99fu),R6 2획 지그재그,R11 0폭 점 1개 | R10 Tegaki 경고: ink mesh: 1 outline edge(s) not conforming after refinement;stroke order: re-gro,0.9721529509559435,0.005712693325902188,0.02229343736937439
+투,오류,5,5,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(101fu),R6 2획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.960619618436603,0.004792400016964248,0.03477670808770516
+튀,오류,6,6,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(81fu),R6 2획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9706185389978363,0.005351840342517782,0.024186865547959395
+튜,오류,6,6,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(101fu),R6 2획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.961217217519184,0.003823078524518803,0.03510797357912069
+트,오류,4,4,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(85fu),,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 4 matching the dataset (1 spli,0.9754085603112841,0.0033015816360675485,0.02137104869832913
+특,오류,6,5,R1 획 수 6>5 | R2b 3획 가로 조각 오른→왼 | R5 3획 되짚기(93fu),R6 3획 지그재그 | R7 1-2획 불필요한 들기,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 6 matching the dataset (2 spli,0.9690340530137013,0.004479068966177287,0.026625576632276094
+틀,오류,7,7,R2b 2획 세로 조각 아래→위 | R5 2획 되짚기(119fu) | R5 6획 되짚기(97fu),R6 2획 지그재그 | R6 6획 지그재그,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 7 matching the dataset (2 spli,0.9677718487668381,0.004214997549420029,0.028148995262212057
+티,오류,5,4,R1 획 수 5>4 | R2b 3획 가로 조각 오른→왼 | R5 3획 되짚기(88fu),,R11 0폭 점 5개 | R10 Tegaki 경고: stroke order: re-grouped 3 extracted strokes into 5 matching the dataset (1 spli,0.9706816718921949,0.005469842794212823,0.02400885195933109
+틴,오류,5,5,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(85fu),R6 2획 지그재그,R11 0폭 점 5개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9645623547637491,0.003458862850258443,0.03210135634060083
+팀,오류,7,7,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(97fu),R6 2획 지그재그,R11 0폭 점 5개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 7 matching the dataset (3 spli,0.9609915713013089,0.0035933497240513727,0.0355552499011399
+팅,오류,5,5,R2b 2획 가로 조각 오른→왼 | R5 2획 되짚기(97fu),R6 2획 지그재그,R11 0폭 점 5개 | R10 Tegaki 경고: stroke order: re-grouped 4 extracted strokes into 5 matching the dataset (1 spli,0.9706535843153984,0.004445634708087841,0.02503124442063917
+파,통과,6,6,,,R11 0폭 점 1개,0.9719036032904647,0.0026331074540174248,0.025537270087124878
+판,통과,7,7,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9656337925238426,0.002601113716295428,0.031854484173505275
+팔,오류,9,9,R2b 8획 가로 조각 오른→왼 | R5 8획 되짚기(100fu),R6 8획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 9 matching the dataset (2 spli,0.9681799789592943,0.0028078945659936374,0.029101473738882035
+패,통과,7,7,,,R11 0폭 점 3개,0.9734112213950924,0.002435611753122247,0.02421792679345667
+퍼,오류,6,6,R4 초성 5획 시작이 앞 획보다 위,,R11 0폭 점 1개,0.9705277039582793,0.004032419853147695,0.02555872086024957
+페,오류,7,7,R2b 3획 가로 조각 오른→왼,,R11 0폭 점 11개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9688541288997082,0.0024229417974766794,0.028798393935722814
+펜,오류,8,8,R3 초성 획 7이 모음 기둥 뒤,,R11 0폭 점 2개,0.9652731401095231,0.0028967064614972456,0.03193074694841184
+편,오류,8,8,R4 초성 5획 시작이 앞 획보다 위,,R11 0폭 점 2개,0.968337826346547,0.003340171002232832,0.028427759725525078
+평,오류,8,8,R4 초성 5획 시작이 앞 획보다 위,,R11 0폭 점 5개,0.9726349761312445,0.005000337860666261,0.022501520372998175
+폐,통과,8,8,,,R11 0폭 점 3개,0.9697816064878689,0.0022935006239670815,0.027994198792539376
+포,통과,6,6,,,,0.9675960813865863,0.0022226058435112855,0.030253333908765268
+폭,오류,7,7,R5 4획 되짚기(83fu),,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9678397483275532,0.0033847382532468766,0.028884367453269694
+폰,통과,7,7,,,,0.9651058125059848,0.003247127541021404,0.03176036583022711
+폴,오류,9,9,R5 8획 되짚기(97fu),R6 8획 지그재그,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 9 matching the dataset (1 spli,0.9688507335043747,0.0033663366336633663,0.02788778877887789
+표,통과,7,7,,,R11 0폭 점 1개,0.970639798488665,0.0030115611609669336,0.02643706039291778
+푸,통과,6,6,,,R11 0폭 점 1개,0.958009599035792,0.004019275233917497,0.03813989670894829
+풀,오류,9,9,R2b 8획 가로 조각 오른→왼 | R5 8획 되짚기(95fu),R6 8획 지그재그,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 9 matching the dataset (1 spli,0.9721244567821676,0.00313276976628543,0.024830101110558594
+품,오류,8,9,R5 4획 되짚기(75fu) | R5 7획 되짚기(67fu),R1 획 수 8<9 | R6 7획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 8 matching the dataset (2 spli,0.9671349639512162,0.002973575724809083,0.02998918699736433
+풍,오류,7,7,R5 4획 되짚기(75fu),,R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9733787913582646,0.003901470144886414,0.022823600347585522
+퓨,통과,7,7,,,R11 0폭 점 3개,0.9596353420102058,0.0033173537871524447,0.037181208053691274
+프,통과,5,5,,,,0.9757869249394673,0.002710729775598718,0.021567980388459362
+플,오류,8,8,R5 7획 되짚기(97fu),R6 7획 지그재그,R11 0폭 점 7개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (1 spli,0.9713482010510713,0.004143903387852443,0.024626625847808805
+피,통과,5,5,,,R11 0폭 점 1개,0.973658516740572,0.005275642074267953,0.021204809422542124
+픽,오류,6,6,R2b 5획 가로 조각 오른→왼,,R11 0폭 점 8개,0.9748514471918728,0.0031149053991693584,0.02211198277188125
+핀,통과,6,6,,,R11 0폭 점 1개,0.9717074658735606,0.0029063097514340345,0.02546845124282983
+필,오류,8,8,R2b 7획 가로 조각 오른→왼 | R5 7획 되짚기(81fu),R6 7획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (1 spli,0.9730280488411007,0.0037750282711368323,0.02329874276591499
+하,통과,5,5,,,R11 0폭 점 1개,0.96935763205542,0.003753308838054601,0.027004069376950733
+학,통과,6,6,,,R11 0폭 점 1개,0.9707822100298754,0.003393601176448408,0.025923342320092004
+한,통과,6,6,,,R11 0폭 점 1개,0.9627821957562281,0.004106037957198811,0.03326458400348162
+할,오류,9,8,R1 획 수 9>8 | R5 8획 되짚기(105fu),R6 8획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 9 matching the dataset (3 spli,0.9628582358909532,0.005317458990351655,0.03202180492617427
+함,오류,7,8,R2b 4획 가로 조각 오른→왼,R1 획 수 7<8,R11 0폭 점 2개,0.9661094148011944,0.00350419826652221,0.030505146262188514
+합,오류,8,9,R5 7획 되짚기(147fu) | R5 8획 되짚기(71fu),R1 획 수 8<9 | R6 8획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 8 matching the dataset (2 spli,0.9641246717209256,0.002998575262582419,0.03298432788840661
+항,통과,6,6,,,R11 0폭 점 1개,0.972189731324523,0.004401192354900929,0.023531474662458356
+해,통과,6,6,,,R11 0폭 점 3개,0.9725229116904677,0.003314297368957781,0.0242538581820654
+핵,오류,9,7,R1 획 수 9>7 | R2b 3획 가로 조각 오른→왼,,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 9 matching the dataset (1 spli,0.9718523053897308,0.003978553377501537,0.024281128338228264
+했,오류,11,10,R1 획 수 11>10 | R5 8획 되짚기(130fu) | R4 받침 11획 시작이 앞 획보다 위,R6 8획 지그재그,R11 0폭 점 4개 | R10 Tegaki 경고: stroke order: re-grouped 9 extracted strokes into 11 matching the dataset (2 spl,0.9629411853393037,0.003844232893920361,0.033357044481104235
+행,오류,8,7,R1 획 수 8>7 | R2b 3획 가로 조각 오른→왼,,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 8 matching the dataset (1 spli,0.9742562657336015,0.004500779286872992,0.021358821845478545
+향,통과,7,7,,,R11 0폭 점 1개,0.96905447943905,0.004214822124471057,0.026861128301192527
+허,통과,5,5,,,R11 0폭 점 1개,0.9756626364826064,0.005499145668440796,0.018972052556120746
+헌,통과,6,6,,,R11 0폭 점 1개,0.9720106942011616,0.004072942701101546,0.02403036193649912
+험,오류,7,8,R2b 5획 가로 조각 오른→왼,R1 획 수 7<8,R11 0폭 점 2개,0.9702859807791602,0.00381200782464764,0.02601528146996372
+헤,통과,6,6,,,R11 0폭 점 3개,0.9713130632527583,0.003516067413830992,0.025271734536910256
+헨,통과,7,7,,,R11 0폭 점 2개,0.9706162514732236,0.0033694578088804654,0.026113298018823606
+헬,오류,9,9,R2b 3획 가로 조각 오른→왼 | R2b 4획 세로 조각 아래→위 | R2b 8획 가로 조각 오른→왼 | R5 8획 되짚기(105fu),,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 9 matching the dataset (2 spli,0.9666516177577126,0.006986012820318538,0.0265953416478504
+혀,통과,6,6,,,R11 0폭 점 1개,0.9767664986078711,0.005504587155963303,0.017856805069516694
+혁,오류,7,7,R2b 6획 가로 조각 오른→왼,,R11 0폭 점 6개,0.9760062887463599,0.003765937987554472,0.020318132094758173
+현,통과,7,7,,,R11 0폭 점 1개,0.972981092065736,0.004009651550635158,0.02311759278972394
+혈,오류,10,9,R1 획 수 10>9 | R2b 9획 가로 조각 오른→왼 | R5 9획 되짚기(105fu) | R4 초성 5획 시작이 앞 획보다 위,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 10 matching the dataset (2 spl,0.9695534078706336,0.004425410421127766,0.02615592037433579
+협,오류,9,10,R5 8획 되짚기(157fu) | R5 9획 되짚기(73fu),R1 획 수 9<10 | R6 9획 지그재그,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 8 extracted strokes into 9 matching the dataset (2 spli,0.9678720554636414,0.003605484131125765,0.028638297199424387
+형,통과,7,7,,,R11 0폭 점 1개,0.9760667532727091,0.004567585203031672,0.019474978667871304
+혜,검토,6,7,,R1 획 수 6<7 | R9 3획 고리 시계방향,R11 0폭 점 3개,0.9733016517334125,0.0035935481734176798,0.02320074189381645
+호,통과,5,5,,,R11 0폭 점 1개,0.9788424700286261,0.0037374697545800206,0.01749913584514345
+혹,통과,6,6,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9699013912245834,0.004318369383720707,0.025910216302324242
+혼,검토,5,6,,R1 획 수 5<6,,0.9722249179946041,0.003545063207308284,0.024328483219384873
+홀,오류,8,8,R5 7획 되짚기(93fu),R6 7획 지그재그,R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 8 matching the dataset (2 spli,0.9616828712432982,0.011711039230322634,0.027054822924442234
+홈,오류,7,8,R3 받침 획 뒤에 다른 획 | R4 받침 7획 시작이 앞 획보다 위,R1 획 수 7<8,,0.9697420634920635,0.003312110655386041,0.0270460434864684
+홍,통과,6,6,,,,0.9736341493768557,0.004590105375959993,0.021896767279871405
+화,검토,6,7,,R1 획 수 6<7 | R9 3획 고리 시계방향,R11 0폭 점 1개,0.9726214238190286,0.006007262261341008,0.021535784207091582
+확,통과,8,8,,,R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 8 matching the dataset (1 spli,0.9717630630338063,0.0040595399188092015,0.024292026020183575
+환,오류,9,8,R1 획 수 9>8,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 9 matching the dataset (1 spli,0.9680907469593021,0.0033046393913015444,0.02871006222394171
+활,오류,10,10,R2b 9획 가로 조각 오른→왼 | R5 9획 되짚기(107fu),R6 9획 지그재그,R11 0폭 점 3개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 10 matching the dataset (2 spl,0.9704416111527772,0.003927068723702665,0.02574739794788514
+황,통과,8,8,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 7 extracted strokes into 8 matching the dataset (1 spli,0.9747042653735677,0.004514217458076726,0.020895707615221134
+회,검토,5,6,,R1 획 수 5<6 | R9 3획 고리 시계방향,R11 0폭 점 1개,0.9769541499792846,0.0053104716948387766,0.017857762660095103
+획,통과,7,7,,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9753157680293358,0.005170560229347622,0.019641303049436017
+효,통과,6,6,,,R11 0폭 점 1개,0.9751746329144859,0.004130794871270526,0.02079712071327785
+후,통과,5,5,,,R11 0폭 점 2개,0.971691929537075,0.003762567592573555,0.024652013898883565
+훈,통과,6,6,,,R11 0폭 점 1개,0.9710643651366302,0.004161480297991714,0.024894569639771862
+휘,오류,7,6,R1 획 수 7>6 | R2b 3획 세로 조각 아래→위 | R2b 4획 가로 조각 오른→왼,R7 3-4획 불필요한 들기,R11 0폭 점 2개 | R10 Tegaki 경고: stroke order: re-grouped 6 extracted strokes into 7 matching the dataset (1 spli,0.9751313183501249,0.004810770588540675,0.020177548583591467
+휴,통과,6,6,,,R11 0폭 점 3개,0.9717053038612408,0.003432387561325946,0.024959426940511502
+흐,통과,4,4,,,,0.9785863862556574,0.003887972151269242,0.017608897126969416
+흑,오류,6,5,R1 획 수 6>5 | R2b 3획 가로 조각 오른→왼,,R11 0폭 점 1개 | R10 Tegaki 경고: stroke order: re-grouped 5 extracted strokes into 6 matching the dataset (1 spli,0.9731879787860931,0.005510458019790247,0.021449309711441607
+흔,통과,5,5,,,,0.9737084870848709,0.005038900310396259,0.021385092917321723
+흥,통과,5,5,,,,0.9750114082321804,0.006263316435236206,0.018881786790096246
+희,통과,5,5,,,R11 0폭 점 1개,0.9796286377432601,0.0038533918809929204,0.016596469217671835
+히,통과,4,4,,,R11 0폭 점 1개,0.9731540813335009,0.0057708508845829825,0.02122999157540017
+힌,통과,5,5,,,R11 0폭 점 1개,0.9723600421924444,0.004158330391118434,0.02359656349299753
+힘,오류,6,7,R2b 4획 가로 조각 오른→왼,R1 획 수 6<7,R11 0폭 점 2개,0.9692337393379901,0.003769995067296174,0.02711225424564865

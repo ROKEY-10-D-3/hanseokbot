@@ -3,7 +3,7 @@
 #
 # usage: scripts/run_tegaki.sh OUT_DIR [tegaki generate options...]
 #   adopted:  scripts/run_tegaki.sh outputs/my_run \
-#               --reference-datasets punctuation --reference-file data/references/gungseo-fix2.strokes.json
+#               --reference-datasets punctuation --reference-file data/references/gungseo-sujung-fix2.strokes.json
 # env: TEGAKI_DIR (default: tegaki/ next to the repository root, commit bf18556), BUN (default ~/.bun/bin/bun)
 # stroke-order-report accepts only reference options; with --ink-* options the report step is skipped.
 set -euo pipefail

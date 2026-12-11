@@ -10,7 +10,9 @@
 /glyph_data/outputs/**
 !/glyph_data/outputs/**/
 !/glyph_data/outputs/**/*.md
-!/glyph_data/outputs/ref_eval_v1/scores/*.json
+!/glyph_data/outputs/*/scores/*.json
+!/glyph_data/outputs/*/scores/*.csv
+!/glyph_data/outputs/sujung_eval_v1/improved.png
 # 외부에서 받은 당시 계획 문서 사본 (현재 계획과 혼동 방지)
 /glyph_data/outputs/check_review_v1/supplied/*.md
 # ROS 2 빌드 산출물
@@ -24,3 +26,5 @@ __pycache__/
 .venv/
 # HMI 데이터베이스 (실행 시 생성)
 *.db
+# 붓펜 측정 원본 스캔·사진 (용량 큼, 팀 드라이브에 보관)
+/brush_lut/data/**/raw/
