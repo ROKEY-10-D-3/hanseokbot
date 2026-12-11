@@ -129,6 +129,8 @@ HS.app = (function () {
     window.addEventListener('resize', HS.ui.fitStage);
     document.addEventListener('keydown', onKey);
     ['pointerdown', 'input'].forEach((ev) => document.addEventListener(ev, resetIdle, true));
+    // 입력 화면의 '← 뒤로 · Back' 버튼 → 첫 화면
+    document.addEventListener('click', (e) => { if (e.target.closest('[data-back]')) go('home'); });
 
     // DB 서버 꺼짐 → 잠금, 다시 켜짐 → 밀린 잠금 기록 올리기
     HS.api.onServerDown = () => HS.lock.lock('server', 'server.py 응답 없음');

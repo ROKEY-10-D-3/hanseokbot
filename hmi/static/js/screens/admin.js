@@ -14,7 +14,6 @@ HS.screens.admin = (function () {
   let page = 'dash';
   let dashKind = 'write', logsKind = 'write';
   let refreshTimer = null;
-  let resetArmed = false;
 
   const MODE_KO = { name: '이름', word: '글자', star: 'K-스타' };
   const RESULT_KO = {
@@ -124,16 +123,10 @@ HS.screens.admin = (function () {
         if (box.dataset.for === 'dash') dashKind = t.dataset.kind; else logsKind = t.dataset.kind;
         refresh();
       }));
-      // 리셋은 실수 방지로 두 번 눌러야 동작
+      // 리셋은 확인 창으로 한 번 묻는다
       $('#penReset').addEventListener('click', async () => {
-        if (!resetArmed) {
-          resetArmed = true;
-          $('#penReset').textContent = '정말 0으로? (한 번 더)';
-          setTimeout(() => { resetArmed = false; $('#penReset').textContent = '리셋'; }, 3000);
-          return;
-        }
-        resetArmed = false;
-        $('#penReset').textContent = '리셋';
+        const ok = await HS.ui.confirm('붓펜 사용 횟수를 0으로 되돌릴까요?', '붓펜을 새것으로 교체한 뒤에만 누르세요.', '0으로 리셋');
+        if (!ok) return;
         try { renderPen((await HS.api.penReset()).count); HS.ui.toast('붓펜 횟수를 0으로 되돌렸습니다'); } catch (e) { HS.ui.toast('리셋 실패: ' + e.message, 'warn'); }
       });
       $('#csvLink').href = HS.api.csvUrl();

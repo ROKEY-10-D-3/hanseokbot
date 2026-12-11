@@ -84,6 +84,17 @@ CREATE TABLE IF NOT EXISTS lock_state (
 """
 
 
+# 예전 초기 데이터의 속담을 새 속담으로 바꾸는 목록 (문구, 예전 속담, 새 속담, 새 영어).
+# 관리자가 직접 고치지 않고 예전 값 그대로 남아 있는 행만 바꾼다. (이미 만든 hanseokbot.db용)
+PROVERB_FIXES = [
+    ("사랑", "내리사랑은 있어도 치사랑은 없다", "가는 정이 있어야 오는 정이 있다", "Love given is love returned."),
+    ("가족", "피는 물보다 진하다", "집안이 화목하면 모든 일이 잘 풀린다 (가화만사성)", "When the family is in harmony, everything goes well."),
+    ("우정", "벗은 옛 벗이 좋고 옷은 새 옷이 좋다", "옷은 새 옷이 좋고 친구는 옛 친구가 좋다", "Clothes are best new, but friendship is best old."),
+    ("건강", "돈을 잃으면 조금 잃고, 건강을 잃으면 모두 잃는다", "건강을 잃으면 모든 것을 잃는다", "Lose your health, and you lose everything."),
+    ("인내", "참을 인(忍) 자 셋이면 살인도 면한다", "인내는 쓰고 그 열매는 달다", "Patience is bitter, but its fruit is sweet."),
+]
+
+
 @contextmanager
 def connect():
     """DB 연결을 열고, 블록이 끝나면 저장(commit)하고 닫는다. 오류가 나면 되돌린다(rollback).
@@ -120,6 +131,11 @@ def init_db() -> None:
                     "INSERT INTO phrases (text, roman, meaning, proverb, proverb_en, sort) VALUES (?,?,?,?,?,?)",
                     (p["text"], p.get("roman", ""), p.get("meaning", ""), p.get("proverb", ""), p.get("proverb_en", ""), i),
                 )
+        for text, old_pv, new_pv, new_en in PROVERB_FIXES:
+            conn.execute(
+                "UPDATE phrases SET proverb=?, proverb_en=? WHERE text=? AND proverb=?",
+                (new_pv, new_en, text, old_pv),
+            )
         if conn.execute("SELECT COUNT(*) FROM stars").fetchone()[0] == 0:
             for i, s in enumerate(seed.get("stars", [])):
                 conn.execute(

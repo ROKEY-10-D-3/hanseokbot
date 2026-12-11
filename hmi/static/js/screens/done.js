@@ -10,6 +10,8 @@ HS.screens.done = (function () {
   let timer = null, tick = null;
 
   return {
+    /** 처음 한 번: '처음으로' 버튼 (10초 기다리지 않고 바로) */
+    init() { $('#doneHome').addEventListener('click', () => HS.app.go('home')); },
     /** @param {object} job  writing.js가 넘겨주는 작업 정보 {text, pron, meaning, ...} */
     enter(job = {}) {
       HS.ui.setPaper($('#donePaper'), job.text || '', 220);

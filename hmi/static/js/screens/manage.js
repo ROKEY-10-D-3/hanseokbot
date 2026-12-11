@@ -4,7 +4,7 @@
  * 탭 3개: 추천 문구·속담 / K-스타 이름 / 예외 글자
  *  - 표에서 '수정' → 그 줄이 입력창으로 바뀜 → '저장' / '취소'
  *  - '+ 새로 추가' → 맨 위에 빈 입력 줄
- *  - '삭제' → 한 번 더 눌러야 삭제 (실수 방지)
+ *  - '삭제' → 확인 창(HS.ui.confirm)에서 한 번 더 확인
  * 저장하면 DB에 바로 쓰고, 사용자 화면이 쓰는 목록(HS.data)도 다시 받아 바로 반영한다.
  */
 window.HS = window.HS || {};
@@ -14,7 +14,6 @@ HS.screens.manage = (function () {
   const { $, $$, esc } = HS.ui;
   let kind = 'phrases';
   let editing = null;          // 수정 중인 행 id, 새 행은 'new'
-  let armedDelete = null;
 
   const TAB_KO = { idol: '아이돌', character: '캐릭터', drama: '드라마' };
 
@@ -68,7 +67,7 @@ HS.screens.manage = (function () {
           <td class="act"><button class="lnk teal" data-act="save">저장</button><button class="lnk" data-act="cancel">취소</button></td></tr>`;
       }
       const edit = kind === 'exceptions' ? '' : '<button class="lnk teal" data-act="edit">수정</button>';
-      const del = `<button class="lnk red" data-act="del">${armedDelete === r.id ? '정말 삭제?' : '삭제'}</button>`;
+      const del = '<button class="lnk red" data-act="del">삭제</button>';
       return `<tr data-id="${r.id}">${cols.map((c) => `<td>${viewCell(c[0], r)}</td>`).join('')}<td class="act">${edit}${del}</td></tr>`;
     }).join('');
     $('#manageTable').innerHTML = (newRow || body)
@@ -101,14 +100,11 @@ HS.screens.manage = (function () {
     } catch (e) { HS.ui.toast('저장 실패: ' + e.message, 'warn'); }
   }
 
-  async function remove(id) {
-    if (armedDelete !== id) {             // 첫 번째 클릭: 확인 요청
-      armedDelete = id;
-      render();
-      setTimeout(() => { if (armedDelete === id) { armedDelete = null; render(); } }, 3000);
-      return;
-    }
-    armedDelete = null;
+  /** 삭제: 화면 안 확인 창으로 한 번 묻고 지운다. */
+  async function remove(id, label) {
+    const what = { phrases: '추천 문구를', stars: 'K-스타 이름을', exceptions: '예외 글자를' }[kind];
+    const ok = await HS.ui.confirm(`${what} 삭제할까요?`, `"${label}" — 삭제하면 사용자 화면에서도 바로 사라집니다.`, '삭제');
+    if (!ok) return;
     try {
       if (kind === 'phrases') await HS.api.deletePhrase(id);
       else if (kind === 'stars') await HS.api.deleteStar(id);
@@ -125,7 +121,7 @@ HS.screens.manage = (function () {
         const t = e.target.closest('.subtab');
         if (!t) return;
         kind = t.dataset.kind;
-        editing = null; armedDelete = null;
+        editing = null;
         render();
       });
       $('#manageAdd').addEventListener('click', () => { editing = 'new'; render(); });
@@ -137,13 +133,13 @@ HS.screens.manage = (function () {
         if (b.dataset.act === 'edit') { editing = id; render(); }
         if (b.dataset.act === 'cancel') { editing = null; render(); }
         if (b.dataset.act === 'save') save(tr);
-        if (b.dataset.act === 'del') remove(id);
+        if (b.dataset.act === 'del') remove(id, tr.querySelector('.gs-cell') ? tr.querySelector('.gs-cell').textContent : '');
       });
       $('#manageTable').addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && e.target.matches('.cell-in')) save(e.target.closest('tr'));
         if (e.key === 'Escape') { editing = null; render(); }
       });
     },
-    enter() { editing = null; armedDelete = null; render(); },
+    enter() { editing = null; render(); },
   };
 })();

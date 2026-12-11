@@ -17,6 +17,23 @@ HS.screens.word = (function () {
     return HS.data.phrases.find((p) => p.text === text) || null;
   }
 
+  /**
+   * 한글만 남긴다: 영어·숫자·기호는 입력하는 즉시 지우고 안내를 깜빡인다.
+   * 한글 조합 중(자음·모음 단독)은 그대로 두고, 남으면 확인 버튼에서 검사로 막힌다.
+   */
+  function filterInput(e) {
+    if (e && e.isComposing) return;                     // 한글 조합 중에는 건드리지 않음
+    const el = $('#wordInput');
+    const clean = el.value.replace(/[^가-힣ㄱ-ㅎㅏ-ㅣ ]/g, '');
+    if (clean !== el.value) {
+      const pos = el.selectionStart - (el.value.length - clean.length);
+      el.value = clean;
+      el.setSelectionRange(Math.max(0, pos), Math.max(0, pos));
+      const hint = $('#wordHint');
+      hint.classList.remove('flash'); void hint.offsetWidth; hint.classList.add('flash');
+    }
+  }
+
   const text = () => $('#wordInput').value.trim().replace(/\s+/g, ' ');
 
   /** 추천 문구 버튼을 DB 목록으로 그린다. */
@@ -58,7 +75,8 @@ HS.screens.word = (function () {
 
   return {
     init() {
-      $('#wordInput').addEventListener('input', render);
+      $('#wordInput').addEventListener('input', (e) => { filterInput(e); render(); });
+      $('#wordInput').addEventListener('compositionend', () => { filterInput(); render(); });
       $('#wordOk').addEventListener('click', confirm);
       $('#wordSuggest').addEventListener('click', (e) => {
         const b = e.target.closest('.sug');
