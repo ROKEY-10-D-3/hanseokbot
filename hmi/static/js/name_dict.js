@@ -22,7 +22,7 @@ HS.NAME_DICT = {
   benjamin: '벤저민', samuel: '새뮤얼', nathan: '네이선', adam: '애덤', eric: '에릭', jason: '제이슨',
   justin: '저스틴', tyler: '타일러', aaron: '에런', jonathan: '조너선', patrick: '패트릭', sam: '샘',
   tom: '톰', jack: '잭', leo: '레오', max: '맥스', luke: '루크', owen: '오언', isaac: '아이작',
-  hugh: '휴', ian: '이언', joe: '조', louis: '루이스', jose: '호세', carlos: '카를로스', juan: '후안',
+  hugh: '휴', bob: '밥', bobby: '바비', rob: '롭', robbie: '로비', swift: '스위프트', ian: '이언', joe: '조', louis: '루이스', jose: '호세', carlos: '카를로스', juan: '후안',
   // ── 여자 이름 ──
   mary: '메리', sarah: '세라', emma: '에마', olivia: '올리비아', sophia: '소피아', sophie: '소피',
   emily: '에밀리', grace: '그레이스', chloe: '클로이', zoe: '조이', zoey: '조이', lily: '릴리',

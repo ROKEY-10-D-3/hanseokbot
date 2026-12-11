@@ -15,11 +15,23 @@ HS.screens = HS.screens || {};
 
 HS.writing = (function () {
   const { $, $$, esc } = HS.ui;
+  const LS_JOB = 'hanseokbot.job';   // 진행 중 작업 (새로고침해도 이어서 기다리고, 다시 보내지 않기 위해)
   let job = null;
   let busy = false;
   let logId = null;
   let total = 0;
   let timeoutTimer = null;
+  let orphan = null;                 // 잠금으로 끊긴 작업 {logId}. 로봇이 나중에 write_done을 보내면 붓펜 횟수만 센다.
+
+  /* ── 진행 중 작업 저장 (localStorage) ── */
+  function saveJob() { localStorage.setItem(LS_JOB, JSON.stringify({ job, logId, startedAt: Date.now() })); }
+  function clearJob() { localStorage.removeItem(LS_JOB); }
+  function loadJob() { try { return JSON.parse(localStorage.getItem(LS_JOB)); } catch (_) { return null; } }
+
+  function startTimeout(ms) {
+    clearTimeout(timeoutTimer);
+    timeoutTimer = setTimeout(() => HS.lock.lock('timeout', `${HS.CONFIG.WRITE_TIMEOUT_MS / 1000}초 안에 완료 신호 없음`), ms);
+  }
 
   /** 로봇에 쓰기를 요청한다. 화면들(name/word/star)의 '확인' 버튼이 부른다. */
   async function start(j) {
@@ -30,11 +42,21 @@ HS.writing = (function () {
       else HS.ui.toast('로봇이 연결되어 있지 않아 보내지 않았습니다 (REQUIRE_ROS=false)', 'warn');
       return;
     }
+    if (HS.ros.robotStatus() === 'writing') {            // 로봇이 아직 이전 작업 중 (새로고침 직후 등)
+      HS.ui.toast('로봇이 아직 이전 글자를 쓰고 있어요 · The robot is still writing', 'warn');
+      return;
+    }
     busy = true;
     job = j;
     total = HS.hangul.countChars(j.text);
     logId = null;
-    try { logId = (await HS.api.startLog(j.mode, j.text)).id; } catch (_) { /* 서버가 꺼졌으면 잠금은 api.js가 처리 */ }
+    orphan = null;
+    // 기록을 못 남기면(DB 서버 꺼짐) 보내지 않는다 → 기록·붓펜 횟수 누락 방지
+    try { logId = (await HS.api.startLog(j.mode, j.text)).id; } catch (_) {
+      busy = false;
+      HS.lock.lock('server', '작성 기록 생성 실패');
+      return;
+    }
     if (!busy) return;                                   // 기록을 만드는 사이에 잠금이 걸린 경우
 
     // TODO(통합): 로봇 노드가 받는 형식 확인 — 지금은 std_msgs/String에 한글 문자열을 그대로(공백 포함) 넣는다.
@@ -44,9 +66,31 @@ HS.writing = (function () {
       HS.lock.lock('network', '전송 실패');
       return;
     }
+    saveJob();
     HS.app.go('writing', j);
-    clearTimeout(timeoutTimer);
-    timeoutTimer = setTimeout(() => HS.lock.lock('timeout', `${HS.CONFIG.WRITE_TIMEOUT_MS / 1000}초 안에 완료 신호 없음`), HS.CONFIG.WRITE_TIMEOUT_MS);
+    startTimeout(HS.CONFIG.WRITE_TIMEOUT_MS);
+  }
+
+  /**
+   * 시작할 때(app.js boot) 부른다. 새로고침 전에 보낸 작업이 남아 있으면 다시 보내지 않고
+   * 작성 중 화면에서 이어서 완료 신호를 기다린다. 이미 타임아웃 시간이 지났으면 타임아웃 처리.
+   * @returns {boolean} 이어서 기다리는 작업이 있으면 true
+   */
+  function resume() {
+    const saved = loadJob();
+    if (!saved || !saved.job) return false;
+    const left = HS.CONFIG.WRITE_TIMEOUT_MS - (Date.now() - saved.startedAt);
+    job = saved.job;
+    logId = saved.logId;
+    total = HS.hangul.countChars(job.text);
+    busy = true;
+    if (left <= 0 || HS.lock.isLocked()) {
+      HS.lock.isLocked() ? abort(HS.lock.state()) : HS.lock.lock('timeout', '새로고침 후 완료 신호 없음');
+      return false;
+    }
+    HS.app.go('writing', job);
+    startTimeout(left);
+    return true;
   }
 
   function finishLog(result, detail = '') {
@@ -71,9 +115,20 @@ HS.writing = (function () {
 
   /** /write_done 수신 */
   function onDone(ok) {
-    if (!busy) return;
+    if (!busy) {
+      // 잠금(타임아웃 등)으로 이미 끝낸 작업의 완료 신호가 늦게 온 경우: 붓펜은 썼으므로 횟수만 센다
+      if (orphan) {
+        countPen();
+        if (orphan.logId != null) {
+          HS.api.finishLog(orphan.logId, orphan.result, `${orphan.detail} · 이후 완료 신호(${ok ? '성공' : '실패'}) 받음`).catch(() => {});
+        }
+        orphan = null;
+      }
+      return;
+    }
     busy = false;
     clearTimeout(timeoutTimer);
+    clearJob();
     countPen();
     if (ok) {
       render(total);
@@ -90,7 +145,11 @@ HS.writing = (function () {
     if (!busy) return;
     busy = false;
     clearTimeout(timeoutTimer);
-    finishLog(lockState.reason === 'timeout' ? 'timeout' : 'failed', HS.lock.reasonText(lockState.reason).ko);
+    clearJob();
+    const result = lockState.reason === 'timeout' ? 'timeout' : 'failed';
+    const detail = HS.lock.reasonText(lockState.reason).ko;
+    orphan = { logId, result, detail };
+    finishLog(result, detail);
   }
 
   /** 작성 중 화면 그리기: 글자마다 span, 완료한 글자는 .inked (먹색) */
@@ -125,5 +184,5 @@ HS.writing = (function () {
   HS.ros.on('done', onDone);
   HS.lock.onLock(abort);
 
-  return { start, busy: () => busy };
+  return { start, resume, busy: () => busy };
 })();

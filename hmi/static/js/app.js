@@ -70,11 +70,18 @@ HS.app = (function () {
       HS.ui.toast('로봇(rosbridge)이 연결되지 않아 사용자 모드로 돌아갈 수 없습니다. 연결 후 다시 눌러 주세요.', 'warn');
       return;
     }
+    try { await HS.api.health(); } catch (_) {
+      HS.ui.toast('DB 서버(server.py)가 응답하지 않아 사용자 모드로 돌아갈 수 없습니다. 서버를 켠 뒤 다시 눌러 주세요.', 'warn');
+      return;
+    }
     if (HS.writing && HS.writing.busy()) {
       HS.ui.toast('로봇이 쓰는 중입니다. 끝난 뒤에 돌아가 주세요.', 'warn');
       return;
     }
-    await HS.lock.release();
+    if (!(await HS.lock.release())) {
+      HS.ui.toast('잠금 해제를 DB에 저장하지 못했습니다. 다시 눌러 주세요.', 'warn');
+      return;
+    }
     HS.screens.admin.leave();
     mode = 'user';
     $('#adminView').hidden = true;
@@ -134,6 +141,7 @@ HS.app = (function () {
 
     Object.values(HS.screens).forEach((s) => s.init && s.init());
     go('home');
+    HS.writing.resume();     // 새로고침 전에 보낸 작업이 있으면 다시 보내지 않고 이어서 기다림
     HS.lock.refreshOverlay();
 
     wireRos();

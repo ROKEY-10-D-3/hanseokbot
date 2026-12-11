@@ -51,6 +51,7 @@ HS.api = (function () {
     onServerUp: null,
     isServerUp: () => serverUp,
     startHealthCheck,
+    health:        ()          => request('GET', '/api/health'),
 
     // 추천 문구
     phrases:       ()          => request('GET', '/api/phrases'),

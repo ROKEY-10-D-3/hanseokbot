@@ -81,11 +81,12 @@ HS.lock = (function () {
 
   /** 관리자가 '사용자 모드 복귀'를 누를 때 호출: 잠금을 풀고 DB에 해제 시각을 남긴다. */
   async function release() {
-    if (!state.locked) return;
-    try { await HS.api.releaseLock(); } catch (_) {}
+    if (!state.locked) return true;
+    try { await HS.api.releaseLock(); } catch (_) { return false; }   // DB에 못 남기면 잠금 유지
     state = { locked: false, reason: '', detail: '', since: null, synced: true };
     saveLocal();
     refreshOverlay();
+    return true;
   }
 
   /** 지금 화면 모드에 맞게 잠금 창을 보이거나 숨긴다 (관리자 화면에서는 숨김). */

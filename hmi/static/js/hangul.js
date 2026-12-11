@@ -177,7 +177,7 @@ HS.hangul = (function () {
         // 끝 e는 소리 내지 않음 (자음 뒤)
         if (ch === 'e' && atEnd(1) && i > 0 && !isV(w[i - 1])) { i += 1; continue; }
         // 한 글자 모음
-        if (ch === 'a') V(first && !atEnd(1) ? 'ae' : (!first && n1 === 'n' && atEnd(2)) ? 'eo' : 'a');   // Dylan → 딜런
+        if (ch === 'a') V(first && !atEnd(1) && w[i - 1] !== 'w' ? 'ae' : (!first && n1 === 'n' && atEnd(2)) ? 'eo' : 'a');   // Dylan → 딜런
         else if (ch === 'e') V('e');
         else if (ch === 'i' || ch === 'y') V('i', atEnd(1));
         else if (ch === 'o') V('o');
@@ -260,7 +260,8 @@ HS.hangul = (function () {
       const c = t.c;
       const next = toks[k + 1];
       if (next && next.v && c !== 'ng') continue;                 // 다음 모음의 첫소리로 쓰임
-      if (next && (next.c === 'y' || next.c === 'w') && toks[k + 2] && toks[k + 2].v && c !== 'ng') continue; // 휴, 듀, 쿼
+      // 자음 + y + 모음은 한 음절(휴, 듀), 자음 + w + 모음은 k만 한 음절(퀸)이고 나머지는 '으'를 붙여 따로(스위프트, 트윈)
+      if (next && toks[k + 2] && toks[k + 2].v && c !== 'ng' && (next.c === 'y' || (next.c === 'w' && c === 'k'))) continue;
       if ((c === 'y' || c === 'w') && next && (next.v || (toks[k + 2] && toks[k + 2].v))) continue;
       const prevIsVowel = k > 0 && toks[k - 1].v && last() && last().fin === 0;
       const prevShort = prevIsVowel && !toks[k - 1].long;

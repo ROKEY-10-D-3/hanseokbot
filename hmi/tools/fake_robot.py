@@ -13,7 +13,8 @@ fake_robot.py — 실제 ROS2 환경에서 로봇 대신 토픽을 주고받는 
   - 터미널 명령으로 이상 상황 흉내 (입력 후 Enter)
       p 붓펜 낙하 / e 로봇 오류 / f 쓰기 실패 / s 무응답 켜기·끄기 / i 정상화 / q 종료
 
-실행 (ROS 2 Jazzy, 터미널 3개. 각 터미널에서 먼저 source /opt/ros/jazzy/setup.bash)
+실행 (ROS 2 Jazzy, 터미널 3개. 각 터미널에서 먼저
+      source /opt/ros/jazzy/setup.bash && export ROS_DOMAIN_ID=70   ← 팀 공통 도메인. 다르면 토픽이 안 보임)
   1) ros2 launch rosbridge_server rosbridge_websocket_launch.xml
   2) cd hmi && python3 server.py
   3) cd hmi && python3 tools/fake_robot.py            # 글자당 1.5초
@@ -51,9 +52,16 @@ class FakeRobot(Node):
         self.silent = False
         self.timer = None
         self.state = "idle"
+        self.pen_dropped = False
         self.status("idle")
-        self.create_timer(1.0, lambda: self.status(self.state))   # 상태를 1초마다 다시 보냄 (새로 켠 화면도 바로 알 수 있게)
+        self.create_timer(1.0, self.heartbeat)   # 1초마다 상태를 다시 보냄 (새로 켠 화면도 바로 알 수 있게, 놓친 메시지 보완)
         self.get_logger().info(f"대기 중: {T_WRITE_TEXT} 를 기다립니다")
+
+    def heartbeat(self):
+        """1초마다: 로봇 상태, 그리고 붓펜이 떨어진 상태면 낙하 신호를 계속 보냄"""
+        self.status(self.state)
+        if self.pen_dropped:
+            self.pub_pen.publish(Bool(data=True))
 
     def status(self, s):
         self.state = s
@@ -92,7 +100,8 @@ class FakeRobot(Node):
     def command(self, cmd):
         """터미널 명령 처리"""
         if cmd == "p":
-            self.stop_job(); self.pub_pen.publish(Bool(data=True)); self.get_logger().warn("붓펜 낙하 발행")
+            self.stop_job(); self.pen_dropped = True; self.pub_pen.publish(Bool(data=True)); self.status("error")
+            self.get_logger().warn("붓펜 낙하 발행 (i로 정상화할 때까지 1초마다 반복)")
         elif cmd == "e":
             self.stop_job(); self.status("error"); self.get_logger().warn("로봇 상태 error 발행")
         elif cmd == "f":
@@ -100,7 +109,7 @@ class FakeRobot(Node):
         elif cmd == "s":
             self.silent = not self.silent; self.get_logger().info(f"무응답 모드: {'켬' if self.silent else '끔'}")
         elif cmd == "i":
-            self.pub_pen.publish(Bool(data=False)); self.status("idle"); self.get_logger().info("정상화(idle)")
+            self.pen_dropped = False; self.pub_pen.publish(Bool(data=False)); self.status("idle"); self.get_logger().info("정상화(idle)")
         elif cmd:
             print("명령: p(붓펜 낙하) e(오류) f(실패) s(무응답) i(정상화) q(종료)")
 

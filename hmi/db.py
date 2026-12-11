@@ -220,7 +220,12 @@ def reset_pen():
 
 # ───────────────────────── 작성 기록 ─────────────────────────
 def add_write_log(mode: str, text: str) -> int:
+    """새 작성 기록을 만든다. 끝나지 않은 채 남은 이전 기록(writing)은 실패로 정리한다."""
     with connect() as c:
+        c.execute(
+            "UPDATE write_logs SET result='failed', detail='완료 신호 없이 다음 작업 시작', "
+            "ended_at=datetime('now','localtime') WHERE result='writing'"
+        )
         return c.execute("INSERT INTO write_logs (mode, text) VALUES (?,?)", (mode, text)).lastrowid
 
 

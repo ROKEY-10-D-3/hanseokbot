@@ -10,7 +10,6 @@ server.py — 한석봇 HMI 웹 서버 (FastAPI)
   pip install -r requirements.txt
   python server.py                  # http://localhost:8000
   python server.py --port 8080      # 포트 바꾸기
-  python server.py --host 0.0.0.0   # 다른 PC에서도 접속 허용
 
 API 요약 (자세한 표는 INTEGRATION.md)
   GET    /api/health
@@ -283,7 +282,8 @@ app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
 
 def main():
     parser = argparse.ArgumentParser(description="한석봇 HMI 서버")
-    parser.add_argument("--host", default="127.0.0.1", help="기본 127.0.0.1 (이 노트북에서만 접속)")
+    parser.add_argument("--host", default="127.0.0.1",
+                        help="기본 127.0.0.1 (이 노트북에서만 접속). API에 인증이 없으므로 0.0.0.0 등으로 외부에 열지 말 것")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
 

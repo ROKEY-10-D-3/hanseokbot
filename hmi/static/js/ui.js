@@ -39,7 +39,7 @@ HS.ui = (function () {
   let toastTimer = null;
   function toast(msg, kind = '') {
     const el = $('#toast');
-    el.innerHTML = msg;
+    el.textContent = msg;
     el.className = 'toast show ' + kind;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { el.className = 'toast'; }, 3500);

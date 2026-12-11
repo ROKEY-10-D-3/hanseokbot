@@ -121,7 +121,7 @@ async def keyboard():
             await asyncio.Future()
         cmd = line.strip().lower()
         if cmd == "p":
-            cancel_job(); await publish(T_PEN, True)
+            cancel_job(); await publish(T_PEN, True); await publish(T_STATUS, "error")
         elif cmd == "e":
             cancel_job(); await publish(T_STATUS, "error")
         elif cmd == "f":
@@ -142,7 +142,7 @@ async def main():
     ap.add_argument("--port", type=int, default=9090)
     ap.add_argument("--char-sec", type=float, default=1.5, help="글자 하나 쓰는 데 걸리는 시간(초)")
     args = ap.parse_args()
-    async with websockets.serve(handler, "0.0.0.0", args.port):
+    async with websockets.serve(handler, "127.0.0.1", args.port):
         print(f"가짜 rosbridge → ws://localhost:{args.port}  (글자당 {args.char_sec}초)")
         print("명령: p(붓펜 낙하) e(오류) f(실패) s(무응답) i(정상화) q(종료) + Enter")
         await keyboard()

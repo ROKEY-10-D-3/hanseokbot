@@ -26,7 +26,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 | 4 | 붓펜 교체 기준 횟수 X [각주 2] | `static/js/config.js:40` | `null` (미정) | 붓펜 실험 후 |
 | 5 | 최대 글자 수 [각주 4] | `static/js/config.js:45` | `null` (제한 없음) | 로봇 작업 영역에 맞춰 |
 | 6 | 예외 글자 [각주 1] | **코드 아님** → 관리자 화면 `문구 관리 > 예외 글자` | 비어 있음 | glyph_db에 없는 글자 |
-| 7 | 보내는 글자 형식 확인 | `static/js/screens/writing.js:40` | String에 한글 그대로 | 로봇 노드 담당 |
+| 7 | 보내는 글자 형식 확인 | `static/js/screens/writing.js:62` | String에 한글 그대로 | 로봇 노드 담당 |
 | 8 | (선택) 관리자 비밀번호 | `static/js/config.js:37` | `admin` | 운영 전 |
 | 9 | (선택) 작성 타임아웃 | `static/js/config.js:48` | 5분 | 가장 긴 문구 작성 시간 + 여유 |
 
@@ -41,7 +41,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 | 쓸 글자 | `/TEMP_write_text` | `std_msgs/String` | 웹 → 로봇 | 관람객이 확인을 누를 때 1번 | `data: "사랑해요 여러분"` | 보낸 뒤 '작성 중' 화면, 새 입력 막음 |
 | 진행률 | `/TEMP_write_progress` | `std_msgs/Int32` | 로봇 → 웹 | **글자 하나를 다 쓸 때마다** | `data: 1`, `2`, `3` … | n번째 글자까지 먹색으로 채움, 진행 바 |
 | 쓰기 완료 | `/TEMP_write_done` | `std_msgs/Bool` | 로봇 → 웹 | 작업이 끝날 때 1번 | `data: true` (성공) / `false` (실패) | 붓펜 횟수 +1, 기록 저장 → true: 완성 화면 / false: 잠금 |
-| 붓펜 낙하 | `/TEMP_pen_dropped` | `std_msgs/Bool` | 로봇 → 웹 | 낙하를 감지한 순간 | `data: true` | 즉시 잠금 (`false`는 무시) |
+| 붓펜 낙하 | `/TEMP_pen_dropped` | `std_msgs/Bool` | 로봇 → 웹 | 낙하 감지 순간 + **다시 꽂을 때까지 1초마다 `true`** | `data: true` | 즉시 잠금 (`false`는 무시, 여러 번 와도 잠금 1번) |
 | 로봇 상태 | `/TEMP_robot_status` | `std_msgs/String` | 로봇 → 웹 | 상태가 바뀔 때 + **1초마다 권장** | `"idle"` / `"writing"` / `"error"` | `error`면 즉시 잠금, 관리자 화면에 표시 |
 
 ### 로봇 노드와의 약속 (꼭 지켜 주세요)
@@ -52,39 +52,73 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 4. 쓰다가 멈추게 되면 `write_done(false)`나 `robot_status("error")`를 보내 주세요. 아무것도 안 보내면 **5분 뒤 타임아웃 잠금**이 걸립니다.
 5. glyph_db에 없는 글자를 받으면 `write_done(false)`를 보내고, 그 글자를 관리자 화면 **예외 글자**에 추가하면 다음부터 웹이 미리 막습니다.
 6. `robot_status`는 **1초마다 다시 보내기**를 권장합니다(화면을 새로 켠 직후에도 상태가 바로 보임). `tools/fake_robot.py`가 그렇게 합니다.
+7. **붓펜 낙하는 한 번만 보내면 놓칠 수 있습니다**(그 순간 rosbridge가 재연결 중이면 사라짐). 붓펜을 다시 꽂을 때까지 `pen_dropped(true)`를 1초마다 보내고, 같이 `robot_status("error")`도 보내 주세요. 웹은 둘 중 하나만 받아도 잠급니다.
+8. 웹은 새로고침되어도 **보낸 작업을 다시 보내지 않고** 이어서 `write_done`을 기다립니다. 또 `robot_status`가 `writing`인 동안은 새 글자를 보내지 않으니, 쓰는 동안 `writing`을 꼭 유지해 주세요.
+9. 타임아웃·낙하로 잠긴 뒤에 `write_done`이 늦게 오면 웹은 붓펜 횟수만 +1 하고 기록에 메모를 남깁니다.
 
-### 로봇 노드 최소 예시 (rclpy, 그대로 붙여 넣어 시작점으로 쓰세요)
+### 로봇 노드 최소 예시 (rclpy, 시작점으로 쓰세요)
+궤적 실행은 수십 초 걸리므로 **구독 콜백 안에서 직접 쓰면 안 됩니다.** 콜백이 막히면 상태·진행률 발행과 다른 콜백이 멈춥니다.
+아래처럼 콜백은 작업만 넘기고, 실제 쓰기는 별도 스레드에서 합니다.
 ```python
+import threading, queue
 from std_msgs.msg import String, Int32, Bool
 
-# __init__ 안에서
-self.pub_progress = self.create_publisher(Int32, '/TEMP_write_progress', 10)   # TODO(통합): 토픽명
-self.pub_done     = self.create_publisher(Bool,  '/TEMP_write_done', 10)
-self.pub_pen      = self.create_publisher(Bool,  '/TEMP_pen_dropped', 10)
-self.pub_status   = self.create_publisher(String,'/TEMP_robot_status', 10)
-self.create_subscription(String, '/TEMP_write_text', self.on_text, 10)
+class Writer(Node):
+    def __init__(self):
+        super().__init__('hanseokbot_writer')
+        # TODO(통합): 토픽명 — static/js/config.js 와 같게
+        self.pub_progress = self.create_publisher(Int32,  '/TEMP_write_progress', 10)
+        self.pub_done     = self.create_publisher(Bool,   '/TEMP_write_done', 10)
+        self.pub_pen      = self.create_publisher(Bool,   '/TEMP_pen_dropped', 10)
+        self.pub_status   = self.create_publisher(String, '/TEMP_robot_status', 10)
+        self.create_subscription(String, '/TEMP_write_text', self.on_text, 10)
+        self.state, self.pen_dropped = 'idle', False
+        self.jobs = queue.Queue()
+        threading.Thread(target=self.worker, daemon=True).start()
+        self.create_timer(1.0, self.heartbeat)           # 상태(+낙하) 1초마다
 
-def on_text(self, msg):
-    chars = [c for c in msg.data if not c.isspace()]
-    self.pub_status.publish(String(data='writing'))
-    for i, ch in enumerate(chars, start=1):
-        ok = self.write_one_char(ch)          # ← 실제 궤적 실행 (팀 코드)
-        if not ok:
-            self.pub_done.publish(Bool(data=False)); self.pub_status.publish(String(data='error')); return
-        self.pub_progress.publish(Int32(data=i))
-    self.pub_done.publish(Bool(data=True))
-    self.pub_status.publish(String(data='idle'))
+    def on_text(self, msg):                              # 콜백은 바로 끝낸다
+        if self.state == 'writing':
+            self.get_logger().warn('작성 중에 새 글자 수신 → 무시'); return
+        self.set_state('writing')
+        self.jobs.put(msg.data)
+
+    def worker(self):                                    # 실제 쓰기는 여기서 (막혀도 됨)
+        while True:
+            text = self.jobs.get()
+            chars = [c for c in text if not c.isspace()]
+            ok = True
+            for i, ch in enumerate(chars, start=1):
+                if not self.write_one_char(ch):          # ← 팀 코드: 궤적 실행, 실패·낙하면 False
+                    ok = False; break
+                self.pub_progress.publish(Int32(data=i))
+            self.pub_done.publish(Bool(data=ok))
+            self.set_state('idle' if ok else 'error')
+
+    def set_state(self, s):
+        self.state = s
+        self.pub_status.publish(String(data=s))
+
+    def heartbeat(self):
+        self.pub_status.publish(String(data=self.state))
+        if self.pen_dropped:                             # 낙하 감지 코드에서 True로, 다시 꽂으면 False
+            self.pub_pen.publish(Bool(data=True))
 ```
-> 실제 노드에서는 궤적 실행이 오래 걸리므로 콜백 안에서 막지 말고 스레드·액션으로 돌리세요. 동작 전체 예시는 `tools/fake_robot.py`입니다.
+> DSR(doosan-robot2) 서비스·액션을 worker 안에서 동기 호출하면 같은 노드의 executor가 응답을 처리해야 하므로 `MultiThreadedExecutor`로 spin 하세요. 동작 전체 예시(터미널로 낙하·오류 흉내)는 `tools/fake_robot.py`입니다.
 
 ---
 
 ## 3. 실행 방법
 
-### A. 실제 운영 / 실제 ROS2 연동 (터미널 3개)
+### A. 실제 운영 / 실제 ROS2 연동 (한 PC, 터미널 3개)
+팀 환경: **ROS 2 Jazzy, `ROS_DOMAIN_ID=70`, 한 PC에서 rosbridge·서버·브라우저·로봇 노드를 모두 실행** (rosbridge = `ws://localhost:9090`).
+ROS 명령을 쓰는 터미널마다 먼저 아래 두 줄을 실행하세요(또는 `~/.bashrc`에 추가). **도메인이 다르면 토픽이 서로 안 보입니다.**
+```bash
+source /opt/ros/jazzy/setup.bash
+export ROS_DOMAIN_ID=70
+```
 ```bash
 # 1) rosbridge (처음 한 번 설치: sudo apt install ros-jazzy-rosbridge-suite)
-source /opt/ros/jazzy/setup.bash
 ros2 launch rosbridge_server rosbridge_websocket_launch.xml      # ws://<이 PC>:9090
 
 # 2) HMI 서버 (처음 한 번: 아래 "파이썬 패키지 설치", fonts/에 ChosunGs.TTF 넣기)
@@ -104,11 +138,11 @@ sudo apt install python3-fastapi python3-uvicorn python3-websockets
 cd hmi && python3 -m venv .venv --system-site-packages && source .venv/bin/activate && pip install -r requirements.txt
 ```
 
-- **화면 노트북 ≠ 로봇 PC**인 경우: `config.js`의 `ROSBRIDGE_URL`을 `ws://<로봇 PC IP>:9090`으로. 두 PC가 같은 네트워크여야 하고 9090 포트가 열려 있어야 합니다.
-- 다른 PC 브라우저에서 화면을 열려면 `python3 server.py --host 0.0.0.0`.
+- 서버는 `127.0.0.1`(이 PC)에서만 열립니다. **API에 인증이 없으므로 `--host 0.0.0.0`으로 외부에 열지 마세요**(같은 와이파이의 누구나 기록 삭제·잠금 해제 가능).
+- (나중에 PC를 나누게 되면) `config.js`의 `ROSBRIDGE_URL`을 `ws://<로봇 PC IP>:9090`으로 바꾸고, 두 PC의 `ROS_DOMAIN_ID`를 같게 맞추세요.
 
 ### B. 로봇 없이 ROS2까지 확인 — `tools/fake_robot.py`
-A의 3번 대신 실행합니다(`source /opt/ros/jazzy/setup.bash` 먼저). 글자를 받으면 1.5초마다 진행률, 마지막에 완료를 보냅니다.
+A의 3번 대신 실행합니다(`source /opt/ros/jazzy/setup.bash`, `export ROS_DOMAIN_ID=70` 먼저). 글자를 받으면 1.5초마다 진행률, 마지막에 완료를 보냅니다.
 ```bash
 python3 tools/fake_robot.py                                 # 글자당 1.5초
 python3 tools/fake_robot.py --ros-args -p char_sec:=0.5      # 빠르게
@@ -154,7 +188,9 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 
 - 잠금은 **localStorage + DB 두 곳**에 저장 → 새로고침·브라우저 재시작에도 유지. DB가 꺼진 동안 생긴 잠금은 서버가 살아나면 DB에 올라갑니다.
 - 잠금 창에는 뒤로가기가 없습니다. **관리자 비밀번호** → 관리자 화면 → 원인 해결 → **`사용자 모드 복귀`**를 누르면 해제되고 오류 기록에 해제 시각이 남습니다.
-- 연결이 돌아와도 **자동으로 풀리지 않습니다**. rosbridge가 연결되지 않은 상태에서는 `사용자 모드 복귀`가 거부됩니다(바로 다시 잠기므로).
+- 연결이 돌아와도 **자동으로 풀리지 않습니다**. rosbridge가 연결되지 않았거나 DB 서버가 꺼져 있으면 `사용자 모드 복귀`가 거부됩니다(기록이 안 남는 상태로 로봇이 쓰는 것을 막기 위해).
+- DB 서버가 꺼져 있으면 글자를 보내지 않습니다(작성 기록·붓펜 횟수 누락 방지) → `DB 서버 연결 끊김` 잠금.
+- 작성 중에 새로고침해도 같은 글자를 다시 보내지 않습니다. 진행 중 작업을 localStorage에 저장해 두고 이어서 완료 신호를 기다립니다. 끝나지 않은 채 남은 기록은 다음 작업을 시작할 때 `실패`로 정리됩니다.
 - rosbridge가 끊기면 5초마다 자동 재연결합니다. 관리자 대시보드에 `연결됨 / 끊김 / 재시도 중`으로 보입니다.
 
 ---
@@ -173,6 +209,8 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 - [ ] `K-스타` 탭 3개와 그룹별 버튼, 미리보기 아래 `Jung Kook · BTS`
 - [ ] 쓰는 중 붓펜 낙하(`p`) → 즉시 잠금, 작성 기록 `실패`, 오류 기록 `붓펜 낙하`
 - [ ] 잠금 상태에서 새로고침 → 그대로 잠금 / 틀린 비밀번호 → 잠금 유지
+- [ ] 쓰는 중 새로고침 → 같은 글자가 두 번 가지 않고, 작성 중 화면에서 이어서 완성됨
+- [ ] `server.py`를 끈 채 관리자 `사용자 모드 복귀` → 거부됨
 - [ ] 관리자 → `사용자 모드 복귀` → 해제, 오류 기록에 해제 시각
 - [ ] rosbridge 끄기 → 잠금(통신 끊김), 관리자 화면 `재시도 중` → 다시 켜면 `연결됨` (잠금은 수동 해제)
 - [ ] 로봇 `error`(`e`) / 쓰기 실패(`f`) / 무응답(`s`, 타임아웃을 잠깐 줄여서) 각각 잠금
@@ -184,7 +222,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 - [ ] 1366×768, 1920×1080, F11 전체 화면에서 스크롤 없이 비율 유지
 
 ### 이번 PR에서 실제로 확인한 것 / 못 한 것
-- ✅ `server.py` + `tools/mock_rosbridge.py`로 위 목록 중 ROS 실물 없이 가능한 항목 전부(정상 흐름, 붓펜 낙하, 타임아웃, 로봇 오류, 통신 끊김·재연결, DB 서버 꺼짐·복구 후 기록, 새로고침 후 잠금 유지, 예외 글자, 문구 관리, CSV, 1366/1920 화면) — 헤드리스 Chrome 자동 테스트
+- ✅ `server.py` + `tools/mock_rosbridge.py`로 위 목록 중 ROS 실물 없이 가능한 항목 전부(정상 흐름, 붓펜 낙하, 타임아웃, 로봇 오류, 통신 끊김·재연결, DB 서버 꺼짐·복구 후 기록, 새로고침 후 잠금 유지, 쓰는 중 새로고침 시 재전송 없음, DB 꺼진 채 복귀·전송 차단, 타임아웃 뒤 늦은 완료의 붓펜 횟수, 예외 글자, 문구 관리, CSV, 1366/1920 화면) — 헤드리스 Chrome 자동 테스트
 - ❌ **진짜 rosbridge_server + ROS2 토픽으로는 아직 돌려 보지 않았습니다.** `tools/fake_robot.py`는 문법 검사만 했습니다. 통합 첫날 위 체크리스트로 확인해 주세요.
 
 ---
@@ -194,14 +232,15 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | 증상 | 원인 / 해결 |
 |---|---|
 | 켜자마자 `로봇 통신 끊김` 잠금 | rosbridge가 안 켜져 있거나 주소가 다름. `ros2 launch rosbridge_server …` 확인, `config.js`의 `ROSBRIDGE_URL` 확인. 브라우저 F12 콘솔의 `[ros]` 로그 확인 |
-| 화면은 연결됨인데 글자가 안 감 | 토픽명 불일치. `ros2 topic list`에 `/TEMP_write_text`가 있는지, 로봇 노드 구독 이름이 `config.js`와 같은지 |
+| 화면은 연결됨인데 글자가 안 감 | ① `ROS_DOMAIN_ID`가 rosbridge 터미널과 로봇 노드 터미널에서 다름(둘 다 `70`인지 `echo $ROS_DOMAIN_ID`) ② 토픽명 불일치. `ros2 topic list`에 `/TEMP_write_text`가 있는지, 로봇 노드 구독 이름이 `config.js`와 같은지 |
 | 진행률이 안 채워짐 | `/write_progress`를 Int32로, **공백 제외 1부터** 보내는지. `ros2 topic echo /TEMP_write_progress` |
 | 다 썼는데 완성 화면이 안 나옴 | `/write_done`에 `true`를 보냈는지 (진행률만으로는 넘어가지 않음) |
 | 5분 뒤 잠김 | `write_done`이 안 옴. 긴 문구라 5분이 부족하면 `WRITE_TIMEOUT_MS` 늘리기 |
 | 궁서체가 아니라 명조로 보임 | `hmi/fonts/ChosunGs.TTF` 없음 (서버 시작 시 경고). 파일 이름 대소문자 확인 |
 | 첫 화면 한자(名字星)가 붓글씨가 아님 | 인터넷이 없어 Google Fonts를 못 받음. 기능에는 영향 없음 |
 | roslib을 못 불러옴 | CDN이 막혀도 `static/vendor/roslib.min.js`(1.4.1)를 자동으로 씀. 콘솔에 `roslibjs를 불러오지 못했습니다`가 보이면 그 파일이 있는지 확인 |
-| `사용자 모드 복귀`가 안 됨 | rosbridge 미연결 상태이거나 로봇이 쓰는 중. 토스트 문구 확인 |
+| `사용자 모드 복귀`가 안 됨 | rosbridge 미연결, DB 서버(server.py) 꺼짐, 또는 로봇이 쓰는 중. 토스트 문구 확인 |
+| 확인을 눌러도 '로봇이 아직 이전 글자를 쓰고 있어요' | 로봇이 `robot_status = writing`을 보내는 중. 작업이 끝나면 `idle`로 바꿔 보내는지 확인 |
 | `error: externally-managed-environment` | Ubuntu 24.04(Jazzy)에서 시스템 `pip install`이 막힌 것. §3 "파이썬 패키지 설치"의 apt 또는 가상환경 방법 사용 |
 | `Address already in use` | 서버가 이미 켜져 있음. `python3 server.py --port 8080` 또는 기존 프로세스 종료 |
 | DB를 처음 상태로 | 서버를 끄고 `hmi/hanseokbot.db*` 삭제 → 다시 실행하면 `seed_data.json`으로 새로 만듦 (기록도 지워짐, 먼저 CSV 받기) |
