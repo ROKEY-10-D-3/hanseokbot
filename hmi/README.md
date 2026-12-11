@@ -13,11 +13,13 @@
 ```bash
 cd hmi
 pip install -r requirements.txt          # 처음 한 번 (fastapi, uvicorn, websockets)
+                                          # Ubuntu 24.04(Jazzy)는 대신: sudo apt install python3-fastapi python3-uvicorn python3-websockets
 cp <어딘가>/ChosunGs.TTF fonts/           # 처음 한 번 (조선궁서체, 커밋 금지)
 python3 server.py                         # → http://localhost:8000  (Chrome에서 열고 F11)
 ```
 - 처음 실행하면 `hanseokbot.db`가 자동으로 생기고 `seed_data.json`의 초기 데이터(추천 문구 8개, K-스타 20명)가 들어갑니다.
-- 로봇 통신을 위해 rosbridge가 켜져 있어야 합니다: `ros2 launch rosbridge_server rosbridge_websocket_launch.xml`
+- 실행 환경은 **ROS 2 Jazzy**(Ubuntu 24.04)입니다. 로봇 통신을 위해 rosbridge가 켜져 있어야 합니다:
+  `sudo apt install ros-jazzy-rosbridge-suite` (처음 한 번) → `source /opt/ros/jazzy/setup.bash` → `ros2 launch rosbridge_server rosbridge_websocket_launch.xml`
 - **로봇 없이 확인**: ROS2가 있으면 `python3 tools/fake_robot.py`, ROS2가 없으면(맥북 등) `python3 tools/mock_rosbridge.py`. 자세한 건 [INTEGRATION.md §3](INTEGRATION.md#3-실행-방법).
 - 관리자 비밀번호: `admin` (`static/js/config.js`에서 변경)
 

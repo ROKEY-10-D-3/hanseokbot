@@ -83,22 +83,32 @@ def on_text(self, msg):
 
 ### A. 실제 운영 / 실제 ROS2 연동 (터미널 3개)
 ```bash
-# 1) rosbridge (처음 한 번 설치: sudo apt install ros-humble-rosbridge-suite)
-source /opt/ros/humble/setup.bash
+# 1) rosbridge (처음 한 번 설치: sudo apt install ros-jazzy-rosbridge-suite)
+source /opt/ros/jazzy/setup.bash
 ros2 launch rosbridge_server rosbridge_websocket_launch.xml      # ws://<이 PC>:9090
 
-# 2) HMI 서버 (처음 한 번: cd hmi && pip install -r requirements.txt, fonts/에 ChosunGs.TTF 넣기)
+# 2) HMI 서버 (처음 한 번: 아래 "파이썬 패키지 설치", fonts/에 ChosunGs.TTF 넣기)
 cd hmi && python3 server.py                                       # http://localhost:8000
 
 # 3) 로봇 노드 (팀 코드)  — 로봇이 없으면 대신: python3 tools/fake_robot.py
 ```
 브라우저(Chrome)에서 `http://localhost:8000` → F11(전체 화면).
 
+**실행 환경: ROS 2 Jazzy (Ubuntu 24.04, Python 3.12)**
+
+**파이썬 패키지 설치 (처음 한 번)** — Ubuntu 24.04는 시스템 파이썬에 `pip install`을 막아 둡니다(`externally-managed-environment` 오류). 둘 중 하나로 설치하세요.
+```bash
+# 방법 1) apt로 (가장 간단, rclpy와 같은 파이썬을 씀)
+sudo apt install python3-fastapi python3-uvicorn python3-websockets
+# 방법 2) 가상환경 (ROS 패키지도 보이게 --system-site-packages)
+cd hmi && python3 -m venv .venv --system-site-packages && source .venv/bin/activate && pip install -r requirements.txt
+```
+
 - **화면 노트북 ≠ 로봇 PC**인 경우: `config.js`의 `ROSBRIDGE_URL`을 `ws://<로봇 PC IP>:9090`으로. 두 PC가 같은 네트워크여야 하고 9090 포트가 열려 있어야 합니다.
 - 다른 PC 브라우저에서 화면을 열려면 `python3 server.py --host 0.0.0.0`.
 
 ### B. 로봇 없이 ROS2까지 확인 — `tools/fake_robot.py`
-A의 3번 대신 실행합니다. 글자를 받으면 1.5초마다 진행률, 마지막에 완료를 보냅니다.
+A의 3번 대신 실행합니다(`source /opt/ros/jazzy/setup.bash` 먼저). 글자를 받으면 1.5초마다 진행률, 마지막에 완료를 보냅니다.
 ```bash
 python3 tools/fake_robot.py                                 # 글자당 1.5초
 python3 tools/fake_robot.py --ros-args -p char_sec:=0.5      # 빠르게
@@ -109,7 +119,7 @@ python3 tools/fake_robot.py --ros-args -p char_sec:=0.5      # 빠르게
 ### C. ROS2가 없는 PC(맥북 등)에서 화면만 확인 — `tools/mock_rosbridge.py`
 rosbridge와 로봇을 한 파일로 흉내 냅니다. 명령 키는 B와 같습니다.
 ```bash
-cd hmi && pip install -r requirements.txt
+cd hmi && pip install -r requirements.txt   # 맥북 등 일반 파이썬 (Ubuntu 24.04면 위 "파이썬 패키지 설치")
 python3 server.py                       # 터미널 1
 python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 ```
@@ -192,6 +202,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | 첫 화면 한자(名字星)가 붓글씨가 아님 | 인터넷이 없어 Google Fonts를 못 받음. 기능에는 영향 없음 |
 | roslib을 못 불러옴 | CDN이 막혀도 `static/vendor/roslib.min.js`(1.4.1)를 자동으로 씀. 콘솔에 `roslibjs를 불러오지 못했습니다`가 보이면 그 파일이 있는지 확인 |
 | `사용자 모드 복귀`가 안 됨 | rosbridge 미연결 상태이거나 로봇이 쓰는 중. 토스트 문구 확인 |
+| `error: externally-managed-environment` | Ubuntu 24.04(Jazzy)에서 시스템 `pip install`이 막힌 것. §3 "파이썬 패키지 설치"의 apt 또는 가상환경 방법 사용 |
 | `Address already in use` | 서버가 이미 켜져 있음. `python3 server.py --port 8080` 또는 기존 프로세스 종료 |
 | DB를 처음 상태로 | 서버를 끄고 `hmi/hanseokbot.db*` 삭제 → 다시 실행하면 `seed_data.json`으로 새로 만듦 (기록도 지워짐, 먼저 CSV 받기) |
 | 잠금이 안 풀림(비상) | 관리자 화면에 못 들어가면: 브라우저 콘솔에서 `localStorage.removeItem('hanseokbot.lock')` + `curl -X POST localhost:8000/api/lock/release` |

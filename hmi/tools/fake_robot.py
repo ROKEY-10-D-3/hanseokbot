@@ -13,7 +13,7 @@ fake_robot.py — 실제 ROS2 환경에서 로봇 대신 토픽을 주고받는 
   - 터미널 명령으로 이상 상황 흉내 (입력 후 Enter)
       p 붓펜 낙하 / e 로봇 오류 / f 쓰기 실패 / s 무응답 켜기·끄기 / i 정상화 / q 종료
 
-실행 (터미널 3개)
+실행 (ROS 2 Jazzy, 터미널 3개. 각 터미널에서 먼저 source /opt/ros/jazzy/setup.bash)
   1) ros2 launch rosbridge_server rosbridge_websocket_launch.xml
   2) cd hmi && python3 server.py
   3) cd hmi && python3 tools/fake_robot.py            # 글자당 1.5초
