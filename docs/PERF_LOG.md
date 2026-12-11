@@ -15,3 +15,5 @@
 | 2026-12-11 | 36ef57e | glyph | gungseo-fix2 레퍼런스 + 되짚기 자르기(--no-drop) | err 429→299, pass 184→326, iou 0.9651→0.9633 | **채택** | 같음 |
 | 2026-12-11 | 458a62a | glyph | sujung(팀 수동 수정) + 같은 규칙 보정 2회 + 자르기 → gungseo-sujung-fix2 | err 299→291, pass 326→334, iou 0.9633→0.9633, 나빠진 글자 0 | **채택** | glyph_data/outputs/sujung_eval_v1/RESULTS.md |
 | 2026-12-11 | 458a62a | glyph | sujung 그대로 + 자르기 (보정 없음) | err 299→335 (채택안 대비) | 기각 | 같음 |
+| 2026-12-11 | 4867501 | glyph | 검사기 변경: ㅈ3·ㅊ4, R4 예외(쌍자음·겹받침, ㅓㅔㅕㅖ 가로획), X1·X2 — 작업 후보로 측정 | 작업 후보 err 306, pass 308, iou 0.9669 (이전 기준 채택안과 직접 비교 불가) | 기준 | glyph_data/docs/STROKE_FIX_NOTES.md |
+| 2026-12-11 | be6a415 | glyph | stroke_fix_v1: 수정 137자 + 글자별 선택(오류 최소→IoU) → glyphData_best (653자) | err 306→191, pass 308→422, iou 0.9669→0.9678, 시연 45자 오류 0 | 후보 (채택안 같은 기준 비교 전) | glyph_data/outputs/stroke_fix_v1/RESULTS.md |

@@ -23,6 +23,9 @@
 현재 채택안의 결과(650자): 자동 검사 오류 291 / 검토 25 / 통과 334, 원본 대비 IoU 0.963.
 Tegaki 기본(오류 429)과 팀원 레퍼런스(오류 402)보다 오류가 적습니다. 비교 근거는 [outputs/ref_eval_v1/RESULTS.md](outputs/ref_eval_v1/RESULTS.md).
 
+**로봇에 바로 쓸 데이터 (후보, 2026-12-11)**: [outputs/stroke_fix_v1/glyphData_best.json](outputs/stroke_fix_v1/RESULTS.md) — 수정 137자(시연 45자 오류 0)를 포함한 653자, ㅈ3·ㅊ4 검사기 기준 오류 191, IoU 0.9678. 채택안과 같은 기준 비교 전. 과정: [docs/STROKE_FIX_NOTES.md](docs/STROKE_FIX_NOTES.md).
+- `.strokes.json`(data/references)은 Tegaki 입력(획 순서·경로), glyphData는 로봇 입력(획 순서·점 `[x, y, 폭]`)입니다.
+
 ## 폴더 구조
 ```
 README.md               이 문서
