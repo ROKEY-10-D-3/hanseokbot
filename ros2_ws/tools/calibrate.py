@@ -1,6 +1,6 @@
 """Work-area calibration → ros2_ws/config/workspace.json (previous versions kept in config/history/).
 
-xy once, heights by the robot: hold the closed gripper vertically over the TL margin point (15 mm right of and
+xy once, heights by the robot: hold the gripper vertically over the TL margin point (15 mm right of and
 below the paper's top-left corner), lower it to 5-10 mm above the paper, press Enter. With the paper size the
 robot computes the other margin corners + the centre, travels there and finds the surface with force/compliance
 control. The five points are saved in workspace.json (`workspace.points`) for other scripts.
@@ -15,7 +15,7 @@ control. The five points are saved in workspace.json (`workspace.points`) for ot
   zero                         붓펜을 집은 뒤: offset별 짧은 선 → 처음 먹이 묻은 offset 입력
   pose NAME                    로봇을 그 자세로 옮겨 놓고 Enter → 자세 저장 (pen_holder, paper_pick, handover)
 
-Heights are measured with the closed gripper fingertip (robot.yaml robot.probe_tcp) before the pen is picked up;
+Heights are measured with the gripper fingertips at a fixed width (robot.yaml probe_grip_width_mm, probe_tcp) before the pen is picked up;
 the TCP length difference and the pen's grip position are absorbed by `zero`.
 Run after `sod` and a bringup (`sodvir` first, then `sodreal`):  python3 ros2_ws/tools/calibrate.py workspace
 """
@@ -54,7 +54,7 @@ def cmd_show(ws, cfg):
         print(f"- workspace: 기준점 TL {w['anchor_xy']} (여백 {w['margin_mm']:g} mm), 종이 {w['size_mm']} mm (오른쪽 {w['right_axis']}, "
               f"아래 {w['down_axis']}), xy 측정 {w.get('xy_measured')}")
         print(f"  높이: 기울기 {tilt:.2f}°, 가운데 편차 {w.get('center_dev_mm')} mm, "
-              f"{len(w['probes'])}점 ({w['probe_tcp']}), 측정 {w['heights_measured']}")
+              f"{len(w['probes'])}점 ({w['probe_tcp']}, 그리퍼 폭 {w.get('probe_grip_width_mm')} mm), 측정 {w['heights_measured']}")
     else:
         print('- workspace: 미측정 → calibrate.py workspace')
     z = ws.get('pen_zero')
@@ -107,7 +107,7 @@ def cmd_workspace(ws, cfg, a):
     try:
         if robot:
             print(f'TCP {probe_tcp} (그리퍼 손끝). 붓펜은 아직 집지 않습니다.')
-            input('그리퍼를 완전히 닫았는지 확인 후 Enter (벌린 폭에 따라 손끝 높이가 달라짐): ')
+            input(f"그리퍼 폭이 {rc['probe_grip_width_mm']} mm인지 확인 후 Enter (폭에 따라 손끝 높이가 달라짐): ")
         if frame is None:
             print(f"기준점 TL: 종이 왼쪽 위 모서리에서 오른쪽·아래로 각 {pc['margin_mm']:g} mm인 곳.")
             input('그리퍼를 수직으로 세워 TL 위로 옮기고, 종이 위 5~10 mm까지 내린 뒤 Enter: ')
@@ -149,6 +149,7 @@ def cmd_workspace(ws, cfg, a):
     now = time.strftime('%Y-%m-%d %H:%M')
     sec = {**frame, 'plane': plane, 'anchor_pose': anchor_pose, 'probes': probes, 'margin_mm': pc['margin_mm'],
            'center_dev_mm': W.center_deviation(plane, probes), 'probe_tcp': probe_tcp,
+           'probe_grip_width_mm': rc['probe_grip_width_mm'],
            'heights_measured': now, 'xy_measured': old.get('xy_measured') if a.heights else now,
            'touch': {'settings': cfg['touch'], 'log': log}}
     sec['points'] = W.named_points({'workspace': sec})
