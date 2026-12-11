@@ -3,7 +3,7 @@
 시연 글자·ㅈ·ㅊ·ㄹ 받침 글자를 고쳐 로봇용 glyphData를 만든 과정, 바꾼 검사기, 남은 한계.
 결과 파일·수치·명령은 [outputs/stroke_fix_v1/RESULTS.md](../outputs/stroke_fix_v1/RESULTS.md), 평가 기준은 [EVALUATION.md](EVALUATION.md).
 
-> **기준 데이터 주의**: 수치는 팀 채택안(`gungseo-sujung-fix2`)이 아니라 팀원 Tegaki export를 바탕으로 한 "작업 후보"(650자 IoU 0.9669) 위에서 쟀다. 채택안 glyph 파일이 저장소에 없어 같은 기준 비교는 아직 하지 않았다.
+> **기준 데이터 주의**: 수치는 이전 채택안(`gungseo-sujung-fix2`)이 아니라 팀원 Tegaki export를 바탕으로 한 "작업 후보"(650자 IoU 0.9669) 위에서 쟀다. 결과물 glyphData_best는 2026-12-11 사용자 결정으로 채택안이 됐지만, 이전 채택안 glyph 파일이 저장소에 없어 같은 기준 비교는 하지 못했다.
 
 ## 0. 파일 두 종류: 레퍼런스와 glyphData
 | | `.strokes.json` (레퍼런스) | glyphData (`.json`) |
@@ -57,7 +57,7 @@ IoU가 0.005 넘게 떨어진 글자: 졸, 즌, 증, 착(최대 −0.010, 되짚
 - 그 밖에 조사한 것: boardcast PR #286(한 폰트 추적 11,171자), korean-vocab(규칙 생성), MagisterAdamus/hangeul-stroke-order(자모 35개 SVG), PE92(손글씨 이미지, 획순 없음).
 
 ## 6. 남은 한계와 다음 작업
-- 채택안과 같은 기준 비교: 채택안 glyphData에 `apply_patch.py`로 수정본을 덮은 것과 glyphData_best를 함께 `evaluate.py --iou`로 채점 → 더 나은 쪽으로 채택 교체 여부 결정.
+- 이전 채택안과 같은 기준 비교(사후 확인): 이전 채택 glyphData(`fixsujung2_cut.json`, 로컬)에 `apply_patch.py`로 수정본을 덮은 것과 glyphData_best를 `evaluate.py --iou`로 채점. 이전 쪽이 낫다면 되돌리거나 섞는다.
 - Tegaki 재생성 확인: `hanseokbot-best`·`hangul-writer-650` 레퍼런스로 생성 → 자르기 → 수정본 덮기 → 채점.
 - 남은 오류 191자: 이름에 자주 나오는 글자부터 같은 방법으로.
 - 규칙이 없는 것: ㄷ·ㅂ 획 순서, 획 사이 겹친 먹. 가·기·카 ㄱ 꺾임 지그재그(검토).

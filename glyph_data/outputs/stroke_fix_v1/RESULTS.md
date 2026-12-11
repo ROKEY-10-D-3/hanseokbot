@@ -18,7 +18,8 @@
 |---|---|
 | `glyphData_best.json` | **로봇용 최종 glyphData** (783항목 = 한글 653 + 숫자·자모 130). SHA-256 `1be8d8d94263bd95cd3e806adaf5b2a37ddd0b98c54fd1a468a685600b01e6b7` |
 | `glyphData_patch.json` | 그림으로 확인한 수정본 137자만. 다른 glyphData에 덮어쓰기용 (`tools/apply_patch.py`). SHA-256 `cf26a5cae92c394c991b0bc541eb618cb533fae93f26020ad64dad6955217a70` |
-| `scores/best.csv` | glyphData_best 글자별 판정·획 수·IoU·출처·지적 |
+| `glyphData_best_hangul.json` | 위에서 한글 653자만 (채점·`data/adopted.json`용) |
+| `scores/best.csv`, `scores/best.json` | `scripts/evaluate.py best glyphData_best_hangul.json --iou` 결과(글자별·요약) |
 | `work_candidate_glyphData.json` | 입력 F (재현용) |
 | `demo45.png` `jieut55.png` `rieul37.png` `rieul9.png` `kkum_bwi_hop.png` | 수정 글자 획순 그림(번호=획 순서, 점=시작, 화살표=끝) |
 | `hw_preview.png` | hangul-writer 획을 글자 상자에만 맞춰 겹친 그림(자모 위치 어긋남 확인용) |
@@ -42,12 +43,13 @@
 | 작업 후보 F | 0.9669 | 308 / 36 / 306 (650자) |
 | F + 수정본 137자 | 0.9674 | 411 / 35 / 207 |
 | 글자별 IoU 최고만 고름 | 0.9687 | 261 / 40 / 352 → 기각(수정 119자가 원래 오류로 돌아감) |
-| **글자별 오류 최소 → IoU 최고, 수정 137자 고정 = glyphData_best** | **0.9678** | **422 / 40 / 191** |
+| **글자별 오류 최소 → IoU 최고, 수정 137자 고정 = glyphData_best (채택)** | **0.9678** (넘침 0.45%, 부족 2.78%) | **422 / 40 / 191** |
 
 출처(같은 획이면 F로 셈): 작업 후보 428, 수정본 137, Studio 50, Tegaki 원본 38.
 
 ### 채택안과 비교
-- 채택안은 이전 검사기로 오류 291 / IoU 0.9633(PROJECT_CONTEXT). 검사기가 바뀌었고 채택안 glyph 파일이 없어 같은 기준 비교는 아직 못 했다.
+- **2026-12-11 사용자 결정으로 glyphData_best를 채택안으로 교체**(`data/adopted.json`). 아래 비교는 하지 못한 채 교체했다.
+- 이전 채택안은 이전 검사기로 오류 291 / IoU 0.9633(PROJECT_CONTEXT). 검사기가 바뀌었고 채택안 glyph 파일이 없어 같은 기준 비교는 아직 못 했다.
 - 비교하려면 채택안 glyphData(`outputs/sujung_eval_v1/post/fixsujung2_cut.json`, 로컬)에 `tools/apply_patch.py`로 수정본을 덮은 것과 glyphData_best를 `scripts/evaluate.py --iou`로 함께 채점한다.
 
 ## 재현 명령 (작업 환경 경로 기준, tools/README.md 참고)
