@@ -1,8 +1,10 @@
 {
   "note": "현재 채택안. 교체할 때 이 파일을 고치고 scripts/demo_status.py로 docs/DEMO_GLYPHS.md를 다시 만든다.",
-  "name": "fixsujung2+cut",
-  "reference": "data/references/gungseo-sujung-fix2.strokes.json",
-  "glyphs": "outputs/sujung_eval_v1/post/fixsujung2_cut.json",
-  "scores": "outputs/sujung_eval_v1/scores/fixsujung2+cut.csv",
-  "commit": "458a62a"
+  "name": "stroke_fix_v1 best",
+  "reference": "data/references/hanseokbot-best.strokes.json",
+  "glyphs": "outputs/stroke_fix_v1/glyphData_best_hangul.json",
+  "robot_glyphs": "outputs/stroke_fix_v1/glyphData_best.json",
+  "scores": "outputs/stroke_fix_v1/scores/best.csv",
+  "previous": "fixsujung2+cut (data/references/gungseo-sujung-fix2.strokes.json, 458a62a)",
+  "commit": "be6a415"
 }

@@ -9,13 +9,15 @@ LLM과 팀이 함께 보는 현재 상태 요약. 방식·단계는 `DEVELOPMENT
 - `glyph_data/`: **오프라인 획 데이터 생성·검증**까지. 로봇 실행·mm 변환은 `ros2_ws/`, 누름 깊이 LUT는 `brush_lut/`(둘 다 범위 밖).
 - 측정하지 않은 Z·힘·자세를 만들지 않는다. width는 잉크 폭이지 압력이 아니다.
 
-## 현재 채택안 (2026-12-11)
-1. Tegaki(gkurt/tegaki `bf18556`, generator 1.1.0) Geometry 파이프라인, 기본 파라미터.
-2. `--reference-datasets punctuation --reference-file data/references/gungseo-sujung-fix2.strokes.json` (한글 내장 참조 끔).
-3. `scripts/postprocess.py --no-drop` (짧은 되짚기만 자름).
-- 결과: 오류 291 / 검토 25 / 통과 334, IoU 0.9633, 넘침 0.46%, 부족 3.23% (650자, docs/EVALUATION.md 기준).
-- 비교 대상: 이전 채택 gungseo-fix2 299/25/326(같은 IoU, 이번 교체로 나빠진 글자 0), Tegaki 기본 429/37/184 IoU 0.9651.
-- 레퍼런스 계보: rokey(팀) → sujung(팀 수동 수정, ㅜ·ㅠ 계열 39자) → 규칙 보정 2회 = gungseo-sujung-fix2.
+## 현재 채택안 (2026-12-11 교체)
+- **`stroke_fix_v1 best`** (`data/adopted.json`): 로봇 입력 `outputs/stroke_fix_v1/glyphData_best.json`(783항목, 한글 653 = 650 + 꿈뷔홉), 채점용 한글만 `glyphData_best_hangul.json`.
+  - 글자별로 Tegaki 원본·Studio·작업 후보·수정본 중 오류 최소 → IoU 최고, 그림으로 확인한 수정 137자(시연 45, ㅈ·ㅊ 55, 세로모음·ㄹ받침 46)는 고정.
+  - 결과(현재 검사기: ㅈ3·ㅊ4, R4 예외, X1·X2): 오류 191 / 검토 40 / 통과 422, IoU 0.9678, 넘침 0.45%, 부족 2.78%. 시연 45자 오류 0.
+  - 이전 채택 대비 IoU +0.0045(나빠진 글자 34, 0.01 넘게 7). 이전 검사기로는 오류 300 vs 291(best 중 85자는 ㅈ·ㅊ 3·4획 R1만). `outputs/stroke_fix_v1/RESULTS.md`.
+  - 짝 레퍼런스(Tegaki 재생성용): `data/references/hanseokbot-best.strokes.json`. Tegaki로 다시 만들면 수정 137자를 `tools/apply_patch.py`로 덮는다.
+  - 과정: `docs/STROKE_FIX_NOTES.md`, 수치·파일: `outputs/stroke_fix_v1/RESULTS.md`.
+- 이전 채택 `fixsujung2+cut`(gungseo-sujung-fix2 + `postprocess.py --no-drop`): 이전 검사기로 오류 291 / 통과 334, IoU 0.9633. **glyph 파일이 저장소에 없어 현재 검사기로 다시 채점하지 못한 채 사용자 결정으로 교체**(2026-12-11). 채택안 비교가 필요하면 그 파일에 수정본을 덮어 같은 기준으로 채점.
+- 레퍼런스 계보: rokey(팀) → sujung(팀 수동 수정) → gungseo-sujung-fix2 → (이번) 글자별 선택 + 수정 137자 = hanseokbot-best.
 
 ## 입력 (검증 완료)
 - `data/chosun_gs/chosun.ttf`: 조선궁서체/ChosunGs, unitsPerEm 1000, sha256 `4e191bc3…7bea`. **git 제외**(라이선스: 배포 형태 유지).
@@ -34,7 +36,7 @@ LLM과 팀이 함께 보는 현재 상태 요약. 방식·단계는 `DEVELOPMENT
 
 ## 팀 결정 대기
 - 궁서체 이어 쓴 획(ㄹ·ㅁ)을 한 획으로 인정할지 (현재: 적으면 '검토')
-- ㅈ·ㅊ 획수 관례 (현재: Tegaki 2·3획)
+- ㅈ·ㅊ 획수 관례: 3·4획으로 결정(2026-12-11), R4 예외 2개·X1·X2와 함께 검사기 반영(`docs/STROKE_FIX_NOTES.md` §2).
 - 시연 글자: HMI 3모드(내 이름 / 원하는 글자 / K-스타 이름). 고정 목록은 추천 문구 8개 + K-스타 이름(Notion "UI 초기 디자인"). 이름·자유 입력은 임의 글자.
 - 결정됨(2026-12-11): 영어 이름 음역은 HMI에 포함, 낙관 날인은 기본 기능 완료 후.
 
@@ -47,6 +49,7 @@ LLM과 팀이 함께 보는 현재 상태 요약. 방식·단계는 `DEVELOPMENT
 2. 시연 글자 확정(자동 오류 0 + 육안). 필요하면 Studio에서 그려 레퍼런스에 추가.
    - 현재 상태는 `docs/DEMO_GLYPHS.md`(자동 생성, `scripts/demo_status.py`). 2026-12-11: 45자 중 650자 밖 3(꿈뷔홉), 오류 14, 검토 1. 오류 중 장·정·조·진은 ㅈ을 3획으로 쓴 것(그림 확인) → ㅈ·ㅊ 관례 결정으로 해소 가능.
    - 이름·자유 입력 대응: 650자 밖 글자 생성 범위와 경고 표시 방식 결정 필요.
+   - 2026-12-11 `outputs/stroke_fix_v1`: 수정 137자(시연 45 오류 0, 꿈뷔홉 외곽선 추적 추가, ㅈ·ㅊ 55, 세로모음·ㄹ받침 46) + 글자별 선택 → **로봇용 `glyphData_best.json`**(653자, 새 검사기 오류 191, IoU 0.9678). 채택안과 같은 기준 비교·Tegaki 재생성 확인은 남음. 과정 `docs/STROKE_FIX_NOTES.md`.
 3. glyph_db 출력 형식 정의·구현(글자/획/순서/XY/폭/펜 들기/단위/출처·수동 표시).
 
 ## 주의

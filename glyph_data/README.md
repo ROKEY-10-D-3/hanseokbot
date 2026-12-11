@@ -12,7 +12,7 @@
 조선궁서체 TTF ──► Tegaki Geometry ──► 획 데이터 ──► 후처리 ──► 검사·채점 ──► (glyph_db, 예정)
                    (외곽선→중심선·폭)      ▲            (짧은 되짚기 자르기)   (획순 규칙 + IoU)
                                           │
-                     획순 레퍼런스 (data/references/gungseo-sujung-fix2)
+                     획순 레퍼런스 (data/references/hanseokbot-best)
 ```
 | 속성 | 출처 |
 |---|---|
@@ -20,8 +20,16 @@
 | 획 나누기·순서·방향 | 한글 획순 규칙 — 채택 레퍼런스 + 자동 검사 + 시연 글자 육안 확인 |
 | 누름 깊이, 속도 | glyph_data 밖 — LUT는 brush_lut, 등속 실행은 ros2_ws |
 
-현재 채택안의 결과(650자): 자동 검사 오류 291 / 검토 25 / 통과 334, 원본 대비 IoU 0.963.
-Tegaki 기본(오류 429)과 팀원 레퍼런스(오류 402)보다 오류가 적습니다. 비교 근거는 [outputs/ref_eval_v1/RESULTS.md](outputs/ref_eval_v1/RESULTS.md).
+현재 채택안(`stroke_fix_v1 best`, 653자): 자동 검사 오류 191 / 검토 40 / 통과 422, 원본 대비 IoU 0.968, 시연 45자 오류 0.
+로봇 입력은 [outputs/stroke_fix_v1/glyphData_best.json](outputs/stroke_fix_v1/RESULTS.md). 이전 채택안(오류 291, 이전 검사기)에서 바뀐 과정은 [docs/STROKE_FIX_NOTES.md](docs/STROKE_FIX_NOTES.md).
+
+### 최종으로 쓰는 파일 2개
+| 용도 | 파일 | 내용 |
+|---|---|---|
+| **로봇에 넣는 파일** | [`outputs/stroke_fix_v1/glyphData_best.json`](outputs/stroke_fix_v1/RESULTS.md) | 글자마다 획 목록. 획 순서 = 쓰는 순서, 획 안의 점 `[x, y, 폭]` 순서 = 붓이 지나가는 순서(1000/em, y 아래). 로봇(`ros2_ws/`)이 mm로 바꾸고 폭을 누름 깊이(`brush_lut/`)로 바꿔 씁니다. 한글 653자 + 숫자·자모 |
+| **Tegaki에 넣는 파일** | [`data/references/hanseokbot-best.strokes.json`](data/references/README.md) | 같은 653자의 획 순서·경로만(폭 없음). Tegaki로 획 데이터를 **다시 만들 때만** `--reference-file`로 씁니다. 로봇은 읽지 않습니다 |
+
+평소에는 로봇용 파일만 쓰면 됩니다. Tegaki로 다시 만들면 폭·획 나누기가 새로 계산되므로, 만든 뒤 `outputs/stroke_fix_v1/tools/apply_patch.py`로 수정 137자를 덮고 채점합니다(아래 "실행").
 
 ## 폴더 구조
 ```
@@ -30,9 +38,10 @@ docs/
   PROJECT_CONTEXT.md    진행 상태·결정·측정값
   DEVELOPMENT_PLAN.md   확정 방식, 단계, 검증 원칙
   EVALUATION.md         획순·형상 평가 기준
+  STROKE_FIX_NOTES.md   ㅈ·ㅊ·시연 글자 수정 과정, 검사기 제안
 data/                   입력 (수정 금지)
   chosun_gs/            조선궁서체 TTF(git 제외), 처음 받은 Raster 출력, manifest(해시·통계)
-  references/           Tegaki 획순 레퍼런스: 채택본(gungseo-sujung-fix2), 이전 채택본(gungseo-fix2), 팀원 원본(rokey, sujung)
+  references/           Tegaki 획순 레퍼런스: 채택본(hanseokbot-best), 이전 채택본(gungseo-sujung-fix2, gungseo-fix2), 수정본(stroke-fix), 외부(hangul-writer-650), 팀원 원본(rokey, sujung)
 src/
   hangeul_audit/        형상 평가 (TTF 대비 원형 펜 이동 영역, IoU) — 1단계 기준선
   gungseo_strokes/      획순 검사기, 레퍼런스 규칙 보정, 후처리, 한글 자모 획 수
@@ -70,16 +79,24 @@ outputs/                실행 결과 (git에는 .md 문서와 점수 요약만)
    (cd ../../tegaki && ~/.bun/bin/bun install --filter tegaki-generator --filter tegaki)
    ```
 
-## 실행 (채택안 재현)
+## 실행
+채택안 glyphData는 생성 결과가 아니라 글자별 선택 + 수정본 파일입니다(`outputs/stroke_fix_v1/glyphData_best.json`). 채점만 다시 하려면:
 ```bash
 python3 -m pytest -q
+python3 scripts/evaluate.py best outputs/stroke_fix_v1/glyphData_best_hangul.json --iou --out outputs/stroke_fix_v1/scores
+```
+Tegaki로 다시 생성할 때(이 경로는 아직 결과 확인 전):
+```bash
 scripts/run_tegaki.sh outputs/my_run \
-  --reference-datasets punctuation --reference-file data/references/gungseo-sujung-fix2.strokes.json   # 약 5분
+  --reference-datasets punctuation --reference-file data/references/hanseokbot-best.strokes.json   # 약 5분
 python3 scripts/postprocess.py outputs/my_run/glyphData.json outputs/my_run/glyphData.post.json --no-drop
-python3 scripts/evaluate.py my_run outputs/my_run/glyphData.post.json --iou --out outputs/my_run/scores
-python3 scripts/plot_glyphs.py outputs/my_run/check.png 각갈수 mine=outputs/my_run/glyphData.post.json
+python3 outputs/stroke_fix_v1/tools/apply_patch.py outputs/my_run/glyphData.post.json \
+  outputs/stroke_fix_v1/glyphData_patch.json outputs/my_run/glyphData.fixed.json   # 수정 137자 덮기
+python3 scripts/evaluate.py my_run outputs/my_run/glyphData.fixed.json --iou --out outputs/my_run/scores
+python3 scripts/plot_glyphs.py outputs/my_run/check.png 각갈수 mine=outputs/my_run/glyphData.fixed.json
 ```
 `--reference-datasets punctuation`은 Tegaki 내장 한글 참조를 끄기 위한 값입니다(문장부호 참조는 한글에 영향 없음).
+이전 채택안(gungseo-sujung-fix2)은 같은 명령에서 레퍼런스만 `gungseo-sujung-fix2.strokes.json`으로, 덮기 단계 없이 재현합니다.
 
 ## 개발·커밋 규칙
 저장소 공통 규칙은 [루트 README](../README.md#개발-규칙)를 따릅니다. 이 폴더에서 추가로 지킬 것:
