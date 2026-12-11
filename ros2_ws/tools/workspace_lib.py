@@ -95,7 +95,8 @@ def empty_workspace():
             'pen_zero': None,
             'remeasure': {'tcp': '홀더 교체·붓펜 재장착 → tcp 다음 zero',
                           'workspace': '판·종이를 옮겼을 때 → workspace (+ zero)',
-                          'pen_zero': '붓펜 교체, 잉크 상태 변화 → zero만'}}
+                          'pen_zero': '붓펜 교체, 잉크 상태 변화 → zero만',
+                          'poses': '거치대·판 위치를 옮겼을 때 → pose NAME (paper_pick은 판과 같이 움직임)'}}
 
 
 def load(path):

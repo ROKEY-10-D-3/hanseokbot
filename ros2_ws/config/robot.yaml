@@ -17,3 +17,20 @@ zero:                              # 붓 끝 0점 찾기: 평면 기준 offset�
   offsets_mm: [-1.0, -0.8, -0.6, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6, 0.8, 1.0]   # +가 더 누름
   line_mm: 20
   speed: 20
+
+touch:                             # 힘·순응 제어로 바닥 찾기 (calibrate.py workspace --touch). 교육 예제 D_3_drl_block_pick_n_place.py 값 기준, 붓펜용으로 낮춤 — 실기에서 조정
+  probe_force_n: 3.0               # 아래로 미는 목표 힘 [N] (블록 예제 8 N)
+  touch_threshold_n: 1.5           # 이만큼 Fz가 늘면 접촉으로 판단 [N] (예제 2.5 N)
+  stiffness: [3000, 3000, 3000, 200, 200, 200]
+  max_travel_mm: 30                # 시작 높이에서 이보다 더 내려가면 중단
+  timeout_s: 20
+  interval_s: 0.02
+  force_limit_n: 15
+  lateral_limit_n: 5               # 옆 방향 힘이 이만큼 변하면 옆 충돌로 보고 중단
+  initial_force_limit_n: 5
+  backoff_mm: 3                    # 접촉 후 위로 물러나는 거리
+
+poses:                             # calibrate.py pose NAME 으로 가르칠 위치 (손으로 옮겨 놓고 Enter)
+  pen_holder: "붓펜 거치대에서 붓펜을 집는 자세 (그리퍼 열린 상태로 붓펜 위치)"
+  paper_pick: "판 밖으로 내민 종이 끝을 집는 자세"
+  handover: "관람객에게 종이를 건네는 자세"

@@ -59,6 +59,7 @@ docs/         팀 제출물 원본: 아키텍처, 순서도, 인터페이스 정
 - **시연 글자 상태**: [glyph_data/docs/DEMO_GLYPHS.md](glyph_data/docs/DEMO_GLYPHS.md)는 채택안이 바뀔 때마다 `scripts/demo_status.py`로 다시 만듭니다(채택안 지정: `glyph_data/data/adopted.json`).
 - **가장 좋은 버전 쓰기**: 팀원 누구의 결과든 같은 기준으로 채점해 가장 좋은 것을 채택합니다. 교체할 때 PERF_LOG에 '채택' 줄을 추가하고, 이전 버전 파일은 지우지 않고 남깁니다. 예: 팀원 수동 수정본(sujung)에 규칙 보정을 더한 버전이 이전 채택안보다 좋아 교체(오류 299→291).
 - **기준 변경은 함께**: 평가 규칙을 바꾸면 문서(`glyph_data/docs/EVALUATION.md`)와 코드를 같은 커밋에서 고치고 테스트를 추가합니다.
+- **로봇 함수는 공식 문서로 확인**: 두산 로봇 함수(movel, movesx, 힘·순응 제어, 좌표계 등)를 쓰거나 바꿀 때는 [Doosan 프로그래밍 매뉴얼 V2.12.1](https://v2-manual.scroll.site/ko/v2-programming-manual/2.12.1/publish)에서 인자·단위·제약을 확인하고, 코드 주석에 해당 함수명을 남깁니다. **반환값은 설치된 ROS 래퍼(`ws_dsr/src/doosan-robot2/dsr_common2/imp/DSR_ROBOT2.py`)가 기준**입니다. 매뉴얼(DRL)과 다를 수 있습니다. 예: `check_force_condition`은 ROS 래퍼에서 조건을 만족하면 0을 돌려줍니다.
 - **확인한 것만 완료로**: 실기·측정으로 확인하지 않은 개선이나 로봇 동작은 완료로 적지 않습니다.
 - **테스트**: 코드를 바꾸면 해당 부분 테스트가 통과해야 합니다 (`cd glyph_data && python3 -m pytest -q`, `cd brush_lut && python3 -m pytest -q tests`, `cd ros2_ws/tools && python3 -m pytest -q tests`).
 - **커밋 금지 파일**: 폰트(`*.ttf`, `*.otf`), 원본 ZIP, 대용량 생성물, ROS 2 `build/ install/ log/`, HMI DB(`*.db`).
