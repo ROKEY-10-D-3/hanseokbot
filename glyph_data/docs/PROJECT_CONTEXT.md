@@ -11,10 +11,11 @@ LLM과 팀이 함께 보는 현재 상태 요약. 방식·단계는 `DEVELOPMENT
 
 ## 현재 채택안 (2026-12-11)
 1. Tegaki(gkurt/tegaki `bf18556`, generator 1.1.0) Geometry 파이프라인, 기본 파라미터.
-2. `--reference-datasets punctuation --reference-file data/references/gungseo-fix2.strokes.json` (한글 내장 참조 끔).
+2. `--reference-datasets punctuation --reference-file data/references/gungseo-sujung-fix2.strokes.json` (한글 내장 참조 끔).
 3. `scripts/postprocess.py --no-drop` (짧은 되짚기만 자름).
-- 결과: 오류 299 / 검토 25 / 통과 326, IoU 0.9633, 넘침 0.46%, 부족 3.23% (650자, docs/EVALUATION.md 기준).
-- 비교 대상: Tegaki 기본 429/37/184, IoU 0.9651. 팀원 레퍼런스 그대로 402/25/223, IoU 0.9681.
+- 결과: 오류 291 / 검토 25 / 통과 334, IoU 0.9633, 넘침 0.46%, 부족 3.23% (650자, docs/EVALUATION.md 기준).
+- 비교 대상: 이전 채택 gungseo-fix2 299/25/326(같은 IoU, 이번 교체로 나빠진 글자 0), Tegaki 기본 429/37/184 IoU 0.9651.
+- 레퍼런스 계보: rokey(팀) → sujung(팀 수동 수정, ㅜ·ㅠ 계열 39자) → 규칙 보정 2회 = gungseo-sujung-fix2.
 
 ## 입력 (검증 완료)
 - `data/chosun_gs/chosun.ttf`: 조선궁서체/ChosunGs, unitsPerEm 1000, sha256 `4e191bc3…7bea`. **git 제외**(라이선스: 배포 형태 유지).
@@ -27,7 +28,8 @@ LLM과 팀이 함께 보는 현재 상태 요약. 방식·단계는 `DEVELOPMENT
 - `outputs/baseline_v2`: Raster 원형 모델 IoU 0.888111(4 fu), 기하 테스트 통과. 단일점 경로 322개/256자.
 - `outputs/check_review_v1`: 같은 TTF·2 fu에서 Raster 0.888103 vs Geometry 0.965080(nib 포함 0.974466). 넘침 5.17%→0.69%.
 - `outputs/tegaki_regen_v1`: 기본 설정 재생성 = 받은 Geometry 데이터 바이트 동일. Studio 캡처 값(spur 0.45/junction 0.7)은 IoU +0.0015로 미미.
-- `outputs/ref_eval_v1`: 후보 11개 순위, 채택안 결정(RESULTS.md). 비교 페이지 https://claude.ai/artifact/5XwEVD1Cx1zFGazJXumT2z
+- `outputs/sujung_eval_v1`: sujung 평가, 현재 채택안 결정(RESULTS.md, 개선 8자 그림 improved.png).
+- `outputs/ref_eval_v1`: 후보 11개 순위, 이전 채택안 결정(RESULTS.md). 비교 페이지 https://claude.ai/artifact/5XwEVD1Cx1zFGazJXumT2z
 - 검사기 신뢰도: 각·갈·수 검출. 통과 표본 8자 중 2자(숭·대) 미검출 → 시연 글자는 육안 확인.
 
 ## 팀 결정 대기
@@ -43,7 +45,7 @@ LLM과 팀이 함께 보는 현재 상태 요약. 방식·단계는 `DEVELOPMENT
 ## 다음 작업
 1. 팀 결정 반영 후 기준·검사기 갱신, 재채점.
 2. 시연 글자 확정(자동 오류 0 + 육안). 필요하면 Studio에서 그려 레퍼런스에 추가.
-   - UI 고정 목록 45자 중 꿈·뷔·홉은 650자 세트에 없음 → 추가 생성 필요. 나머지 42자: 통과 26, 검토 1, 오류 15(fix2+cut 자동 판정).
+   - UI 고정 목록 45자 중 꿈·뷔·홉은 650자 세트에 없음 → 추가 생성 필요. 나머지 42자 중 자동 판정 오류 14자: 랑로루벽복수장정제조족지진행 (채택안 기준).
    - 이름·자유 입력 대응: 650자 밖 글자 생성 범위와 경고 표시 방식 결정 필요.
 3. glyph_db 출력 형식 정의·구현(글자/획/순서/XY/폭/펜 들기/단위/출처·수동 표시).
 

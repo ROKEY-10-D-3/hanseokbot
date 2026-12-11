@@ -12,7 +12,7 @@
 조선궁서체 TTF ──► Tegaki Geometry ──► 획 데이터 ──► 후처리 ──► 검사·채점 ──► (glyph_db, 예정)
                    (외곽선→중심선·폭)      ▲            (짧은 되짚기 자르기)   (획순 규칙 + IoU)
                                           │
-                     획순 레퍼런스 (data/references/gungseo-fix2)
+                     획순 레퍼런스 (data/references/gungseo-sujung-fix2)
 ```
 | 속성 | 출처 |
 |---|---|
@@ -20,7 +20,7 @@
 | 획 나누기·순서·방향 | 한글 획순 규칙 — 채택 레퍼런스 + 자동 검사 + 시연 글자 육안 확인 |
 | 누름 깊이, 속도 | glyph_data 밖 — LUT는 brush_lut, 등속 실행은 ros2_ws |
 
-현재 채택안의 결과(650자): 자동 검사 오류 299 / 검토 25 / 통과 326, 원본 대비 IoU 0.963.
+현재 채택안의 결과(650자): 자동 검사 오류 291 / 검토 25 / 통과 334, 원본 대비 IoU 0.963.
 Tegaki 기본(오류 429)과 팀원 레퍼런스(오류 402)보다 오류가 적습니다. 비교 근거는 [outputs/ref_eval_v1/RESULTS.md](outputs/ref_eval_v1/RESULTS.md).
 
 ## 폴더 구조
@@ -32,7 +32,7 @@ docs/
   EVALUATION.md         획순·형상 평가 기준
 data/                   입력 (수정 금지)
   chosun_gs/            조선궁서체 TTF(git 제외), 처음 받은 Raster 출력, manifest(해시·통계)
-  references/           Tegaki 획순 레퍼런스: 채택본(gungseo-fix2), 팀원 원본, 후보(sujung)
+  references/           Tegaki 획순 레퍼런스: 채택본(gungseo-sujung-fix2), 이전 채택본(gungseo-fix2), 팀원 원본(rokey, sujung)
 src/
   hangeul_audit/        형상 평가 (TTF 대비 원형 펜 이동 영역, IoU) — 1단계 기준선
   gungseo_strokes/      획순 검사기, 레퍼런스 규칙 보정, 후처리, 한글 자모 획 수
@@ -73,7 +73,7 @@ outputs/                실행 결과 (git에는 .md 문서와 점수 요약만)
 ```bash
 python3 -m pytest -q
 scripts/run_tegaki.sh outputs/my_run \
-  --reference-datasets punctuation --reference-file data/references/gungseo-fix2.strokes.json   # 약 5분
+  --reference-datasets punctuation --reference-file data/references/gungseo-sujung-fix2.strokes.json   # 약 5분
 python3 scripts/postprocess.py outputs/my_run/glyphData.json outputs/my_run/glyphData.post.json --no-drop
 python3 scripts/evaluate.py my_run outputs/my_run/glyphData.post.json --iou --out outputs/my_run/scores
 python3 scripts/plot_glyphs.py outputs/my_run/check.png 각갈수 mine=outputs/my_run/glyphData.post.json
