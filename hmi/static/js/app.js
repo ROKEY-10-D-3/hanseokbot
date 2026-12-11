@@ -106,6 +106,7 @@ HS.app = (function () {
     resetIdle();
     if (mode !== 'user' || HS.lock.isLockShown() || HS.lock.isPinOpen()) return;
     const scr = HS.screens[current];
+    if (e.key === 'Enter' && e.target.closest && e.target.closest('button')) return;   // 포커스된 버튼(← 뒤로 등)은 그 버튼이 처리
     if (e.key === 'Enter' && scr.onEnter) { e.preventDefault(); scr.onEnter(); }
     if (e.key === 'Escape' && scr.onEsc) { e.preventDefault(); scr.onEsc(); }
   }

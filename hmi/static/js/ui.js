@@ -68,7 +68,8 @@ HS.ui = (function () {
       };
       const onKey = (e) => {
         if (e.key === 'Escape') { e.stopPropagation(); done(false); }
-        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); done(true); }
+        // Enter는 포커스된 버튼이 처리 (기본 포커스 = 취소). 버튼 밖에서 Enter면 아무 일도 안 함
+        if (e.key === 'Enter' && !e.target.closest('#confirmModal button')) { e.preventDefault(); e.stopPropagation(); }
       };
       yes.onclick = () => done(true);
       no.onclick = () => done(false);
