@@ -1,0 +1,21 @@
+{
+ "name": "fix_default_pre",
+ "glyphs": "outputs/ref_eval_v1/refs/fix_default.strokes.glyphData.json",
+ "n": 650,
+ "통과": 208,
+ "검토": 65,
+ "오류": 377,
+ "count_eq": 413,
+ "rule_hits": {
+  "R6": 322,
+  "R1": 237,
+  "R2b": 266,
+  "R5": 477,
+  "R7": 120,
+  "R9": 49,
+  "R11": 47,
+  "R4": 24,
+  "R8": 3,
+  "R3": 2
+ }
+}

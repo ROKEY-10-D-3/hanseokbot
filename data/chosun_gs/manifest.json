@@ -1,0 +1,101 @@
+{
+  "created_utc": "2026-12-10T11:01:50.710420+00:00",
+  "source_archive": ".archive/originals/tegaki_hangeul.zip",
+  "source_sha256": "f95ffc9dedb1544df334818e6779de7be5287a536b1bf2ef4f920cdc27dcff64",
+  "files": {
+    "unknown.ttf": {
+      "archive_member": "unknown/unknown.ttf",
+      "bytes": 9260104,
+      "sha256": "4e191bc30d23ce34797dcaf7a0965dedd67a2d85cc5dd87325ee96626cba7bea"
+    },
+    "glyphData.json": {
+      "archive_member": "unknown/glyphData.json",
+      "bytes": 780609,
+      "sha256": "230926af3e1034b4ece5718b3bf6c689d274e03948ad7afb0c1bda507e48b5b5"
+    },
+    "bundle.ts": {
+      "archive_member": "unknown/bundle.ts",
+      "bytes": 441,
+      "sha256": "bdf0cc9ac68d17d1b8d65264a20e25c5382f0eaf417eb0da009c2d77e38fb5c7"
+    }
+  },
+  "font": {
+    "names": [
+      "ChosunGs",
+      "조선궁서체"
+    ],
+    "units_per_em": 1000,
+    "ascender_hhea": 860,
+    "descender_hhea": -140
+  },
+  "verified_counts": {
+    "characters": 650,
+    "paths": 3577,
+    "points": 29534,
+    "consecutive_duplicate_xy": 0,
+    "zero_width_points": 1,
+    "single_point_paths": 322,
+    "characters_with_single_point_paths": 256,
+    "paths_with_n": 0,
+    "missing_ttf_characters": [],
+    "glyph_fields": {
+      "w": 650,
+      "t": 650,
+      "s": 650
+    },
+    "stroke_fields": {
+      "p": 3577,
+      "d": 3577,
+      "a": 3577,
+      "r": 8
+    },
+    "point_lengths": {
+      "3": 29534
+    },
+    "advance_widths_json": [
+      910
+    ],
+    "advance_widths_ttf": [
+      910
+    ],
+    "priority_characters": {
+      "가": {
+        "paths": 3,
+        "points": 22
+      },
+      "각": {
+        "paths": 5,
+        "points": 35
+      },
+      "갈": {
+        "paths": 6,
+        "points": 44
+      },
+      "말": {
+        "paths": 6,
+        "points": 54
+      },
+      "한": {
+        "paths": 6,
+        "points": 45
+      },
+      "복": {
+        "paths": 4,
+        "points": 43
+      },
+      "물": {
+        "paths": 4,
+        "points": 48
+      }
+    }
+  },
+  "not_yet_verified": [
+    "TTF and Raster Y alignment",
+    "bundle field semantics against upstream types/renderer",
+    "outline fidelity and swept-disc geometry"
+  ],
+  "unknown_export_settings": [
+    "Raster resolution",
+    "full generator settings"
+  ]
+}

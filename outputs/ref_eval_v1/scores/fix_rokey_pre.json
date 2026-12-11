@@ -1,0 +1,21 @@
+{
+ "name": "fix_rokey_pre",
+ "glyphs": "outputs/ref_eval_v1/refs/fix_rokey.strokes.glyphData.json",
+ "n": 650,
+ "통과": 243,
+ "검토": 46,
+ "오류": 361,
+ "count_eq": 453,
+ "rule_hits": {
+  "R6": 254,
+  "R1": 197,
+  "R5": 321,
+  "R7": 31,
+  "R2b": 190,
+  "R11": 54,
+  "R3": 3,
+  "R4": 20,
+  "R8": 1,
+  "R9": 3
+ }
+}

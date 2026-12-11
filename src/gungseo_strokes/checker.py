@@ -1,0 +1,201 @@
+"""Rule-based stroke order/direction checker (rules: docs/EVALUATION.md).
+
+check_glyph(char, glyph, standard_count, warnings) -> (status, errors, reviews, info)
+status: '통과' | '검토' | '오류'. Coordinates are Tegaki glyphData units (1000/em, y down).
+"""
+import math
+import numpy as np
+
+from .hangul import decompose, VERT, HORI
+
+
+def resample(p, step=10.0):
+    p = np.asarray(p, float)[:, :2]
+    if len(p) < 2:
+        return p
+    seg = np.linalg.norm(np.diff(p, axis=0), axis=1)
+    L = np.concatenate([[0], np.cumsum(seg)])
+    if L[-1] == 0:
+        return p[:1]
+    t = np.linspace(0, L[-1], max(2, int(L[-1] / step) + 1))
+    return np.stack([np.interp(t, L, p[:, 0]), np.interp(t, L, p[:, 1])], 1)
+
+
+def length(q):
+    return float(np.linalg.norm(np.diff(q, axis=0), axis=1).sum()) if len(q) > 1 else 0.0
+
+
+def ang(v):
+    return math.degrees(math.atan2(v[1], v[0]))
+
+
+def turn(a, b):
+    d = (b - a + 180) % 360 - 180
+    return d
+
+
+def local_dirs(q, win=2):
+    if len(q) < 2 * win + 1:
+        return []
+    return [ang(q[i + win] - q[i]) for i in range(0, len(q) - win)]
+
+
+def retrace_len(q, k, w):
+    """Length of path after cusp k that runs back over the path before it (within w/2)."""
+    before = q[:k + 1]; tol = max(w / 2, 10); r = 0.0
+    for j in range(k + 1, len(q)):
+        if np.min(np.linalg.norm(before[:-1] - q[j], axis=1)) > tol if len(before) > 1 else True:
+            break
+        r += float(np.linalg.norm(q[j] - q[j - 1]))
+    return r
+
+
+def check_glyph(c, g, ref_n, warnings):
+    S = [s['p'] for s in g['s']]
+    # inked polyline: drop near-zero-width points (spur/nib placeholders); counted separately as R11
+    def inked(p):
+        a = np.asarray(p, float); w = np.median(a[:, 2]) if len(a) else 0
+        keep = a[:, 2] >= 0.2 * w
+        return a[keep] if keep.sum() >= 1 else a[:1], int((~keep).sum())
+    INK = [inked(p) for p in S]
+    Q = [resample(k[0]) for k in INK]
+    pts = np.concatenate([np.asarray(p, float)[:, :2] for p in S])
+    x0, y0 = pts.min(0); x1, y1 = pts.max(0); W = max(x1 - x0, 1); H = max(y1 - y0, 1)
+    cen = [((q[:, 0].mean() - x0) / W, (q[:, 1].mean() - y0) / H) for q in Q]
+    start = [((np.asarray(p)[0, 0] - x0) / W, (np.asarray(p)[0, 1] - y0) / H) for p in S]
+    L = [length(q) for q in Q]
+    ini, vow, fin = decompose(c)
+    err, rev, info = [], [], []
+
+    # R1 count
+    n = len(S)
+    if n > ref_n: err.append(f'R1 획 수 {n}>{ref_n}')
+    elif n < ref_n: rev.append(f'R1 획 수 {n}<{ref_n}')
+
+    closed = []
+    for i, q in enumerate(Q):
+        is_closed = len(q) > 2 and np.linalg.norm(q[-1] - q[0]) < 0.25 * max(L[i], 1)
+        closed.append(is_closed)
+        if len(q) < 2 or L[i] < 1:
+            continue
+        # R2 direction of open strokes
+        if not is_closed:
+            a = ang(q[-1] - q[0])
+            if not (-30 <= a <= 170):
+                err.append(f'R2 {i+1}획 거꾸로({a:.0f}°)')
+            # R2b reversed piece: 100 fu window going up, or going left horizontally at the stroke start or
+            # right after a straight downward run (stem turning back into a horizontal). A leftward tail that
+            # ends a diagonal sweep (ㄱ, ㅅ, ㅈ) is allowed.
+            for k in range(0, len(q) - 10):
+                dx, dy = q[k + 10] - q[k]
+                if abs(dy) > 2.5 * abs(dx) and dy < 0:
+                    err.append(f'R2b {i+1}획 세로 조각 아래→위'); break
+                if abs(dx) > 2.5 * abs(dy) and dx < 0:
+                    down = any(abs((q[j + 6] - q[j])[1]) > 2.5 * abs((q[j + 6] - q[j])[0]) and (q[j + 6] - q[j])[1] > 0
+                               for j in range(max(0, k - 16), max(0, k - 5)))
+                    if k < 3 or down:
+                        err.append(f'R2b {i+1}획 가로 조각 오른→왼'); break
+        else:
+            # R9 ring direction: visual CCW in y-down coords => negative shoelace
+            area = 0.5 * float(np.sum(q[:-1, 0] * q[1:, 1] - q[1:, 0] * q[:-1, 1]))
+            if area > 0:
+                rev.append(f'R9 {i+1}획 고리 시계방향')
+        # R5 retrace, R6 zigzag
+        d = local_dirs(q)
+        big = [turn(a, b) for a, b in zip(d, d[2:])]
+        wmed = float(np.median(np.asarray(S[i], float)[:, 2]))
+        rlen = 0.0
+        for k, t in enumerate(big):
+            if abs(t) > 150:
+                rlen = max(rlen, retrace_len(q, k + 2, wmed))
+        if rlen > max(0.8 * wmed, 40):
+            err.append(f'R5 {i+1}획 되짚기({rlen:.0f}fu)')
+        sharp = [(k, t) for k, t in enumerate(big) if abs(t) > 60]
+        for (k1, t1), (k2, t2) in zip(sharp, sharp[1:]):
+            if k2 - k1 <= 6 and t1 * t2 < 0:
+                rev.append(f'R6 {i+1}획 지그재그'); break
+        # R8 fragment
+        if L[i] < 40:
+            rev.append(f'R8 {i+1}획 조각({L[i]:.0f}fu)')
+    for i, q in enumerate(Q):
+        if L[i] < 40 and len(q) < 2:
+            rev.append(f'R8 {i+1}획 점')
+
+    zero = sum(k[1] for k in INK)
+    if zero: info.append(f'R11 0폭 점 {zero}개')  # informational: tapered corner tips, not a status rule
+    # R7 unnecessary lift
+    for i in range(n - 1):
+        a, b = np.asarray(S[i]), np.asarray(S[i + 1])
+        gap = np.linalg.norm(a[-1, :2] - b[0, :2])
+        if gap < 0.5 * (a[-1, 2] + b[0, 2]) / 2 + 10 and len(Q[i]) > 2 and len(Q[i + 1]) > 2:
+            da = ang(Q[i][-1] - Q[i][-3]); db = ang(Q[i + 1][2] - Q[i + 1][0])
+            if abs(turn(da, db)) < 45:
+                rev.append(f'R7 {i+1}-{i+2}획 불필요한 들기')
+
+    # R3 jamo order
+    region = ['x'] * n
+    if fin:
+        for i in range(n):
+            if cen[i][1] > 0.62: region[i] = 'F'
+        fs = [i for i in range(n) if region[i] == 'F']
+        if not fs: rev.append('R3 받침 획 식별 실패')
+        elif max((i for i in range(n) if region[i] != 'F'), default=-1) > min(fs):
+            err.append('R3 받침 획 뒤에 다른 획')
+    top = [i for i in range(n) if region[i] != 'F']
+    main = None
+    if vow in VERT:
+        cand = [i for i in top if len(Q[i]) > 1 and cen[i][0] > 0.45 and L[i] > 0.35 * H
+                and abs(Q[i][-1, 1] - Q[i][0, 1]) > 2 * abs(Q[i][-1, 0] - Q[i][0, 0])]
+        if cand:
+            main = min(cand, key=lambda i: cen[i][0])
+            mx = cen[main][0]
+            for i in top:
+                if i != main and cen[i][0] < mx - 0.12 and i > main and not (vow in 'ㅓㅔㅕㅖ' and cen[i][0] > mx - 0.3):
+                    err.append(f'R3 초성 획 {i+1}이 모음 기둥 뒤'); break
+            for i in top:
+                if cen[i][0] < mx - 0.12: region[i] = 'I'
+    elif vow in HORI:
+        cand = [i for i in top if len(Q[i]) > 1 and L[i] > 0.4 * W
+                and abs(Q[i][-1, 0] - Q[i][0, 0]) > 2 * abs(Q[i][-1, 1] - Q[i][0, 1])]
+        if cand:
+            main = max(cand, key=lambda i: L[i])
+            my = cen[main][1]
+            for i in top:
+                if cen[i][1] < my - 0.15:
+                    region[i] = 'I'
+                    if i > main:
+                        err.append(f'R3 초성 획 {i+1}이 모음 막대 뒤'); break
+    else:
+        for i in top:
+            if cen[i][0] < 0.55 and cen[i][1] < 0.35: region[i] = 'I'
+    if not fin and vow not in VERT | HORI:
+        pass
+    # R4 order within initial / final consonant
+    for key, jm in (('I', ini), ('F', fin)):
+        if jm in ('ㅌ', ''):
+            continue
+        idx = [i for i in range(n) if region[i] == key]
+        for a, b in zip(idx, idx[1:]):
+            if start[b][1] < start[a][1] - 0.12:
+                err.append(f'R4 {"초성" if key == "I" else "받침"} {b+1}획 시작이 앞 획보다 위'); break
+
+    if warnings:
+        info.append('R10 Tegaki 경고: ' + ';'.join(map(str, warnings))[:80])
+    status = '오류' if err else ('검토' if rev else '통과')
+    return status, err, rev, info
+
+
+def iou_metrics(chars, data, font_path):
+    """Round-pen sweep vs TTF at 2 fu: {char: (iou, excess/target, missing/target)}; nib stamps ignored."""
+    from fontTools.ttLib import TTFont
+    from hangeul_audit.geometry import glyph_bounds, make_grid, target_mask, sweep_mask
+    font = TTFont(font_path); gs = font.getGlyphSet(); cm = font.getBestCmap()
+    out = {}
+    for c in chars:
+        ps = [np.asarray(s['p'], float) for s in data[c]['s']]
+        grid = make_grid(glyph_bounds(gs, cm[ord(c)]), ps, 2.0)
+        t = target_mask(gs, cm[ord(c)], grid); m = np.zeros_like(t)
+        for p in ps: m |= sweep_mask(p, grid)
+        ta = int(t.sum()); it = int((t & m).sum())
+        out[c] = (it / int((t | m).sum()), int((m & ~t).sum()) / ta, (ta - it) / ta)
+    return out
