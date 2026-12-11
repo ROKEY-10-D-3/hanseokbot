@@ -26,10 +26,10 @@
 
 /* ───── 입력 화면 공통 (왼쪽 입력 / 오른쪽 화선지) ───── */
 .split { display: flex; gap: 60px; padding: 4px 60px 96px; }
-.split .left { width: 620px; display: flex; flex-direction: column; }
+.split .left { width: 620px; flex-shrink: 0; display: flex; flex-direction: column; }
 .split.wide-left .left { width: 820px; }
-.split .right { flex: 1; display: flex; flex-direction: column; justify-content: center; }
-.split .paper { height: 500px; }
+.split .right { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }   /* min-width:0 — 긴 글자가 칸을 밀어내지 않게 */
+.split .paper { width: 100%; max-width: 710px; height: auto; aspect-ratio: var(--a5); align-self: center; }   /* A5 가로, 최대 710×500 */
 .scr-title { font-size: 34px; margin-bottom: 18px; display: flex; align-items: baseline; gap: 12px; }
 .back-link { margin-left: auto; align-self: center; border: 2px solid #c9bda9; border-radius: 10px; padding: 6px 16px; font-size: 18px; font-family: var(--sans); color: var(--muted); }
 .back-link:hover { border-color: var(--muted); color: var(--ink); }
@@ -66,8 +66,8 @@
 
 /* ───── ④ 작성 중 ───── */
 .ink-glow { position: absolute; left: 50%; top: 220px; transform: translate(-50%, -50%); width: 900px; height: 900px; border-radius: 50%; background: radial-gradient(circle, rgba(43, 38, 34, .10), rgba(43, 38, 34, 0) 60%); pointer-events: none; }
-.writing-stage { position: relative; width: 760px; height: 420px; margin: -30px auto 0; }
-.write-paper { position: absolute; left: 80px; top: 140px; width: 600px; height: 280px; }
+.writing-stage { position: relative; width: 760px; height: 436px; margin: -30px auto 0; }
+.write-paper { position: absolute; left: 170px; top: 140px; width: 420px; height: auto; aspect-ratio: var(--a5); }   /* A5 가로 420×296 */
 .write-text .ch { color: rgba(29, 26, 23, .09); transition: color .9s ease, text-shadow .9s ease; }   /* 흐린 밑글씨 */
 .write-text .ch.inked { color: var(--ink-deep); text-shadow: 0 0 1px rgba(29, 26, 23, .4); }        /* 먹으로 채워짐 */
 .robot-arm { position: absolute; left: 0; top: 0; pointer-events: none; }
@@ -82,12 +82,15 @@
 .proverb { margin: 22px auto 0; width: 760px; border-top: 1px solid var(--line); padding-top: 16px; }
 .proverb-ko { font-size: 26px; }
 .proverb-en { font-size: 19px; margin-top: 4px; font-style: italic; }
+.proverb-kind { font-size: 16px; margin-top: 6px; color: var(--faint); letter-spacing: .02em; }
+.done-proverb { margin-top: 8px; font-size: 22px; }
+.done-proverb .proverb-kind { margin-left: 12px; }
 
 /* ───── ⑤ 완성 ───── */
 #scr-done { text-align: center; }
 .done-title { font-size: 40px; font-weight: 700; margin-top: 6px; }
 .done-en { font-size: 22px; }
-.done-paper { width: 520px; height: 340px; margin: 20px auto 0; }
+.done-paper { width: 482px; height: auto; aspect-ratio: var(--a5); margin: 20px auto 0; }   /* A5 가로 482×340 */
 .done-home { width: 320px; min-height: 60px; padding: 12px; margin: 14px auto 0; font-size: 22px; background: var(--teal); }
 .done-meaning { font-size: 22px; }
 .done-count { margin-top: 10px; }

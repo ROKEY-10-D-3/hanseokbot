@@ -1,0 +1,158 @@
+# HMI 테스트 방법 (로봇 없이)
+
+로봇(M0609) 없이 HMI 화면이 제대로 동작하는지 확인하는 방법입니다.
+실제 로봇과 합칠 때 바꿀 값과 토픽 약속은 [INTEGRATION.md](INTEGRATION.md), 화면·데이터 설명은 [README.md](README.md)를 보세요.
+
+| 방법 | 필요한 것 | 언제 쓰나 |
+|---|---|---|
+| **A. 가짜 rosbridge** (`tools/mock_rosbridge.py`) | 파이썬만 (ROS 없음) | 화면 흐름·잠금·DB 확인. 맥북 등 ROS 없는 PC |
+| **B. 가짜 로봇** (`tools/fake_robot.py`) | ROS 2 Jazzy + rosbridge | 실제 ROS 토픽까지 확인 (토픽명·도메인·rosbridge 문제 찾기) |
+| **C. 자동 테스트** (Playwright, 헤드리스) | A 또는 B + Playwright | 같은 확인을 여러 번 반복할 때 |
+
+---
+
+## 0. 준비 (처음 한 번)
+
+```bash
+cd ~/hanseokbot && git checkout feat/sbh-dboard && git pull
+
+# 서버 의존성 — Ubuntu 24.04는 시스템 pip가 막혀 있으므로 apt
+sudo apt install python3-fastapi python3-uvicorn python3-websockets
+sudo apt install ros-jazzy-rosbridge-suite            # B 방법만
+
+# (선택) 붓글씨 폰트 — 저작권 때문에 저장소에 없음. 없어도 대체 글꼴로 동작
+cp <어딘가>/ChosunGs.TTF hmi/fonts/
+```
+- ROS 없는 PC(맥북 등)는 `cd hmi && pip install -r requirements.txt`.
+- apt 버전(pydantic 1.10, websockets 10.4)으로 동작합니다.
+- 테스트 데이터로 DB를 처음 상태로 돌리려면: 서버를 끄고 `hmi/hanseokbot.db`, `-wal`, `-shm`을 지운 뒤 다시 실행 (지우기 전에 필요하면 관리자 화면에서 CSV 받기).
+
+---
+
+## A. 가짜 rosbridge — ROS 없이
+
+rosbridge와 로봇을 한 파일로 흉내 냅니다. 글자를 받으면 글자마다 진행률을 보내고 마지막에 완료를 보냅니다. 로봇 상태(`idle`/`writing`/`error`)는 1초마다 다시 보냅니다.
+
+```bash
+cd hmi
+python3 server.py                                  # 터미널 1 → http://localhost:8000
+python3 tools/mock_rosbridge.py --char-sec 0.5     # 터미널 2 → ws://localhost:9090 (글자당 0.5초)
+```
+브라우저(Chrome)에서 `http://localhost:8000`을 엽니다. 관리자 비밀번호는 `admin`입니다.
+
+**mock 터미널 명령 (입력 후 Enter)**
+| 명령 | 동작 | 화면에서 기대하는 것 |
+|---|---|---|
+| `p` | 붓펜 낙하 (`pen_dropped = true` + 상태 `error`) | 즉시 `붓펜 낙하` 잠금, 쓰던 작업은 `실패` |
+| `e` | 로봇 오류 (상태 `error`) | `로봇 오류` 잠금 |
+| `f` | 쓰기 실패 (`write_done = false`) | `작성 실패` 잠금 |
+| `s` | 무응답 모드 켜기/끄기 (진행률·완료를 안 보냄) | 작성 타임아웃(기본 5분) 뒤 `작성 시간 초과` 잠금 |
+| `h` | 로봇 상태 1초 발행 멈춤/재개 (로봇 노드가 죽은 상황) | 기본 설정에선 아무 일 없음. `ROBOT_STATUS_STALE_MS`를 켰으면 `로봇 응답 없음` 잠금 |
+| `i` | 정상으로 되돌리기 (상태 `idle`, 낙하 해제) | 이후 관리자에서 `사용자 모드 복귀` 가능 |
+| `q` | 종료 (Ctrl+C도 됨) | `로봇 통신 끊김` 잠금 (정상) |
+
+- 잠금을 풀려면: 잠금 창에 비밀번호 → 관리자 화면 → `사용자 모드 복귀`.
+- `p` 뒤에는 `i`를 먼저 보내야 합니다. 안 그러면 복귀해도 곧바로 다시 잠깁니다(실제 로봇도 다시 꽂을 때까지 낙하 신호를 반복하는 약속).
+
+---
+
+## B. 가짜 로봇 — 실제 ROS 2 토픽으로
+
+```bash
+# 모든 터미널에서 같은 ROS 환경 (팀 설정: 도메인 70 + Discovery Server 변수도 같게)
+source /opt/ros/jazzy/setup.bash
+export ROS_DOMAIN_ID=70
+
+ros2 launch rosbridge_server rosbridge_websocket_launch.xml     # 터미널 1
+python3 tools/fake_robot.py --ros-args -p char_sec:=0.5         # 터미널 2 (명령 p/e/f/s/i/q, A와 같음)
+cd hmi && python3 server.py                                     # 터미널 3
+ros2 topic echo /TEMP_write_text                                # 터미널 4: 확인 한 번에 1건만 오는지
+```
+- 로봇 노드가 죽은 상황은 rosbridge는 켜 둔 채 `fake_robot.py`만 Ctrl+C로 끕니다.
+- 토픽을 손으로 보낼 때는 `--once`만 쓰면 상대를 찾기 전에 끝나 안 갈 수 있습니다: `ros2 topic pub --keep-alive 3 --once /TEMP_pen_dropped std_msgs/msg/Bool "{data: true}"`
+- 화면은 연결됨인데 토픽이 안 보이면 터미널마다 `env | grep ROS`가 같은지 확인하세요.
+
+---
+
+## C. 자동 테스트 (헤드리스 브라우저)
+
+Playwright로 Chromium을 화면 없이 띄워 실제 클릭·입력·새로고침을 하고, 서버·mock·rosbridge·fake_robot을 껐다 켜는 것도 스크립트가 합니다.
+
+```bash
+# 저장소 밖 가상환경
+python3 -m venv ~/.venvs/hanseokbot
+~/.venvs/hanseokbot/bin/pip install playwright
+~/.venvs/hanseokbot/bin/playwright install chromium
+```
+
+**저장소 파일을 고치지 않고 설정만 바꾸기:** 브라우저가 `config.js`를 받을 때 가로채서 끝에 한 줄을 붙입니다.
+```js
+await page.route('**/js/config.js', async (route) => {
+  const res = await route.fetch();
+  const body = (await res.text()) + '\nObject.assign(HS.CONFIG, { WRITE_TIMEOUT_MS: 3000, PEN_REPLACE_X: 5 });';
+  route.fulfill({ response: res, body });
+});
+```
+테스트에서만 줄여 쓰는 값:
+| 설정 | 기본 | 테스트 |
+|---|---|---|
+| `WRITE_TIMEOUT_MS` (작성 타임아웃) | 5분 | 2~4초 |
+| `PEN_REPLACE_X` (붓펜 교체 기준) | 미정(`null`) | 5 |
+| `IDLE_HOME_MS`, `ADMIN_MODAL_CLOSE_MS` | 60초, 30초 | 3초 |
+| `ROBOT_STATUS_STALE_MS` (로봇 응답 없음) | 꺼짐(`null`) | 3~5초 |
+
+**무엇으로 판정하나**
+| 볼 것 | 방법 |
+|---|---|
+| 지금 화면 | `page.evaluate(() => HS.app.current())` → `home`/`name`/`word`/`star`/`writing`/`done` |
+| 잠금 | `HS.lock.isLocked()`, `HS.lock.state().reason` (`pen_drop`, `network`, `timeout`, `robot_error`, `robot_silent`, `write_failed`, `server`) |
+| 기록·붓펜 | `GET /api/logs?kind=write&limit=1`, `GET /api/logs?kind=error&limit=1`, `GET /api/pen-count` |
+| 밀린 기록 | `localStorage.getItem('hanseokbot.pending')` (다 보내면 `null`) |
+| 로봇에 보낸 횟수 | mock 로그의 `[수신]` 줄 수, 또는 `ros2 topic echo` 건수 |
+| 화면 넘침 | `getBoundingClientRect()`로 화선지가 `#stage` 안인지, 글자가 화선지 안인지 |
+
+예: 글자 하나 쓰고 완성 화면까지
+```js
+await page.goto('http://localhost:8000/'); await page.waitForTimeout(2500);
+await page.click('.card-word');
+await page.fill('#wordInput', '사랑'); await page.dispatchEvent('#wordInput', 'input');
+await page.click('#wordOk');
+while (await page.evaluate(() => HS.app.current()) !== 'done') await page.waitForTimeout(300);
+```
+
+---
+
+## D. 손으로 꼭 볼 것 (체크리스트)
+
+- [ ] 첫 실행: 추천 문구 8개, K-스타 20명
+- [ ] 관리자 대시보드 `ROS 연결: 연결됨`, 로봇 상태 `idle`
+- [ ] `내 이름`: `Michael` → `마이클`, 발음 `ma · i · keul` / `홍길동`은 발음 없이 그대로
+- [ ] 확인을 두 번 눌러도 로봇에는 1번만 감
+- [ ] 먹색으로 하나씩 채워짐 → 완성 화면 → 10초 뒤 첫 화면 (`처음으로` 버튼으로 바로도), 붓펜 +1
+- [ ] 추천 문구 `가족` → 작성 중·완성 화면에 속담·영어·`— 사자성어` / 직접 입력은 속담 없음
+- [ ] `p` / `e` / `f` / `s` 각각 잠금
+- [ ] 잠금 중 새로고침해도 유지, 틀린 비밀번호로는 안 풀림
+- [ ] 비밀번호 `admin`과 한글 자판으로 친 `ㅁ으ㅑㅜ` 둘 다 들어가짐
+- [ ] 쓰는 중 새로고침 → 같은 글자를 다시 안 보내고 이어서 완성
+- [ ] `server.py` 끄기 → 10초 안에 `DB 서버 연결 끊김` 잠금. 다시 켜면 오류 기록과 밀린 작업 기록(완료·붓펜 +1)이 반영
+- [ ] `server.py`를 끈 채 `사용자 모드 복귀` → 거부
+- [ ] rosbridge(mock) 끄기 → `로봇 통신 끊김` 잠금, 관리자 `끊김 · 재시도 중` → 다시 켜면 `연결됨` (잠금은 직접 해제)
+- [ ] 예외 글자에 `복` 추가 → `행복` 입력 시 안내 + 확인 버튼 막힘
+- [ ] 문구 관리 추가·수정·삭제 → 사용자 화면에 바로 반영. 표의 `사랑` 등 짧은 글자는 가로 한 줄, 긴 속담은 단어 단위로 줄바꿈, `수정`·`삭제` 버튼이 스크롤 없이 오른쪽에 보임 (추천 문구·K-스타·예외 글자 탭 모두)
+- [ ] 붓펜 X를 정한 뒤: 80%에서 `교체 준비`, X에서 `붓펜을 교체하세요`, 리셋 → 0
+- [ ] CSV를 엑셀로 열었을 때 한글 정상
+- [ ] 1366×768 / 1920×1080 / F11에서 스크롤 없음
+- [ ] 화선지가 A5 가로 비율(210:148)이고, 20자를 넣어도 입력·작성 중·완성 화면에서 잘리지 않음. 21자부터 막힘
+
+---
+
+## E. 테스트 중 자주 겪는 것
+
+| 증상 | 원인 / 해결 |
+|---|---|
+| 문구 관리 저장 시 `저장 실패: 500`, 서버 로그 `model_dump` | 예전 코드 + apt의 pydantic 1.10. 최신 `feat/sbh-dboard`는 pydantic 1/2 둘 다 지원 |
+| 콘솔에 `/fonts/ChosunGs.TTF 404` | 폰트를 안 넣음. 대체 글꼴로 동작 |
+| 켜자마자 `로봇 통신 끊김` | mock 또는 rosbridge가 안 켜짐 (9090 포트) |
+| `Address already in use` | 서버가 이미 켜져 있음. 기존 프로세스를 끄거나 `python3 server.py --port 8080` |
+| 붓펜 횟수·기록이 서버를 켠 뒤 늦게 맞춰짐 | 정상. 꺼진 동안의 기록은 브라우저에 있다가 서버가 살아난 걸 확인하면(최대 약 10초) 올라감 |
+| 비상: 잠금이 안 풀림 | 브라우저 콘솔 `localStorage.removeItem('hanseokbot.lock')` + `curl -X POST localhost:8000/api/lock/release` |

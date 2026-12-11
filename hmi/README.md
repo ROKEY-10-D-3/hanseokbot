@@ -14,6 +14,7 @@
 cd hmi
 pip install -r requirements.txt          # 처음 한 번 (fastapi, uvicorn, websockets)
                                           # Ubuntu 24.04(Jazzy)는 대신: sudo apt install python3-fastapi python3-uvicorn python3-websockets
+                                          # (apt의 pydantic 1.10·websockets 10.4에서도 동작)
 cp <어딘가>/ChosunGs.TTF fonts/           # 처음 한 번 (조선궁서체, 커밋 금지)
 python3 server.py                         # → http://localhost:8000  (Chrome에서 열고 F11)
 ```
@@ -21,7 +22,7 @@ python3 server.py                         # → http://localhost:8000  (Chrome�
 - 실행 환경은 **ROS 2 Jazzy**(Ubuntu 24.04)입니다. 로봇 통신을 위해 rosbridge가 켜져 있어야 합니다:
   `sudo apt install ros-jazzy-rosbridge-suite` (처음 한 번) → `source /opt/ros/jazzy/setup.bash && export ROS_DOMAIN_ID=70` → `ros2 launch rosbridge_server rosbridge_websocket_launch.xml`
 - 한 PC에서 rosbridge·서버·브라우저를 모두 실행합니다. 서버 API에는 인증이 없으니 외부(`--host 0.0.0.0`)로 열지 마세요.
-- **로봇 없이 확인**: ROS2가 있으면 `python3 tools/fake_robot.py`, ROS2가 없으면(맥북 등) `python3 tools/mock_rosbridge.py`. 자세한 건 [INTEGRATION.md §3](INTEGRATION.md#3-실행-방법).
+- **로봇 없이 확인**: ROS2가 있으면 `python3 tools/fake_robot.py`, ROS2가 없으면(맥북 등) `python3 tools/mock_rosbridge.py`. 명령·자동 테스트·체크리스트는 **[TESTING.md](TESTING.md)**, 로봇과 합칠 때는 [INTEGRATION.md](INTEGRATION.md).
 - 관리자 비밀번호: `admin` (`static/js/config.js`에서 변경)
 
 ## 화면
@@ -30,15 +31,17 @@ python3 server.py                         # → http://localhost:8000  (Chrome�
 |---|---|
 | 첫 화면 | 名 내 이름 / 字 원하는 글자 / 星 K-스타 이름 카드 + 훈민정음 서문. 60초 무입력 시 처음으로 |
 | 내 이름 | 한글 이름은 그대로, 영어 이름은 외래어 표기법 규칙으로 한글 변환(수정 가능) + 글자별 로마자 발음 |
-| 원하는 글자 | 한글만 입력(영어·숫자·기호는 입력 즉시 지움) + 추천 문구 버튼(한글/발음/뜻). 추천 문구로 쓰면 작성 중 화면에 속담+영어 |
+| 원하는 글자 | 한글만 입력(영어·숫자·기호는 입력 즉시 지움), 최대 20글자(공백 제외) + 추천 문구 버튼(한글/발음/뜻). 추천 문구로 쓰면 작성 중·완성 화면에 속담+영어와 출처 줄(한국 속담 / 사자성어, `문구 관리`의 '종류'로 바꿈) |
 | K-스타 이름 | 아이돌·캐릭터·드라마 탭, 그룹별 이름 버튼 |
 | 작성 중 | 흐린 밑글씨 위에 로봇 진행률(`/write_progress`)만큼 먹색으로 채움, 로봇팔 라인아트 |
 | 완성 | 작품 안내, 10초 뒤 처음으로 (`처음으로 · Home` 버튼으로 바로 이동 가능) |
 | 관리자 | 대시보드(붓펜 n/X·ROS 연결·오늘 작성), 작업 기록(작성·오류, CSV), 문구 관리(DB 편집), 사용자 모드 복귀 |
 
+- 로봇이 한 번에 쓸 수 있는 글자는 **최대 20글자**(공백 제외, `config.js`의 `MAX_CHARS`)입니다. 화선지는 실제 종이와 같은 **A5 가로 비율(210:148)**이고, 글자 수에 맞춰 1~3줄로 줄바꿈합니다.
 - 화면은 1600×900 기준으로 만들고 창 크기에 맞춰 비율 그대로 확대·축소합니다(1366×768, 1920×1080, F11 모두 스크롤 없음).
 - 입력 화면(내 이름·원하는 글자·K-스타) 오른쪽 위 `← 뒤로 · Back`, Enter = 확인, Esc = 처음으로. 모든 화면 오른쪽 위 연한 ⚙ = 관리자(뒤로가기·30초 자동 닫힘).
-- 붓펜 낙하·통신 끊김·타임아웃·로봇 오류·DB 서버 꺼짐 → 점검 잠금(비밀번호로만 통과, 새로고침해도 유지).
+- 붓펜 낙하·통신 끊김·타임아웃·로봇 오류·DB 서버 꺼짐(로봇 응답 없음 잠금은 기본 꺼짐, `config.js`에서 켤 수 있음) → 점검 잠금(비밀번호로만 통과, 새로고침해도 유지).
+- DB 서버가 꺼진 사이 끝난 작업의 기록·붓펜 횟수는 브라우저에 쌓아 두었다가 서버가 살아나면 보냅니다.
 
 ## 폴더 구조
 
@@ -46,6 +49,7 @@ python3 server.py                         # → http://localhost:8000  (Chrome�
 hmi/
 ├─ README.md            이 문서 (실행·구조)
 ├─ INTEGRATION.md       ROS2 통합 가이드 (토픽·바꿀 값·체크리스트·문제 해결)
+├─ TESTING.md           로봇 없이 테스트하는 법 (가짜 rosbridge·가짜 로봇·자동 테스트·체크리스트)
 ├─ requirements.txt
 ├─ server.py            FastAPI: 화면 파일 제공 + REST API (python server.py)
 ├─ db.py                SQLite 테이블 생성·초기 데이터·쿼리
@@ -72,10 +76,11 @@ hmi/
 통합 때 손볼 곳은 `TODO(통합)`으로 표시했습니다: `grep -rn "TODO(통합)" hmi`
 
 ## 데이터·백업
+- 서버도 입력을 검사합니다: 문구·K-스타 한글 이름·예외 글자는 완성형 한글과 띄어쓰기만, 작성 기록 `mode`는 name/word/star만(아니면 400).
 - DB 파일: `hmi/hanseokbot.db` (커밋 금지). 백업은 서버를 끈 뒤 이 파일을 복사하거나, 관리자 화면에서 CSV를 받으세요.
 - 초기화: 서버를 끄고 `hanseokbot.db*`를 지우면 다음 실행 때 `seed_data.json`으로 새로 만듭니다.
 - 운영 중 문구 수정은 관리자 `문구 관리`에서 합니다(`seed_data.json`은 처음 한 번만 쓰임).
-- 예전 초기 속담(내리사랑 등)이 들어 있는 DB는 서버를 켤 때 새 속담으로 자동으로 바뀝니다(`db.py`의 `PROVERB_FIXES`, 관리자가 직접 고친 문구는 건드리지 않음).
+- 예전 초기 속담(내리사랑 등)이 들어 있는 DB는 서버를 켤 때 새 속담으로 자동으로 바뀝니다(`db.py`의 `PROVERB_FIXES`, 관리자가 직접 고친 문구는 건드리지 않음). 예전 DB에는 속담 '종류'(속담/사자성어) 칸도 자동으로 붙고, 가화만사성만 사자성어로 표시됩니다.
 - 관리자 비밀번호 칸은 Chrome 비밀번호 저장·자동완성 창이 뜨지 않도록 `type="password"` 대신 CSS로 글자를 가립니다.
 
 ## 알려진 한계

@@ -8,7 +8,7 @@
  *   ※ 쓰는 동안 busy=true → 새 전송 막음(중복 전송 방지)
  *   ※ WRITE_TIMEOUT_MS 안에 완료 신호가 없으면 'timeout' 잠금
  *
- * job 객체: { mode:'name'|'word'|'star', text, pron, meaning, proverb?, proverbEn? }
+ * job 객체: { mode:'name'|'word'|'star', text, pron, meaning, proverb?, proverbEn?, proverbKind? }
  */
 window.HS = window.HS || {};
 HS.screens = HS.screens || {};
@@ -22,6 +22,50 @@ HS.writing = (function () {
   let total = 0;
   let timeoutTimer = null;
   let orphan = null;                 // 잠금으로 끊긴 작업 {logId}. 로봇이 나중에 write_done을 보내면 붓펜 횟수만 센다.
+  let lastDone = null;               // 마지막으로 완료한 작업 {job, at} — 관리자에서 돌아올 때 완성 화면을 보여 주려고
+  let resumed = false;               // 새로고침 뒤 이어서 기다리는 중 (로봇 상태로 이미 끝났는지 확인 필요)
+
+  /* ── 나중에 보내기 대기열 (localStorage) ──
+   * DB 서버가 꺼진 사이 끝난 작업의 '기록 마무리'와 '붓펜 +1'을 버리지 않고 쌓아 두었다가,
+   * 서버가 다시 살아나면(app.js onServerUp)·부팅할 때·다음 작업을 시작하기 전에 순서대로 보낸다.
+   * 한 항목이 성공하면 바로 대기열에서 지우므로 같은 붓펜 +1이 두 번 반영되지 않는다.
+   */
+  const LS_PENDING = 'hanseokbot.pending';
+  function loadPending() { try { return JSON.parse(localStorage.getItem(LS_PENDING)) || []; } catch (_) { return []; } }
+  function savePending(q) { if (q.length) localStorage.setItem(LS_PENDING, JSON.stringify(q)); else localStorage.removeItem(LS_PENDING); }
+  function enqueue(item) { const q = loadPending(); q.push(item); savePending(q); }
+
+  async function sendPending(it) {
+    if (it.type === 'log') await HS.api.finishLog(it.logId, it.result, it.detail);
+    if (it.type === 'pen') HS.app.updatePenIndicator((await HS.api.penIncrement()).count);
+  }
+
+  let flushing = null;
+  /** 대기열을 순서대로 보낸다. 다 보냈으면 true, 서버가 아직 꺼져 있으면 false. */
+  function flushPending() {
+    if (flushing) return flushing;
+    flushing = (async () => {
+      while (loadPending().length) {
+        const it = loadPending()[0];
+        try { await sendPending(it); } catch (e) {
+          if (e.status == null || e.status >= 500) return false;    // 서버 꺼짐·서버 오류 → 다음에 다시
+          console.warn('[writing] 대기열 항목 버림 (서버가 거부)', it, e.message);   // 404 등: 다시 보내도 안 됨
+        }
+        const q = loadPending(); q.shift(); savePending(q);
+      }
+      return true;
+    })().finally(() => { flushing = null; });
+    return flushing;
+  }
+
+  /** 보내 보고, 실패하면(또는 앞에 밀린 것이 있으면) 대기열에 넣는다. */
+  function sendOrQueue(item) {
+    if (loadPending().length) { enqueue(item); flushPending(); return; }   // 순서 유지
+    sendPending(item).catch((e) => {
+      if (e.status == null || e.status >= 500) enqueue(item);
+      else console.warn('[writing] 서버가 거부', item, e.message);
+    });
+  }
 
   /* ── 진행 중 작업 저장 (localStorage) ── */
   function saveJob() { localStorage.setItem(LS_JOB, JSON.stringify({ job, logId, startedAt: Date.now() })); }
@@ -51,6 +95,13 @@ HS.writing = (function () {
     total = HS.hangul.countChars(j.text);
     logId = null;
     orphan = null;
+    // 서버가 꺼진 사이 밀린 기록부터 보낸다. 먼저 보내야 이전 작업이 '완료 신호 없이 다음 작업 시작'(실패)으로 바뀌지 않는다.
+    if (!(await flushPending())) {
+      busy = false;
+      HS.lock.lock('server', '밀린 작업 기록을 보내지 못함');
+      return;
+    }
+    if (!busy) return;
     // 기록을 못 남기면(DB 서버 꺼짐) 보내지 않는다 → 기록·붓펜 횟수 누락 방지
     try { logId = (await HS.api.startLog(j.mode, j.text)).id; } catch (_) {
       busy = false;
@@ -88,28 +139,47 @@ HS.writing = (function () {
       HS.lock.isLocked() ? abort(HS.lock.state()) : HS.lock.lock('timeout', '새로고침 후 완료 신호 없음');
       return false;
     }
+    resumed = true;                    // 첫 robot_status를 받으면 이미 끝난 작업인지 판단 (onRobotStatus)
     HS.app.go('writing', job);
     startTimeout(left);
     return true;
   }
 
+  /**
+   * 새로고침 뒤 첫 /robot_status: 화면이 닫혀 있던 사이에 로봇이 이미 다 쓴 경우(idle) 완료 신호를 놓쳤으므로
+   * 기다리지 않고 '완료'로 정리한다(붓펜 +1). writing이면 계속 기다리고, error는 app.js가 잠근다.
+   */
+  function onRobotStatus(st) {
+    if (!resumed || !busy) return;
+    if (st === 'writing') { resumed = false; return; }
+    if (st === 'idle') {
+      resumed = false;
+      busy = false;
+      clearTimeout(timeoutTimer);
+      clearJob();
+      countPen();
+      render(total);
+      finishLog('done', '새로고침 중 완료됨 (완료 신호는 못 받음, 로봇 상태 idle로 판단)');
+      lastDone = { job, at: Date.now() };
+      setTimeout(() => HS.app.go('done', job), 700);
+    }
+  }
+
   function finishLog(result, detail = '') {
     if (logId == null) return;
-    HS.api.finishLog(logId, result, detail).catch(() => {});
+    sendOrQueue({ type: 'log', logId, result, detail });
     logId = null;
   }
 
   /** 붓펜 사용 횟수 +1 (쓰기가 끝날 때마다, 성공·실패 상관없이 붓펜을 썼으므로) */
-  async function countPen() {
-    try {
-      const p = await HS.api.penIncrement();
-      HS.app.updatePenIndicator(p.count);
-    } catch (_) {}
+  function countPen() {
+    sendOrQueue({ type: 'pen' });
   }
 
   /** /write_progress 수신: n = 완료한 글자 수(공백 제외) */
   function onProgress(n) {
     if (!busy) return;
+    resumed = false;                   // 진행률이 오면 아직 쓰는 중
     render(Math.max(0, Math.min(total, n | 0)));
   }
 
@@ -120,19 +190,22 @@ HS.writing = (function () {
       if (orphan) {
         countPen();
         if (orphan.logId != null) {
-          HS.api.finishLog(orphan.logId, orphan.result, `${orphan.detail} · 이후 완료 신호(${ok ? '성공' : '실패'}) 받음`).catch(() => {});
+          sendOrQueue({ type: 'log', logId: orphan.logId, result: orphan.result,
+            detail: `${orphan.detail} · 이후 완료 신호(${ok ? '성공' : '실패'}) 받음` });
         }
         orphan = null;
       }
       return;
     }
     busy = false;
+    resumed = false;
     clearTimeout(timeoutTimer);
     clearJob();
     countPen();
     if (ok) {
       render(total);
       finishLog('done');
+      lastDone = { job, at: Date.now() };
       setTimeout(() => HS.app.go('done', job), 700);     // 마지막 글자가 채워지는 걸 잠깐 보여주고 이동
     } else {
       finishLog('failed', '/write_done = false');
@@ -174,6 +247,7 @@ HS.writing = (function () {
       $('#writeProverb').hidden = !hasProverb;
       $('#writeProverbKo').textContent = hasProverb ? `“${j.proverb}”` : '';
       $('#writeProverbEn').textContent = hasProverb ? j.proverbEn : '';
+      $('#writeProverbKind').textContent = hasProverb ? HS.ui.proverbKindLabel(j.proverbKind) : '';
       requestAnimationFrame(() => render(0));
     },
     // 쓰는 중에는 Enter/Esc 모두 무시 (onEnter/onEsc 없음)
@@ -182,7 +256,8 @@ HS.writing = (function () {
   // ROS 이벤트 연결
   HS.ros.on('progress', onProgress);
   HS.ros.on('done', onDone);
+  HS.ros.on('robot', onRobotStatus);
   HS.lock.onLock(abort);
 
-  return { start, resume, busy: () => busy };
+  return { start, resume, flushPending, busy: () => busy, recentDone: () => lastDone };
 })();

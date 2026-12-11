@@ -28,7 +28,9 @@ HS.api = (function () {
     if (!res.ok) {
       let msg = res.status + '';
       try { msg = (await res.json()).detail || msg; } catch (_) {}
-      throw new Error(msg);
+      const err = new Error(msg);
+      err.status = res.status;            // 서버가 답한 오류(4xx·5xx). 네트워크 오류는 status 없음
+      throw err;
     }
     return res.json();
   }

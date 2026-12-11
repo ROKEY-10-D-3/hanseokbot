@@ -23,6 +23,7 @@ mock_rosbridge.py — ROS2 없이 화면 흐름을 확인하는 '가짜 rosbridg
   f  쓰기 실패   (/write_done = false)
   s  무응답 모드 켜기/끄기 (켜면 진행률·완료를 안 보냄 → 화면 타임아웃 확인용)
   i  상태 idle로 되돌리기 (/robot_status = idle, /pen_dropped = false)
+  h  로봇 노드 멈춤 켜기/끄기 (켜면 /robot_status 1초 주기 발행을 멈춤 → '로봇 응답 없음' 잠금 확인용)
   q  종료         ※ Ctrl+C로 끄면 화면에서는 '통신 끊김' 잠금이 걸린다(정상 동작).
 """
 import argparse
@@ -42,11 +43,12 @@ T_STATUS = "/TEMP_robot_status"
 clients = {}          # websocket → 구독 중인 토픽 set
 job = None            # 지금 쓰는 작업 (asyncio.Task)
 silent = False
+heartbeat = True      # /robot_status를 1초마다 다시 보냄 (실제 로봇 노드 권장 동작, INTEGRATION.md §2 약속 6)
 args = None
 last = {}            # 토픽별 마지막 값 (새 화면이 구독하면 상태를 바로 보내 줌)
 
 
-async def publish(topic, data):
+async def publish(topic, data, log=True):
     """구독한 모든 화면에 토픽 메시지를 보낸다 (rosbridge 'publish' op)."""
     if topic == T_STATUS:
         last[topic] = data
@@ -57,7 +59,16 @@ async def publish(topic, data):
                 await ws.send(msg)
             except Exception:
                 pass
-    print(f"  → {topic} = {data}")
+    if log:
+        print(f"  → {topic} = {data}")
+
+
+async def heartbeat_loop():
+    """/robot_status를 1초마다 다시 보낸다. 'h'로 멈추면 화면이 '로봇 응답 없음'으로 잠가야 한다."""
+    while True:
+        await asyncio.sleep(1.0)
+        if heartbeat:
+            await publish(T_STATUS, last.get(T_STATUS, "idle"), log=False)
 
 
 async def write(text):
@@ -113,7 +124,7 @@ async def handler(ws):
 
 async def keyboard():
     """터미널 명령 처리 (한 줄씩)"""
-    global silent
+    global silent, heartbeat
     loop = asyncio.get_running_loop()
     while True:
         line = await loop.run_in_executor(None, sys.stdin.readline)
@@ -128,12 +139,14 @@ async def keyboard():
             cancel_job(); await publish(T_DONE, False); await publish(T_STATUS, "idle")
         elif cmd == "s":
             silent = not silent; print(f"  무응답 모드: {'켬' if silent else '끔'}")
+        elif cmd == "h":
+            heartbeat = not heartbeat; print(f"  로봇 노드 멈춤(상태 발행 중단): {'켬' if not heartbeat else '끔'}")
         elif cmd == "i":
             await publish(T_PEN, False); await publish(T_STATUS, "idle")
         elif cmd == "q":
             raise SystemExit
         elif cmd:
-            print("  명령: p(붓펜 낙하) e(오류) f(실패) s(무응답) i(정상화) q(종료)")
+            print("  명령: p(붓펜 낙하) e(오류) f(실패) s(무응답) h(로봇 노드 멈춤) i(정상화) q(종료)")
 
 
 async def main():
@@ -144,7 +157,8 @@ async def main():
     args = ap.parse_args()
     async with websockets.serve(handler, "127.0.0.1", args.port):
         print(f"가짜 rosbridge → ws://localhost:{args.port}  (글자당 {args.char_sec}초)")
-        print("명령: p(붓펜 낙하) e(오류) f(실패) s(무응답) i(정상화) q(종료) + Enter")
+        print("명령: p(붓펜 낙하) e(오류) f(실패) s(무응답) h(로봇 노드 멈춤) i(정상화) q(종료) + Enter")
+        asyncio.create_task(heartbeat_loop())
         await keyboard()
 
 
