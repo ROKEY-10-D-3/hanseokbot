@@ -46,7 +46,7 @@ class FakeD:
 def robot(fake):
     r = Robot.__new__(Robot)
     r.D, r._posx = fake, lambda *a: list(a)
-    r.speeds = {'fast': [60, 120], 'slow': [10, 20]}
+    r.speeds = {'travel_j': [30, 60], 'fine_l': [10, 20]}
     return r
 
 

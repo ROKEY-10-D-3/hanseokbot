@@ -36,23 +36,28 @@ class Robot:
         if D.set_tcp(self.tcp) != 0:
             raise RuntimeError(f'set_tcp({self.tcp}) failed: 펜던트/robot.yaml tcps에 등록됐는지 확인')
         self.ori = rcfg['orientation']
-        self.speeds = rcfg['speed']                    # {'fast': [vel, acc], 'slow': [vel, acc]}
+        self.speeds = rcfg['speed']                    # {'travel_j': [deg/s, deg/s²], 'fine_l': [mm/s, mm/s²]}
+        self.sol = D.get_current_solution_space()      # returns the solution space, -1 on failure (installed wrapper)
+        if self.sol == -1:
+            raise RuntimeError('get_current_solution_space failed')
 
     # ---------- motion ----------
-    def _va(self, speed, vel, acc):
-        v, a = self.speeds[speed]
-        return vel or v, acc or a
+    def travel(self, x, y, z):
+        """Air move with joint interpolation (movejx, robot.yaml speed.travel_j [deg/s, deg/s²]).
+        The path is not a straight line: use it only above the paper (approach height or higher).
+        sol = the arm configuration at connect time, so the arm does not flip (movejx sol, installed DSR_ROBOT2.py)."""
+        v, a = self.speeds['travel_j']
+        self.D.movejx(self._posx(x, y, z, *self.ori), vel=v, acc=a, ref=self.D.DR_BASE, sol=self.sol)
 
-    def move(self, x, y, z, speed='fast', vel=None, acc=None):
-        """Linear move to (x, y, z), vertical orientation from robot.yaml.
-        speed: 'fast' = in the air above the safe height, 'slow' = near the paper (approach, lift, check)."""
-        v, a = self._va(speed, vel, acc)
-        self.D.movel(self._posx(x, y, z, *self.ori), vel=v, acc=a, ref=self.D.DR_BASE)
+    def line(self, x, y, z, vel=None, acc=None):
+        """Straight move (movel). Default robot.yaml speed.fine_l [mm/s, mm/s²]; strokes pass their own vel/acc."""
+        v, a = self.speeds['fine_l']
+        self.D.movel(self._posx(x, y, z, *self.ori), vel=vel or v, acc=acc or a, ref=self.D.DR_BASE)
 
-    def move_pose(self, pose, speed='fast', vel=None, acc=None):
-        """Linear move to a full taught pose [x, y, z, rx, ry, rz]."""
-        v, a = self._va(speed, vel, acc)
-        self.D.movel(self._posx(*pose), vel=v, acc=a, ref=self.D.DR_BASE)
+    def move_pose(self, pose):
+        """Joint-interpolated move to a full taught pose [x, y, z, rx, ry, rz]."""
+        v, a = self.speeds['travel_j']
+        self.D.movejx(self._posx(*pose), vel=v, acc=a, ref=self.D.DR_BASE, sol=self.sol)
 
     def pose(self):
         """Current TCP pose [x, y, z, rx, ry, rz] in the base frame."""
@@ -122,7 +127,7 @@ class Robot:
                     if D.release_force(time=0.0) != 0:
                         raise RuntimeError('release_force failed; check the pendant')
                     force_on = False
-                v, a = self.speeds['slow']
+                v, a = self.speeds['fine_l']
                 D.movel(self._posx(0, 0, t['backoff_mm'], 0, 0, 0), vel=v, acc=a, ref=D.DR_BASE,
                         mod=D.DR_MV_MOD_REL)
             finally:

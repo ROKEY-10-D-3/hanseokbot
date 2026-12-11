@@ -124,23 +124,28 @@ def cmd_workspace(ws, cfg, a):
             print(f'{name} {W.PROBE_NAMES[name]}: 종이 ({u:g}, {v:g}) mm → 로봇 ({x:.1f}, {y:.1f})')
             if robot is None:
                 continue
-            if old and a.heights:                                      # known surface: start 10 mm above it
-                start_z = W.surface_z({'workspace': old}, x, y) + cfg['touch']['start_above_mm']
+            app = cfg['touch']['approach_mm']
+            if probes:                                                 # floor known from the previous point
+                start_z = list(probes.values())[-1][2] + app
+            elif old and a.heights:                                    # known plane from the last measurement
+                start_z = W.surface_z({'workspace': old}, x, y) + app
             elif anchor_pose and len(anchor_pose) == 6:
-                start_z = anchor_pose[2]                               # the height set by hand at TL
+                start_z = anchor_pose[2]                               # first point: the height set by hand at TL
             else:
                 raise SystemExit('시작 높이를 모름: --anchor 에 Z까지(6개) 주거나 손으로 기준점을 잡으세요')
             cur = robot.current()
             if math.hypot(cur[0] - x, cur[1] - y) > 1.0:              # not already above this point
-                robot.move(cur[0], cur[1], max(cur[2], start_z + safe), speed='slow')
-                robot.move(x, y, start_z + safe, speed='fast')         # in the air
-            robot.move(x, y, start_z, speed='slow')                    # near the paper
-            contact, info = robot.touch_down(cfg['touch'])
+                air = start_z if probes else start_z + app            # first point: hand height + approach
+                if cur[2] < air:
+                    robot.line(cur[0], cur[1], air)                    # straight up first
+                robot.travel(x, y, air)                                # movejx in the air
+            robot.line(x, y, start_z)                                  # movel to the start height
+            contact, info = robot.touch_down(cfg['touch'])             # force/compliance descent
             if not contact:
                 raise SystemExit(f"중단: 접촉 못 찾음 ({info['reason']}) — 시작 높이·옆 장애물 확인 후 다시 실행")
             print(f"    z {contact[2]:.3f} (ΔFz {info['contact_dfz_n']:.2f} N)")
             probes[name], log[name] = contact, info
-            robot.move(x, y, contact[2] + safe, speed='slow')
+            robot.line(x, y, contact[2] + cfg['touch']['approach_mm'])
     finally:
         if robot is not None:
             robot.close()
@@ -189,10 +194,10 @@ def cmd_check(ws, cfg, a):
             z += 2.0
             print(f'{name} {W.PROBE_NAMES[name]}: ({x:.1f}, {y:.1f}) → 종이 위 2 mm (z {z:.2f})')
             if robot:
-                robot.move(x, y, z + safe, speed='fast')
-                robot.move(x, y, z, speed='slow')
+                robot.travel(x, y, z + safe)
+                robot.line(x, y, z)
                 input('  손끝과 종이 간격이 약 2 mm인지 보고 Enter: ')
-                robot.move(x, y, z + safe, speed='slow')
+                robot.line(x, y, z + safe)
     finally:
         if robot:
             robot.close()
@@ -214,10 +219,10 @@ def cmd_zero(ws, cfg, a):
             z0, z1 = W.pen_z(tmp, x0, y0, off), W.pen_z(tmp, x1, y1, off)
             print(f'{k + 1:2d}번 offset {off:+.1f} mm: ({x0:.1f},{y0:.1f},{z0:.2f}) → ({x1:.1f},{y1:.1f},{z1:.2f})')
             if robot:
-                robot.move(x0, y0, z0 + safe, speed='fast')
-                robot.move(x0, y0, z0, speed='slow')
-                robot.move(x1, y1, z1, vel=z['speed'], acc=50)
-                robot.move(x1, y1, z1 + safe, speed='slow')
+                robot.travel(x0, y0, z0 + safe)
+                robot.line(x0, y0, z0)
+                robot.line(x1, y1, z1, vel=z['speed'], acc=50)
+                robot.line(x1, y1, z1 + safe)
     finally:
         if robot:
             robot.close()

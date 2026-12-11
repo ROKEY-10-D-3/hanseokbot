@@ -81,10 +81,10 @@ def main():
                                't': time.strftime('%H:%M:%S')})
                 if robot is None:
                     continue
-                robot.move(x0, y0, z0 + safe)
-                robot.move(x0, y0, z0, speed='slow')               # touch-down
-                robot.move(x1, y1, z1, vel=L['speed'], acc=L['acc'])
-                robot.move(x1, y1, z1 + safe, speed='slow')
+                robot.travel(x0, y0, z0 + safe)                     # movejx in the air
+                robot.line(x0, y0, z0)                              # movel touch-down
+                robot.line(x1, y1, z1, vel=L['speed'], acc=L['acc'])  # stroke
+                robot.line(x1, y1, z1 + safe)
                 print(f"  {ln['sheet']}장 {ln['index']}번 깊이 {ln['depth']} mm 반복 {ln['repeat']}")
     finally:
         if robot is not None:
