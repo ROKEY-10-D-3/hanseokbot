@@ -12,7 +12,7 @@ import time
 
 
 class Robot:
-    def __init__(self, rcfg, node_name='hanseokbot_tool'):
+    def __init__(self, rcfg, node_name='hanseokbot_tool', tcp=None):
         import rclpy
         import DR_init
         DR_init.__dsr__id, DR_init.__dsr__model = rcfg['id'], rcfg['model']
@@ -23,18 +23,26 @@ class Robot:
         from DR_common2 import posx
         self.D, self._posx = D, posx
         D.set_tool(rcfg['tool'])
-        D.set_tcp(rcfg['tcp'])
+        self.tcp = tcp or rcfg['tcp']
+        D.set_tcp(self.tcp)
         self.ori = rcfg['orientation']
-        self.tv, self.ta = rcfg['travel_vel'], rcfg['travel_acc']
+        self.speeds = rcfg['speed']                    # {'fast': [vel, acc], 'slow': [vel, acc]}
 
     # ---------- motion ----------
-    def move(self, x, y, z, vel=None, acc=None):
-        """Linear move to (x, y, z) with the pen-vertical orientation from robot.yaml."""
-        self.D.movel(self._posx(x, y, z, *self.ori), vel=vel or self.tv, acc=acc or self.ta, ref=self.D.DR_BASE)
+    def _va(self, speed, vel, acc):
+        v, a = self.speeds[speed]
+        return vel or v, acc or a
 
-    def move_pose(self, pose, vel=None, acc=None):
+    def move(self, x, y, z, speed='fast', vel=None, acc=None):
+        """Linear move to (x, y, z), vertical orientation from robot.yaml.
+        speed: 'fast' = in the air above the safe height, 'slow' = near the paper (approach, lift, check)."""
+        v, a = self._va(speed, vel, acc)
+        self.D.movel(self._posx(x, y, z, *self.ori), vel=v, acc=a, ref=self.D.DR_BASE)
+
+    def move_pose(self, pose, speed='fast', vel=None, acc=None):
         """Linear move to a full taught pose [x, y, z, rx, ry, rz]."""
-        self.D.movel(self._posx(*pose), vel=vel or self.tv, acc=acc or self.ta, ref=self.D.DR_BASE)
+        v, a = self._va(speed, vel, acc)
+        self.D.movel(self._posx(*pose), vel=v, acc=a, ref=self.D.DR_BASE)
 
     def pose(self):
         """Current TCP pose [x, y, z, rx, ry, rz] in the base frame."""
@@ -104,7 +112,8 @@ class Robot:
                     if D.release_force(time=0.0) != 0:
                         raise RuntimeError('release_force failed; check the pendant')
                     force_on = False
-                D.movel(self._posx(0, 0, t['backoff_mm'], 0, 0, 0), vel=20, acc=40, ref=D.DR_BASE,
+                v, a = self.speeds['slow']
+                D.movel(self._posx(0, 0, t['backoff_mm'], 0, 0, 0), vel=v, acc=a, ref=D.DR_BASE,
                         mod=D.DR_MV_MOD_REL)
             finally:
                 if comp_on and not force_on:

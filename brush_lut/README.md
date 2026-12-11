@@ -19,7 +19,7 @@ data/<날짜>/        실험별 결과 (원본 스캔은 data/<날짜>/raw/, git
 2. **작업 영역 보정** (`ros2_ws/README.md` "작업 영역 보정"): `calibrate.py tcp` → `workspace` → `check` → `zero`.
    먼저 `sodvir`로 동작만 확인하고, 실제 값은 `sodreal`에서 잰다.
 3. **깊이별 직선** `draw_lines.py --dir h`, `--dir v`: 깊이 0~4 mm(0.5 간격) × 3회, 길이 100 mm, 속도 20 mm/s.
-   가로는 A4 한 장, 세로는 두 장(중간에 종이 교체 안내). 종이를 바꾸면 같은 자리에 붙이고, 판을 옮겼으면 `workspace`부터 다시.
+   A5(210×148) 기준 가로 3장, 세로 2장(중간에 종이 교체 안내). 종이를 바꾸면 같은 자리에 붙이고, 판을 옮겼으면 `workspace`부터 다시.
 6. **굵기 재기**: 자를 함께 놓고 600 dpi 스캔(또는 위에서 수직 촬영) → `measure_width.py`.
    `_check.png`에서 번호 순서가 계획(위→아래, 왼→오른)과 맞는지 꼭 확인한다.
 7. **LUT**: `plot_lut.py` → 가로·세로 차이, 반복 편차, 굵기 범위 확인 → `docs/PERF_LOG.md`에 한 줄 기록.

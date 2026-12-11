@@ -4,23 +4,28 @@ robot:
   model: m0609
   tool: "Tool Weight_1"            # 티치펜던트에 등록한 툴 무게 이름 (붓펜 홀더 기준으로 새로 등록 권장)
   tcp: "BrushPen"                  # 붓 끝을 TCP로 등록한 이름 — 티치펜던트에서 먼저 등록
+  probe_tcp: "GripperTip"          # 높이 측정용: 닫은 그리퍼 손끝을 TCP로 등록한 이름 (붓펜 집기 전에 사용)
   orientation: [0.0, 180.0, 0.0]   # 붓펜 수직(아래) 자세 rx, ry, rz [deg]. ry=180이 아래 방향(교육 자료) — 실기 확인 필요
-  travel_vel: 60                   # 이동 속도 [mm/s]
-  travel_acc: 120
+  speed:                           # 이동 속도 2구간 [vel mm/s, acc mm/s²] — 필요하면 구간을 나중에 추가
+    fast: [60, 120]                # 빠르게: 안전 높이 위 공중 이동
+    slow: [10, 20]                 # 느리게: 종이 근처 (내려가기·들어올리기·check). 획 긋는 속도는 각 실험 설정을 따름
   safe_height: 15                  # 종이 위 대기 높이 [mm]
 
-paper:
-  size_mm: [297, 210]              # 글씨 방향 기준 가로(A→B) × 세로(A→D). A4 가로
-  margin_mm: 15
+paper:                             # 종이는 로봇 x·y축과 평행하게 놓는다고 가정
+  size_mm: [210, 148]              # 글씨 방향 기준 가로 × 세로. A4 절반(A5) 가로
+  margin_mm: 15                    # 여백: 종이 가장자리 기준. 여백 모서리 4점(TL BL BR TR)+가운데(C)가 기준점·높이 측정점
+                                   # TL(좌상단에서 오른쪽·아래로 15 mm)이 손으로 맞추는 기준점. 테이프는 변 가운데에
+  right_axis: "+x"                 # 종이 "오른쪽"(글씨 진행)이 로봇의 어느 축인지 — 조그로 확인 필요
+  down_axis: "-y"                  # 종이 "아래"가 로봇의 어느 축인지 (위에서 볼 때 위=오른쪽에서 반시계 90°)
 
 zero:                              # 붓 끝 0점 찾기: 평면 기준 offset에서 짧은 선을 긋고 처음 먹이 묻는 값을 고른다
   offsets_mm: [-1.0, -0.8, -0.6, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6, 0.8, 1.0]   # +가 더 누름
   line_mm: 20
   speed: 20
 
-touch:                             # 힘·순응 제어로 바닥 찾기 (calibrate.py workspace --touch). 교육 예제 D_3_drl_block_pick_n_place.py 값 기준, 붓펜용으로 낮춤 — 실기에서 조정
-  probe_force_n: 3.0               # 아래로 미는 목표 힘 [N] (블록 예제 8 N)
-  touch_threshold_n: 1.5           # 이만큼 Fz가 늘면 접촉으로 판단 [N] (예제 2.5 N)
+touch:                             # 힘·순응 제어로 바닥 찾기 (calibrate.py workspace). 교육 예제 D_3_drl_block_pick_n_place.py 값 기준, 붓펜용으로 낮춤 — 실기에서 조정
+  probe_force_n: 5.0               # 아래로 미는 목표 힘 [N] (그리퍼 손끝용. 블록 예제 8 N). 크면 빨리 내려가지만 닿을 때 충격·눌림 큼
+  touch_threshold_n: 2.5           # 이만큼 Fz가 늘면 접촉으로 판단 [N] (예제와 같음)
   stiffness: [3000, 3000, 3000, 200, 200, 200]
   max_travel_mm: 30                # 시작 높이에서 이보다 더 내려가면 중단
   timeout_s: 20
@@ -29,6 +34,7 @@ touch:                             # 힘·순응 제어로 바닥 찾기 (calibr
   lateral_limit_n: 5               # 옆 방향 힘이 이만큼 변하면 옆 충돌로 보고 중단
   initial_force_limit_n: 5
   backoff_mm: 3                    # 접촉 후 위로 물러나는 거리
+  start_above_mm: 10               # 높이만 다시 잴 때(--heights) 이전 평면 위 몇 mm에서 내려가기 시작할지
 
 poses:                             # calibrate.py pose NAME 으로 가르칠 위치 (손으로 옮겨 놓고 Enter)
   pen_holder: "붓펜 거치대에서 붓펜을 집는 자세 (그리퍼 열린 상태로 붓펜 위치)"

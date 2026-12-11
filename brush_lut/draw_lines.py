@@ -26,12 +26,11 @@ import workspace_lib as W  # noqa: E402
 from lutlib import layout  # noqa: E402
 
 
-def demo_workspace(size):
+def demo_workspace(size, margin):
     """Flat, unrotated work area for --plan without a measured workspace.json."""
-    cs = {'A': [400, -150, 0], 'B': [400 + size[0], -150, 0], 'C': [400 + size[0], -150 + size[1], 0],
-          'D': [400, -150 + size[1], 0]}
     ws = W.empty_workspace()
-    ws['workspace'] = {**W.frame_from_corners(cs), 'plane': W.fit_plane(list(cs.values()))}
+    frame = W.frame_from_anchor([415, -15], size, margin, '+x', '-y')
+    ws['workspace'] = {**frame, 'plane': {'a': 0.0, 'b': 0.0, 'c': 0.0}}
     ws['pen_zero'] = {'offset_mm': 0.0}
     return ws
 
@@ -53,7 +52,7 @@ def main():
     if not ws.get('workspace') or not ws.get('pen_zero'):
         if not a.plan:
             raise SystemExit('workspace.json에 workspace/pen_zero가 없음: ros2_ws/tools/calibrate.py workspace → zero 먼저')
-        ws = demo_workspace(size)
+        ws = demo_workspace(size, margin)
     if (ws.get('pen_zero') or {}).get('stale'):
         print('경고: pen_zero가 TCP·작업면 변경 뒤 다시 재지 않은 값입니다 (calibrate.py zero 권장)')
 
@@ -83,9 +82,9 @@ def main():
                 if robot is None:
                     continue
                 robot.move(x0, y0, z0 + safe)
-                robot.move(x0, y0, z0, vel=5, acc=20)              # slow touch-down
+                robot.move(x0, y0, z0, speed='slow')               # touch-down
                 robot.move(x1, y1, z1, vel=L['speed'], acc=L['acc'])
-                robot.move(x1, y1, z1 + safe, vel=10, acc=20)
+                robot.move(x1, y1, z1 + safe, speed='slow')
                 print(f"  {ln['sheet']}장 {ln['index']}번 깊이 {ln['depth']} mm 반복 {ln['repeat']}")
     finally:
         if robot is not None:

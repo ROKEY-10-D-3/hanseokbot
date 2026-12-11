@@ -1,4 +1,3 @@
-import math
 import sys
 from pathlib import Path
 
@@ -7,67 +6,75 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import workspace_lib as W  # noqa: E402
 
-
-def corners(rot_deg=10.0, size=(297, 210), origin=(400.0, -150.0), plane=(0.002, -0.001, 12.0)):
-    c, s = math.cos(math.radians(rot_deg)), math.sin(math.radians(rot_deg))
-    out = {}
-    for k, (u, v) in zip(W.CORNERS, [(0, 0), (size[0], 0), size, (0, size[1])]):
-        x, y = origin[0] + u * c - v * s, origin[1] + u * s + v * c
-        out[k] = [x, y, plane[0] * x + plane[1] * y + plane[2]]
-    return out
+SIZE = [210, 148]
 
 
-def make_ws(**kw):
-    cs = corners(**kw)
-    ws = W.empty_workspace()
-    ws['workspace'] = {**W.frame_from_corners(cs), 'plane': W.fit_plane(list(cs.values()))}
-    return ws, cs
+def ws_with(right='+x', down='-y', tl=(400.0, 100.0), plane=(0.0, 0.0, 5.0)):
+    f = W.frame_from_top_left(tl, SIZE, right, down)
+    a, b, c = plane
+    return {'workspace': {**f, 'plane': {'a': a, 'b': b, 'c': c}}, 'pen_zero': {'offset_mm': 0.5}}
 
 
-def test_frame_rotation_size_and_roundtrip():
-    ws, cs = make_ws(rot_deg=10.0)
-    sec = ws['workspace']
-    assert abs(sec['rotation_deg'] - 10.0) < 1e-9
-    assert sec['measured_size_mm'] == [297.0, 210.0]
-    assert abs(sec['skew_deg']) < 1e-6 and sec['c_corner_error_mm'] < 1e-6
-    for k, (u, v) in zip(W.CORNERS, [(0, 0), (297, 0), (297, 210), (0, 210)]):
-        x, y = W.paper_to_base(ws, u, v)
-        assert abs(x - cs[k][0]) < 1e-9 and abs(y - cs[k][1]) < 1e-9
+@pytest.mark.parametrize('right,down', [('+x', '-y'), ('+y', '+x'), ('-x', '+y'), ('-y', '-x')])
+def test_top_left_maps_back_and_corners_follow_size(right, down):
+    ws = ws_with(right, down)
+    x, y = W.paper_to_base(ws, 0, SIZE[1])                 # top-left in paper coords
+    assert (x, y) == pytest.approx((400.0, 100.0))
+    br = W.paper_to_base(ws, SIZE[0], 0)
+    assert abs(br[0] - 400) + abs(br[1] - 100) == pytest.approx(sum(SIZE))
 
 
-def test_plane_and_pen_z():
-    ws, cs = make_ws(plane=(0.002, -0.001, 12.0))
-    p = ws['workspace']['plane']
-    assert abs(p['a'] - 0.002) < 1e-9 and abs(p['c'] - 12.0) < 1e-9 and p['rms_mm'] < 1e-9
-    x, y = cs['C'][:2]
-    assert abs(W.surface_z(ws, x, y) - cs['C'][2]) < 1e-9
-    ws['pen_zero'] = {'offset_mm': 0.4}
-    assert abs(W.pen_z(ws, x, y, 1.0) - (cs['C'][2] - 1.4)) < 1e-9
-
-
-def test_wrong_corner_order_is_rejected():
-    cs = corners()
-    cs['B'], cs['D'] = cs['D'], cs['B']  # mirrored order
+def test_mirrored_or_parallel_axes_are_rejected():
     with pytest.raises(ValueError):
-        W.frame_from_corners(cs)
+        W.frame_from_top_left((0, 0), SIZE, '+x', '+y')     # mirror image
+    with pytest.raises(ValueError):
+        W.frame_from_top_left((0, 0), SIZE, '+x', '-x')     # not perpendicular
 
 
-def test_checks_flag_bad_measurements():
-    ws, _ = make_ws()
-    assert W.check_workspace(ws['workspace'], [297, 210]) == []
-    assert any('크기' in w for w in W.check_workspace(ws['workspace'], [210, 148]))
-    cs = corners()
-    cs['C'][2] += 1.5  # one corner lifted
-    sec = {**W.frame_from_corners(cs), 'plane': W.fit_plane(list(cs.values()))}
-    assert any('RMS' in w for w in W.check_workspace(sec, [297, 210]))
+def test_anchor_is_the_tl_margin_point_and_named_points_follow():
+    f = W.frame_from_anchor((415.0, 85.0), SIZE, 15, '+x', '-y')
+    assert f['top_left_xy'] == [400.0, 100.0]
+    ws = {'workspace': {**f, 'plane': {'a': 0.0, 'b': 0.0, 'c': 2.0}}}
+    ws['workspace']['points'] = W.named_points(ws)
+    assert W.point(ws, 'TL') == [415.0, 85.0, 2.0]
+    assert W.point(ws, 'BR') == [595.0, -33.0, 2.0]
+    assert W.point(ws, 'C')[:2] == [505.0, 26.0]
+
+
+def test_probe_points_inside_by_inset():
+    pts = {n: (u, v) for n, u, v in W.probe_uv(SIZE, 15, W.PROBE_SETS[5])}
+    assert pts['TL'] == (15, 133) and pts['BR'] == (195, 15) and pts['C'] == (105, 74)
+
+
+def test_plane_from_probes_center_deviation_and_pen_z():
+    ws = ws_with()
+    tilt = lambda x, y: 0.002 * x - 0.001 * y + 3.0      # noqa: E731
+    probes = {}
+    for n, u, v in W.probe_uv(SIZE, 15, W.PROBE_SETS[5]):
+        x, y = W.paper_to_base(ws, u, v)
+        probes[n] = (x, y, tilt(x, y) + (0.3 if n == 'C' else 0.0))   # centre bulges 0.3 mm
+    plane = W.heights_to_plane(probes)
+    assert W.center_deviation(plane, probes) == pytest.approx(0.3, abs=1e-6)
+    sec = {**ws['workspace'], 'plane': plane, 'center_dev_mm': W.center_deviation(plane, probes)}
+    assert any('가운데' in w for w in W.check_workspace(sec))
+    ws['workspace']['plane'] = W.fit_plane([probes[k] for k in ('TL', 'BL', 'BR', 'TR')])
+    assert W.pen_z(ws, 500, 50, 2.0) == pytest.approx(tilt(500, 50) - 0.5 - 2.0)
+
+
+def test_one_point_update_keeps_tilt_and_shifts_height():
+    old = {'a': 0.002, 'b': -0.001, 'c': 3.0, 'rms_mm': 0.01}
+    new = W.heights_to_plane({'C': (500.0, 0.0, 0.002 * 500 + 3.0 + 0.4)}, old)
+    assert (new['a'], new['b']) == (0.002, -0.001)
+    assert new['shift_mm'] == pytest.approx(0.4)
+    with pytest.raises(ValueError):
+        W.heights_to_plane({'C': (0, 0, 0)})
 
 
 def test_save_keeps_history(tmp_path):
-    f, hist = tmp_path / 'workspace.json', tmp_path / 'history'
+    f = tmp_path / 'workspace.json'
     ws = W.empty_workspace()
-    W.save(f, ws, hist)
-    ws = W.load(f)
-    ws['pen_zero'] = {'offset_mm': 0.2}
-    W.save(f, ws, hist)
+    W.save(f, ws, tmp_path / 'history')
+    ws['pen_zero'] = {'offset_mm': 0.3}
+    W.save(f, ws, tmp_path / 'history')
     assert W.load(f)['version'] == 2
-    assert len(list(hist.glob('workspace_v1_*.json'))) == 1
+    assert len(list((tmp_path / 'history').glob('workspace_v1_*.json'))) == 1
