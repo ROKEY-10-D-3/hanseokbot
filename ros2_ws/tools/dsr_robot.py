@@ -15,26 +15,45 @@ class Robot:
     def __init__(self, rcfg, node_name='hanseokbot_tool', tcp=None, tcps=None):
         import rclpy
         import DR_init
-        DR_init.__dsr__id, DR_init.__dsr__model = rcfg['id'], rcfg['model']
-        rclpy.init()
+        # setattr, not `DR_init.__dsr__id = ...`: inside a class body Python mangles __names
+        # (it would set DR_init._Robot__dsr__id and DSR_ROBOT2 would see no node).
+        setattr(DR_init, '__dsr__id', rcfg['id'])
+        setattr(DR_init, '__dsr__model', rcfg['model'])
+        from rclpy.signals import SignalHandlerOptions
+        # Same as the team examples: no rclpy signal handler, so a stray signal does not shut the context down
+        # mid-run ("rcl node's context is invalid", seen 2026-12-11). Ctrl+C still raises KeyboardInterrupt.
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
         self.node = rclpy.create_node(node_name, namespace=rcfg['id'])
-        DR_init.__dsr__node = self.node
+        setattr(DR_init, '__dsr__node', self.node)
+        # Service discovery is slow right after start: a request sent too early can lose its reply and hang
+        # forever (seen in the emulator, 2026-12-11). Wait a moment before the first call.
+        time.sleep(3)
         import DSR_ROBOT2 as D
         from DR_common2 import posx
         self.D, self._posx = D, posx
-        D.set_tool(rcfg['tool'])
         self.tcp = tcp or rcfg['tcp']
-        spec = (tcps or {}).get(self.tcp)              # robot.yaml top-level `tcps`
-        if spec:                                        # project TCP from robot.yaml → register on the controller
-            import workspace_lib as W
-            pos = W.tcp_pose(spec)
-            # add_tcp/del_tcp return 0 on success, -1 on failure (installed DSR_ROBOT2.py).
-            # Behaviour when the name already exists is not in our notes (확인 필요) → on failure delete and re-add.
-            if D.add_tcp(self.tcp, pos) != 0 and (D.del_tcp(self.tcp) != 0 or D.add_tcp(self.tcp, pos) != 0):
-                raise RuntimeError(f'add_tcp({self.tcp}, {pos}) failed')
-            print(f'TCP {self.tcp} 등록 {pos}')
-        if D.set_tcp(self.tcp) != 0:
-            raise RuntimeError(f'set_tcp({self.tcp}) failed: 펜던트/robot.yaml tcps에 등록됐는지 확인')
+        # Team pattern (rokey D_3_drl_*.py): MANUAL mode → set TCP/tool → back to AUTONOMOUS.
+        # set_robot_mode/set_tcp/set_tool/add_tcp return 0 on success, -1 on failure (installed DSR_ROBOT2.py).
+        if D.set_robot_mode(D.ROBOT_MODE_MANUAL) != 0:
+            raise RuntimeError('set_robot_mode(MANUAL) failed')
+        try:
+            D.set_tool(rcfg['tool'])                    # emulator may not know the tool name: not fatal
+            # Pendant TCP first; if the controller does not know the name (e.g. the emulator in `sodvir`),
+            # register it from robot.yaml `tcps` and select it again.
+            if D.set_tcp(self.tcp) != 0:
+                spec = (tcps or {}).get(self.tcp)
+                if not spec:
+                    raise RuntimeError(f'set_tcp({self.tcp}) failed: 펜던트에 없음 → robot.yaml tcps에 값을 적으세요')
+                import workspace_lib as W
+                pos = W.tcp_pose(spec)
+                r_add = D.add_tcp(self.tcp, pos)
+                r_set = D.set_tcp(self.tcp)
+                if r_set != 0:
+                    raise RuntimeError(f'add_tcp={r_add}, set_tcp={r_set} ({self.tcp}, {pos})')
+                print(f'TCP {self.tcp}: 컨트롤러에 없어 robot.yaml 값 {pos}로 등록')
+        finally:
+            if D.set_robot_mode(D.ROBOT_MODE_AUTONOMOUS) != 0:
+                raise RuntimeError('set_robot_mode(AUTONOMOUS) failed')
         self.ori = rcfg['orientation']
         self.speeds = rcfg['speed']                    # {'travel_j': [deg/s, deg/s²], 'fine_l': [mm/s, mm/s²]}
         self.sol = D.get_current_solution_space()      # returns the solution space, -1 on failure (installed wrapper)

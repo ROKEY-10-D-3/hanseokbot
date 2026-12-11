@@ -55,13 +55,15 @@ def frame_from_top_left(top_left_xy, size_mm, right_axis, down_axis):
             'right_axis': right_axis, 'down_axis': down_axis}
 
 
-def frame_from_anchor(anchor_xy, size_mm, margin, right_axis, down_axis):
-    """Paper frame from the TL margin point (anchor): the corner is `margin` mm left of and above it."""
+def frame_from_anchor(anchor_xy, size_mm, inset, right_axis, down_axis):
+    """Paper frame from the hand-taught anchor point, `inset` mm right of and below the paper's top-left corner.
+    margin_mm defaults to the same value; callers may set a different probe/writing margin afterwards."""
     ex, dn = np.array(AXES[right_axis]), np.array(AXES[down_axis])
-    corner = np.asarray(anchor_xy, float) - margin * ex - margin * dn
+    corner = np.asarray(anchor_xy, float) - inset * ex - inset * dn
     f = frame_from_top_left(corner, size_mm, right_axis, down_axis)
     f['anchor_xy'] = [float(anchor_xy[0]), float(anchor_xy[1])]
-    f['margin_mm'] = float(margin)
+    f['anchor_inset_mm'] = float(inset)
+    f['margin_mm'] = float(inset)
     return f
 
 
