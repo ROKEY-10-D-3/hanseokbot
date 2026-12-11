@@ -1,32 +1,11 @@
 """Pure helpers for the brush-pen depth↔width experiment (no ROS; unit-tested in tests/).
 
-Coordinates: robot base frame [mm]. The paper is taped with its edges parallel to the robot x/y axes;
-`origin` is the paper corner with the smallest x and y. Depth is positive downward (more pressing).
+Line positions are in paper coordinates (u right, v up from corner A) — converted to the robot base frame with
+ros2_ws/tools/workspace_lib.py (work-area calibration). Depth is positive downward (more pressing).
 """
 from __future__ import annotations
 
 import numpy as np
-
-
-# ---------- work surface ----------
-def fit_plane(points):
-    """Least-squares plane z = a*x + b*y + c through >= 3 probed points [(x, y, z), ...]."""
-    p = np.asarray(points, float)
-    if len(p) < 3:
-        raise ValueError('need at least 3 points')
-    A = np.c_[p[:, 0], p[:, 1], np.ones(len(p))]
-    (a, b, c), *_ = np.linalg.lstsq(A, p[:, 2], rcond=None)
-    resid = p[:, 2] - A @ np.array([a, b, c])
-    return {'a': float(a), 'b': float(b), 'c': float(c), 'rms_mm': float(np.sqrt(np.mean(resid ** 2)))}
-
-
-def plane_z(plane, x, y):
-    return plane['a'] * x + plane['b'] * y + plane['c']
-
-
-def pen_z(surface, x, y, depth):
-    """Target TCP z for pressing `depth` mm below the zero-contact height at (x, y)."""
-    return plane_z(surface['plane'], x, y) - surface.get('zero_offset', 0.0) - depth
 
 
 # ---------- line layout ----------

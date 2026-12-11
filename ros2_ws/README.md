@@ -6,6 +6,38 @@ M0609·RG2를 움직이는 ROS 2 워크스페이스입니다. 패키지는 `src/
 
 빌드 산출물(build/ install/ log/)은 커밋하지 않습니다.
 
+```
+config/robot.yaml        로봇 공통 설정: TCP·툴 이름, 붓 수직 자세, 속도, 종이 크기, 0점 찾기 설정
+config/workspace.json    작업 영역 보정값 (calibrate.py가 씀, 손으로 고치지 않음)
+config/history/          이전 보정값 (자동 보관)
+tools/calibrate.py       작업 영역 보정 스크립트
+tools/workspace_lib.py   종이 좌표 ↔ 로봇 좌표, 작업면 높이, 누름 깊이 계산 (ROS 노드도 이것을 쓴다)
+tools/dsr_robot.py       DSR_ROBOT2 래퍼 (교육 예제와 같은 방식)
+src/                     ROS 2 패키지 (작성 예정)
+```
+
+## 작업 영역 보정 (`tools/calibrate.py`)
+값은 바뀌는 원인별로 나눠 저장하고, 바뀐 것만 다시 잽니다.
+
+| 항목 | 저장하는 값 | 다시 잴 때 | 명령 |
+|---|---|---|---|
+| `tcp` | 티치펜던트에 등록한 붓펜 TCP 이름·길이 | 홀더 교체, 붓펜 재장착 (→ zero도) | `calibrate.py tcp --name BrushPen --length 182` |
+| `workspace` | 종이 원점·회전·크기, 작업면 평면 z = ax + by + c | 판·종이를 옮겼을 때 (→ zero 권장) | `calibrate.py workspace` |
+| `pen_zero` | 붓 끝이 닿은 뒤 먹이 처음 묻을 때까지 더 누르는 양 | 붓펜 교체, 잉크 상태 변화 | `calibrate.py zero` |
+
+순서: `sod` → (다른 터미널) `sodvir` 또는 `sodreal` →
+1. `python3 ros2_ws/tools/calibrate.py show`: 현재 값과 측정 시각
+2. `tcp`: 티치펜던트에서 TCP를 등록한 뒤 이름·길이 기록
+3. `workspace`: 종이를 글씨 방향으로 봤을 때 **A 왼쪽 아래 → B 오른쪽 아래 → C 오른쪽 위 → D 왼쪽 위**에 붓 끝을 "막 닿게" 맞추고 Enter.
+   평면 잔차(RMS) 0.3 mm 초과, 잰 크기가 설정과 3 mm 넘게 다름, 기울기 1° 초과면 경고가 나옵니다.
+   로봇 연결 없이 티치펜던트 숫자를 입력하려면 `--manual`.
+4. `check`: 네 모서리·가운데를 종이 위 2 mm에 띄워 지나갑니다. 간격이 고르면 통과.
+5. `zero`: 평면 기준 −1.0~+1.0 mm에서 짧은 선 11개 → 처음 먹이 묻은 offset 입력.
+
+- 저장할 때마다 이전 파일은 `config/history/`에 남습니다. 측정값이 달라지면 PERF_LOG가 아니라 이 history로 추적합니다.
+- 종이 좌표: A가 원점, u는 A→B(오른쪽), v는 A→D(위쪽) [mm]. 글자 데이터(y 아래 방향)를 놓을 때 v = 칸 위쪽 − y로 바꿉니다.
+- `check`·`zero`는 `--plan`으로 로봇 없이 동작만 출력할 수 있습니다.
+
 ## 실행 단축 명령 (sod · sodvir · sodreal)
 교육 환경 설정 파일(`~/ws_cobot_pjt/dsr_env.bash`, `~/.bashrc`에서 불러옴)에 들어 있는 개인 alias입니다.
 없는 PC에서는 오른쪽 명령을 그대로 쓰면 됩니다.

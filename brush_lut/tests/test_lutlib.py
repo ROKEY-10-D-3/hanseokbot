@@ -4,19 +4,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from lutlib import depth_for_width, fit_plane, layout, line_widths, make_lut, pen_z, row_major  # noqa: E402
-
-
-def test_fit_plane_recovers_tilt():
-    pts = [(x, y, 0.01 * x - 0.02 * y + 5) for x, y in [(0, 0), (300, 0), (300, 200), (0, 200)]]
-    p = fit_plane(pts)
-    assert abs(p['a'] - 0.01) < 1e-9 and abs(p['b'] + 0.02) < 1e-9 and abs(p['c'] - 5) < 1e-9
-    assert p['rms_mm'] < 1e-9
-
-
-def test_pen_z_goes_down_with_depth():
-    s = {'plane': {'a': 0, 'b': 0, 'c': 10.0}, 'zero_offset': 0.4}
-    assert pen_z(s, 0, 0, 0) == 9.6 and pen_z(s, 0, 0, 2) == 7.6
+from lutlib import depth_for_width, layout, line_widths, make_lut, row_major  # noqa: E402
 
 
 def test_layout_fits_paper_and_counts():
