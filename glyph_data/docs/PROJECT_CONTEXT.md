@@ -20,7 +20,7 @@ LLM과 팀이 함께 보는 현재 상태 요약. 방식·단계는 `DEVELOPMENT
 - `data/chosun_gs/chosun.ttf`: 조선궁서체/ChosunGs, unitsPerEm 1000, sha256 `4e191bc3…7bea`. **git 제외**(라이선스: 배포 형태 유지).
 - `data/chosun_gs/glyphData.json`: 팀이 처음 받은 Tegaki Raster 출력 650자(3,577경로/29,534점). 기준선 비교용.
 - 원본 ZIP: `.archive/originals/tegaki_hangeul.zip`(git 제외). 해시·통계 `data/chosun_gs/manifest.json`.
-- 레퍼런스: `data/references/` (README에 출처·해시).
+- 레퍼런스: `data/references/` (README에 출처·해시). 후보 `sujung.strokes.json`(팀 수동 수정본 변환, 평가 전).
 - glyphData 필드: 점 `[x, y, width]`(1000/em, y 아래), 경로 `d·a·t·r`은 애니메이션 값이라 무시.
 
 ## 측정 결과 (출력 폴더별)
