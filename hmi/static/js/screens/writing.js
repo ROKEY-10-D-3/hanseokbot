@@ -8,7 +8,7 @@
  *   ※ 쓰는 동안 busy=true → 새 전송 막음(중복 전송 방지)
  *   ※ WRITE_TIMEOUT_MS 안에 완료 신호가 없으면 'timeout' 잠금
  *
- * job 객체: { mode:'name'|'word'|'star', text, pron, meaning, proverb?, proverbEn? }
+ * job 객체: { mode:'name'|'word'|'star', text, pron, meaning, proverb?, proverbEn?, proverbKind? }
  */
 window.HS = window.HS || {};
 HS.screens = HS.screens || {};
@@ -197,6 +197,7 @@ HS.writing = (function () {
       $('#writeProverb').hidden = !hasProverb;
       $('#writeProverbKo').textContent = hasProverb ? `“${j.proverb}”` : '';
       $('#writeProverbEn').textContent = hasProverb ? j.proverbEn : '';
+      $('#writeProverbKind').textContent = hasProverb ? HS.ui.proverbKindLabel(j.proverbKind) : '';
       requestAnimationFrame(() => render(0));
     },
     // 쓰는 중에는 Enter/Esc 모두 무시 (onEnter/onEsc 없음)

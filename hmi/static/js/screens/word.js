@@ -70,6 +70,7 @@ HS.screens.word = (function () {
       meaning: p ? p.meaning : '',
       proverb: p ? p.proverb : '',          // 추천 문구일 때만 작성 중 화면에 속담 표시
       proverbEn: p ? p.proverb_en : '',
+      proverbKind: p ? (p.kind || '속담') : '',   // 속담 / 사자성어 (속담 아래 출처 줄)
     });
   }
 

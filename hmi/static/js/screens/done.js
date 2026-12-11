@@ -1,6 +1,6 @@
 /*
  * screens/done.js — ⑤ 완성 화면
- * "완성되었습니다! 작품을 받아가세요" + 화선지에 쓴 글자 + 발음·뜻. 10초 뒤 첫 화면으로.
+ * "완성되었습니다! 작품을 받아가세요" + 화선지에 쓴 글자 + 발음·뜻(+추천 문구면 속담과 출처). 10초 뒤 첫 화면으로.
  */
 window.HS = window.HS || {};
 HS.screens = HS.screens || {};
@@ -17,6 +17,10 @@ HS.screens.done = (function () {
       HS.ui.setPaper($('#donePaper'), job.text || '', 220);
       $('#donePron').textContent = job.pron || '';
       $('#doneMeaning').textContent = job.meaning || '';
+      const hasProverb = job.mode === 'word' && job.proverb;   // 추천 문구일 때만
+      $('#doneProverb').hidden = !hasProverb;
+      $('#doneProverbKo').textContent = hasProverb ? `“${job.proverb}”` : '';
+      $('#doneProverbKind').textContent = hasProverb ? HS.ui.proverbKindLabel(job.proverbKind) : '';
       let left = Math.round(HS.CONFIG.DONE_HOME_MS / 1000);
       const show = () => { $('#doneCount').textContent = `${left}초 후 첫 화면으로 · Returning in ${left}s`; };
       show();
