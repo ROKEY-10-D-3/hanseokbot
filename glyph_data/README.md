@@ -51,7 +51,8 @@ outputs/                실행 결과 (git에는 .md 문서와 점수 요약만)
 | `scripts/run_tegaki.sh OUT [옵션]` | 650자 Tegaki 생성 + 획순 보고서, 실행 정보(RUN.txt) 기록 |
 | `scripts/postprocess.py IN OUT --no-drop` | 짧은 왕복 되짚기 자르기 (채택 설정) |
 | `scripts/evaluate.py NAME glyphData.json [--iou]` | 획순 규칙 검사 + 형상 지표 → CSV/JSON |
-| `scripts/score_all.py` | 채점한 후보들의 순위표 |
+| `scripts/score_all.py [--dir 점수폴더 …]` | 채점한 후보들의 순위표 |
+| `scripts/demo_status.py [--plot]` | 채택안 기준 시연 글자 상태 → `docs/DEMO_GLYPHS.md` (+ 그림) |
 | `scripts/build_reference.py IN OUT NAME` | Tegaki 출력에서 규칙 보정 레퍼런스 만들기 |
 | `scripts/plot_glyphs.py OUT.png 글자 이름=파일 …` | 후보별 획 순서·방향 그림 |
 | `scripts/make_eval_page.py` | 비교 웹 페이지 데이터 |
