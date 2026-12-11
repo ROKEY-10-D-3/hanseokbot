@@ -29,9 +29,11 @@ zero:                              # 붓 끝 0점: 측정 평면 기준 offset(+
   coarse_start_mm: -6.0            # 붓펜 길이(약 100 mm 물림) 오차를 덮도록 평면 위 6 mm에서 시작
   coarse_step_mm: 1.0              # 거친 단계 1 mm씩 → 먹 묻으면 그 1 mm를 0.2 mm로 세밀하게
   coarse_max_mm: 4.0               # 여기까지 안 묻으면 중단 (붓펜 길이 설정 확인)
+  max_press_mm: 3.6                # 평면 기준 최대 누름. +3.8·+4.0에서 붓펜이 과하게 눌려 긁는 소리 (2026-12-11 실기) → 3.6
+                                   # pen_zero에 같이 저장되어 모든 스크립트의 pen_z가 이보다 깊이 내려가지 않음
   max_force_n: 8                   # 붓펜이 이만큼 밀리면 바로 멈춤 (단단한 붓 보호)
-  pitch_mm: 12                     # 선 사이 간격
-  line_mm: 20
+  pitch_mm: 8                      # 선 사이 간격 (종이 절약)
+  line_mm: 20                      # 짧은 선 길이
   speed: 20
 
 touch:                             # 힘·순응 제어로 바닥 찾기 (calibrate.py workspace). 교육 예제 D_3_drl_block_pick_n_place.py 값 기준, 붓펜용으로 낮춤 — 실기에서 조정

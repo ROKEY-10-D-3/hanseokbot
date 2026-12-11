@@ -85,3 +85,11 @@ def test_tcp_pose_adds_spacer_and_needs_length():
     assert W.tcp_pose({'pos': [0, 0, 150, 0, 0, 0]})[2] == 150.0
     with pytest.raises(ValueError):
         W.tcp_pose({'tip_closed_mm': None, 'spacer_mm': 8})
+
+
+def test_pen_z_refuses_deeper_than_max_press():
+    ws = ws_with()
+    ws['pen_zero'] = {'offset_mm': 2.6, 'max_press_mm': 3.6}
+    assert W.pen_z(ws, 500, 50, 1.0) == pytest.approx(5.0 - 3.6)
+    with pytest.raises(ValueError):
+        W.pen_z(ws, 500, 50, 1.2)

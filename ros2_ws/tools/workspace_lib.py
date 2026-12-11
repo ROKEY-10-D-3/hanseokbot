@@ -112,8 +112,14 @@ def surface_z(ws, x, y):
 
 
 def pen_z(ws, x, y, depth):
-    """TCP z for pressing `depth` mm (from the first-ink height) at base (x, y)."""
-    return surface_z(ws, x, y) - (ws.get('pen_zero') or {}).get('offset_mm', 0.0) - depth
+    """TCP z for pressing `depth` mm (from the first-ink height) at base (x, y).
+    Refuses to go deeper than pen_zero.max_press_mm below the probed plane (stiff pen grinds beyond it)."""
+    pz = ws.get('pen_zero') or {}
+    press = pz.get('offset_mm', 0.0) + depth
+    lim = pz.get('max_press_mm')
+    if lim is not None and press > lim + 1e-9:
+        raise ValueError(f'누름 {press:.2f} mm > 한계 {lim} mm (평면 기준): 깊이를 줄이세요')
+    return surface_z(ws, x, y) - press
 
 
 def heights_to_plane(probes, old_plane=None):

@@ -40,6 +40,7 @@ def main():
     ap.add_argument('--out', required=True, help='결과 폴더 (예: data/2026-12-12)')
     ap.add_argument('--dir', choices=['h', 'v'], default='h', help='h 가로, v 세로')
     ap.add_argument('--plan', action='store_true', help='로봇을 움직이지 않고 계획만 저장')
+    ap.add_argument('--sheet', type=int, help='이 장만 긋기 (종이를 바꿔 가며 장마다 따로 실행)')
     ap.add_argument('--config', default=str(HERE / 'config.yaml'))
     ap.add_argument('--robot-config', default=str(CONFIG / 'robot.yaml'))
     ap.add_argument('--workspace', default=str(CONFIG / 'workspace.json'))
@@ -71,7 +72,9 @@ def main():
     rows = []
     try:
         for sheet in sheets:
-            if robot is not None and sheet[0]['sheet'] > 1:
+            if a.sheet and sheet[0]['sheet'] != a.sheet:
+                continue
+            if robot is not None and sheet[0]['sheet'] > 1 and not a.sheet:
                 robot.home(lift_mm=50)                          # out of the way while the paper is changed
                 input(f"종이 {sheet[0]['sheet']}장째로 바꾸고(같은 위치에 고정) Enter: ")
             for ln in sheet:
@@ -91,7 +94,8 @@ def main():
     finally:
         if robot is not None:
             robot.end()                                     # lift and end at home
-    path = out / (f'lines_{a.dir}_plan.csv' if a.plan else f'lines_{a.dir}.csv')
+    tag = f'_s{a.sheet}' if a.sheet else ''
+    path = out / (f'lines_{a.dir}{tag}_plan.csv' if a.plan else f'lines_{a.dir}{tag}.csv')
     with path.open('w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()

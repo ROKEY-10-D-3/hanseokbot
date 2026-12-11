@@ -1,6 +1,6 @@
 {
- "version": 3,
- "updated": "2026-12-11T18:54:45",
+ "version": 4,
+ "updated": "2026-12-11T19:14:15",
  "tcp": {
   "name": null,
   "length_mm": null,
@@ -186,7 +186,13 @@
    }
   }
  },
- "pen_zero": null,
+ "pen_zero": {
+  "offset_mm": 2.0,
+  "max_press_mm": 3.6,
+  "measured": "2026-12-11 19:14",
+  "tcp_at_measure": "BrushPen",
+  "plane_from": "GripperDA_v1"
+ },
  "remeasure": {
   "tcp": "홀더 교체·붓펜 재장착 → tcp 다음 zero",
   "workspace": "판·종이 위치를 옮겼을 때 → workspace (높이만이면 --heights 1)",

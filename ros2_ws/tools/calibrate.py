@@ -15,6 +15,7 @@ control. The five points are saved in workspace.json (`workspace.points`) for ot
       --ask                    확인마다 Enter 대기 (기본은 연속 진행)
   check                        기준점 5곳을 평면 위 2 mm에 띄워 지나감 → 간격이 고른지 눈으로 확인
   zero                         붓펜을 집은 뒤: 위에서부터 1 mm씩 내려가며 짧은 선 → 먹 묻으면 y → 0.2 mm 세밀 → 입력
+      --coarse / --fine C / --set V   묻지 않고 단계별로: 거친 선 전부 → C 구간 세밀 → 읽은 값 저장
   pose NAME                    로봇을 그 자세로 옮겨 놓고 Enter → 자세 저장 (pen_holder, paper_pick, handover)
 
 Heights are measured with the gripper fingertips at a fixed width (robot.yaml probe_grip_width_mm, probe_tcp) before the pen is picked up;
@@ -230,6 +231,13 @@ def cmd_zero(ws, cfg, a):
     need_workspace(ws)
     w = ws['workspace']
     z, m, safe = cfg['zero'], w['margin_mm'], cfg['robot']['safe_height']
+    if a.set is not None:                              # record the value read from the paper, no motion
+        if a.set > z['max_press_mm']:
+            raise SystemExit(f"0점 {a.set} mm가 누름 한계 {z['max_press_mm']} mm보다 깊음")
+        ws['pen_zero'] = {'offset_mm': a.set, 'max_press_mm': z['max_press_mm'], 'measured': time.strftime('%Y-%m-%d %H:%M'),
+                          'tcp_at_measure': cfg['robot']['tcp'], 'plane_from': w.get('probe_tcp')}
+        print(f'pen_zero {a.set:+.2f} mm 저장')
+        return True
     tmp = {**ws, 'pen_zero': None}                     # offsets relative to the touch plane
     robot = None if a.plan else connect(cfg)            # pen TCP (robot.yaml robot.tcp)
     if robot:
@@ -259,18 +267,33 @@ def cmd_zero(ws, cfg, a):
             ask(a, f'붓펜을 집었는지 확인 후 Enter (TCP {robot.tcp}): ')
         c = z['coarse_start_mm']
         coarse = []
-        while c <= z['coarse_max_mm'] + 1e-9:
+        while c <= min(z['coarse_max_mm'], z['max_press_mm']) + 1e-9:
             coarse.append(round(c, 3))
             c += z['coarse_step_mm']
-        first = None
-        for k, off in enumerate(coarse):
+        if a.range:                                    # fine lines over a chosen span, e.g. first ink → max press
+            lo, hi = a.range
+            if hi > z['max_press_mm']:
+                raise SystemExit(f"--range 끝 {hi} mm > 누름 한계 {z['max_press_mm']} mm (robot.yaml zero.max_press_mm)")
+            n = int(round((hi - lo) / 0.2))
+            span = [round(lo + 0.2 * i, 3) for i in range(n + 1)]
+            print(f'세분화 {lo:+.1f} → {hi:+.1f} mm, 0.2 mm 간격 {len(span)}개 (위 줄)')
+            for k, off in enumerate(span, start=a.col):   # --col: continue right of earlier lines
+                if draw(1, k, off):
+                    break
+            print('왼쪽부터 처음 먹이 묻은 선의 offset을 보고 → zero --set <값>')
+            return False
+        first = a.fine
+        for k, off in enumerate(coarse if a.fine is None else []):
             hard = draw(0, k, off)
             if robot is None:
                 continue
-            if hard or input('    먹이 묻었나요? [y/N] ').strip().lower() == 'y':
+            if hard or (not a.coarse and input('    먹이 묻었나요? [y/N] ').strip().lower() == 'y'):
                 first = off
                 break
         if a.plan:
+            return False
+        if a.coarse:                                   # non-interactive: look at the paper, then --fine C
+            print('거친 선을 다 그었습니다. 왼쪽부터 몇 번째 선에서 먹이 처음 묻었는지 보고 → zero --fine <그 offset>')
             return False
         if first is None:
             raise SystemExit(f'{coarse[-1]:+.1f} mm까지 먹이 안 묻음: 붓펜 길이(robot.yaml tcps BrushPen)를 확인하세요')
@@ -278,11 +301,14 @@ def cmd_zero(ws, cfg, a):
         print(f'세밀: {fine}')
         for k, off in enumerate(fine):
             draw(1, k, off)
+        if a.fine is not None:                         # non-interactive: look at the paper, then --set V
+            print(f'세밀 선을 그었습니다 {fine}. 처음 먹이 묻은 값을 보고 → zero --set <값>')
+            return False
     finally:
         if robot:
             robot.end()
     v = input(f'세밀 줄에서 먹이 처음 묻은 offset(mm)을 입력 (후보 {fine}): ').strip()
-    ws['pen_zero'] = {'offset_mm': float(v), 'measured': time.strftime('%Y-%m-%d %H:%M'),
+    ws['pen_zero'] = {'offset_mm': float(v), 'max_press_mm': z['max_press_mm'], 'measured': time.strftime('%Y-%m-%d %H:%M'),
                       'tcp_at_measure': cfg['robot']['tcp'], 'plane_from': w.get('probe_tcp')}
     return True
 
@@ -331,6 +357,12 @@ def main():
     ap.add_argument('--heights', type=int)
     ap.add_argument('--anchor', type=float, nargs='+', metavar='V')
     ap.add_argument('--plan', action='store_true')
+    ap.add_argument('--coarse', action='store_true', help='zero: 거친 선을 묻지 않고 모두 긋기')
+    ap.add_argument('--fine', type=float, help='zero: 이 거친 offset(처음 묻은 선) 아래 1 mm를 0.2 mm로 긋기')
+    ap.add_argument('--range', type=float, nargs=2, metavar=('FROM', 'TO'),
+                    help='zero: FROM~TO mm를 0.2 mm 간격으로 긋기 (예: 처음 묻은 곳 ~ 최대 굵기)')
+    ap.add_argument('--col', type=int, default=0, help='zero --range: 이 칸부터 긋기 (앞 선과 겹치지 않게)')
+    ap.add_argument('--set', type=float, help='zero: 종이에서 읽은 0점 offset 저장 (로봇 안 움직임)')
     ap.add_argument('--ask', action='store_true', help='확인마다 Enter 대기 (기본은 바로 진행, 경고가 있어도 저장하고 이전 값은 history에)')
     ap.add_argument('--file', default=str(CONFIG / 'workspace.json'))
     ap.add_argument('--config', default=str(CONFIG / 'robot.yaml'))
