@@ -84,14 +84,17 @@ CREATE TABLE IF NOT EXISTS lock_state (
 """
 
 
-# 예전 초기 데이터의 속담을 새 속담으로 바꾸는 목록 (문구, 예전 속담, 새 속담, 새 영어).
-# 관리자가 직접 고치지 않고 예전 값 그대로 남아 있는 행만 바꾼다. (이미 만든 hanseokbot.db용)
+# 예전에 배포한 초기 속담을 새 속담으로 바꾸는 목록 (문구, 예전 속담, 예전 영어, 새 속담, 새 영어).
+# 속담·영어가 둘 다 예전 값 그대로인 행만 바꾼다 → 관리자가 직접 고친 문구는 건드리지 않는다. (이미 만든 hanseokbot.db용)
 PROVERB_FIXES = [
-    ("사랑", "내리사랑은 있어도 치사랑은 없다", "가는 정이 있어야 오는 정이 있다", "Love given is love returned."),
-    ("가족", "피는 물보다 진하다", "집안이 화목하면 모든 일이 잘 풀린다 (가화만사성)", "When the family is in harmony, everything goes well."),
-    ("우정", "벗은 옛 벗이 좋고 옷은 새 옷이 좋다", "옷은 새 옷이 좋고 친구는 옛 친구가 좋다", "Clothes are best new, but friendship is best old."),
-    ("건강", "돈을 잃으면 조금 잃고, 건강을 잃으면 모두 잃는다", "건강을 잃으면 모든 것을 잃는다", "Lose your health, and you lose everything."),
-    ("인내", "참을 인(忍) 자 셋이면 살인도 면한다", "인내는 쓰고 그 열매는 달다", "Patience is bitter, but its fruit is sweet."),
+    ("사랑", "내리사랑은 있어도 치사랑은 없다", "A parent's love flows down to their children endlessly.", "가는 정이 있어야 오는 정이 있다", "Love given is love returned."),
+    ("가족", "피는 물보다 진하다", "Family ties are thicker than water.", "가화만사성(家和萬事成)", "When the family is in harmony, everything goes well."),
+    ("가족", "집안이 화목하면 모든 일이 잘 풀린다 (가화만사성)", "When the family is in harmony, everything goes well.", "가화만사성(家和萬事成)", "When the family is in harmony, everything goes well."),
+    ("우정", "벗은 옛 벗이 좋고 옷은 새 옷이 좋다", "In friendship, old friends are the best.", "옷은 새 옷이 좋고 친구는 옛 친구가 좋다", "New clothes are best, but old friends are better — true friendship."),
+    ("우정", "옷은 새 옷이 좋고 친구는 옛 친구가 좋다", "Clothes are best new, but friendship is best old.", "옷은 새 옷이 좋고 친구는 옛 친구가 좋다", "New clothes are best, but old friends are better — true friendship."),
+    ("건강", "돈을 잃으면 조금 잃고, 건강을 잃으면 모두 잃는다", "Lose money, lose a little. Lose health, lose everything.", "건강을 잃으면 모든 것을 잃는다", "Lose your health, and you lose everything."),
+    ("인내", "참을 인(忍) 자 셋이면 살인도 면한다", "With patience, even the worst can be avoided.", "고생 끝에 낙이 온다", "With patience, after hardship comes happiness."),
+    ("인내", "인내는 쓰고 그 열매는 달다", "Patience is bitter, but its fruit is sweet.", "고생 끝에 낙이 온다", "With patience, after hardship comes happiness."),
 ]
 
 
@@ -131,10 +134,10 @@ def init_db() -> None:
                     "INSERT INTO phrases (text, roman, meaning, proverb, proverb_en, sort) VALUES (?,?,?,?,?,?)",
                     (p["text"], p.get("roman", ""), p.get("meaning", ""), p.get("proverb", ""), p.get("proverb_en", ""), i),
                 )
-        for text, old_pv, new_pv, new_en in PROVERB_FIXES:
+        for text, old_pv, old_en, new_pv, new_en in PROVERB_FIXES:
             conn.execute(
-                "UPDATE phrases SET proverb=?, proverb_en=? WHERE text=? AND proverb=?",
-                (new_pv, new_en, text, old_pv),
+                "UPDATE phrases SET proverb=?, proverb_en=? WHERE text=? AND proverb=? AND proverb_en=?",
+                (new_pv, new_en, text, old_pv, old_en),
             )
         if conn.execute("SELECT COUNT(*) FROM stars").fetchone()[0] == 0:
             for i, s in enumerate(seed.get("stars", [])):

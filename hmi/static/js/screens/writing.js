@@ -21,7 +21,8 @@ HS.writing = (function () {
   let logId = null;
   let total = 0;
   let timeoutTimer = null;
-  let orphan = null;                 // 잠금으로 끊긴 작업 {logId}. 로봇이 나중에 write_done을 보내면 붓펜 횟수만 센다.
+  let orphan = null;
+  let resumed = false;               // 새로고침 뒤 이어서 기다리는 중 (로봇 상태로 이미 끝났는지 확인 필요)                 // 잠금으로 끊긴 작업 {logId}. 로봇이 나중에 write_done을 보내면 붓펜 횟수만 센다.
 
   /* ── 진행 중 작업 저장 (localStorage) ── */
   function saveJob() { localStorage.setItem(LS_JOB, JSON.stringify({ job, logId, startedAt: Date.now() })); }
@@ -88,9 +89,29 @@ HS.writing = (function () {
       HS.lock.isLocked() ? abort(HS.lock.state()) : HS.lock.lock('timeout', '새로고침 후 완료 신호 없음');
       return false;
     }
+    resumed = true;                    // 첫 robot_status를 받으면 이미 끝난 작업인지 판단 (onRobotStatus)
     HS.app.go('writing', job);
     startTimeout(left);
     return true;
+  }
+
+  /**
+   * 새로고침 뒤 첫 /robot_status: 화면이 닫혀 있던 사이에 로봇이 이미 다 쓴 경우(idle) 완료 신호를 놓쳤으므로
+   * 기다리지 않고 '완료'로 정리한다(붓펜 +1). writing이면 계속 기다리고, error는 app.js가 잠근다.
+   */
+  function onRobotStatus(st) {
+    if (!resumed || !busy) return;
+    if (st === 'writing') { resumed = false; return; }
+    if (st === 'idle') {
+      resumed = false;
+      busy = false;
+      clearTimeout(timeoutTimer);
+      clearJob();
+      countPen();
+      render(total);
+      finishLog('done', '새로고침 중 완료됨 (완료 신호는 못 받음, 로봇 상태 idle로 판단)');
+      setTimeout(() => HS.app.go('done', job), 700);
+    }
   }
 
   function finishLog(result, detail = '') {
@@ -110,6 +131,7 @@ HS.writing = (function () {
   /** /write_progress 수신: n = 완료한 글자 수(공백 제외) */
   function onProgress(n) {
     if (!busy) return;
+    resumed = false;                   // 진행률이 오면 아직 쓰는 중
     render(Math.max(0, Math.min(total, n | 0)));
   }
 
@@ -127,6 +149,7 @@ HS.writing = (function () {
       return;
     }
     busy = false;
+    resumed = false;
     clearTimeout(timeoutTimer);
     clearJob();
     countPen();
@@ -182,6 +205,7 @@ HS.writing = (function () {
   // ROS 이벤트 연결
   HS.ros.on('progress', onProgress);
   HS.ros.on('done', onDone);
+  HS.ros.on('robot', onRobotStatus);
   HS.lock.onLock(abort);
 
   return { start, resume, busy: () => busy };

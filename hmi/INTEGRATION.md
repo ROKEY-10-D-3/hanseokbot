@@ -21,12 +21,12 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 | # | 바꿀 것 | 위치 | 지금 값 | 정하는 사람 |
 |---|---|---|---|---|
 | 1 | ⚠️ **토픽명 5개** (전부 임시 `TEMP_`) | `static/js/config.js:27-31` | `/TEMP_write_text` 등 | 로봇 노드 담당 |
-| 2 | 토픽명 (테스트 도구에도 같은 값) | `tools/fake_robot.py:29-34`, `tools/mock_rosbridge.py:35-40` | 위와 같음 | 1번과 같이 |
+| 2 | 토픽명 (테스트 도구에도 같은 값) | `tools/fake_robot.py:31-35`, `tools/mock_rosbridge.py:36-40` | 위와 같음 | 1번과 같이 |
 | 3 | rosbridge 주소 | `static/js/config.js:14` | `ws://localhost:9090` | 화면과 로봇 PC가 다르면 로봇 PC IP |
 | 4 | 붓펜 교체 기준 횟수 X [각주 2] | `static/js/config.js:40` | `null` (미정) | 붓펜 실험 후 |
 | 5 | 최대 글자 수 [각주 4] | `static/js/config.js:45` | `null` (제한 없음) | 로봇 작업 영역에 맞춰 |
 | 6 | 예외 글자 [각주 1] | **코드 아님** → 관리자 화면 `문구 관리 > 예외 글자` | 비어 있음 | glyph_db에 없는 글자 |
-| 7 | 보내는 글자 형식 확인 | `static/js/screens/writing.js:62` | String에 한글 그대로 | 로봇 노드 담당 |
+| 7 | 보내는 글자 형식 확인 | `static/js/screens/writing.js:63` | String에 한글 그대로 | 로봇 노드 담당 |
 | 8 | (선택) 관리자 비밀번호 | `static/js/config.js:37` | `admin` | 운영 전 |
 | 9 | (선택) 작성 타임아웃 | `static/js/config.js:48` | 5분 | 가장 긴 문구 작성 시간 + 여유 |
 
@@ -53,7 +53,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 5. glyph_db에 없는 글자를 받으면 `write_done(false)`를 보내고, 그 글자를 관리자 화면 **예외 글자**에 추가하면 다음부터 웹이 미리 막습니다.
 6. `robot_status`는 **1초마다 다시 보내기**를 권장합니다(화면을 새로 켠 직후에도 상태가 바로 보임). `tools/fake_robot.py`가 그렇게 합니다.
 7. **붓펜 낙하는 한 번만 보내면 놓칠 수 있습니다**(그 순간 rosbridge가 재연결 중이면 사라짐). 붓펜을 다시 꽂을 때까지 `pen_dropped(true)`를 1초마다 보내고, 같이 `robot_status("error")`도 보내 주세요. 웹은 둘 중 하나만 받아도 잠급니다.
-8. 웹은 새로고침되어도 **보낸 작업을 다시 보내지 않고** 이어서 `write_done`을 기다립니다. 또 `robot_status`가 `writing`인 동안은 새 글자를 보내지 않으니, 쓰는 동안 `writing`을 꼭 유지해 주세요.
+8. 웹은 새로고침되어도 **보낸 작업을 다시 보내지 않고** 이어서 `write_done`을 기다립니다. 새로고침 뒤 처음 받은 `robot_status`가 `idle`이면 그사이 끝난 것으로 보고 `완료`로 정리합니다. 또 `robot_status`가 `writing`인 동안은 새 글자를 보내지 않으니, 쓰는 동안 `writing`을 꼭 유지해 주세요.
 9. 타임아웃·낙하로 잠긴 뒤에 `write_done`이 늦게 오면 웹은 붓펜 횟수만 +1 하고 기록에 메모를 남깁니다.
 
 ### 로봇 노드 최소 예시 (rclpy, 시작점으로 쓰세요)
@@ -104,7 +104,9 @@ class Writer(Node):
         if self.pen_dropped:                             # 낙하 감지 코드에서 True로, 다시 꽂으면 False
             self.pub_pen.publish(Bool(data=True))
 ```
-> DSR(doosan-robot2) 서비스·액션을 worker 안에서 동기 호출하면 같은 노드의 executor가 응답을 처리해야 하므로 `MultiThreadedExecutor`로 spin 하세요. 동작 전체 예시(터미널로 낙하·오류 흉내)는 `tools/fake_robot.py`입니다.
+> **로봇 동작(DSR) 호출은 이 HMI 노드와 분리하는 것을 권장합니다.** 두산 예제처럼 DSR 명령(`movel`, `set_tool` 등)을 쓰는 전용 노드를 따로 두고, 이 노드는 토픽만 중계하게 하면 DSR 호출이 막혀도 상태·진행률 발행이 멈추지 않습니다. 같은 노드 안에서 DSR 서비스를 동기 호출해야 한다면 서비스 응답을 받을 executor 스레드가 필요합니다(`MultiThreadedExecutor` 등).
+> 환경(DART 2.12.1, doosan-robot2 Jazzy 브랜치)에서의 정확한 호출 방식은 **확인 필요**입니다 — 팀의 `ros2_ws/` 예제에 맞추세요.
+> 동작 전체 예시(터미널로 낙하·오류 흉내)는 `tools/fake_robot.py`입니다.
 
 ---
 
@@ -242,6 +244,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | `사용자 모드 복귀`가 안 됨 | rosbridge 미연결, DB 서버(server.py) 꺼짐, 또는 로봇이 쓰는 중. 토스트 문구 확인 |
 | 확인을 눌러도 '로봇이 아직 이전 글자를 쓰고 있어요' | 로봇이 `robot_status = writing`을 보내는 중. 작업이 끝나면 `idle`로 바꿔 보내는지 확인 |
 | `error: externally-managed-environment` | Ubuntu 24.04(Jazzy)에서 시스템 `pip install`이 막힌 것. §3 "파이썬 패키지 설치"의 apt 또는 가상환경 방법 사용 |
+| 관리자 비밀번호가 맞는데 안 열림 | 대부분 한글 입력 상태. 칸 아래에 "한/영 키를 눌러 주세요"가 뜸. 두벌식으로 친 `ㅁ으ㅑㅜ`는 자동으로 `admin`으로 인식하지만 영문으로 바꿔 입력하는 게 확실함 |
 | `Address already in use` | 서버가 이미 켜져 있음. `python3 server.py --port 8080` 또는 기존 프로세스 종료 |
 | DB를 처음 상태로 | 서버를 끄고 `hmi/hanseokbot.db*` 삭제 → 다시 실행하면 `seed_data.json`으로 새로 만듦 (기록도 지워짐, 먼저 CSV 받기) |
 | 잠금이 안 풀림(비상) | 관리자 화면에 못 들어가면: 브라우저 콘솔에서 `localStorage.removeItem('hanseokbot.lock')` + `curl -X POST localhost:8000/api/lock/release` |
