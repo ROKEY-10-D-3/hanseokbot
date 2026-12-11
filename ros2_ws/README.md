@@ -13,6 +13,7 @@ config/history/          이전 보정값 (자동 보관)
 tools/calibrate.py       작업 영역 보정 스크립트
 tools/workspace_lib.py   종이 좌표 ↔ 로봇 좌표, 작업면 높이, 누름 깊이 계산 (ROS 노드도 이것을 쓴다)
 tools/dsr_robot.py       DSR_ROBOT2 래퍼 (교육 예제와 같은 방식)
+tools/write_text.py      시험용: 쓰기 영역 좌상단부터 글자 쓰기 (home → 글자 → home, --plan으로 미리 보기)
 src/                     ROS 2 패키지 (작성 예정)
 ```
 
