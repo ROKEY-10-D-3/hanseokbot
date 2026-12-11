@@ -1,10 +1,10 @@
 {
-  "note": "현재 채택안. 교체할 때 이 파일을 고치고 scripts/demo_status.py로 docs/DEMO_GLYPHS.md를 다시 만든다.",
-  "name": "stroke_fix_v1 best",
-  "reference": "data/references/hanseokbot-best.strokes.json",
-  "glyphs": "outputs/stroke_fix_v1/glyphData_best_hangul.json",
-  "robot_glyphs": "outputs/stroke_fix_v1/glyphData_best.json",
-  "scores": "outputs/stroke_fix_v1/scores/best.csv",
-  "previous": "fixsujung2+cut (data/references/gungseo-sujung-fix2.strokes.json, 458a62a)",
-  "commit": "be6a415"
+  "note": "현재 채택안. 교체할 때 이 파일을 고치고 scripts/demo_status.py로 docs/DEMO_GLYPHS.md를, scripts/export_available_chars.py로 hmi/static/available_chars.json을 다시 만든다.",
+  "name": "stroke_fix_v1 best + hangul_ext_v1 (672자)",
+  "reference": "data/references/hanseokbot-best-ext.strokes.json",
+  "glyphs": "outputs/hangul_ext_v1/glyphData_best_hangul.json",
+  "robot_glyphs": "outputs/hangul_ext_v1/glyphData_best.json",
+  "scores": "outputs/hangul_ext_v1/scores/best_ext.csv",
+  "previous": "stroke_fix_v1 best (653자, data/references/hanseokbot-best.strokes.json, be6a415)",
+  "commit": "미커밋 (aaf1ca8 기준)"
 }

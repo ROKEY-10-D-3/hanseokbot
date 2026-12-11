@@ -20,14 +20,14 @@
 | 획 나누기·순서·방향 | 한글 획순 규칙 — 채택 레퍼런스 + 자동 검사 + 시연 글자 육안 확인 |
 | 누름 깊이, 속도 | glyph_data 밖 — LUT는 brush_lut, 등속 실행은 ros2_ws |
 
-현재 채택안(`stroke_fix_v1 best`, 653자): 자동 검사 오류 191 / 검토 40 / 통과 422, 원본 대비 IoU 0.968, 시연 45자 오류 0.
-로봇 입력은 [outputs/stroke_fix_v1/glyphData_best.json](outputs/stroke_fix_v1/RESULTS.md). 이전 채택안(오류 291, 이전 검사기)에서 바뀐 과정은 [docs/STROKE_FIX_NOTES.md](docs/STROKE_FIX_NOTES.md).
+현재 채택안(`stroke_fix_v1 best` + 이름·자유 입력용 19자, 672자): 자동 검사 오류 191 / 검토 41 / 통과 440, 원본 대비 IoU 0.968, 시연 45자 오류 0.
+로봇 입력은 [outputs/hangul_ext_v1/glyphData_best.json](outputs/hangul_ext_v1/RESULTS.md) (653자 부분은 [stroke_fix_v1](outputs/stroke_fix_v1/RESULTS.md) 그대로). 이전 채택안(오류 291, 이전 검사기)에서 바뀐 과정은 [docs/STROKE_FIX_NOTES.md](docs/STROKE_FIX_NOTES.md).
 
 ### 최종으로 쓰는 파일 2개
 | 용도 | 파일 | 내용 |
 |---|---|---|
-| **로봇에 넣는 파일** | [`outputs/stroke_fix_v1/glyphData_best.json`](outputs/stroke_fix_v1/RESULTS.md) | 글자마다 획 목록. 획 순서 = 쓰는 순서, 획 안의 점 `[x, y, 폭]` 순서 = 붓이 지나가는 순서(1000/em, y 아래). 로봇(`ros2_ws/`)이 mm로 바꾸고 폭을 누름 깊이(`brush_lut/`)로 바꿔 씁니다. 한글 653자 + 숫자·자모 |
-| **Tegaki에 넣는 파일** | [`data/references/hanseokbot-best.strokes.json`](data/references/README.md) | 같은 653자의 획 순서·경로만(폭 없음). Tegaki로 획 데이터를 **다시 만들 때만** `--reference-file`로 씁니다. 로봇은 읽지 않습니다 |
+| **로봇에 넣는 파일** | [`outputs/hangul_ext_v1/glyphData_best.json`](outputs/hangul_ext_v1/RESULTS.md) | 글자마다 획 목록. 획 순서 = 쓰는 순서, 획 안의 점 `[x, y, 폭]` 순서 = 붓이 지나가는 순서(1000/em, y 아래). 로봇(`ros2_ws/`)이 mm로 바꾸고 폭을 누름 깊이(`brush_lut/`)로 바꿔 씁니다. 한글 672자 + 숫자·자모. 이 파일에 없는 글자는 HMI가 막습니다 |
+| **Tegaki에 넣는 파일** | [`data/references/hanseokbot-best-ext.strokes.json`](data/references/README.md) | 같은 672자의 획 순서·경로만(폭 없음). Tegaki로 획 데이터를 **다시 만들 때만** `--reference-file`로 씁니다. 로봇은 읽지 않습니다 |
 
 평소에는 로봇용 파일만 쓰면 됩니다. Tegaki로 다시 만들면 폭·획 나누기가 새로 계산되므로, 만든 뒤 `outputs/stroke_fix_v1/tools/apply_patch.py`로 수정 137자를 덮고 채점합니다(아래 "실행").
 
@@ -81,10 +81,10 @@ outputs/                실행 결과 (git에는 .md 문서와 점수 요약만)
    ```
 
 ## 실행
-채택안 glyphData는 생성 결과가 아니라 글자별 선택 + 수정본 파일입니다(`outputs/stroke_fix_v1/glyphData_best.json`). 채점만 다시 하려면:
+채택안 glyphData는 생성 결과가 아니라 글자별 선택 + 수정본 파일입니다(`outputs/hangul_ext_v1/glyphData_best.json` = stroke_fix_v1 653자 + 19자). 채점만 다시 하려면:
 ```bash
 python3 -m pytest -q
-python3 scripts/evaluate.py best outputs/stroke_fix_v1/glyphData_best_hangul.json --iou --out outputs/stroke_fix_v1/scores
+python3 scripts/evaluate.py best_ext outputs/hangul_ext_v1/glyphData_best_hangul.json --iou --out outputs/hangul_ext_v1/scores
 ```
 Tegaki로 다시 생성할 때(이 경로는 아직 결과 확인 전):
 ```bash
@@ -97,6 +97,8 @@ python3 scripts/evaluate.py my_run outputs/my_run/glyphData.fixed.json --iou --o
 python3 scripts/plot_glyphs.py outputs/my_run/check.png 각갈수 mine=outputs/my_run/glyphData.fixed.json
 ```
 `--reference-datasets punctuation`은 Tegaki 내장 한글 참조를 끄기 위한 값입니다(문장부호 참조는 한글에 영향 없음).
+**목록 밖 글자를 추가할 때**는 `CHARS=곽샘… scripts/run_tegaki.sh`로 그 글자만 생성합니다. 레퍼런스 조합·자동/수동 수정·그림 확인 절차는 [outputs/hangul_ext_v1/RESULTS.md](outputs/hangul_ext_v1/RESULTS.md).
+
 **채택안을 바꾸거나 glyphData_best에 글자를 추가하면** `data/adopted.json`을 고친 뒤 `python3 scripts/demo_status.py`와 `python3 scripts/export_available_chars.py`를 다시 실행합니다. 안 하면 HMI가 새 글자를 막거나, 없는 글자를 로봇에 보냅니다(`--check`로 최신인지 확인).
 
 이전 채택안(gungseo-sujung-fix2)은 같은 명령에서 레퍼런스만 `gungseo-sujung-fix2.strokes.json`으로, 덮기 단계 없이 재현합니다.

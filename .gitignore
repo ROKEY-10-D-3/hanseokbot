@@ -15,6 +15,11 @@
 !/glyph_data/outputs/sujung_eval_v1/improved.png
 # 로봇용 최종 glyphData·수정본·작업 스크립트·그림 (glyph_data/outputs/stroke_fix_v1/RESULTS.md)
 !/glyph_data/outputs/stroke_fix_v1/**
+# 목록 밖 19자 추가 (glyph_data/outputs/hangul_ext_v1/RESULTS.md). 생성 원본(gen*/)은 RUN.txt만
+!/glyph_data/outputs/hangul_ext_v1/*.json
+!/glyph_data/outputs/hangul_ext_v1/final_19.png
+!/glyph_data/outputs/hangul_ext_v1/tools/*.py
+!/glyph_data/outputs/hangul_ext_v1/gen*/RUN.txt
 # 외부에서 받은 당시 계획 문서 사본 (현재 계획과 혼동 방지)
 /glyph_data/outputs/check_review_v1/supplied/*.md
 # ROS 2 빌드 산출물

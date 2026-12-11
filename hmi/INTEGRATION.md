@@ -26,7 +26,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 | 4 | 붓펜 교체 기준 횟수 X [각주 2] | `static/js/config.js:40` | `null` (미정) | 붓펜 실험 후 |
 | 5 | 최대 글자 수 [각주 4] | `static/js/config.js:45` | `null` (제한 없음) | 로봇 작업 영역에 맞춰 |
 | 6 | 예외 글자 [각주 1] | **코드 아님** → 관리자 화면 `문구 관리 > 예외 글자` | 비어 있음 | 목록에 있어도 막을 글자 |
-| 6-1 | 쓸 수 있는 글자 목록 | `static/available_chars.json` (자동 생성: `glyph_data/scripts/export_available_chars.py`) | 채택 glyphData 한글 653자 | 채택안이 바뀔 때 다시 생성 |
+| 6-1 | 쓸 수 있는 글자 목록 | `static/available_chars.json` (자동 생성: `glyph_data/scripts/export_available_chars.py`) | 채택 glyphData 한글 672자 | 채택안이 바뀔 때 다시 생성 |
 | 7 | 보내는 글자 형식 확인 | `static/js/screens/writing.js:62` | String에 한글 그대로 | 로봇 노드 담당 |
 | 8 | (선택) 관리자 비밀번호 | `static/js/config.js:37` | `admin` | 운영 전 |
 | 9 | (선택) 작성 타임아웃 | `static/js/config.js:48` | 5분 | 가장 긴 문구 작성 시간 + 여유 |
