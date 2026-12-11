@@ -1,0 +1,5 @@
+# 한석봇 HMI 서버 (python server.py)
+fastapi>=0.100
+uvicorn>=0.23
+# 아래는 로봇·ROS2 없이 화면 흐름을 확인할 때만 필요 (tools/mock_rosbridge.py)
+websockets>=11

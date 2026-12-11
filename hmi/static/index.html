@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<!--
+  index.html — 한석봇 HMI 화면 틀 (모든 화면이 이 한 페이지 안에 있고, JS가 보이고 숨기며 전환한다)
+
+  구조
+    #stage            1600×900 무대. 창 크기에 맞춰 비율 그대로 확대·축소 (ui.js fitStage)
+      #userView       관람객 화면: 헤더 + 화면 6개 (home/name/word/star/writing/done)
+      #adminView      관리자 화면: 왼쪽 메뉴 + 대시보드/작업 기록/문구 관리
+      #pinModal       톱니바퀴 → 관리자 비밀번호 창 (뒤로가기 있음, 30초 자동 닫힘)
+      #lockModal      점검 잠금 창 (뒤로가기 없음)
+  동작은 js/screens/*.js, 공통 동작은 js/app.js에 있다.
+-->
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>한석봇 · Hanseokbot</title>
+  <!-- 글꼴: Noto Sans KR(안내 문구), Ma Shan Zheng(첫 화면 붓글씨 한자). 조선궁서체는 base.css의 @font-face -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+KR:wght@400;500;700&family=Nanum+Myeongjo:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/user.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+<div id="stage">
+  <div class="band"></div>
+
+  <!-- ═══════════════ 관람객 화면 ═══════════════ -->
+  <section id="userView">
+    <header class="hdr">
+      <div class="logo">書</div>
+      <div>
+        <div class="t1">한석봇</div>
+        <div class="sub">Hanseokbot · Korean Calligraphy Robot</div>
+      </div>
+      <!-- 숨은 관리자 버튼 (관리자 화면 외 모든 화면 오른쪽 위) -->
+      <button id="gearBtn" class="gear" aria-label="관리자">⚙<span id="gearDot" class="gear-dot"></span></button>
+    </header>
+
+    <main class="screens">
+      <!-- ① 첫 화면: 모드 선택 -->
+      <div class="screen" id="scr-home">
+        <div class="home-title">
+          <div class="gs title-ko">무엇을 써 드릴까요?</div>
+          <div class="sub title-en">What would you like the robot to write?</div>
+        </div>
+        <div class="cards">
+          <button class="card card-name" data-go="name">
+            <div class="brush">名</div>
+            <div class="card-ko">내 이름 쓰기</div>
+            <div class="card-en">My name in Korean</div>
+          </button>
+          <button class="card card-word" data-go="word">
+            <div class="brush">字</div>
+            <div class="card-ko">원하는 글자 쓰기</div>
+            <div class="card-en">Korean words</div>
+          </button>
+          <button class="card card-star" data-go="star">
+            <div class="brush">星</div>
+            <div class="card-ko">K-스타 이름 쓰기</div>
+            <div class="card-en">K-pop &amp; K-drama names</div>
+          </button>
+        </div>
+        <div class="quote">
+          <div class="gs quote-ko">나랏말싸미 듕귁에 달아 … 새로 스믈여덟 자를 맹가노니</div>
+          <div class="gs quote-ko">사람마다 수비 니겨 날로 쑤메 편안케 하고져 할 따라미니라</div>
+          <div class="quote-en">“Our language differs from that of China … so I have made twenty-eight new letters, that all people may learn them easily and use them with ease every day.”<br>— King Sejong, Hunminjeongeum, 1446</div>
+        </div>
+      </div>
+
+      <!-- ② 내 이름 -->
+      <div class="screen split" id="scr-name">
+        <div class="left">
+          <div class="scr-title"><span class="gs">이름 입력</span> <span class="sub">Enter your name</span></div>
+          <label class="lbl" for="nameInput">이름 · Your name</label>
+          <input id="nameInput" class="input" autocomplete="off" spellcheck="false" maxlength="40" placeholder="Michael / 홍길동">
+          <div class="hint">Type your name in English, and we'll write it in Korean.</div>
+          <div id="nameConvBox" class="conv" hidden>
+            <div class="arrow">↓</div>
+            <label class="lbl" for="nameKo">한글 이름 (수정 가능) · Edit if needed</label>
+            <input id="nameKo" class="input input-edit" autocomplete="off" spellcheck="false" maxlength="40">
+          </div>
+          <div id="nameErr" class="err"></div>
+          <div class="grow"></div>
+          <button id="nameOk" class="btn" disabled>확인 · Confirm</button>
+        </div>
+        <div class="right">
+          <div id="namePaper" class="paper"></div>
+          <div class="below">
+            <div id="namePron" class="pron"></div>
+            <div id="namePronLbl" class="sub"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ③ 원하는 글자 -->
+      <div class="screen split" id="scr-word">
+        <div class="left">
+          <div class="scr-title"><span class="gs">원하는 글자</span> <span class="sub">Korean words</span></div>
+          <input id="wordInput" class="input" autocomplete="off" spellcheck="false" maxlength="40" placeholder="한글로 입력 · Type in Korean">
+          <div id="wordErr" class="err"></div>
+          <div class="lbl">추천 문구 · Suggestions</div>
+          <div id="wordSuggest" class="suggest"></div>
+          <div class="grow"></div>
+          <button id="wordOk" class="btn" disabled>확인 · Confirm</button>
+        </div>
+        <div class="right">
+          <div id="wordPaper" class="paper"></div>
+          <div class="below">
+            <div id="wordPron" class="pron"></div>
+            <div id="wordMeaning" class="sub"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ③-1 K-스타 이름 -->
+      <div class="screen split wide-left" id="scr-star">
+        <div class="left">
+          <div class="scr-title"><span class="gs">K-스타 이름</span> <span class="sub">Pick your favorite star</span></div>
+          <div class="tabs" id="starTabs">
+            <button class="tab" data-tab="idol">아이돌 · K-pop</button>
+            <button class="tab" data-tab="character">캐릭터 · Characters</button>
+            <button class="tab" data-tab="drama">드라마 · K-drama</button>
+          </div>
+          <div id="starList" class="star-list"></div>
+          <div id="starErr" class="err"></div>
+          <button id="starOk" class="btn" disabled>확인 · Confirm</button>
+        </div>
+        <div class="right">
+          <div id="starPaper" class="paper"></div>
+          <div class="below">
+            <div id="starPron" class="pron"></div>
+            <div id="starInfo" class="sub"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ④ 작성 중 -->
+      <div class="screen" id="scr-writing">
+        <div class="ink-glow"></div>
+        <div class="writing-stage">
+          <div id="writePaper" class="paper write-paper"><div id="writeText" class="write-text"></div></div>
+          <!-- 먹선 로봇팔 라인아트 (M0609 + 그리퍼 + 붓펜) -->
+          <svg id="robotArm" class="robot-arm" width="760" height="440" viewBox="0 0 760 440" fill="none" stroke="#2b2622" stroke-linecap="round" stroke-linejoin="round">
+            <g stroke-width="3">
+              <path d="M610 140 L700 140"/><circle cx="655" cy="120" r="18"/>
+              <g class="arm-swing">
+                <path d="M655 102 L560 30"/><circle cx="560" cy="30" r="15"/>
+                <g class="arm-fore">
+                  <path d="M560 30 L455 85"/><circle cx="455" cy="85" r="12"/>
+                  <path d="M455 97 L455 125"/>
+                  <path d="M443 125 L467 125 L467 138 L443 138 Z"/>
+                  <path d="M445 138 L445 156 M465 138 L465 156"/>
+                  <path d="M455 132 L455 205" stroke="#b8312f" stroke-width="7"/>
+                  <path d="M451 205 Q455 228 459 205 Z" fill="#1d1a17" stroke="#1d1a17" stroke-width="2"/>
+                </g>
+              </g>
+            </g>
+          </svg>
+        </div>
+        <div class="writing-info">
+          <div class="gs writing-ko">로봇이 한 획씩 쓰고 있어요</div>
+          <div class="sub writing-en">The robot is writing, stroke by stroke</div>
+          <div class="progress"><div id="writeBar" class="progress-bar"></div></div>
+          <div id="writeCount" class="sub write-count"></div>
+          <div id="writeProverb" class="proverb" hidden>
+            <div id="writeProverbKo" class="gs proverb-ko"></div>
+            <div id="writeProverbEn" class="sub proverb-en"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ⑤ 완성 -->
+      <div class="screen" id="scr-done">
+        <div class="done-title">완성되었습니다! 작품을 받아가세요</div>
+        <div class="sub done-en">Your calligraphy is ready!</div>
+        <div id="donePaper" class="paper done-paper"></div>
+        <div class="below">
+          <div id="donePron" class="pron"></div>
+          <div id="doneMeaning" class="sub done-meaning"></div>
+          <div id="doneCount" class="sub done-count"></div>
+        </div>
+      </div>
+    </main>
+
+    <svg class="wave" viewBox="0 0 1600 60" preserveAspectRatio="none"><path d="M0 40 Q200 0 400 35 T800 35 T1200 35 T1600 35" stroke="#1f7a74" stroke-width="3" fill="none"/></svg>
+  </section>
+
+  <!-- ═══════════════ 관리자 화면 ═══════════════ -->
+  <section id="adminView" hidden>
+    <aside class="side">
+      <div class="logo side-logo">書</div>
+      <div class="side-title">관리자</div>
+      <nav class="side-nav">
+        <button class="nav" data-page="dash">대시보드</button>
+        <button class="nav" data-page="logs">작업 기록</button>
+        <button class="nav" data-page="manage">문구 관리</button>
+      </nav>
+      <button id="exitAdmin" class="side-exit">사용자 모드 복귀</button>
+    </aside>
+
+    <div class="admin-main">
+      <div id="adminLockBanner" class="lock-banner" hidden></div>
+
+      <!-- 대시보드 -->
+      <div class="apage" id="apage-dash">
+        <div class="stat-cards">
+          <div class="stat stat-pen">
+            <div class="stat-lbl">붓펜 사용</div>
+            <div id="penValue" class="stat-val">- / X</div>
+            <div class="stat-foot"><span id="penState"></span><button id="penReset" class="link-btn">리셋</button></div>
+          </div>
+          <div class="stat stat-ros">
+            <div class="stat-lbl">ROS 연결</div>
+            <div class="stat-val"><span id="rosDot" class="dot"></span> <span id="rosValue">-</span></div>
+            <div class="stat-foot">로봇 상태: <b id="robotValue">-</b></div>
+          </div>
+          <div class="stat stat-today">
+            <div class="stat-lbl">오늘 작성</div>
+            <div id="todayValue" class="stat-val">-</div>
+            <div class="stat-foot"><a id="csvLink" class="link-btn" href="#" download>CSV 다운로드</a></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <div class="subtabs" data-for="dash">
+              <button class="subtab active" data-kind="write">작성 기록</button>
+              <button class="subtab" data-kind="error">오류 기록</button>
+            </div>
+            <span class="sub small">최근 8건</span>
+          </div>
+          <div id="dashTable" class="table-wrap"></div>
+        </div>
+      </div>
+
+      <!-- 작업 기록 -->
+      <div class="apage" id="apage-logs">
+        <div class="apage-head">
+          <div class="apage-title">작업 기록</div>
+          <a class="btn-sm" id="csvLink2" href="#" download>CSV 다운로드 (작성+오류)</a>
+        </div>
+        <div class="panel tall">
+          <div class="panel-head">
+            <div class="subtabs" data-for="logs">
+              <button class="subtab active" data-kind="write">작성 기록</button>
+              <button class="subtab" data-kind="error">오류 기록</button>
+            </div>
+            <span id="logsCount" class="sub small"></span>
+          </div>
+          <div id="logsTable" class="table-wrap"></div>
+        </div>
+      </div>
+
+      <!-- 문구 관리 -->
+      <div class="apage" id="apage-manage">
+        <div class="apage-head">
+          <div class="apage-title">문구 관리</div>
+          <div class="subtabs pill" id="manageTabs">
+            <button class="subtab active" data-kind="phrases">추천 문구·속담</button>
+            <button class="subtab" data-kind="stars">K-스타 이름</button>
+            <button class="subtab" data-kind="exceptions">예외 글자</button>
+          </div>
+          <button id="manageAdd" class="btn-sm red">+ 새로 추가</button>
+        </div>
+        <div class="panel tall">
+          <div id="manageTable" class="table-wrap"></div>
+        </div>
+        <div class="sub small">저장하면 DB(hanseokbot.db)에 바로 저장되고, 사용자 화면에 바로 반영됩니다.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════ 관리자 비밀번호 창 (톱니바퀴) ═══════════════ -->
+  <div id="pinModal" class="modal" hidden>
+    <div id="pinCard" class="modal-card pin-card">
+      <button id="pinBack" class="back-btn">← 뒤로 · Back</button>
+      <div class="modal-title">관리자 전용</div>
+      <div class="sub">Staff only · Please tap Back to return</div>
+      <input id="pinPw" class="input" type="password" placeholder="비밀번호 · Password" autocomplete="off">
+      <div id="pinMsg" class="err"></div>
+      <button id="pinOk" class="btn teal">확인 · Enter</button>
+      <div class="sub small">30초 동안 입력이 없으면 자동으로 닫힘 · Auto-closes in 30s</div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ 점검 잠금 창 (뒤로가기 없음) ═══════════════ -->
+  <div id="lockModal" class="modal dark" hidden>
+    <div id="lockCard" class="modal-card lock-card">
+      <div class="lock-icon">⚠</div>
+      <div class="modal-title">잠시 점검 중입니다</div>
+      <div class="sub">Under maintenance · Please call a staff member</div>
+      <div id="lockReason" class="lock-reason"></div>
+      <div id="lockReasonEn" class="sub small"></div>
+      <input id="lockPw" class="input" type="password" placeholder="관리자 비밀번호 · Staff password" autocomplete="off">
+      <div id="lockMsg" class="err"></div>
+      <button id="lockOk" class="btn">확인</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+</div>
+
+<!-- roslibjs: CDN 먼저, 인터넷이 없으면 저장소에 넣어 둔 사본(vendor/) 사용 -->
+<script src="https://cdn.jsdelivr.net/npm/roslib@1.4.1/build/roslib.min.js"></script>
+<script>window.ROSLIB || document.write('<script src="vendor/roslib.min.js"><\/script>')</script>
+
+<!-- 불러오는 순서가 중요: 설정 → 도우미 → 통신 → 화면 → app(시작) -->
+<script src="js/config.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/api.js"></script>
+<script src="js/ros.js"></script>
+<script src="js/name_dict.js"></script>
+<script src="js/hangul.js"></script>
+<script src="js/lock.js"></script>
+<script src="js/screens/home.js"></script>
+<script src="js/screens/name.js"></script>
+<script src="js/screens/word.js"></script>
+<script src="js/screens/star.js"></script>
+<script src="js/screens/writing.js"></script>
+<script src="js/screens/done.js"></script>
+<script src="js/screens/admin.js"></script>
+<script src="js/screens/manage.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

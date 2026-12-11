@@ -1,0 +1,116 @@
+/*
+ * base.css — 공통 스타일: 색, 글꼴, 1600×900 무대, 헤더·단청 띠, 버튼·입력창, 화선지, 모달, 화면 전환
+ * 색: 한지 미색 배경 / 먹색 글씨 / 단청 붉은색(주 버튼) / 단청 청록(보조) / 황색(띠)
+ */
+
+/* 조선궁서체 — hmi/fonts/ChosunGs.TTF (저장소에 없음, 직접 넣기). 없으면 나눔명조로 대체 */
+@font-face {
+  font-family: 'ChosunGs';
+  src: url('/fonts/ChosunGs.TTF') format('truetype');
+  font-display: swap;
+}
+
+:root {
+  --paper-bg: #f5efe0;      /* 한지 미색 */
+  --ink: #2b2622;           /* 먹색 */
+  --ink-deep: #1d1a17;
+  --red: #b8312f;           /* 단청 붉은색 */
+  --teal: #1f7a74;          /* 단청 청록 */
+  --yellow: #d9a441;        /* 단청 황색 */
+  --muted: #7a6f63;
+  --faint: #9a8f82;
+  --line: #d8ccb6;
+  --card: #fffdf7;
+  --green: #3a8a4f;
+  --amber: #b5772b;
+  --gs: 'ChosunGs', 'Nanum Myeongjo', serif;          /* 붓글씨 (화선지·제목·속담) */
+  --sans: 'Noto Sans KR', system-ui, sans-serif;      /* 안내 문구·버튼·영어·관리자 */
+}
+
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #2b2622; }
+body { font-family: var(--sans); color: var(--ink); }
+button { font-family: inherit; font-size: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+[hidden] { display: none !important; }
+
+/* 1600×900 무대: ui.js fitStage()가 창 크기에 맞춰 scale (16:9 유지, 남는 곳은 어두운 여백) */
+#stage {
+  position: absolute; left: 50%; top: 50%;
+  width: 1600px; height: 900px;
+  transform-origin: center center;
+  background: var(--paper-bg);
+  overflow: hidden;
+}
+
+.gs { font-family: var(--gs); }
+
+/* 단청 색 띠 (붉은색·청록·황색) */
+.band { position: relative; z-index: 20; height: 14px; background: var(--red); border-bottom: 8px solid var(--teal); box-shadow: 0 5px 0 var(--yellow); }
+
+/* 헤더 */
+.hdr { position: relative; display: flex; align-items: center; gap: 16px; padding: 22px 48px; height: 112px; }
+.logo { font-family: var(--gs); font-size: 64px; line-height: 1; }
+.t1 { font-weight: 700; font-size: 26px; }
+.sub { color: var(--muted); font-size: 18px; }
+.small { font-size: 15px; }
+
+/* 숨은 관리자 버튼 (톱니바퀴) */
+.gear { position: absolute; right: 32px; top: 22px; width: 48px; height: 48px; border-radius: 50%; color: #cfc4b2; font-size: 24px; display: flex; align-items: center; justify-content: center; transition: color .2s; }
+.gear:hover { color: var(--muted); }
+.gear-dot { position: absolute; right: 8px; top: 8px; width: 8px; height: 8px; border-radius: 50%; }
+.gear-dot.warn { background: var(--yellow); }
+.gear-dot.danger { background: var(--red); }
+
+/* 하단 물결 장식 */
+.wave { position: absolute; bottom: 20px; left: 0; width: 100%; height: 60px; opacity: .35; pointer-events: none; }
+
+/* 버튼 (최소 60px 높이) */
+.btn { display: block; width: 100%; min-height: 72px; background: var(--red); color: #fff; border-radius: 14px; text-align: center; font-weight: 700; font-size: 26px; padding: 18px; transition: filter .15s, opacity .15s; }
+.btn:hover:not(:disabled) { filter: brightness(1.08); }
+.btn:disabled { opacity: .35; cursor: not-allowed; }
+.btn.teal { background: var(--teal); }
+
+/* 입력창 */
+.input { width: 100%; border: 2px solid #c9bda9; background: var(--card); border-radius: 12px; padding: 16px 22px; font-size: 26px; font-family: var(--sans); color: var(--ink); outline: none; }
+.input:focus { border-color: var(--teal); }
+.input-edit { border-color: var(--red); }
+.err { color: var(--red); font-size: 17px; font-weight: 500; min-height: 24px; margin-top: 8px; }
+
+/* 화선지 미리보기 */
+.paper {
+  background: #fbf7ec;
+  background-image: radial-gradient(rgba(120, 100, 70, .05) 1px, transparent 1px), radial-gradient(rgba(120, 100, 70, .04) 1px, transparent 1px);
+  background-size: 7px 7px, 13px 13px; background-position: 0 0, 3px 5px;
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .08);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--gs); color: var(--ink-deep); white-space: nowrap; overflow: hidden;
+  line-height: 1;
+}
+.paper.empty::after { content: '미리보기 · Preview'; font-family: var(--sans); font-size: 22px; color: #cfc4b2; }
+.below { text-align: center; margin-top: 14px; min-height: 64px; }
+.pron { font-size: 26px; letter-spacing: 2px; min-height: 34px; }
+
+/* 화면 전환: 먹이 번지듯 페이드 (흐림 → 선명) */
+.screen { position: absolute; inset: 0; opacity: 0; visibility: hidden; filter: blur(6px); transition: opacity .45s ease, filter .45s ease, visibility 0s linear .45s; }
+.screen.active { opacity: 1; visibility: visible; filter: none; transition: opacity .45s ease, filter .45s ease, visibility 0s; }
+
+/* 모달 (관리자 비밀번호 / 점검 잠금) */
+.modal { position: absolute; inset: 0; z-index: 50; background: rgba(30, 26, 22, .6); display: flex; align-items: center; justify-content: center; }
+.modal.dark { z-index: 60; background: rgba(30, 26, 22, .85); }
+.modal-card { position: relative; background: var(--paper-bg); border-radius: 16px; width: 620px; padding: 40px 44px; text-align: center; display: flex; flex-direction: column; gap: 10px; }
+.modal-card .input { margin-top: 16px; }
+.modal-card .btn { min-height: 64px; padding: 14px; }
+.modal-title { font-size: 34px; font-weight: 700; }
+.pin-card { border-top: 10px solid var(--teal); padding-top: 84px; }
+.back-btn { position: absolute; left: 24px; top: 24px; border: 2px solid #c9bda9; border-radius: 10px; padding: 8px 16px; font-size: 20px; }
+.lock-card { border-top: 10px solid var(--red); }
+.lock-icon { font-size: 60px; line-height: 1; }
+.lock-reason { color: var(--red); font-weight: 700; font-size: 24px; margin-top: 12px; }
+.shake { animation: shake .35s; }
+@keyframes shake { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+
+/* 잠깐 뜨는 안내 */
+.toast { position: absolute; left: 50%; bottom: 40px; z-index: 70; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; background: var(--ink); color: #fff; padding: 14px 26px; border-radius: 12px; font-size: 18px; max-width: 1100px; transition: all .25s; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.warn { background: var(--red); }
