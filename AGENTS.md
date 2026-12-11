@@ -26,6 +26,8 @@
 - 코드 변경 후 `cd glyph_data && python3 -m pytest -q`를 돌린다.
 
 ## 문서 갱신
+- 측정값이 바뀐 변경(채택안 교체, 후보 비교, LUT·실측 변경)만 `docs/PERF_LOG.md` 표 끝에 한 줄 추가한다. 숫자가 안 바뀌면 남기지 않는다.
+- 이전 성능이 필요할 때만 `tail -n 15 docs/PERF_LOG.md`로 최근 줄만 읽는다. 파일 전체를 읽거나 고쳐 쓰지 않는다. 지표 이름은 파일 머리의 고정 이름을 쓴다.
 - 의미 있는 결정·실행 결과·다음 작업이 바뀌면 `glyph_data/docs/PROJECT_CONTEXT.md`의 해당 부분을 짧게 고친다. 대화 전문이나 반복 로그는 쌓지 않는다.
 - 평가 규칙을 바꾸면 `glyph_data/docs/EVALUATION.md`와 `glyph_data/src/gungseo_strokes/checker.py`를 함께 고친다.
 - 사람이 읽는 개요·구조가 바뀌면 해당 README를 고친다.
