@@ -22,3 +22,5 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
+# HMI 데이터베이스 (실행 시 생성)
+*.db

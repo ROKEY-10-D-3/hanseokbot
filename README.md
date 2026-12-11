@@ -23,22 +23,21 @@ DOOSAN ROKEY 협동로봇 프로젝트(1주, 팀 D-3)의 결과물입니다.
 
 ```
 [오프라인]  조선궁서체 TTF ─► Tegaki + 획순 레퍼런스 ─► 검사·후처리 ─► glyph_db      (glyph_data/)
-            붓펜 직선 실험 ─► 깊이↔굵기 LUT
-[온라인]    문구 입력 ─► 배치·mm 변환 ─► 3D 궤적(x, y, z) ─► M0609 필기 ─► 결과 비교  (ros2_ws/)
+            붓펜 직선 실험 ─► 깊이↔굵기 LUT                                          (brush_lut/)
+[온라인]    문구 입력(hmi/) ─► 배치·mm 변환 ─► 3D 궤적(x, y, z) ─► M0609 필기       (ros2_ws/)
 ```
 
 ## 저장소 구조
 ```
-README.md        이 문서 — 프로젝트 개요, 구조, 개발·커밋 규칙
-AGENTS.md        LLM 에이전트 작업 지침
-glyph_data/      오프라인 획 데이터 생성·검증 (Tegaki, 검사기, 후처리, 평가)
-  README.md      설치·실행법, 스크립트 목록
-  docs/          진행 상태(PROJECT_CONTEXT), 방식·단계(DEVELOPMENT_PLAN), 평가 기준(EVALUATION)
-  data/          입력: 폰트(git 제외)·획순 레퍼런스
-  src/ scripts/ tests/ outputs/
-ros2_ws/         ROS 2 워크스페이스 (로봇 실행 패키지, 작성 예정)
-  src/
+README.md     이 문서 — 프로젝트 개요, 구조, 개발·커밋 규칙
+AGENTS.md     LLM 에이전트 작업 지침
+glyph_data/   글자 데이터 (오프라인): 폰트 → 획 위치·굵기·순서 → glyph_db
+brush_lut/    붓펜 측정 (오프라인): 누름 깊이 ↔ 굵기 측정표(LUT)
+ros2_ws/      로봇 실행 (ROS 2): 궤적 계획, 작업 진행·예외, 그리퍼·안전
+hmi/          관람객 화면 + 관리자 페이지 (웹앱, rosbridge로 로봇과 통신)
+docs/         팀 제출물 원본: 아키텍처, 순서도, 인터페이스 정의서, 발표 자료 등
 ```
+각 폴더의 README에 무엇을 넣는지 적어 두었습니다. 세부 구조는 작업하면서 그 폴더 안에서 정합니다.
 
 현재 상태: 오프라인 획 데이터는 650자 생성·검증까지 진행(자동 검사 오류 299자, 원본 대비 IoU 0.963). 자세한 내용은 [glyph_data/README.md](glyph_data/README.md).
 
@@ -49,7 +48,7 @@ ros2_ws/         ROS 2 워크스페이스 (로봇 실행 패키지, 작성 예�
 - **기준 변경은 함께**: 평가 규칙을 바꾸면 문서(`glyph_data/docs/EVALUATION.md`)와 코드를 같은 커밋에서 고치고 테스트를 추가합니다.
 - **확인한 것만 완료로**: 실기·측정으로 확인하지 않은 개선이나 로봇 동작은 완료로 적지 않습니다.
 - **테스트**: 코드를 바꾸면 해당 부분 테스트가 통과해야 합니다 (`cd glyph_data && python3 -m pytest -q`).
-- **커밋 금지 파일**: 폰트(`*.ttf`, `*.otf`), 원본 ZIP, 대용량 생성물, ROS 2 `build/ install/ log/`.
+- **커밋 금지 파일**: 폰트(`*.ttf`, `*.otf`), 원본 ZIP, 대용량 생성물, ROS 2 `build/ install/ log/`, HMI DB(`*.db`).
 - **브랜치**: `main`은 동작하는 상태를 유지합니다. 작업은 `feat/…`, `fix/…`, `exp/…` 브랜치에서 하고 PR로 합칩니다.
 
 ## 커밋 메시지 규칙
