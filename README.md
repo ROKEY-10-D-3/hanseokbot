@@ -37,7 +37,7 @@ ros2_ws/      로봇 실행 (ROS 2): 궤적 계획, 작업 진행·예외, 그�
 hmi/          관람객 화면 + 관리자 페이지 (웹앱, rosbridge로 로봇과 통신)
 docs/         팀 제출물 원본: 아키텍처, 순서도, 인터페이스 정의서, 발표 자료 등
 ```
-각 폴더의 README에 무엇을 넣는지 적어 두었습니다. 세부 구조는 작업하면서 그 폴더 안에서 정합니다.
+각 폴더의 README에 무엇을 넣는지 적어 두었습니다. 로봇 브링업 단축 명령(`sod`, `sodvir`, `sodreal`)은 [ros2_ws/README.md](ros2_ws/README.md#실행-단축-명령-sod--sodvir--sodreal). 세부 구조는 작업하면서 그 폴더 안에서 정합니다.
 
 현재 상태: 오프라인 획 데이터는 650자 생성·검증까지 진행(자동 검사 오류 299자, 원본 대비 IoU 0.963). 자세한 내용은 [glyph_data/README.md](glyph_data/README.md).
 
@@ -51,6 +51,19 @@ docs/         팀 제출물 원본: 아키텍처, 순서도, 인터페이스 정
 - **테스트**: 코드를 바꾸면 해당 부분 테스트가 통과해야 합니다 (`cd glyph_data && python3 -m pytest -q`).
 - **커밋 금지 파일**: 폰트(`*.ttf`, `*.otf`), 원본 ZIP, 대용량 생성물, ROS 2 `build/ install/ log/`, HMI DB(`*.db`).
 - **브랜치**: `main`은 동작하는 상태를 유지합니다. 작업은 `feat/…`, `fix/…`, `exp/…` 브랜치에서 하고 PR로 합칩니다.
+
+## 충돌이 났을 때
+올리기 전에 항상 `git pull --rebase origin main`으로 최신 내용을 먼저 받습니다.
+1. 충돌 파일 확인: `git status` → `<<<<<<<`~`>>>>>>>` 부분을 열어 **양쪽 내용을 모두 읽고** 합칩니다. 남의 변경을 통째로 지우지 않습니다.
+2. 파일 종류별로:
+   - 코드·문서: 직접 합친 뒤 테스트(`cd glyph_data && python3 -m pytest -q`, ROS는 `colcon build`)가 통과하는지 확인
+   - `docs/PERF_LOG.md`: 양쪽 줄을 모두 남기고 날짜순으로 정렬
+   - 생성된 JSON·CSV(glyphData, 점수, LUT 결과): 손으로 합치지 말고 스크립트로 다시 생성
+   - `hanseokbot_interfaces`(msg·srv·action): 혼자 정하지 말고 팀에 알린 뒤 합침
+3. 마무리: `git add <파일>` → `git rebase --continue` → `git push`. 헷갈리면 `git rebase --abort`로 되돌리고 팀원과 같이 봅니다.
+4. 금지: `main`에 `git push --force`, 확인 없이 `git checkout -- .`·`git reset --hard`.
+
+문서끼리 내용이 다를 때: 구현 방식은 Notion "핵심 기술" 페이지와 `glyph_data/docs/DEVELOPMENT_PLAN.md`(확정한 방식), 수치는 각 실행 폴더의 결과 파일이 기준입니다. 틀린 쪽을 고치고 커밋 본문에 적습니다.
 
 ## 커밋 메시지 규칙
 ```

@@ -9,6 +9,6 @@
 | 날짜 | 커밋 | 구역 | 바꾼 것 | 지표 (전→후) | 판정 | 근거 |
 |---|---|---|---|---|---|---|
 | 2026-12-11 | 36ef57e | glyph | 기준선: Tegaki 기본값 | err 429, pass 184, iou 0.9651 | 기준 | glyph_data/outputs/tegaki_regen_v1 |
-| 2026-12-11 | 36ef57e | glyph | Studio 설정(spur 0.45, junction 0.7) | err 429→394, iou 0.9651→0.9666 | 기각(획순 오류 다수) | glyph_data/outputs/ref_eval_v1/RESULTS.md |
+| 2026-12-11 | 36ef57e | glyph | Studio 설정(spur 0.45, junction 0.7) | err 429→394, iou 0.9651→0.9666 (보정 레퍼런스와 결합 시 err 309→312) | 기각 | glyph_data/outputs/ref_eval_v1/RESULTS.md |
 | 2026-12-11 | 36ef57e | glyph | 팀원 레퍼런스만(rokey_refonly) | err 429→402, iou →0.9681 | 기각 | 같음 |
 | 2026-12-11 | 36ef57e | glyph | gungseo-fix2 레퍼런스 + 되짚기 자르기(--no-drop) | err 429→299, pass 184→326, iou 0.9651→0.9633 | **채택** | 같음 |
