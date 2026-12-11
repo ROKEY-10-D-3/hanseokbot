@@ -30,6 +30,7 @@ docs/
   PROJECT_CONTEXT.md    진행 상태·결정·측정값
   DEVELOPMENT_PLAN.md   확정 방식, 단계, 검증 원칙
   EVALUATION.md         획순·형상 평가 기준
+  STROKE_FIX_NOTES.md   ㅈ·ㅊ·시연 글자 수정 과정, 검사기 제안
 data/                   입력 (수정 금지)
   chosun_gs/            조선궁서체 TTF(git 제외), 처음 받은 Raster 출력, manifest(해시·통계)
   references/           Tegaki 획순 레퍼런스: 채택본(gungseo-sujung-fix2), 이전 채택본(gungseo-fix2), 팀원 원본(rokey, sujung)
