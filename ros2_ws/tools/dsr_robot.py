@@ -212,6 +212,63 @@ class Robot:
                         raise RuntimeError('release_compliance_ctrl failed; check the pendant')
         return contact, info
 
+    def press_down(self, target_z, p):
+        """Push gently along base −Z with compliance + force control until the TCP reaches target_z (+ p['seat_tol_mm']).
+        For seating the pen back into its cap: z soft, x y stiff (p['place_stiffness']), at most p['place_force_n'].
+        Same order as touch_down (compliance → force → watch → release force), but no back-off: the pen stays seated.
+        Compliance is left ON so the caller can open the gripper without the arm snapping; call release_compliance().
+        Returns (ok, info)."""
+        D = self.D
+        info = {'reason': 'not started', 'peak_n': 0.0, 'z': None}
+        force_on = False
+        if D.set_ref_coord(D.DR_BASE) != 0:
+            raise RuntimeError('set_ref_coord(DR_BASE) failed')
+        if D.task_compliance_ctrl(stx=p['place_stiffness'], time=0.5) != 0:   # task_compliance_ctrl
+            raise RuntimeError('task_compliance_ctrl failed')
+        try:
+            D.wait(0.5)
+            f0 = self.force()
+            force_on = True
+            if D.set_desired_force(fd=[0, 0, -p['place_force_n'], 0, 0, 0], dir=[0, 0, 1, 0, 0, 0],
+                                   time=0.3, mod=D.DR_FC_MOD_REL) != 0:          # set_desired_force
+                raise RuntimeError('set_desired_force failed')
+            t0, info['reason'] = time.monotonic(), 'timeout'
+            last_t, last_z = t0, self.current()[2]
+            while time.monotonic() - t0 < p['timeout_s']:
+                f, cur = self.force(), self.current()
+                info['z'] = cur[2]
+                now = time.monotonic()
+                if abs(cur[2] - last_z) > p['stall_mm']:
+                    last_t, last_z = now, cur[2]
+                elif now - last_t >= p['stall_s']:
+                    info['reason'] = 'stalled'       # stopped above target: pen slipped in the gripper, or tip on the rim
+                    break
+                info['peak_n'] = max(info['peak_n'], *(abs(v) for v in f[:3]))
+                if max(abs(v) for v in f[:3]) >= p['force_limit_n']:
+                    info['reason'] = 'force limit'
+                    break
+                if abs(f[0] - f0[0]) >= p['lateral_limit_n'] or abs(f[1] - f0[1]) >= p['lateral_limit_n']:
+                    info['reason'] = 'lateral force (cap misaligned?)'
+                    break
+                if cur[2] <= target_z + p['seat_tol_mm']:
+                    info['reason'] = 'seated'
+                    break
+                time.sleep(p['interval_s'])
+        finally:
+            if force_on and D.release_force(time=0.0) != 0:                     # release_force
+                raise RuntimeError('release_force failed; check the pendant')
+        return info['reason'] == 'seated', info
+
+    def release_compliance(self):
+        if self.D.release_compliance_ctrl() != 0:                               # release_compliance_ctrl
+            raise RuntimeError('release_compliance_ctrl failed; check the pendant')
+
+    def grip_gap(self, pad_mm):
+        """Current gap between the RG2 rubber pads [mm] (/onrobot_joint_states), or None if no reading."""
+        import gripper as G
+        w = G.width_now(self.node)
+        return None if w is None else w - 2 * pad_mm
+
     def close(self):
         import rclpy
         self.node.destroy_node()

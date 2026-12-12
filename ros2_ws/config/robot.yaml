@@ -57,6 +57,24 @@ touch:                             # 힘·순응 제어로 바닥 찾기 (calibr
   approach_mm: 20                  # 아는 바닥(직전 측정점·이전 평면) 위 이 높이까지 이동한 뒤 힘 제어로 하강 (max_travel_mm보다 작게)
 
 poses:                             # calibrate.py pose NAME 으로 가르칠 위치 (손으로 옮겨 놓고 Enter)
-  pen_holder: "붓펜 거치대에서 붓펜을 집는 자세 (그리퍼 열린 상태로 붓펜 위치)"
+  pen_holder: "붓펜 거치대에 꽂힌(뚜껑 낀) 붓펜을 그리퍼로 잡은 자세 (A B C = 0 180 0, TCP BrushPen)"
   paper_pick: "판 밖으로 내민 종이 끝을 집는 자세"
   handover: "관람객에게 종이를 건네는 자세"
+
+pen_station:                       # 붓펜 거치대에서 집기·꽂기 (tools/pen_station.py). 기준 = poses.pen_holder (잡은 자세)
+                                   # 모든 값은 시작값 — 실기에서 조정. 거리 [mm]는 잡은 자세 z 기준 위쪽 +
+  approach_mm: 100                 # 집기 전 대기 높이: 열린 손끝이 붓펜 윗끝보다 확실히 위여야 함
+  lift_mm: 80                      # 집은 뒤 들어 올리는 거리: 뚜껑에 박힌 깊이보다 충분히 크게 (뚜껑은 거치대에 남음)
+  pick_speed: [10, 30]             # 집기 내려가기·뚜껑 빼기 속도 movel [mm/s, mm/s²]
+  grip_min_mm: 5                   # 닫은 뒤 고무 사이 폭이 이보다 작으면 붓펜을 못 잡은 것 (빈손으로 닫으면 약 2.7 mm, 2026-12-12)
+  place_start_mm: 30               # 꽂기: 이 높이까지는 위치 제어(movel)로, 그 아래는 순응·힘 제어로.
+                                   # 펜 끝이 뚜껑 입구에 닿기 전이어야 함 → 뚜껑에 박히는 깊이 + 여유 (캘리퍼스로 재서 조정)
+  place_force_n: 8                 # 꽂을 때 아래로 미는 목표 힘 [N]. 작을수록 살살 (뚜껑이 딸깍 끼려면 더 필요할 수 있음)
+  place_stiffness: [3000, 3000, 300, 200, 200, 200]   # 꽂기 순응 강성 [N/m ×3, Nm/rad ×3]: z를 부드럽게, xy는 단단히(옆 밀림 방지)
+  seat_tol_mm: 1.0                 # 잡은 자세 z + 이 값까지 내려가면 다 꽂힌 것으로 봄
+  force_limit_n: 20                # 이보다 세게 밀리면 즉시 중단 (펜 밀림·뚜껑 어긋남)
+  lateral_limit_n: 5               # 옆 힘이 이만큼 변하면 중단 (뚜껑 구멍과 xy가 어긋남)
+  stall_s: 1.0                     # 이 시간 동안 z가 stall_mm 넘게 안 움직이면 멈춤으로 보고 중단 (덜 꽂힘: 펜 밀림·뚜껑 가장자리)
+  stall_mm: 0.2
+  timeout_s: 15
+  interval_s: 0.02
