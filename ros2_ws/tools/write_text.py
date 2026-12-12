@@ -12,10 +12,10 @@ moving) if the text runs below the writing area.
 Glyphs: glyph_data adopted robot file (1000 units/em, y down, points [x, y, width] in writing order).
 Cell (r, c) top-left = paper (margin + (c−1)·cell, top − margin − (r−1)·line); em y = −880 is the cell top.
 Press (mm below the probed plane) = press_min + (press_max − press_min)·clip(width / width_full).
-press_min defaults to pen_zero (first ink), press_max to zero.max_press_mm (3.6, deeper grinds).
+press_min defaults to pen_zero (first ink), press_max to 3.4 (never above zero.max_press_mm 3.6, deeper grinds).
 No depth↔width LUT yet: this linear mapping is a first test only.
 Each stroke is one movesx: entry point (--lead-mm behind the start along the first direction, --lift-mm above
-it) -> stroke points -> exit point (ahead of the end, above it). The pen touches and leaves the paper while
+it; default 0.5 / 3 mm = almost vertical: a slanted 3 / 2 mm entry touched early and left tails, 2026-12-12) -> stroke points -> exit point (ahead of the end, above it). The pen touches and leaves the paper while
 moving, so there is no stop on the paper (a stop leaves a big ink dot, 2026-12-12). --const-vel (default)
 asks movesx for constant speed (vel_opt=DR_MVS_VEL_CONST, installed DSR_ROBOT2.py; real-robot behaviour
 확인 필요).
@@ -137,11 +137,12 @@ def main():
     ap.add_argument('--col', type=int, default=1, help='시작 칸 (1부터)')
     ap.add_argument('--line-mm', type=float, help='줄 간격 [mm] (기본 칸 × 1.15)')
     ap.add_argument('--press-min', type=float, help='가장 가는 획 누름 [mm, 평면 기준] (기본 pen_zero)')
-    ap.add_argument('--press-max', type=float, help='가장 굵은 획 누름 (기본 zero.max_press_mm)')
-    ap.add_argument('--speed', type=float, default=20.0, help='획 속도 [mm/s]')
-    ap.add_argument('--acc', type=float, default=100.0, help='획 가속도 [mm/s²] (진입·이탈 구간 공중에서 가속)')
-    ap.add_argument('--lead-mm', type=float, default=3.0, help='획 시작 전·끝 뒤 공중 진입·이탈 거리 [mm]')
-    ap.add_argument('--lift-mm', type=float, default=2.0, help='진입·이탈점 높이 (획 첫·끝 점 위) [mm]')
+    ap.add_argument('--press-max', type=float, default=3.4,
+                    help='가장 굵은 획 누름 (기본 3.4: 2026-12-12 새 종이에서 +3.0부터 굵음, 한계 zero.max_press_mm 3.6)')
+    ap.add_argument('--speed', type=float, default=40.0, help='획 속도 [mm/s] (기본 40, 2026-12-12 실기)')
+    ap.add_argument('--acc', type=float, default=400.0, help='획 가속도 [mm/s²] (기본 400: 40 mm/s까지 2 mm, 공중 진입 안에서 끝남)')
+    ap.add_argument('--lead-mm', type=float, default=0.5, help='획 시작 전·끝 뒤 공중 진입·이탈 거리 [mm] (기본 0.5, 3이면 시작 꼬리)')
+    ap.add_argument('--lift-mm', type=float, default=3.0, help='진입·이탈점 높이 (획 첫·끝 점 위) [mm] (기본 3)')
     ap.add_argument('--no-const-vel', dest='const_vel', action='store_false', help='등속 옵션 끄기')
     ap.add_argument('--glyphs', help='글자 데이터 파일 (기본 glyph_data 채택안)')
     ap.add_argument('--plan', action='store_true', help='로봇을 움직이지 않고 배치·획만 출력')
