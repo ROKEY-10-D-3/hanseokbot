@@ -17,6 +17,7 @@ control. The five points are saved in workspace.json (`workspace.points`) for ot
   zero                         붓펜을 집은 뒤: 위에서부터 1 mm씩 내려가며 짧은 선 → 먹 묻으면 y → 0.2 mm 세밀 → 입력
       --coarse / --fine C / --set V   묻지 않고 단계별로: 거친 선 전부 → C 구간 세밀 → 읽은 값 저장
   pose NAME                    로봇을 그 자세로 옮겨 놓고 Enter → 자세 저장 (pen_holder, paper_pick, handover)
+  pose NAME X Y Z A B C        펜던트 값(BrushPen TCP 기준)을 직접 넣어 저장 (A B C는 0 180 0으로 바뀜)
 
 Heights are measured with the gripper fingertips at a fixed width (robot.yaml probe_grip_width_mm, probe_tcp) before the pen is picked up;
 the TCP length difference and the pen's grip position are absorbed by `zero`.
@@ -350,15 +351,24 @@ def cmd_pose(ws, cfg, a):
     names = cfg.get('poses', {})
     if a.name not in names:
         raise SystemExit(f"pose 이름은 {list(names)} 중 하나 (robot.yaml poses에 추가 가능)")
-    robot = connect(cfg)
-    try:
-        input(f"{a.name}: {names[a.name]} — 로봇을 그 자세로 옮기고 Enter: ")
-        p = fix_orientation(robot.pose(), cfg)
-    finally:
-        robot.close()
-    print('   ', [round(v, 2) for v in p])
+    nums = a.extra[1:] if a.extra and a.extra[0] == a.name else a.extra
+    if nums:                                    # pendant values typed in: pose NAME X Y Z A B C
+        if len(nums) != 6:
+            raise SystemExit('pose NAME X Y Z A B C (6개) 또는 NAME만(현재 로봇 자세)')
+        p = fix_orientation([float(v) for v in nums], cfg)
+        source = '펜던트 값 입력 (TCP 확인 필요: BrushPen 기준이어야 함)'
+    else:
+        robot = connect(cfg)
+        try:
+            input(f"{a.name}: {names[a.name]} — 로봇을 그 자세로 옮기고 Enter: ")
+            p = fix_orientation(robot.pose(), cfg)
+        finally:
+            robot.close()
+        source = f"로봇에서 읽음 (TCP {cfg['robot']['tcp']})"
+    print('   ', [round(v, 2) for v in p], '—', source)
     ws.setdefault('poses', {})[a.name] = {'posx': p, 'measured': time.strftime('%Y-%m-%d %H:%M'),
-                                          'note': names[a.name], 'tcp_at_measure': cfg['robot']['tcp']}
+                                          'note': names[a.name], 'tcp_at_measure': cfg['robot']['tcp'],
+                                          'source': source}
     return True
 
 
