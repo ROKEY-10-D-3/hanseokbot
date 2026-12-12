@@ -12,7 +12,7 @@
  */
 window.HS = window.HS || {};
 HS.screens = HS.screens || {};
-HS.data = { phrases: [], stars: [], exceptions: [], available: null };   // DB에서 받아 둔 목록 (문구 관리 저장 시 새로 받음)
+HS.data = { phrases: [], stars: [], exceptions: [], available: null, maxCells: null };   // DB에서 받아 둔 목록 (문구 관리 저장 시 새로 받음)
 // available: 로봇이 쓸 수 있는 글자 Set (static/available_chars.json, glyph_data/scripts/export_available_chars.py가 만듦)
 
 HS.app = (function () {
@@ -51,6 +51,21 @@ HS.app = (function () {
       HS.data.exceptions = ex.map((e) => e.ch);
     } catch (e) { console.warn('[app] 데이터 불러오기 실패', e); }
     await loadAvailable();
+    await loadLayout();
+  }
+
+  /**
+   * 한 장에 쓸 수 있는 칸 수(static/layout.json, ros2_ws/tools/export_layout.py가 글자 크기로 계산).
+   * 못 받으면 config.js MAX_CHARS만 쓴다(로봇이 넘치는 문장을 거절).
+   */
+  async function loadLayout() {
+    try {
+      const res = await fetch('layout.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error(res.status);
+      HS.data.maxCells = (await res.json()).max_cells || null;
+    } catch (e) {
+      console.warn('[app] layout.json을 불러오지 못했습니다. 최대 칸 수 검사는 config.js MAX_CHARS만 씁니다.', e);
+    }
   }
 
   /**

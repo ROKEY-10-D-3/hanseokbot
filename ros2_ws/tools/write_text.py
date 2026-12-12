@@ -59,17 +59,26 @@ def press_of(w, pmin, pmax, w_full):
 INK_BOTTOM = 1.02   # glyph ink reaches 1.02 × cell below the cell top (em y up to +138 with top at −880)
 
 
+def grid(size_mm, margin, cell, line=None):
+    """Columns × rows of cells that fit the writing area (paper minus margin). → (ncol, nrow).
+    The same numbers limit the HMI input (export_layout.py → hmi/static/layout.json); a space takes a cell."""
+    pw, ph = size_mm
+    line = 1.15 * cell if line is None else line
+    ncol = int((pw - 2 * margin) // cell + 1e-9)
+    nrow = int((ph - 2 * margin - INK_BOTTOM * cell) // line + 1 + 1e-9)
+    return max(ncol, 0), max(nrow, 0)
+
+
 def layout(ws, n, cell, row=1, col=1, line=None):
     """Cells for n characters from (row, col) with wrapping. → [(row, col, u_left, v_top)] in paper mm."""
     w = ws['workspace']
     m, (pw, ph) = w['margin_mm'], w['size_mm']
     line = 1.15 * cell if line is None else line
-    ncol = int((pw - 2 * m) // cell + 1e-9)
+    ncol, nrow = grid((pw, ph), m, cell, line)
     if ncol < 1:
         raise ValueError(f'칸 {cell} mm가 쓰기 영역 가로 {pw - 2 * m} mm보다 큼')
     if not (row >= 1 and 1 <= col <= ncol):
         raise ValueError(f'시작 위치 {row}줄 {col}칸이 잘못됨 (한 줄 {ncol}칸)')
-    nrow = int((ph - 2 * m - INK_BOTTOM * cell) // line + 1 + 1e-9)
     cells = []
     for i in range(n):
         k = (col - 1) + i
@@ -221,10 +230,10 @@ def stroke_path(st, lead, lift, min_dir=1.0):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('text', nargs='?', default='가나다')
-    ap.add_argument('--cell-mm', type=float, default=30.0, help='글자 칸 크기 [mm] (기본 30: 최대 굵기에 맞춤, 2026-12-12)')
+    ap.add_argument('--cell-mm', type=float, help='글자 칸 크기 [mm] (기본 robot.yaml writing.cell_mm = 30)')
     ap.add_argument('--row', type=int, default=1, help='시작 줄 (1부터)')
     ap.add_argument('--col', type=int, default=1, help='시작 칸 (1부터)')
-    ap.add_argument('--line-mm', type=float, help='줄 간격 [mm] (기본 칸 × 1.15)')
+    ap.add_argument('--line-mm', type=float, help='줄 간격 [mm] (기본 칸 × robot.yaml writing.line_ratio 1.15)')
     ap.add_argument('--depth-min', type=float, default=0.0, help='가장 가는 획 깊이 [mm, 0점 기준] (기본 0 = 먹이 처음 묻는 곳)')
     ap.add_argument('--depth-max', type=float, help='가장 굵은 획 깊이 [mm, 0점 기준] (기본·한계 zero.max_depth_mm 2.6)')
     ap.add_argument('--speed', type=float, default=40.0, help='획 속도 [mm/s] (기본 40, 2026-12-12 실기)')
@@ -242,6 +251,11 @@ def main():
     a = ap.parse_args()
     cfg = yaml.safe_load((CONFIG / 'robot.yaml').read_text())
     ws = W.load(CONFIG / 'workspace.json')
+    wcfg = cfg.get('writing') or {}
+    if a.cell_mm is None:
+        a.cell_mm = float(wcfg.get('cell_mm', 30.0))
+    if a.line_mm is None:
+        a.line_mm = a.cell_mm * float(wcfg.get('line_ratio', 1.15))
     if not ws.get('workspace') or not ws.get('pen_zero'):
         raise SystemExit('workspace.json에 workspace/pen_zero가 없음: calibrate.py workspace → zero 먼저')
     if (ws.get('pen') or {}).get('length_mm') is None:
