@@ -1,10 +1,10 @@
 {
   "note": "현재 채택안. 교체할 때 이 파일을 고치고 scripts/demo_status.py로 docs/DEMO_GLYPHS.md를, scripts/export_available_chars.py로 hmi/static/available_chars.json을 다시 만든다.",
-  "name": "stroke_fix_v1 best + hangul_ext_v1 (672자)",
+  "name": "stroke_order_v2 (hangul_ext_v1 + X3 기둥 가로지르기 22자 + X4 ㄷㅌㄹ 가로획 10자 고침, 672자)",
   "reference": "data/references/hanseokbot-best-ext.strokes.json",
-  "glyphs": "outputs/hangul_ext_v1/glyphData_best_hangul.json",
-  "robot_glyphs": "outputs/hangul_ext_v1/glyphData_best.json",
-  "scores": "outputs/hangul_ext_v1/scores/best_ext.csv",
-  "previous": "stroke_fix_v1 best (653자, data/references/hanseokbot-best.strokes.json, be6a415)",
-  "commit": "2cb311b"
+  "glyphs": "outputs/stroke_order_v2/glyphData_best_hangul.json",
+  "robot_glyphs": "outputs/stroke_order_v2/glyphData_best.json",
+  "scores": "outputs/adopt_stroke_order_v2/scores/v2_now.csv",
+  "previous": "stroke_fix_v1 best + hangul_ext_v1 (672자, outputs/hangul_ext_v1/glyphData_best.json, 2cb311b)",
+  "commit": "ae85b55"
 }

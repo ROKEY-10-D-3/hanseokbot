@@ -9,7 +9,12 @@ glyph_data(글자 데이터)의 현재 상태 요약. LLM은 glyph_data 작업 �
 - `glyph_data/`: **오프라인 획 데이터 생성·검증**까지. 로봇 실행·mm 변환은 `ros2_ws/`, 누름 깊이 LUT는 `brush_lut/`(둘 다 범위 밖).
 - 측정하지 않은 Z·힘·자세를 만들지 않는다. width는 잉크 폭이지 압력이 아니다.
 
-## 현재 채택안 (2026-12-11 교체)
+## 현재 채택안 (2026-12-12 교체)
+- **`stroke_order_v2`** (2026-12-12, `data/adopted.json`): 아래 hangul_ext_v1에 X3(기둥 가로지르기, 22자: 자음 → 기둥 → 곁획)·X4(ㄷㅌㄹ 가로획 거꾸로 꺾기, 10자) 고침 → 로봇 입력 `outputs/stroke_order_v2/glyphData_best.json`(802항목, 한글 672), 레퍼런스 그대로.
+  - 현재 검사기 다시 채점(`outputs/adopt_stroke_order_v2/`): 오류 203→183, 통과 429→449, IoU 0.967555→0.967556, 나빠진 글자 0, 좋아진 20자. 시연 45자 오류 0 / 검토 3.
+  - 교체 이유: 채택안이 X3 전 데이터라 `write_text.py` 기본(--glyphs 없이)으로 쓰면 '나'·'다'의 ㅏ가 '+'처럼 나옴(사용자 실기, 12/12). X4는 자모 통일(jamo_v1) 전까지의 임시 수정, 태·투·퇴·러·따 실기 미확인(사례 ⑤).
+
+## 이전 채택안 (2026-12-11)
 - **`stroke_fix_v1 best + hangul_ext_v1`** (2026-12-11, `data/adopted.json`): 아래 653자에 HMI 이름·자유 입력용 19자(곽샘톰잭셉븐첼슐꽃봄웃쁨믿팽솜엽흠싶녕) 추가 → 로봇 입력 `outputs/hangul_ext_v1/glyphData_best.json`(802항목, 한글 672), 레퍼런스 `data/references/hanseokbot-best-ext.strokes.json`.
   - 19자: 자동 오류 0(통과 18, 검토 1 웃 R7), 전부 그림 확인(수동 수정 8자). 전체 오류 191 / 검토 41 / 통과 440, IoU 0.9676 (X3·X4 추가 후 검사기로는 오류 203 / 통과 429). 방법: 채택 레퍼런스에서 초성+중성·받침을 가져와 조합한 레퍼런스가 hangul-writer보다 나음(오류 11→6자, 자동·수동 수정 전). `outputs/hangul_ext_v1/RESULTS.md`.
   - HMI는 `hmi/static/available_chars.json`(= `scripts/export_available_chars.py`, 채택안 바꿀 때마다 다시 실행)에 없는 글자를 막는다.
