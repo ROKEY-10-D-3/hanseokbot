@@ -1,11 +1,6 @@
 {
- "version": 9,
- "updated": "2026-12-12T16:37:20",
- "tcp": {
-  "name": null,
-  "length_mm": null,
-  "measured": null
- },
+ "version": 17,
+ "updated": "2026-12-12T17:24:23",
  "workspace": {
   "origin": [
    463.64,
@@ -187,14 +182,15 @@
   }
  },
  "pen_zero": {
-  "offset_mm": 2.4,
-  "max_press_mm": 3.6,
-  "measured": "2026-12-12 12:16",
-  "tcp_at_measure": "BrushPen",
-  "plane_from": "GripperDA_v1"
+  "offset_mm": -1.0,
+  "max_press_mm": 1.6,
+  "measured": "2026-12-12 17:14",
+  "tcp_at_measure": "GripperDA_v1",
+  "pen_length_mm": 89.7,
+  "max_depth_mm": 2.6
  },
  "remeasure": {
-  "tcp": "홀더 교체·붓펜 재장착 → tcp 다음 zero",
+  "pen": "붓펜 교체·잡는 위치 변경 → pen 다음 zero",
   "workspace": "판·종이 위치를 옮겼을 때 → workspace (높이만이면 --heights 1)",
   "pen_zero": "붓펜을 다시 집었거나 교체, 잉크 상태 변화 → zero만",
   "poses": "거치대·판 위치를 옮겼을 때 → pose NAME (paper_pick은 판과 같이 움직임)"
@@ -227,5 +223,10 @@
    "tcp_at_measure": "GripperDA_v1",
    "source": "로봇에서 읽음 (TCP GripperDA_v1, calibrate.py pose pen_holder) — 실기 pick 성공 2026-12-12"
   }
+ },
+ "pen": {
+  "length_mm": 89.7,
+  "measured": "2026-12-12 17:09",
+  "source": "터치 측정 89.30 (BR, 0.2 mm 스텝) + q 약 1초 늦음 보정 +0.4 (스텝당 약 0.45 s = 0.3 s 멈춤 + 이동, 추정)"
  }
 }
