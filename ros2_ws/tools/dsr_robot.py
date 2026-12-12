@@ -130,9 +130,10 @@ class Robot:
         return None if w is None else w - 2 * pad_mm
 
     def move_pose(self, pose):
-        """Joint-interpolated move to a full taught pose [x, y, z, rx, ry, rz]."""
+        """Joint-interpolated move to a taught pose. Only its x y z are used: the end effector always keeps
+        robot.yaml orientation (A B C = 0 180 0, straight down), so a slightly tilted hand-taught pose is not copied."""
         v, a = self.speeds['travel_j']
-        self.D.movejx(self._posx(*pose), vel=v, acc=a, ref=self.D.DR_BASE, sol=self.sol)
+        self.D.movejx(self._posx(*pose[:3], *self.ori), vel=v, acc=a, ref=self.D.DR_BASE, sol=self.sol)
 
     def pose(self):
         """Current TCP pose [x, y, z, rx, ry, rz] in the base frame."""
