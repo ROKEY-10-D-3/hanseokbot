@@ -140,3 +140,24 @@ def test_x3_pillar_crossing_and_fix():
     assert S[1] == pillar['p']                                          # then the pillar
     assert S[2][0][0] == 690 and S[2][-1] == [850, -330, 80]            # tick starts at the pillar
     assert fx.fix_glyph('누', g) is None                                # no pillar vowel: untouched
+
+
+def test_x4_hook_reversal_and_fix():
+    import importlib.util
+    from pathlib import Path
+    from gungseo_strokes.checker import hook_reversals
+    top = {'p': [[250, -660, 70], [450, -655, 70], [650, -690, 60]], 'd': 0, 'a': 0}
+    hook = {'p': [[650, -530, 60], [450, -500, 70], [260, -500, 70], [250, -400, 70], [260, -300, 70], [460, -300, 70]], 'd': 0, 'a': 0}
+    bottom = {'p': [[50, -100, 70], [450, -90, 70], [810, -110, 60]], 'd': 0, 'a': 0}
+    g = {'w': 900, 't': 1, 's': [top, hook, bottom]}                    # '트' as Tegaki made it
+    assert hook_reversals([s['p'] for s in g['s']]) == [(1, 2)]
+    ring = [[500, -700, 60], [300, -690, 60], [250, -500, 60], [400, -350, 60], [600, -450, 60], [560, -680, 60]]
+    assert hook_reversals([ring]) == []                                  # ㅇ loop: not counted
+    spec = importlib.util.spec_from_file_location('fh', Path(__file__).resolve().parents[1] / 'scripts/fix_hook_stroke.py')
+    fh = importlib.util.module_from_spec(spec); spec.loader.exec_module(fh)
+    ng = fh.fix_glyph('트', g)
+    S = [s['p'] for s in ng['s']]
+    assert len(S) == 4 and hook_reversals(S) == []
+    assert S[1] == [[260, -500, 70], [450, -500, 70], [650, -530, 60]]  # bar left -> right
+    assert S[2][0] == [260, -500, 70] and S[2][-1] == [460, -300, 70]   # then ㄴ from its left end
+    assert fh.fix_glyph('나', g) is None                                 # no ㄷㄸㅌㄹ: untouched
