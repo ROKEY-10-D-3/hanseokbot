@@ -1,6 +1,6 @@
 {
- "version": 4,
- "updated": "2026-12-11T19:14:15",
+ "version": 5,
+ "updated": "2026-12-12T12:16:41",
  "tcp": {
   "name": null,
   "length_mm": null,
@@ -187,9 +187,9 @@
   }
  },
  "pen_zero": {
-  "offset_mm": 2.0,
+  "offset_mm": 2.4,
   "max_press_mm": 3.6,
-  "measured": "2026-12-11 19:14",
+  "measured": "2026-12-12 12:16",
   "tcp_at_measure": "BrushPen",
   "plane_from": "GripperDA_v1"
  },

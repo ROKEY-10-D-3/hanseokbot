@@ -99,7 +99,7 @@ def plan_text(ws, glyphs, text, cell, pmin, pmax, w_full=110.0, min_step=0.3, ro
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('text', nargs='?', default='가나다')
-    ap.add_argument('--cell-mm', type=float, default=30.0, help='글자 칸 크기 [mm] (기본 30)')
+    ap.add_argument('--cell-mm', type=float, default=20.0, help='글자 칸 크기 [mm] (기본 20)')
     ap.add_argument('--row', type=int, default=1, help='시작 줄 (1부터)')
     ap.add_argument('--col', type=int, default=1, help='시작 칸 (1부터)')
     ap.add_argument('--line-mm', type=float, help='줄 간격 [mm] (기본 칸 × 1.15)')
