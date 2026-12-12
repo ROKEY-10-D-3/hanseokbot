@@ -11,31 +11,48 @@ PS_CFG = yaml.safe_load((Path(__file__).resolve().parents[2] / 'config/robot.yam
 G = (300.0, 200.0, 150.0)
 
 
+def moves(steps):
+    return [s[1][0] for s in steps if s[0] == 'move']
+
+
 def test_pick_goes_straight_down_grips_then_lifts():
     steps = PS.plan('pick', G, PS_CFG)
     acts = [s[0] for s in steps]
-    assert acts.index('gripper') < acts.index('travel') < acts.index('slow')    # open before approaching
-    moves = [s[1] for s in steps if s[0] in ('travel', 'slow', 'line')]
-    assert all(m[:2] == G[:2] for m in moves)                                     # x y never change: vertical only
-    assert moves[1][2] == G[2]                                                    # down to the grip pose
-    assert acts.index('check_grip') == acts.index('gripper', 2) + 1               # check right after closing
-    assert moves[2][2] == G[2] + PS_CFG['lift_mm']
+    assert acts.index('open') < acts.index('move') < acts.index('close')
+    m = moves(steps)
+    assert all(p[:2] == G[:2] for p in m)                                     # x y never change: vertical only
+    assert [p[2] for p in m] == [G[2] + PS_CFG['approach_mm'], G[2], G[2] + PS_CFG['lift_mm'],
+                                 G[2] + PS_CFG['approach_mm']]
+    close_i = acts.index('close')
+    assert moves(steps[:close_i])[-1] == G                                    # gripper closes only at the grip pose
 
 
-def test_place_presses_from_place_start_and_opens_only_after_press():
+def test_place_inserts_from_place_start():
     steps = PS.plan('place', G, PS_CFG)
     acts = [s[0] for s in steps]
-    assert acts.index('line') < acts.index('press') < acts.index('gripper') < acts.index('release')
-    line = steps[acts.index('line')][1]
-    assert line == (G[0], G[1], G[2] + PS_CFG['place_start_mm'])
-    assert steps[acts.index('press')][1] == (G[2],)
+    i = acts.index('insert')
+    assert moves(steps[:i])[-1] == (G[0], G[1], G[2] + PS_CFG['place_start_mm'])
+    assert steps[i][1] == G[2]
+
+
+def test_insert_steps_go_down_to_target_without_overshoot():
+    zs = PS.insert_steps(180.0, 151.0, 0.5)
+    assert zs[0] == 179.5 and zs[-1] == 151.0 and min(zs) == 151.0
+    assert PS.insert_steps(151.2, 151.0, 0.5) == [151.0]
 
 
 def test_settings_are_sane():
     assert PS_CFG['approach_mm'] > PS_CFG['lift_mm'] > PS_CFG['place_start_mm'] > PS_CFG['seat_tol_mm'] > 0
     assert 0 < PS_CFG['place_force_n'] < PS_CFG['force_limit_n']
+    assert 0 < PS_CFG['step_mm'] <= 1.0
 
 
 def test_missing_pose_is_reported():
     with pytest.raises(SystemExit):
         PS.grip_xyz({'poses': {}})
+
+
+def test_other_tcp_than_taught_is_refused():
+    with pytest.raises(SystemExit):
+        PS.check_tcp('GripperDA_v1', 'BrushPen')
+    PS.check_tcp('GripperDA_v1', 'GripperDA_v1')
