@@ -43,3 +43,11 @@ def test_too_wide_or_unknown_char_is_rejected():
         T.layout(ws(), 1, 40, col=5)
     with pytest.raises(KeyError):
         T.plan_text(ws(), GLYPHS, '가', 40, 2.0, 3.6)
+
+
+def test_stroke_path_enters_and_leaves_in_the_air():
+    st = [(100.0, 50.0, 20.0, 2.4), (100.2, 50.0, 19.8, 2.6), (110.0, 50.0, 19.5, 3.0), (110.0, 60.0, 19.6, 2.8)]
+    entry, pts, exit_ = T.stroke_path(st, lead=3.0, lift=2.0)
+    assert entry == pytest.approx((97.0, 50.0, 22.0))          # behind the start (first direction +x), above it
+    assert exit_ == pytest.approx((110.0, 63.0, 21.6))         # past the end (last direction +y), above it
+    assert pts == [p[:3] for p in st]
