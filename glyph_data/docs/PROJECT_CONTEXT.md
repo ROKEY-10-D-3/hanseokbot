@@ -1,8 +1,8 @@
 # 프로젝트 맥락 (진행 상태·결정·수치)
 
-LLM과 팀이 함께 보는 현재 상태 요약. 방식·단계는 `DEVELOPMENT_PLAN.md`, 평가 기준은 `EVALUATION.md`.
+glyph_data(글자 데이터)의 현재 상태 요약. LLM은 glyph_data 작업 때만 필요한 절을 읽는다. 방식·단계는 `DEVELOPMENT_PLAN.md`, 평가 기준은 `EVALUATION.md`.
 경로는 `glyph_data/` 기준. 저장소: https://github.com/ROKEY-10-D-3/hanseokbot (공개, 프로젝트명 한석봇/HANSEOKBOT)
-마지막 갱신: 2026-12-11 (hangul_ext_v1 채택).
+마지막 갱신: 2026-12-12 (stroke_order_v2 후보, 자모 통일 설계 M0). 저장소 전체 상태는 `docs/STATUS.md`.
 
 ## 범위
 - 상위 프로젝트: 한석봇(HANSEOKBOT). 두산 M0609 + RG2 + 카트리지 붓펜으로 조선궁서체 한글 쓰기 (ROS 2, 1주, Notion 제출).
@@ -11,7 +11,7 @@ LLM과 팀이 함께 보는 현재 상태 요약. 방식·단계는 `DEVELOPMENT
 
 ## 현재 채택안 (2026-12-11 교체)
 - **`stroke_fix_v1 best + hangul_ext_v1`** (2026-12-11, `data/adopted.json`): 아래 653자에 HMI 이름·자유 입력용 19자(곽샘톰잭셉븐첼슐꽃봄웃쁨믿팽솜엽흠싶녕) 추가 → 로봇 입력 `outputs/hangul_ext_v1/glyphData_best.json`(802항목, 한글 672), 레퍼런스 `data/references/hanseokbot-best-ext.strokes.json`.
-  - 19자: 자동 오류 0(통과 18, 검토 1 웃 R7), 전부 그림 확인(수동 수정 8자). 전체 오류 191 / 검토 41 / 통과 440, IoU 0.9676. 방법: 채택 레퍼런스에서 초성+중성·받침을 가져와 조합한 레퍼런스가 hangul-writer보다 나음(오류 11→6자, 자동·수동 수정 전). `outputs/hangul_ext_v1/RESULTS.md`.
+  - 19자: 자동 오류 0(통과 18, 검토 1 웃 R7), 전부 그림 확인(수동 수정 8자). 전체 오류 191 / 검토 41 / 통과 440, IoU 0.9676 (X3·X4 추가 후 검사기로는 오류 203 / 통과 429). 방법: 채택 레퍼런스에서 초성+중성·받침을 가져와 조합한 레퍼런스가 hangul-writer보다 나음(오류 11→6자, 자동·수동 수정 전). `outputs/hangul_ext_v1/RESULTS.md`.
   - HMI는 `hmi/static/available_chars.json`(= `scripts/export_available_chars.py`, 채택안 바꿀 때마다 다시 실행)에 없는 글자를 막는다.
 - 기반: **`stroke_fix_v1 best`**: 로봇 입력 `outputs/stroke_fix_v1/glyphData_best.json`(783항목, 한글 653 = 650 + 꿈뷔홉), 채점용 한글만 `glyphData_best_hangul.json`.
   - 글자별로 Tegaki 원본·Studio·작업 후보·수정본 중 오류 최소 → IoU 최고, 그림으로 확인한 수정 137자(시연 45, ㅈ·ㅊ 55, 세로모음·ㄹ받침 46)는 고정.

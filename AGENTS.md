@@ -3,8 +3,11 @@
 사람용 개요·구조·개발·커밋 규칙은 `README.md`(저장소 공통)와 `glyph_data/README.md`(오프라인 부분). 이 파일은 LLM 에이전트가 따를 규칙만 담는다.
 
 ## 세션 시작
-- `glyph_data/docs/PROJECT_CONTEXT.md`를 한 번 읽고 맥락으로 유지한다. 바뀌지 않았으면 다시 읽지 않는다.
+- 세션 시작 때 다른 문서를 미리 읽지 않는다. 요청에 필요한 문서만, 필요한 절만 읽는다(`grep -n "^## "`로 절을 찾고 `sed -n`으로 그 절만).
+- `docs/STATUS.md`(사람용 진행 상황·인계 문서): 사용자가 진행 상황·인계·다음 작업·브리핑을 물을 때나 갱신을 요청할 때만 읽는다. 갱신은 해당 줄만 고친다(로그를 쌓지 않는다).
+- `glyph_data/docs/PROJECT_CONTEXT.md`: glyph_data 작업(채택안·후보 비교·결정)을 할 때만 필요한 절을 읽는다.
 - 방식·단계를 바꾸거나 단계 작업을 시작할 때만 `glyph_data/docs/DEVELOPMENT_PLAN.md`의 필요한 절을, 채점할 때 `glyph_data/docs/EVALUATION.md`를 본다.
+- 날짜 폴더(`docs/<날짜>/`)의 DEV_LOG·TROUBLESHOOTING은 기록용이다. 해당 사례를 요청받았을 때만 읽는다.
 
 ## 범위
 - `glyph_data/`: 조선궁서체 **오프라인 획 데이터 생성·검증**. 로봇 실행·mm 변환·누름 깊이는 다루지 않는다.
