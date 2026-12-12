@@ -95,18 +95,55 @@ class Robot:
         v, a = self.speeds['fine_l']
         self.D.movel(self._posx(x, y, z, *self.ori), vel=vel or v, acc=acc or a, ref=self.D.DR_BASE)
 
-    def spline(self, pts, vel, acc, const_vel=False):
+    def spline(self, pts, vel, acc, const_vel=False, log=None):
         """Smooth path through [(x, y, z), ...] with the vertical orientation (movesx, base frame).
         The installed DSR_ROBOT2.movesx takes a list of posx; at most 100 points per call (split here, the robot
         stops between chunks). const_vel: vel_opt=DR_MVS_VEL_CONST (installed wrapper: DR_MVS_VEL_NONE 0,
-        DR_MVS_VEL_CONST 1; constant speed along the path, real-robot behaviour 확인 필요)."""
+        DR_MVS_VEL_CONST 1; constant speed along the path, real-robot behaviour 확인 필요).
+        log: a list → the move runs asynchronously (amovesx) and (t, x, y, z) samples of the current TCP are
+        appended while it runs (speed check, 2026-12-12: strokes were seen not to keep constant speed)."""
         opt = self.D.DR_MVS_VEL_CONST if const_vel else self.D.DR_MVS_VEL_NONE
         for i in range(0, len(pts), 100):
             chunk = [self._posx(x, y, z, *self.ori) for x, y, z in pts[i:i + 100]]
             if len(chunk) == 1:
                 self.line(*pts[i], vel=vel, acc=acc)
-            else:
+            elif log is None:
                 self.D.movesx(chunk, vel=vel, acc=acc, ref=self.D.DR_BASE, vel_opt=opt)
+            else:
+                plen = sum(math.dist(a, b) for a, b in zip(pts[i:i + 100], pts[i + 1:i + 100]))
+                self._movesx_logged(chunk, vel, acc, opt, log, timeout_s=3 * plen / vel + 10)
+
+    def _movesx_logged(self, chunk, vel, acc, opt, log, timeout_s):
+        """amovesx (returns at once) + poll get_current_posx until check_motion() is idle again.
+        Manual: check_motion → 0 DR_STATE_IDLE, 1 INIT, 2 BUSY; amovesx = movesx without waiting (확인 필요: installed
+        DSR_ROBOT2.py, 실기). The sample rate is whatever one service round trip allows (printed in the summary).
+        Idle right after the call may mean "not started yet": stop only after a busy reading, or after 0.5 s.
+        Without amovesx / check_motion in the wrapper: plain movesx, nothing logged (a warning once)."""
+        D = self.D
+        if not (hasattr(D, 'amovesx') and hasattr(D, 'check_motion')):
+            if not getattr(self, '_warned_nolog', False):
+                print('경고: DSR_ROBOT2에 amovesx/check_motion이 없어 속도 기록 없이 movesx로 씀')
+                self._warned_nolog = True
+            D.movesx(chunk, vel=vel, acc=acc, ref=D.DR_BASE, vel_opt=opt)
+            return
+        t0 = time.monotonic()
+        ret = D.amovesx(chunk, vel=vel, acc=acc, ref=D.DR_BASE, vel_opt=opt)
+        if ret is not None and ret < 0:
+            raise RuntimeError(f'amovesx 실패 (ret={ret})')
+        busy = False
+        while True:
+            t = time.monotonic()
+            log.append((t, *self.current()))
+            if D.check_motion() != 0:
+                busy = True
+            elif busy or t - t0 > 0.5:
+                break
+            if t - t0 > timeout_s:
+                if hasattr(D, 'stop') and hasattr(D, 'DR_SSTOP'):
+                    D.stop(D.DR_SSTOP)
+                raise RuntimeError(f'스플라인이 {timeout_s:.0f} s 안에 끝나지 않음 (멈춤 요청함)')
+        if hasattr(D, 'mwait'):
+            D.mwait()
 
     def gripper(self, cmd, pad_mm=5.0, wait_s=0.5):
         """RG2: 'open' / 'close' through the controller digital outputs (DO2 / DO1, team block-sorting pattern;
