@@ -14,9 +14,9 @@ data/<날짜>/        실험별 결과 (원본 스캔은 data/<날짜>/raw/, git
 
 ## 실험 절차
 0. **먼저 손으로**: 실제로 쓸 종이에 붓펜을 세워 눌러 보고 최소·최대 굵기, 번짐을 본다 → 종이·글자 크기 후보 결정.
-1. **준비**: 최종 홀더에 붓펜 수직 고정. 플랜지~붓 끝 길이를 재서 티치펜던트에 TCP로 등록.
+1. **준비**: 붓펜을 그리퍼로 수직으로 잡고, 그리퍼 손끝~붓 끝 길이를 재서 `calibrate.py pen --length L`로 기록(TCP는 `GripperDA_v1` 하나, `ros2_ws/README.md` "TCP는 하나").
    종이는 테이프로 고정(로봇 축과 나란하지 않아도 됨 — 보정에서 회전을 잰다).
-2. **작업 영역 보정** (`ros2_ws/README.md` "작업 영역 보정"): `calibrate.py tcp` → `workspace` → `check` → `zero`.
+2. **작업 영역 보정** (`ros2_ws/README.md` "작업 영역 보정"): `calibrate.py pen` → `workspace` → `check`(붓펜 없이) → 붓펜 집기 → `zero`.
    먼저 `sodvir`로 동작만 확인하고, 실제 값은 `sodreal`에서 잰다.
 3. **깊이별 직선** `draw_lines.py --dir h`, `--dir v`: 깊이 0~4 mm(0.5 간격) × 3회, 길이 100 mm, 속도 20 mm/s.
    A5(210×148) 기준 가로 3장, 세로 2장(중간에 종이 교체 안내). 종이를 바꾸면 같은 자리에 붙이고, 판을 옮겼으면 `workspace`부터 다시.
@@ -39,5 +39,5 @@ python3 plot_lut.py data/2026-12-12/raw/*_widths.csv --out data/2026-12-12
 
 ## 확인 필요 (실기 전)
 - 붓펜 사용 허용 여부(액상 재료 규정, 강사 확인).
-- `orientation` 값과 TCP 등록 방식: 교육 예제(`rokey/move.py`)는 `posx(…, 45, 180, 45)`와 `set_tcp("GripperDA_v1")`을 쓴다. 붓펜 TCP는 새로 등록해야 한다.
-- 작업면은 붓 끝을 손으로 맞춰 잰다. 붓 끝이 부드러워 힘 센서(`get_tool_force`)로 접촉을 잡기 어렵다고 보고 쓰지 않았다(확인 필요).
+- `orientation` 값: 교육 예제(`rokey/move.py`)는 `posx(…, 45, 180, 45)`, 우리는 `0 180 0`(2026-12-12 결정). TCP는 예제와 같은 `GripperDA_v1` 하나를 쓰고 붓펜 길이는 `pen_z()`가 더한다.
+- 작업면은 붓펜 없이 그리퍼 손끝으로 힘 제어 접촉으로 잰다(`calibrate.py workspace`). 붓 끝은 부드러워 힘으로 접촉을 잡기 어렵다고 보고 먹이 묻는 선(`zero`)으로 맞춘다.

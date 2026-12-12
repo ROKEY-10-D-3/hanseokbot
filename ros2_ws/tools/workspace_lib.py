@@ -6,8 +6,10 @@ which robot axis is "right" and which is "down" on the paper is set once in robo
 xy is fixed by one hand-aligned point, the ANCHOR = the top-left margin point (margin mm right of and below the
 paper's top-left corner), + the known paper size. The four margin corners and the centre are the named points
 (TL, BL, BR, TR, C); the robot probes their heights itself and stores them for other scripts (`point(ws, 'TL')`).
-Heights: `plane` is the z where the probe touches; `pen_zero.offset_mm` is the extra press until ink appears
-with the pen; depth is measured from there, positive downward.
+Heights: one TCP for everything (robot.yaml robot.tcp = the gripper fingertips, GripperDA_v1). `plane` is the z
+where the fingertips touch; the pen tip hangs `pen.length_mm` below the fingertips (calibrate.py pen) — valid only
+because the tool always points straight down (robot.yaml orientation). `pen_zero.offset_mm` is the extra press
+until ink appears; depth is measured from there, positive downward. pen_z() returns the TCP (fingertip) z.
 """
 from __future__ import annotations
 
@@ -104,7 +106,8 @@ def tool_tilt(abc):
 
 
 def tcp_pose(spec):
-    """robot.yaml tcps entry → flange-frame TCP [x, y, z, rx, ry, rz] (or the explicit `pos`)."""
+    """robot.yaml tcps entry → flange-frame TCP [x, y, z, rx, ry, rz] (or the explicit `pos`).
+    Only for a controller that lacks the pendant TCP (emulator in `sodvir`)."""
     if 'pos' in spec:
         return [float(v) for v in spec['pos']]
     if spec.get('tip_closed_mm') is None:
@@ -124,15 +127,49 @@ def surface_z(ws, x, y):
     return p['a'] * x + p['b'] * y + p['c']
 
 
+def pen_length(ws):
+    """Fingertips (TCP) → pen tip [mm], from calibrate.py pen. Missing → stop: without it the fingertips would
+    be sent to the paper and the pen driven ~95 mm into it."""
+    v = (ws.get('pen') or {}).get('length_mm')
+    if v is None:
+        raise ValueError('붓펜 길이 미입력: calibrate.py pen --length <그리퍼 손끝→붓 끝 mm>')
+    return float(v)
+
+
 def pen_z(ws, x, y, depth):
-    """TCP z for pressing `depth` mm (from the first-ink height) at base (x, y).
-    Refuses to go deeper than pen_zero.max_press_mm below the probed plane (stiff pen grinds beyond it)."""
+    """TCP (gripper fingertip) z that puts the pen tip `depth` mm below the first-ink height at base (x, y).
+    = plane − press + pen length. Refuses to go deeper than pen_zero.max_press_mm below the probed plane
+    (stiff pen grinds beyond it)."""
     pz = ws.get('pen_zero') or {}
     press = pz.get('offset_mm', 0.0) + depth
     lim = pz.get('max_press_mm')
     if lim is not None and press > lim + 1e-9:
         raise ValueError(f'누름 {press:.2f} mm > 한계 {lim} mm (평면 기준): 깊이를 줄이세요')
-    return surface_z(ws, x, y) - press
+    return surface_z(ws, x, y) - press + pen_length(ws)
+
+
+def zero_offsets(lo, hi, step):
+    """Zero-line offsets lo, lo+step, ... up to hi (inclusive), thin → thick. E.g. -0.2, 0.2, 0.1 → [-0.2, -0.1, 0.0, 0.1, 0.2]."""
+    if step <= 0 or hi < lo:
+        raise ValueError(f'구간 {lo}~{hi} mm, 간격 {step} mm가 올바르지 않음')
+    n = int(math.floor((hi - lo) / step + 1e-6))
+    return [round(lo + step * i, 3) for i in range(n + 1)]
+
+
+def zero_slots(size_mm, margin, pitch, line, n, start=0):
+    """Where zero lines go on the paper: (row, col, u, v_top) for n lines, left → right from the top-left margin,
+    wrapping to the next row; `start` skips slots already used on this sheet. Too many → ValueError."""
+    w, h = size_mm
+    per_row = int((w - 2 * margin) // pitch) + 1
+    rows = int((h - 2 * margin - line) // (line + 10)) + 1
+    if start + n > per_row * rows:
+        raise ValueError(f'선 {n}개(+{start}칸)가 종이 한 장({rows}줄 × {per_row}칸 = {per_row * rows})에 안 들어감: '
+                         f'--range를 좁히거나 --step을 키우세요 (새 종이면 --col 0)')
+    out = []
+    for k in range(start, start + n):
+        r, c = divmod(k, per_row)
+        out.append((r, c, margin + c * pitch, h - margin - r * (line + 10)))
+    return out
 
 
 def heights_to_plane(probes, old_plane=None):
@@ -174,10 +211,10 @@ def check_workspace(sec, max_rms=0.3, max_center=0.2, max_tilt_deg=1.0):
 # ---------- file ----------
 def empty_workspace():
     return {'version': 0, 'updated': None,
-            'tcp': {'name': None, 'length_mm': None, 'measured': None},
+            'pen': {'length_mm': None, 'measured': None},
             'workspace': None,
             'pen_zero': None,
-            'remeasure': {'tcp': '홀더 교체·붓펜 재장착 → tcp 다음 zero',
+            'remeasure': {'pen': '붓펜 교체·잡는 위치 변경 → pen 다음 zero',
                           'workspace': '판·종이 위치를 옮겼을 때 → workspace (높이만이면 --heights 1)',
                           'pen_zero': '붓펜을 다시 집었거나 교체, 잉크 상태 변화 → zero만',
                           'poses': '거치대·판 위치를 옮겼을 때 → pose NAME (paper_pick은 판과 같이 움직임)'}}

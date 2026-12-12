@@ -32,6 +32,7 @@ def demo_workspace(size, margin):
     frame = W.frame_from_anchor([415, -15], size, margin, '+x', '-y')
     ws['workspace'] = {**frame, 'plane': {'a': 0.0, 'b': 0.0, 'c': 0.0}}
     ws['pen_zero'] = {'offset_mm': 0.0}
+    ws['pen'] = {'length_mm': 0.0}                  # plan only: z printed = pen-tip z (real runs add calibrate.py pen)
     return ws
 
 
@@ -55,7 +56,7 @@ def main():
             raise SystemExit('workspace.json에 workspace/pen_zero가 없음: ros2_ws/tools/calibrate.py workspace → zero 먼저')
         ws = demo_workspace(size, margin)
     if (ws.get('pen_zero') or {}).get('stale'):
-        print('경고: pen_zero가 TCP·작업면 변경 뒤 다시 재지 않은 값입니다 (calibrate.py zero 권장)')
+        print('경고: pen_zero가 붓펜 길이·작업면 변경 뒤 다시 재지 않은 값입니다 (calibrate.py zero 권장)')
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
