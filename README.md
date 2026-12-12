@@ -24,7 +24,7 @@ DOOSAN ROKEY 협동로봇 프로젝트(1주, 팀 D-3)의 결과물입니다.
 붓 기울임·비틀기·속도 리듬처럼 서예가의 붓놀림은 재현하지 않습니다(붓펜 수직 고정 구조).
 
 ```
-[오프라인]  조선궁서체 TTF ─► Tegaki + 획순 레퍼런스 ─► 검사·후처리 ─► glyph_db      (glyph_data/)
+[오프라인]  조선궁서체 TTF ─► Tegaki + 획순 레퍼런스 ─► 검사·후처리 ─► 채택 glyphData (glyph_db, glyph_data/)
             붓펜 직선 실험 ─► 깊이↔굵기 LUT                                          (brush_lut/)
 [온라인]    문구 입력(hmi/) ─► 배치·mm 변환 ─► 3D 궤적(x, y, z) ─► M0609 필기       (ros2_ws/)
 ```
@@ -41,17 +41,17 @@ docs/         팀 제출물 원본: 아키텍처, 순서도, 인터페이스 정
 ```
 각 폴더의 README에 무엇을 넣는지 적어 두었습니다. 로봇 브링업 단축 명령(`sod`, `sodvir`, `sodreal`)은 [ros2_ws/README.md](ros2_ws/README.md#실행-단축-명령-sod--sodvir--sodreal). 세부 구조는 작업하면서 그 폴더 안에서 정합니다.
 
-현재 상태: **[docs/STATUS.md](docs/STATUS.md)** (진행 상황, 열린 트러블슈팅, 다음 작업). 2026-12-12 기준 실제 로봇이 종이에 한글 문장을 씀(글자 데이터 672자), 펜 쥔 상태 높이 오차 해결 중.
+현재 상태: **[docs/STATUS.md](docs/STATUS.md)** (진행 상황, 열린 트러블슈팅, 다음 작업). 2026-12-12 기준 실제 로봇이 종이에 한글 문장을 씀(글자 데이터 672자). 다음: 깊이↔굵기 측정표, 자모 단위 통일.
 
 ## 역할 분담 (2026-12-11 기준, 잠정)
 | 역할 | 담당 | 구역 | 주요 일 |
 |---|---|---|---|
-| A. 글자 데이터 | 정제경 | `glyph_data/` | 시연 글자 확정([상태](glyph_data/docs/DEMO_GLYPHS.md)), glyph_db 형식·내보내기 |
+| A. 글자 데이터 | 정제경 | `glyph_data/` | 시연 글자 확정([상태](glyph_data/docs/DEMO_GLYPHS.md)), 채택 glyphData(= glyph_db, `glyph_data/data/adopted.json`) 관리 |
 | B. 보정·측정 | 정성윤 | `brush_lut/`, `ros2_ws`(보정) | 작업 영역·붓 끝 0점·TCP 측정, 깊이↔굵기 측정표 |
 | C. 로봇 실행 | 박수형 | `ros2_ws/` | 인터페이스, 궤적 생성, FSM·재개, 예외 4종 |
 | D. HMI·발표 | 손병현 | `hmi/`, `docs/` | 관람객·관리자 웹앱, rosbridge 연결, 발표 자료 |
 
-주고받는 것: A→C glyph_db, B→C `workspace.json`·LUT, C→D 상태·명령 토픽.
+주고받는 것: A→C 채택 glyphData(= glyph_db), B→C `workspace.json`·LUT, C→D 상태·명령 토픽.
 
 ## 개발 규칙
 - **원본 보존**: `glyph_data/data/`와 `.archive/`의 입력은 수정하지 않습니다. 새 레퍼런스·입력은 새 파일로 추가하고 출처·해시를 기록합니다.

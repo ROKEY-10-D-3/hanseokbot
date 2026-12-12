@@ -1,19 +1,21 @@
 # 개발 계획
 
 `glyph_data/`는 한석봇(HANSEOKBOT) 저장소의 **오프라인 획 데이터 생성·검증** 부분이다.
-산출물은 로봇 쪽(trajectory_planner)이 읽을 글자별 획 데이터(glyph_db)이며, 로봇 제어·mm 변환은 `ros2_ws/`, 누름 깊이 LUT는 `brush_lut/` 쪽이다.
+산출물은 로봇 쪽(`ros2_ws/tools/write_text.py`)이 읽는 글자별 획 데이터 = **채택 glyphData**(`data/adopted.json`의 `robot_glyphs`, 이것을 glyph_db로 씀, 2026-12-12 결정)이며, 로봇 제어·mm 변환은 `ros2_ws/`, 누름 깊이 LUT는 `brush_lut/` 쪽이다.
 
 ## 확정한 방식 — 속성마다 출처는 하나
 | 속성 | 출처 | glyph_data에서 |
 |---|---|---|
 | 획 위치·모양 | 폰트 | Tegaki Geometry 파이프라인(기본 파라미터)이 조선궁서체 외곽선에서 추출한 중심선 |
 | 목표 굵기 | 폰트 | 같은 추출의 점별 폭 `[x, y, width]` — 잉크 폭이며 압력·깊이가 아님 |
-| 획 나누기·순서·방향 | 한글 획순 규칙 | 채택 레퍼런스 `data/references/hanseokbot-best-ext.strokes.json`(현재 채택안은 `data/adopted.json`) (Tegaki 내장 데이터셋은 끔) + 자동 검사 + 시연 글자 육안 확인 |
+| 획 나누기·순서·방향 | 한글 획순 규칙 | 채택 레퍼런스 `data/references/hanseokbot-best-ext.strokes.json`(현재 채택안은 `data/adopted.json`) (Tegaki 내장 데이터셋은 끔) + 자동 검사 + 시연 글자 육안 확인 **다음 버전은 자모 단위 템플릿(`JAMO_UNIFY_DESIGN.md`, M0 확정, 구현 전)으로 바뀜.** |
 | 형상 다듬기 | 규칙 | `postprocess.py --no-drop`: 짧은 왕복 되짚기만 자름, 폭 0 점(모서리 끝)은 유지 |
 | 누름 깊이 | 붓펜 실험 | 범위 밖 (깊이↔굵기 LUT, `brush_lut/`) |
 | 속도 | 고정 | 등속. Tegaki의 d·a·t는 애니메이션 값이라 쓰지 않음 |
 
 재현 범위: 붓펜을 수직 고정하므로 둥근 펜으로 보고 경로·굵기만 재현한다. 붓 기울임·비틀기·속도 리듬은 제외.
+- 둥근 펜 가정은 유지하되 확인한다(2026-12-12 결정): 측정표에서 같은 깊이를 반대 방향(`draw_lines.py --dir hr/vr`)으로도 그어, 방향별 굵기 차이가 크면 가정을 바꾼다.
+- 역입·기필은 데이터가 아니라 로봇 획 시작 동작으로 한다(2026-12-12 결정).
 
 ### 이 방식을 고른 근거 (측정값)
 - 형상: 같은 TTF·같은 원형 모델에서 Geometry IoU 0.9651 vs Raster 0.8881 (`outputs/check_review_v1/REVIEW.md`).

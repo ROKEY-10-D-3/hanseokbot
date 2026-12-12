@@ -41,7 +41,8 @@ HS.CONFIG = {
   // X의 몇 %에서 '교체 준비' 주의를 띄울지
   PEN_WARN_RATIO: 0.8,
 
-  // TODO(통합): 한 번에 쓸 수 있는 최대 글자 수 [각주 4]. 로봇 작업 영역에 맞춰 정한다. null이면 제한 없음. (공백은 세지 않음)
+  // 한 번에 쓸 수 있는 최대 칸 수(띄어쓰기 포함)는 글자 크기로 자동 계산: static/layout.json (ros2_ws/tools/export_layout.py).
+  // 여기 값은 그보다 더 줄이고 싶을 때만 (예: 시연 시간). null이면 layout.json 값만 씀.
   MAX_CHARS: null,
 
   // 작성 타임아웃: 보낸 뒤 이 시간 안에 완료 신호가 없으면 잠금 (요청서: 5분)

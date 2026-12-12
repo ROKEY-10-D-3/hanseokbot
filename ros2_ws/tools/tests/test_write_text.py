@@ -88,3 +88,19 @@ def test_write_log_csv(tmp_path):
     T.write_log(p, {'text': '가'}, [[(5.0, 1.0, 2.0, 3.0), (5.1, 1.5, 2.0, 3.0)]])
     lines = p.read_text(encoding='utf-8').splitlines()
     assert lines[0] == '# text: 가' and lines[1] == 'stroke,t_s,x,y,z' and lines[3].startswith('1,0.1000,1.500')
+
+
+def test_grid_capacity_30mm_a5():
+    assert T.grid([210, 148], 20, 30) == (5, 3)          # 15 cells: HMI limit (export_layout.py)
+    assert T.grid([210, 148], 20, 25) == (6, 3)
+    assert T.grid([210, 148], 20, 40) == (4, 2)
+
+
+def test_export_layout_reads_robot_yaml(tmp_path):
+    import yaml
+    import export_layout as E
+    cfg = yaml.safe_load((T.CONFIG / 'robot.yaml').read_text(encoding='utf-8'))
+    info = E.layout_info(cfg)
+    assert info['cell_mm'] == cfg['writing']['cell_mm']
+    assert info['max_cells'] == info['cols'] * info['rows']
+    assert E.layout_info(cfg, 40)['max_cells'] == 8

@@ -37,7 +37,7 @@ def main():
     fig, ax = plt.subplots(figsize=(6, 4))
     for d, v in lut.items():
         ax.errorbar([p[0] for p in v], [p[1] for p in v], yerr=[p[2] for p in v], marker='o', capsize=3,
-                    label={'h': 'horizontal', 'v': 'vertical'}.get(d, d))
+                    label={'h': 'horizontal →', 'hr': 'horizontal ←', 'v': 'vertical ↓', 'vr': 'vertical ↑'}.get(d, d))
     ax.set_xlabel('depth [mm]')
     ax.set_ylabel('line width [mm]')
     ax.grid(alpha=.3)

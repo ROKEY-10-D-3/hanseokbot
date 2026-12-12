@@ -1,0 +1,13 @@
+{
+ "note": "로봇이 한 장에 쓸 수 있는 칸 수. ros2_ws/tools/export_layout.py가 만듦 — 직접 고치지 말 것. 띄어쓰기도 한 칸을 차지함.",
+ "cell_mm": 30.0,
+ "line_mm": 34.5,
+ "cols": 5,
+ "rows": 3,
+ "max_cells": 15,
+ "paper_mm": [
+  210,
+  148
+ ],
+ "margin_mm": 20
+}

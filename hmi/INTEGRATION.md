@@ -24,7 +24,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 | 2 | 토픽명 (테스트 도구에도 같은 값) | `tools/fake_robot.py:29-34`, `tools/mock_rosbridge.py:35-40` | 위와 같음 | 1번과 같이 |
 | 3 | rosbridge 주소 | `static/js/config.js:14` | `ws://localhost:9090` | 화면과 로봇 PC가 다르면 로봇 PC IP |
 | 4 | 붓펜 교체 기준 횟수 X [각주 2] | `static/js/config.js:40` | `null` (미정) | 붓펜 실험 후 |
-| 5 | 최대 글자 수 [각주 4] | `static/js/config.js:45` | `null` (제한 없음) | 로봇 작업 영역에 맞춰 |
+| 5 | 최대 칸 수 (띄어쓰기 포함) [각주 4] | **자동**: `static/layout.json` (`ros2_ws/tools/export_layout.py`가 글자 크기로 계산, 30 mm 칸 = 5 × 3 = 15칸). 더 줄일 때만 `config.js` `MAX_CHARS` | `null` | 글자 크기(robot.yaml `writing.cell_mm`)를 바꾸면 다시 실행 |
 | 6 | 예외 글자 [각주 1] | **코드 아님** → 관리자 화면 `문구 관리 > 예외 글자` | 비어 있음 | 목록에 있어도 막을 글자 |
 | 6-1 | 쓸 수 있는 글자 목록 | `static/available_chars.json` (자동 생성: `glyph_data/scripts/export_available_chars.py`) | 채택 glyphData 한글 672자 | 채택안이 바뀔 때 다시 생성 |
 | 7 | 보내는 글자 형식 확인 | `static/js/screens/writing.js:62` | String에 한글 그대로 | 로봇 노드 담당 |
@@ -165,7 +165,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 ## 4. 한 번 쓰기의 흐름
 
 ```
-관람객 확인 ─▶ 입력 검사(완성형 한글·쓸 수 있는 글자 목록·예외 글자·최대 글자 수) ─▶ DB 작성 기록 생성(result=writing)
+관람객 확인 ─▶ 입력 검사(완성형 한글·쓸 수 있는 글자 목록·예외 글자·최대 칸 수) ─▶ DB 작성 기록 생성(result=writing)
   ─▶ /write_text 발행 ─▶ '작성 중' 화면 + 타이머(5분)
   ◀─ /write_progress 1,2,…n  (글자마다 먹색으로 채움)
   ◀─ /write_done true  ─▶ 붓펜 횟수 +1, 기록 result=done ─▶ '완성' 화면 ─(10초)─▶ 첫 화면
