@@ -10,7 +10,7 @@ import write_text as T  # noqa: E402
 
 def ws():
     f = W.frame_from_anchor((420.0, 108.0), [210, 148], 20, '+x', '-y')
-    return {'workspace': {**f, 'plane': {'a': 0.0, 'b': 0.0, 'c': 30.0}}}
+    return {'workspace': {**f, 'plane': {'a': 0.0, 'b': 0.0, 'c': 30.0}}, 'pen': {'length_mm': 95.0}}
 
 
 GLYPHS = {'ㅡ': {'s': [{'p': [[0, -880, 0], [500, -880, 55], [1000, -880, 110]]}]}}
@@ -22,7 +22,7 @@ def test_layout_top_left_and_press_mapping():
     (x0, y0, z0, p0), _, (x2, y2, z2, p2) = st[0]
     assert (x0, y0) == pytest.approx((420.0, 108.0))          # em top-left = writing-area top-left (anchor)
     assert x2 - x0 == pytest.approx(40.0)
-    assert (p0, p2) == (2.0, 3.6) and z0 == pytest.approx(28.0) and z2 == pytest.approx(26.4)
+    assert (p0, p2) == (2.0, 3.6) and z0 == pytest.approx(28.0 + 95) and z2 == pytest.approx(26.4 + 95)   # TCP = fingertips, pen 95 mm below
     assert st[1][0][0] == pytest.approx(460.0)                # second cell
 
 

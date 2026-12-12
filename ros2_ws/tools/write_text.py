@@ -1,6 +1,6 @@
 """Write a short text with the brush pen, from the top-left of the writing area (test script).
 
-  python3 ros2_ws/tools/write_text.py              # 가나다, 40 mm cells, home → write → home
+  python3 ros2_ws/tools/write_text.py              # 가나다, 30 mm cells, home → write → home
   python3 ros2_ws/tools/write_text.py 한석봇 --cell-mm 35 --plan
   python3 ros2_ws/tools/write_text.py "가나 다라마" --cell-mm 30 --row 2 --col 3   # 2nd line, 3rd cell, wraps
 
@@ -11,15 +11,17 @@ moving) if the text runs below the writing area.
 
 Glyphs: glyph_data adopted robot file (1000 units/em, y down, points [x, y, width] in writing order).
 Cell (r, c) top-left = paper (margin + (c−1)·cell, top − margin − (r−1)·line); em y = −880 is the cell top.
-Press (mm below the probed plane) = press_min + (press_max − press_min)·clip(width / width_full).
-press_min defaults to pen_zero (first ink), press_max to 3.4 (never above zero.max_press_mm 3.6, deeper grinds).
+Depth (mm below the first-ink height pen_zero) = depth_min + (depth_max − depth_min)·clip(width / width_full).
+depth_min defaults to 0 (first ink), depth_max to robot.yaml zero.max_depth_mm (2.6, never deeper: the limit is
+stored with pen_zero). Depths are relative to pen_zero, so they stay valid after a pen change.
+Cell 30 mm by default (2026-12-12: matches the thickest stroke; 5 cells × 3 rows).
 No depth↔width LUT yet: this linear mapping is a first test only.
 Each stroke is one movesx: entry point (--lead-mm behind the start along the first direction, --lift-mm above
 it; default 0.5 / 3 mm = almost vertical: a slanted 3 / 2 mm entry touched early and left tails, 2026-12-12) -> stroke points -> exit point (ahead of the end, above it). The pen touches and leaves the paper while
 moving, so there is no stop on the paper (a stop leaves a big ink dot, 2026-12-12). --const-vel (default)
 asks movesx for constant speed (vel_opt=DR_MVS_VEL_CONST, installed DSR_ROBOT2.py; real-robot behaviour
 확인 필요).
-Needs workspace.json with workspace + pen_zero (calibrate.py workspace, zero).
+Needs workspace.json with workspace + pen + pen_zero (calibrate.py workspace, pen, zero).
 """
 from __future__ import annotations
 
@@ -132,13 +134,12 @@ def stroke_path(st, lead, lift, min_dir=1.0):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('text', nargs='?', default='가나다')
-    ap.add_argument('--cell-mm', type=float, default=20.0, help='글자 칸 크기 [mm] (기본 20)')
+    ap.add_argument('--cell-mm', type=float, default=30.0, help='글자 칸 크기 [mm] (기본 30: 최대 굵기에 맞춤, 2026-12-12)')
     ap.add_argument('--row', type=int, default=1, help='시작 줄 (1부터)')
     ap.add_argument('--col', type=int, default=1, help='시작 칸 (1부터)')
     ap.add_argument('--line-mm', type=float, help='줄 간격 [mm] (기본 칸 × 1.15)')
-    ap.add_argument('--press-min', type=float, help='가장 가는 획 누름 [mm, 평면 기준] (기본 pen_zero)')
-    ap.add_argument('--press-max', type=float, default=3.4,
-                    help='가장 굵은 획 누름 (기본 3.4: 2026-12-12 새 종이에서 +3.0부터 굵음, 한계 zero.max_press_mm 3.6)')
+    ap.add_argument('--depth-min', type=float, default=0.0, help='가장 가는 획 깊이 [mm, 0점 기준] (기본 0 = 먹이 처음 묻는 곳)')
+    ap.add_argument('--depth-max', type=float, help='가장 굵은 획 깊이 [mm, 0점 기준] (기본·한계 zero.max_depth_mm 2.6)')
     ap.add_argument('--speed', type=float, default=40.0, help='획 속도 [mm/s] (기본 40, 2026-12-12 실기)')
     ap.add_argument('--acc', type=float, default=400.0, help='획 가속도 [mm/s²] (기본 400: 40 mm/s까지 2 mm, 공중 진입 안에서 끝남)')
     ap.add_argument('--lead-mm', type=float, default=0.5, help='획 시작 전·끝 뒤 공중 진입·이탈 거리 [mm] (기본 0.5, 3이면 시작 꼬리)')
@@ -151,18 +152,23 @@ def main():
     ws = W.load(CONFIG / 'workspace.json')
     if not ws.get('workspace') or not ws.get('pen_zero'):
         raise SystemExit('workspace.json에 workspace/pen_zero가 없음: calibrate.py workspace → zero 먼저')
-    lim = cfg['zero']['max_press_mm']
-    pmin = ws['pen_zero']['offset_mm'] if a.press_min is None else a.press_min
-    pmax = lim if a.press_max is None else a.press_max
-    if not pmin <= pmax <= lim:
-        raise SystemExit(f'누름 범위 {pmin}~{pmax} mm가 올바르지 않음 (한계 {lim} mm)')
+    if (ws.get('pen') or {}).get('length_mm') is None:
+        raise SystemExit('붓펜 길이 없음: calibrate.py pen --length <그리퍼 손끝→붓 끝 mm> → zero')
+    if ws['pen_zero'].get('stale'):
+        print('경고: pen_zero가 붓펜 길이·작업면 변경 뒤 다시 재지 않은 값입니다 (calibrate.py zero 권장)')
+    pz = ws['pen_zero']
+    dlim = pz.get('max_depth_mm', cfg['zero']['max_depth_mm'])
+    dmax = dlim if a.depth_max is None else a.depth_max
+    if not 0 <= a.depth_min <= dmax <= dlim + 1e-9:
+        raise SystemExit(f'깊이 {a.depth_min}~{dmax} mm가 올바르지 않음 (0점 기준, 한계 {dlim} mm)')
+    pmin, pmax = pz['offset_mm'] + a.depth_min, pz['offset_mm'] + dmax          # plane-relative press for plan_text
     glyphs = load_glyphs(a.glyphs)
     strokes = plan_text(ws, glyphs, a.text, a.cell_mm, pmin, pmax,
                         row=a.row, col=a.col, line=a.line_mm)
     n = sum(len(s) for s in strokes)
     line = 1.15 * a.cell_mm if a.line_mm is None else a.line_mm
     print(f"'{a.text}' {a.cell_mm:g} mm 칸, 줄 간격 {line:g} mm, 획 {len(strokes)}개 점 {n}개, "
-          f"누름 {pmin}~{pmax} mm, 속도 {a.speed} mm/s{' 등속' if a.const_vel else ''}, "
+          f"깊이 0점 +{a.depth_min:g}~+{dmax:g} mm (평면 기준 {pmin:+.2f}~{pmax:+.2f}), 속도 {a.speed} mm/s{' 등속' if a.const_vel else ''}, "
           f"진입·이탈 {a.lead_mm:g} mm 앞뒤 {a.lift_mm:g} mm 위")
     for ch, (r_, c_, u, v) in zip(a.text, layout(ws, len(a.text), a.cell_mm, a.row, a.col, a.line_mm)):
         print(f"  '{ch}' {r_}줄 {c_}칸: 종이 좌상단에서 오른쪽 {u:.0f} mm, 아래 {ws['workspace']['size_mm'][1] - v:.0f} mm"

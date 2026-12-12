@@ -12,7 +12,7 @@ import time
 
 
 class Robot:
-    def __init__(self, rcfg, node_name='hanseokbot_tool', tcp=None, tcps=None):
+    def __init__(self, rcfg, node_name='hanseokbot_tool', tcps=None):
         import rclpy
         import DR_init
         # setattr, not `DR_init.__dsr__id = ...`: inside a class body Python mangles __names
@@ -32,7 +32,7 @@ class Robot:
         from DR_common2 import posx, posj
         self.D, self._posx, self._posj = D, posx, posj
         self.home_j = rcfg['home_posj']
-        self.tcp = tcp or rcfg['tcp']
+        self.tcp = rcfg['tcp']                         # the one TCP (gripper fingertips); the pen length is added by workspace_lib.pen_z
         # Team pattern (rokey D_3_drl_*.py): MANUAL mode → set TCP/tool → back to AUTONOMOUS.
         # set_robot_mode/set_tcp/set_tool/add_tcp return 0 on success, -1 on failure (installed DSR_ROBOT2.py).
         if D.set_robot_mode(D.ROBOT_MODE_MANUAL) != 0:

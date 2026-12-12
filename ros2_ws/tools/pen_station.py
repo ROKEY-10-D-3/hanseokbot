@@ -14,7 +14,7 @@ Written in the team's real-robot pattern (ws_dsr/src/rokey/rokey/block_sort.py, 
 - TCP / tool set in MANUAL mode, then back to AUTONOMOUS
 
 Reference pose: workspace.json poses.pen_holder = the pose holding the capped pen in the holder, read on the pendant
-(BASE, TCP robot.yaml pen_station.tcp = GripperDA_v1) → x y z used as is; orientation = robot.yaml robot.orientation.
+(BASE, TCP robot.yaml robot.tcp = GripperDA_v1, the one TCP of every script) → x y z used as is; orientation = robot.yaml robot.orientation.
 Not verified on the robot yet.
 """
 from __future__ import annotations
@@ -218,7 +218,7 @@ def move_up(cfg, ps, mm):
     """Straight up from the current pose (relative movel, BASE +Z), orientation unchanged."""
     if not 0 < mm <= 300:
         raise SystemExit('--mm 는 0~300')
-    st = Station(cfg, ps.get('tcp') or cfg['robot']['tcp'], ps['home_speed'])
+    st = Station(cfg, cfg['robot']['tcp'], ps['home_speed'])
     try:
         print(f'지금 {st.where()} → 위로 {mm:g} mm')
         v, acc = ps['pick_speed']
@@ -240,7 +240,7 @@ def main():
     if a.step == 'up':
         return move_up(cfg, ps, a.mm)
     ws = W.load(CONFIG / 'workspace.json')
-    tcp = ps.get('tcp') or cfg['robot']['tcp']
+    tcp = cfg['robot']['tcp']
     hp = holder_pose(ws)
     g, taught_tcp = grip_xyz(ws), hp.get('tcp_at_measure')
     check_tcp(taught_tcp, tcp)

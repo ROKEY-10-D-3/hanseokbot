@@ -7,12 +7,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import workspace_lib as W  # noqa: E402
 
 SIZE = [210, 148]
+PEN = 95.0                                                 # fingertips (TCP) → pen tip
 
 
 def ws_with(right='+x', down='-y', tl=(400.0, 100.0), plane=(0.0, 0.0, 5.0)):
     f = W.frame_from_top_left(tl, SIZE, right, down)
     a, b, c = plane
-    return {'workspace': {**f, 'plane': {'a': a, 'b': b, 'c': c}}, 'pen_zero': {'offset_mm': 0.5}}
+    return {'workspace': {**f, 'plane': {'a': a, 'b': b, 'c': c}}, 'pen_zero': {'offset_mm': 0.5},
+            'pen': {'length_mm': PEN}}
 
 
 @pytest.mark.parametrize('right,down', [('+x', '-y'), ('+y', '+x'), ('-x', '+y'), ('-y', '-x')])
@@ -58,7 +60,7 @@ def test_plane_from_probes_center_deviation_and_pen_z():
     sec = {**ws['workspace'], 'plane': plane, 'center_dev_mm': W.center_deviation(plane, probes)}
     assert any('가운데' in w for w in W.check_workspace(sec))
     ws['workspace']['plane'] = W.fit_plane([probes[k] for k in ('TL', 'BL', 'BR', 'TR')])
-    assert W.pen_z(ws, 500, 50, 2.0) == pytest.approx(tilt(500, 50) - 0.5 - 2.0)
+    assert W.pen_z(ws, 500, 50, 2.0) == pytest.approx(tilt(500, 50) - 0.5 - 2.0 + PEN)
 
 
 def test_one_point_update_keeps_tilt_and_shifts_height():
@@ -90,9 +92,22 @@ def test_tcp_pose_adds_spacer_and_needs_length():
 def test_pen_z_refuses_deeper_than_max_press():
     ws = ws_with()
     ws['pen_zero'] = {'offset_mm': 2.6, 'max_press_mm': 3.6}
-    assert W.pen_z(ws, 500, 50, 1.0) == pytest.approx(5.0 - 3.6)
+    assert W.pen_z(ws, 500, 50, 1.0) == pytest.approx(5.0 - 3.6 + PEN)
     with pytest.raises(ValueError):
         W.pen_z(ws, 500, 50, 1.2)
+
+
+def test_pen_z_is_fingertip_z_and_needs_pen_length():
+    """One TCP (fingertips): the pen tip sits pen.length_mm below it, so the TCP goes that much higher.
+    Without the length it must stop, not send the fingertips (and the pen 95 mm deeper) to the paper."""
+    ws = ws_with()
+    assert W.pen_z(ws, 500, 50, 0.0) - W.surface_z(ws, 500, 50) == pytest.approx(PEN - 0.5)
+    ws['pen'] = {'length_mm': None}
+    with pytest.raises(ValueError):
+        W.pen_z(ws, 500, 50, 0.0)
+    del ws['pen']
+    with pytest.raises(ValueError):
+        W.pen_z(ws, 500, 50, 0.0)
 
 
 def test_tool_tilt_straight_down_and_pendant_example():
@@ -101,3 +116,18 @@ def test_tool_tilt_straight_down_and_pendant_example():
     tilt, twist = W.tool_tilt([47.96, -176.97, 47.23])                          # pendant 2026-12-12
     assert tilt == pytest.approx(3.03, abs=1e-6)
     assert twist == pytest.approx(0.73, abs=1e-6)
+
+
+def test_zero_offsets_one_pass_thin_to_thick():
+    assert W.zero_offsets(-0.2, 0.2, 0.1) == [-0.2, -0.1, 0.0, 0.1, 0.2]
+    assert len(W.zero_offsets(-2.0, 3.6, 0.1)) == 57
+    with pytest.raises(ValueError):
+        W.zero_offsets(1.0, 0.0, 0.1)
+
+
+def test_zero_slots_wrap_rows_and_refuse_overflow():
+    sl = W.zero_slots(SIZE, 20, 8, 20, 25)                  # 170 mm → 22 per row, 3 rows
+    assert sl[0] == (0, 0, 20, 128) and sl[21][:2] == (0, 21) and sl[22] == (1, 0, 20, 98)
+    assert W.zero_slots(SIZE, 20, 8, 20, 1, start=22)[0][:2] == (1, 0)
+    with pytest.raises(ValueError):
+        W.zero_slots(SIZE, 20, 8, 20, 67)

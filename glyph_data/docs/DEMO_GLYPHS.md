@@ -1,7 +1,7 @@
 # 시연 글자 상태
 
-자동 생성 문서 — 고치지 말고 `python3 scripts/demo_status.py`로 다시 만든다. 갱신: 2026-12-11
-채택안: `stroke_fix_v1 best + hangul_ext_v1 (672자)` (레퍼런스 `data/references/hanseokbot-best-ext.strokes.json`, 커밋 미커밋 (aaf1ca8 기준)). 시연 목록: `data/demo/demo_words.txt` (Notion "UI 초기 디자인"), 육안 확인: `data/demo/confirmed.txt`.
+자동 생성 문서 — 고치지 말고 `python3 scripts/demo_status.py`로 다시 만든다. 갱신: 2026-12-12
+채택안: `stroke_order_v2 (hangul_ext_v1 + X3 기둥 가로지르기 22자 + X4 ㄷㅌㄹ 가로획 10자 고침, 672자)` (레퍼런스 `data/references/hanseokbot-best-ext.strokes.json`, 커밋 ae85b55). 시연 목록: `data/demo/demo_words.txt` (Notion "UI 초기 디자인"), 육안 확인: `data/demo/confirmed.txt`.
 
 정식 사용 조건: 자동 검사 오류 0 + 육안 확인 (docs/EVALUATION.md §5). 자동 통과도 육안 확인 전에는 미확정.
 

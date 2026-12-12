@@ -18,10 +18,10 @@ LLM은 진행 상황·인계를 요청받았을 때만 읽는다(AGENTS.md).
 |---|---|---|
 | 붓펜 넣기·빼기 | `python3 ros2_ws/tools/gripper.py open` / `close` | 디지털 출력 → 펜던트 그리퍼 프로그램(50·5 mm). 소유권 이전 불필요 |
 | 종이 평면 | `calibrate.py workspace` (펜 **없이** 그리퍼 손끝) | ⑪ 때문에 바뀔 예정 |
-| 붓펜 0점 | `calibrate.py zero --coarse` → `--range A B` → `--set V` | 최대 3.6 mm. 현재 +2.4 (2026-12-12 12:16) |
-| 글씨 | `write_text.py "문장" --glyphs <데이터> [--row N --col N]` | `--plan`: 로봇 안 움직이고 배치·글자별 검사 판정 출력 |
+| 붓펜 길이·0점 | `calibrate.py pen --length L` → `zero` (0.1 mm 간격 쭉 긋기, `q` 멈춤 → 처음 먹 offset 입력) | TCP는 `GripperDA_v1` 하나, 붓펜 길이 89.7 mm(12/12 교체, `pen --touch`, 사례 ⑫). 0점 −1.0 mm (2026-12-12). 최대 3.6 mm(평면 기준, 이전 붓펜 기준값) |
+| 글씨 | `write_text.py "문장" [--row N --col N]` (데이터 기본 = 채택안) | `--plan`: 로봇 안 움직이고 배치·글자별 검사 판정 출력 |
 
-`write_text.py` 기본값 (2026-12-12 실기로 정함): 칸 20 mm(한 줄 8칸 × 4줄), 속도 40 mm/s 등속, 가속 400 mm/s², 진입·이탈 0.5 mm 앞·3 mm 위, 누름 2.4(0점)~3.4 mm.
+`write_text.py` 기본값 (2026-12-12 실기로 정함): 칸 30 mm(한 줄 5칸 × 3줄, 12/12 오후 20→30), 속도 40 mm/s 등속, 가속 400 mm/s², 진입·이탈 0.5 mm 앞·3 mm 위, 깊이 0점 +0~+2.6 mm(`--depth-max`, 0점 기준, 12/12 오후 새 붓펜부터).
 `robot.yaml`: 들기 높이 5 mm, 내리기·들기 30 mm/s.
 
 주의: 붓펜을 쥔 채 `calibrate.py check`를 돌리지 않는다(펜이 약 100 mm 튀어나와 종이를 찌름). 긴급정지 뒤에는 브링업을 다시 띄운다(확인 필요).
@@ -29,8 +29,8 @@ LLM은 진행 상황·인계를 요청받았을 때만 읽는다(AGENTS.md).
 ## 3. 글자 데이터
 | 이름 | 파일 (`glyph_data/outputs/…`) | 상태 | 오류 / 통과 (672자, 현재 검사기) |
 |---|---|---|---|
-| hangul_ext_v1 | `hangul_ext_v1/glyphData_best.json` | **채택안 = write_text 기본값** | 203 / 429 |
-| stroke_order_v2 | `stroke_order_v2/glyphData_best.json` | 최신 후보 (X3·X4 패치), 시험에 `--glyphs`로 씀 | 183 / 449 |
+| hangul_ext_v1 | `hangul_ext_v1/glyphData_best.json` | 이전 채택안 (12/12까지) | 203 / 429 |
+| stroke_order_v2 | `stroke_order_v2/glyphData_best.json` | **채택안 = write_text 기본값** (12/12 교체, X3·X4 패치, `--glyphs` 불필요) | 183 / 449 |
 | jamo_v1 | `jamo_v1/` | 다음 버전, 조사·설계만 | — |
 
 - 한글은 672자뿐 (완성형 2,350자 중 1,678자 없음: 쥐·쳇·퀴 등).
