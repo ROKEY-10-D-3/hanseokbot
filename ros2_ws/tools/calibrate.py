@@ -122,7 +122,7 @@ def cmd_workspace(ws, cfg, a):
         if frame is None:
             print(f"기준점 TL: 종이 왼쪽 위 모서리에서 오른쪽·아래로 각 {pc['margin_mm']:g} mm인 곳.")
             input('그리퍼를 수직으로 세워 TL 위로 옮기고, 종이 위 5~10 mm까지 내린 뒤 Enter: ')
-            anchor_pose = robot.pose()
+            anchor_pose = fix_orientation(robot.pose(), cfg)
             print('    기준점 자세 (x y z rx ry rz):', [round(v, 2) for v in anchor_pose])
             frame = W.frame_from_anchor(anchor_pose[:2], pc['size_mm'], pc['margin_mm'], pc['right_axis'],
                                         pc['down_axis'])
@@ -313,6 +313,19 @@ def cmd_zero(ws, cfg, a):
     return True
 
 
+def fix_orientation(pose, cfg, limit_deg=1.0):
+    """Keep x y z of a taught pose and replace A B C with robot.yaml orientation (fixed end effector).
+    Warns when the taught pose was tilted or twisted more than limit_deg: then x y was read with a tilted tool,
+    so re-teach it with the tool straight down (pendant A B C = orientation)."""
+    ori = [float(v) for v in cfg['robot']['orientation']]
+    tilt, twist = W.tool_tilt(pose[3:6])
+    ref_tilt, ref_twist = W.tool_tilt(ori)
+    if abs(tilt - ref_tilt) > limit_deg or abs(twist - ref_twist) > limit_deg:
+        print(f'    경고: 가르친 자세가 고정 자세 {ori}에서 기울기 {tilt - ref_tilt:.1f}°, 비틀림 {twist - ref_twist:.1f}° 다름 '
+              f'→ 펜던트에서 A B C를 {ori}로 맞춘 뒤 x y만 조그로 다시 가르치세요')
+    return [float(v) for v in pose[:3]] + ori
+
+
 def cmd_anchor(ws, cfg, a):
     """Store the TL anchor pose once (x y z rx ry rz); workspace then uses it without arguments."""
     if a.extra:
@@ -326,6 +339,7 @@ def cmd_anchor(ws, cfg, a):
             pose = robot.pose()
         finally:
             robot.close()
+    pose = fix_orientation(pose, cfg)
     ws['anchor'] = {'pose': pose, 'margin_mm': cfg['paper']['margin_mm'], 'tcp': cfg['robot'].get('probe_tcp'),
                     'measured': time.strftime('%Y-%m-%d %H:%M')}
     print('기준점 저장:', [round(v, 2) for v in pose])
@@ -339,7 +353,7 @@ def cmd_pose(ws, cfg, a):
     robot = connect(cfg)
     try:
         input(f"{a.name}: {names[a.name]} — 로봇을 그 자세로 옮기고 Enter: ")
-        p = robot.pose()
+        p = fix_orientation(robot.pose(), cfg)
     finally:
         robot.close()
     print('   ', [round(v, 2) for v in p])

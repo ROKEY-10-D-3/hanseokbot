@@ -93,3 +93,11 @@ def test_pen_z_refuses_deeper_than_max_press():
     assert W.pen_z(ws, 500, 50, 1.0) == pytest.approx(5.0 - 3.6)
     with pytest.raises(ValueError):
         W.pen_z(ws, 500, 50, 1.2)
+
+
+def test_tool_tilt_straight_down_and_pendant_example():
+    assert W.tool_tilt([0, 180, 0]) == pytest.approx((0.0, 0.0), abs=1e-9)
+    assert W.tool_tilt([30, -180, 30]) == pytest.approx((0.0, 0.0), abs=1e-9)   # at B=180 only A − C matters
+    tilt, twist = W.tool_tilt([47.96, -176.97, 47.23])                          # pendant 2026-12-12
+    assert tilt == pytest.approx(3.03, abs=1e-6)
+    assert twist == pytest.approx(0.73, abs=1e-6)

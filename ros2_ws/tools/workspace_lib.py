@@ -90,6 +90,19 @@ def probe_uv(size_mm, inset, names):
     return [(n, *uv[n]) for n in names]
 
 
+def tool_tilt(abc):
+    """Doosan A B C (ZYZ Euler, deg) → (tilt, twist) [deg] relative to pointing straight down ([0, 180, 0]).
+
+    tilt: angle between the tool z axis and base −Z. Tool z = (cos A sin B, sin A sin B, cos B), so tilt = acos(−cos B).
+    twist: rotation about the vertical. At B = 180 only A − C matters (Rz(A)·Ry(180)·Rz(C) = Rz(A − C)·Ry(180)).
+    Example: pendant (47.96, −176.97, 47.23) → tilt 3.03°, twist 0.73°.
+    """
+    a, b, c = (math.radians(v) for v in abc[:3])
+    tilt = math.degrees(math.acos(max(-1.0, min(1.0, -math.cos(b)))))
+    twist = (math.degrees(a - c) + 180.0) % 360.0 - 180.0
+    return tilt, twist
+
+
 def tcp_pose(spec):
     """robot.yaml tcps entry → flange-frame TCP [x, y, z, rx, ry, rz] (or the explicit `pos`)."""
     if 'pos' in spec:
