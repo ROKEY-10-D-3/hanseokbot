@@ -26,8 +26,20 @@ def test_layout_top_left_and_press_mapping():
     assert st[1][0][0] == pytest.approx(460.0)                # second cell
 
 
+def test_row_col_wrap_and_space():
+    cells = T.layout(ws(), 6, 40, row=1, col=3)              # 170 mm wide → 4 columns, line 46 mm
+    assert [(r, c) for r, c, _, _ in cells] == [(1, 3), (1, 4), (2, 1), (2, 2), (2, 3), (2, 4)]
+    assert cells[2][2:] == pytest.approx((20.0, 128.0 - 46.0))
+    st = T.plan_text(ws(), GLYPHS, 'ㅡ ㅡ', 40, 2.0, 3.6, row=2, col=2)
+    assert len(st) == 2                                         # the space leaves its cell empty
+    assert st[0][0][:2] == pytest.approx((460.0, 108.0 - 46.0))
+    assert st[1][0][0] == pytest.approx(540.0)
+
+
 def test_too_wide_or_unknown_char_is_rejected():
     with pytest.raises(ValueError):
-        T.plan_text(ws(), GLYPHS, 'ㅡ' * 5, 40, 2.0, 3.6)
+        T.plan_text(ws(), GLYPHS, 'ㅡ' * 9, 40, 2.0, 3.6)        # 2 rows × 4 columns fit in 108 mm
+    with pytest.raises(ValueError):
+        T.layout(ws(), 1, 40, col=5)
     with pytest.raises(KeyError):
         T.plan_text(ws(), GLYPHS, '가', 40, 2.0, 3.6)

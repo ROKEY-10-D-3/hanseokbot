@@ -13,7 +13,8 @@ config/history/          이전 보정값 (자동 보관)
 tools/calibrate.py       작업 영역 보정 스크립트
 tools/workspace_lib.py   종이 좌표 ↔ 로봇 좌표, 작업면 높이, 누름 깊이 계산 (ROS 노드도 이것을 쓴다)
 tools/dsr_robot.py       DSR_ROBOT2 래퍼 (교육 예제와 같은 방식)
-tools/write_text.py      시험용: 쓰기 영역 좌상단부터 글자 쓰기 (home → 글자 → home, --plan으로 미리 보기)
+tools/gripper.py         RG2 open / close(디지털 출력 → 펜던트 그리퍼 프로그램 50·5 mm), mm(OnRobot 드라이버), width. 소유권 이전 없이 PC에서
+tools/write_text.py      시험용: 쓰기 영역에 글자 쓰기 (--cell-mm 크기, --row/--col 시작 칸, 자동 줄바꿈, --plan 미리 보기)
 src/                     ROS 2 패키지 (작성 예정)
 ```
 

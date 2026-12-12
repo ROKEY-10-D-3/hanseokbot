@@ -105,6 +105,27 @@ class Robot:
             else:
                 self.D.movesx(chunk, vel=vel, acc=acc, ref=self.D.DR_BASE)
 
+    def gripper(self, cmd, pad_mm=5.0, wait_s=0.5):
+        """RG2: 'open' / 'close' through the controller digital outputs (DO2 / DO1, team block-sorting pattern;
+        the pendant SPARK-X gripper program opens to 50 mm / closes to 5 mm between the 5 mm rubber pads),
+        or a gap in mm through the bringup's OnRobot driver (driver width = gap + 2 x pad_mm, see gripper.py).
+        Real robot 2026-12-12 (gripper.py): close -> 2.7 mm, open -> 52.1 mm read back."""
+        if cmd in ('open', 'close'):
+            on, off = (1, 2) if cmd == 'close' else (2, 1)
+            for idx, val in ((off, self.D.OFF), (on, self.D.ON)):
+                ret = self.D.set_digital_output(idx, val)
+                if ret != 0:
+                    raise RuntimeError(f'set_digital_output({idx}) 실패 (ret={ret})')
+            time.sleep(wait_s)
+            return None
+        import gripper as G
+        mm = float(cmd) + 2 * pad_mm
+        if not 0 <= mm <= G.RG2_MAX_MM:
+            raise ValueError(f'드라이버 폭 {mm} mm는 0~{G.RG2_MAX_MM:g} mm 밖')
+        G.by_modbus(self.node, str(int(round(mm * 10))))
+        w = G.width_now(self.node)
+        return None if w is None else w - 2 * pad_mm
+
     def move_pose(self, pose):
         """Joint-interpolated move to a full taught pose [x, y, z, rx, ry, rz]."""
         v, a = self.speeds['travel_j']

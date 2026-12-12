@@ -120,3 +120,23 @@ def test_double_consonant_second_letter_may_start_higher():
     g = glyph(*l, *r, line(700, -820, 700, 100), line(700, -320, 860, -330))
     status, err, rev, _ = check_glyph('짜', g, standard_strokes('짜'), None)
     assert not any(e.startswith('R4') for e in err), err
+
+
+def test_x3_pillar_crossing_and_fix():
+    import importlib.util
+    from pathlib import Path
+    from gungseo_strokes.checker import pillar_crossings
+    pillar = {'p': [[690, -800, 90], [690, -500, 90], [690, -200, 90], [690, 100, 60]], 'd': 0, 'a': 0}
+    l_shape = {'p': [[150, -580, 70], [220, -400, 70], [240, -280, 70], [400, -300, 70]], 'd': 0, 'a': 0}
+    carried = {'p': [[400, -300, 70], [600, -320, 70], [780, -320, 60], [850, -330, 80]], 'd': 0, 'a': 0}
+    g = {'w': 910, 't': 1, 's': [l_shape, pillar, carried]}          # '나' as Tegaki made it
+    assert pillar_crossings([s['p'] for s in g['s']]) == [(2, 1)]
+    spec = importlib.util.spec_from_file_location('fx', Path(__file__).resolve().parents[1] / 'scripts/fix_pillar_crossing.py')
+    fx = importlib.util.module_from_spec(spec); spec.loader.exec_module(fx)
+    ng = fx.fix_glyph('나', g)
+    S = [s['p'] for s in ng['s']]
+    assert len(S) == 3 and pillar_crossings(S) == []
+    assert S[0][-1][0] < 690 and S[0][0] == [150, -580, 70]            # ㄴ ends at the pillar
+    assert S[1] == pillar['p']                                          # then the pillar
+    assert S[2][0][0] == 690 and S[2][-1] == [850, -330, 80]            # tick starts at the pillar
+    assert fx.fix_glyph('누', g) is None                                # no pillar vowel: untouched

@@ -83,6 +83,39 @@ def sweep_order_errors(S):
     return e
 
 
+def pillars(S):
+    """Vertical vowel pillars: strokes whose straight core (points within 25 fu of the median x) runs >= 300 fu
+    down. -> [(index, x, half_width, y_top, y_bottom)]"""
+    out = []
+    for i, p in enumerate(S):
+        a = np.asarray(p, float)
+        if len(a) < 2 or np.ptp(a[:, 1]) < 350:
+            continue
+        xm = float(np.median(a[:, 0])); core = a[np.abs(a[:, 0] - xm) < 25]
+        if len(core) < 2 or np.ptp(core[:, 1]) < 300:
+            continue
+        out.append((i, xm, max(30.0, float(np.median(core[:, 2])) / 2), float(core[:, 1].min()), float(core[:, 1].max())))
+    return out
+
+
+def pillar_crossings(S, margin=15.0):
+    """X3: a stroke that goes across a vowel pillar from left to right below its top 15 % (a consonant's bottom
+    stroke carried on into the ㅏ tick, or ㅗ of ㅘ into the ㅏ tick). The real order ends the left part at the
+    pillar, writes the pillar, then starts the tick at the pillar. ㅜ bars at the pillar top are not counted;
+    check_glyph skips glyphs whose vowel has no pillar (ㅗㅛㅜㅠㅡ, where a long ㄱ stem would look like one).
+    -> [(stroke, pillar)]"""
+    hits = []
+    for m, xm, hw, y0, y1 in pillars(S):
+        top = y0 + 0.15 * (y1 - y0)
+        for k, p in enumerate(S):
+            if k == m:
+                continue
+            a = np.asarray(p, float); a = a[(a[:, 1] > top) & (a[:, 1] < y1)]
+            if len(a) and (a[:, 0] < xm - hw - margin).any() and (a[:, 0] > xm + hw + margin).any():
+                hits.append((k, m))
+    return hits
+
+
 def check_glyph(c, g, ref_n, warnings):
     S = [s['p'] for s in g['s']]
     # inked polyline: drop near-zero-width points (spur/nib placeholders); counted separately as R11
@@ -215,6 +248,8 @@ def check_glyph(c, g, ref_n, warnings):
             if start[b][1] < start[a][1] - 0.12:
                 err.append(f'R4 {"초성" if key == "I" else "받침"} {b+1}획 시작이 앞 획보다 위'); break
 
+    for k, m in (pillar_crossings(S)[:1] if vow not in HORI else []):   # ㅗㅛㅜㅠㅡ: no pillar
+        err.append(f'X3 {k+1}획이 {m+1}획 모음 기둥을 가로지름')
     err.extend(sweep_order_errors(S))
     if warnings:
         info.append('R10 Tegaki 경고: ' + ';'.join(map(str, warnings))[:80])
