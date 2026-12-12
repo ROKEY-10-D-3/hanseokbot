@@ -13,11 +13,14 @@ def layout(depths, repeats, direction, length, spacing, gap, paper_w, paper_h, m
     """Place depths x repeats lines on sheets, row-major (the order the scanner script reads them).
 
     Returns a list of sheets; each sheet is a list of dicts with paper-relative start/end [mm].
-    direction 'h' draws +x lines, 'v' draws -y lines (top to bottom, like a vertical stroke).
+    direction 'h' draws +x lines, 'v' draws -y lines (top to bottom, like a vertical stroke);
+    'hr' / 'vr' are the same lines drawn backwards (right to left / bottom to top), to see whether the width
+    depends on the drawing direction (the brush tip trails behind the motion). Same positions → same scan order.
     """
-    if direction not in ('h', 'v'):
-        raise ValueError("direction must be 'h' or 'v'")
-    along, across = (paper_w, paper_h) if direction == 'h' else (paper_h, paper_w)
+    if direction not in ('h', 'v', 'hr', 'vr'):
+        raise ValueError("direction must be 'h', 'v', 'hr' or 'vr'")
+    rev = direction.endswith('r')
+    along, across = (paper_w, paper_h) if direction[0] == 'h' else (paper_h, paper_w)
     usable_along, usable_across = along - 2 * margin, across - 2 * margin
     if usable_along < length:
         raise ValueError(f'line length {length} does not fit the paper ({usable_along:.0f} mm usable)')
@@ -32,10 +35,12 @@ def layout(depths, repeats, direction, length, spacing, gap, paper_w, paper_h, m
             row, col = divmod(k, per_row)
             a0 = margin + col * (length + gap)
             c = margin + row * spacing
-            if direction == 'h':   # rows go from high y (top of the sheet) downward
+            if direction[0] == 'h':   # rows go from high y (top of the sheet) downward
                 start, end = (a0, paper_h - c), (a0 + length, paper_h - c)
-            else:                  # columns from low x; stroke runs from top (high y) to bottom
+            else:                     # columns from low x; stroke runs from top (high y) to bottom
                 start, end = (c, paper_h - a0), (c, paper_h - a0 - length)
+            if rev:
+                start, end = end, start
             sheet.append({'sheet': len(sheets) + 1, 'index': k + 1, 'row': row + 1, 'col': col + 1,
                           'depth': float(d), 'repeat': r + 1, 'dir': direction,
                           'start': start, 'end': end})

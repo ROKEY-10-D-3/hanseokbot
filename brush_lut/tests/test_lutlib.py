@@ -39,3 +39,11 @@ def test_lut_inverse_lookup():
     assert lut['h'][1] == (1, 2.1, 0.10000000000000009, 2) or abs(lut['h'][1][1] - 2.1) < 1e-9
     assert abs(depth_for_width(lut['h'], 3.05) - 1.5) < 1e-9
     assert depth_for_width(lut['h'], 10) == 2  # clamped
+
+
+def test_layout_reverse_directions_same_places_backwards():
+    for d in ('h', 'v'):
+        fwd = [ln for s in layout([0, 1], 2, d, 90, 10, 20, 210, 148, 20) for ln in s]
+        rev = [ln for s in layout([0, 1], 2, d + 'r', 90, 10, 20, 210, 148, 20) for ln in s]
+        assert [(ln['start'], ln['end']) for ln in rev] == [(ln['end'], ln['start']) for ln in fwd]
+        assert all(ln['dir'] == d + 'r' for ln in rev)
