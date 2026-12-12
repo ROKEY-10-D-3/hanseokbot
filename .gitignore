@@ -26,6 +26,8 @@
 /ros2_ws/build/
 /ros2_ws/install/
 /ros2_ws/log/
+# write_text.py 속도 기록 (실기마다 생성)
+/ros2_ws/logs/
 # Python / 도구
 __pycache__/
 *.pyc

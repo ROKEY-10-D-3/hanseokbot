@@ -1,3 +1,4 @@
+import math
 import sys
 from pathlib import Path
 
@@ -51,3 +52,39 @@ def test_stroke_path_enters_and_leaves_in_the_air():
     assert entry == pytest.approx((97.0, 50.0, 22.0))          # behind the start (first direction +x), above it
     assert exit_ == pytest.approx((110.0, 63.0, 21.6))         # past the end (last direction +y), above it
     assert pts == [p[:3] for p in st]
+
+
+def test_resample_even_spacing_keeps_corners_and_ends():
+    # an L (ㄱ-like): 10 mm right in 2 uneven gaps, then 6 mm down; z and press vary linearly
+    st = [(0.0, 0.0, 10.0, 0.0), (0.3, 0.0, 9.97, 0.03), (10.0, 0.0, 9.0, 1.0), (10.0, -6.0, 9.0, 1.0)]
+    out = T.resample(st, 1.0)
+    assert out[0] == st[0] and out[-1] == pytest.approx(st[-1])
+    assert any(p[:2] == pytest.approx((10.0, 0.0)) for p in out)          # corner kept
+    g = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(out, out[1:])]
+    assert max(g) <= 1.0 + 1e-9 and min(g) >= 0.99                       # 10 + 6 equal 1 mm steps
+    assert len(out) == 17
+    mid = out[5]                                                           # 5 mm along the first leg
+    assert mid == pytest.approx((5.0, 0.0, 9.5, 0.5))
+    assert T.resample(st, 0) == st
+
+
+def test_resample_straight_line_drops_dense_head():
+    st = [(0.0, 0.0, 0, 0), (0.1, 0.0, 0, 0), (0.2, 0.0, 0, 0), (15.0, 0.0, 0, 0)]
+    out = T.resample(st, 1.0)
+    assert len(out) == 16 and T.gaps([out]) == pytest.approx((1.0, 1.0, 1.0))
+
+
+def test_speed_summary_constant_and_jump():
+    samples = [(0.01 * i, 0.4 * i, 0.0, 0.0) for i in range(101)]           # 40 mm/s for 1 s
+    m = T.speed_summary(samples, 40.0)
+    assert m['mean'] == pytest.approx(40.0) and m['p90'] == pytest.approx(40.0) and m['off20'] == 0
+    fast = samples + [(1.0 + 0.01 * i, 40.0 + 1.2 * i, 0.0, 0.0) for i in range(1, 51)]   # then 120 mm/s
+    m = T.speed_summary(fast, 40.0)
+    assert m['max'] == pytest.approx(120.0) and 0.2 < m['off20'] < 0.5
+
+
+def test_write_log_csv(tmp_path):
+    p = tmp_path / 'logs' / 'w.csv'
+    T.write_log(p, {'text': '가'}, [[(5.0, 1.0, 2.0, 3.0), (5.1, 1.5, 2.0, 3.0)]])
+    lines = p.read_text(encoding='utf-8').splitlines()
+    assert lines[0] == '# text: 가' and lines[1] == 'stroke,t_s,x,y,z' and lines[3].startswith('1,0.1000,1.500')

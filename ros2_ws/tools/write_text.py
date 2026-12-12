@@ -21,6 +21,9 @@ it; default 0.5 / 3 mm = almost vertical: a slanted 3 / 2 mm entry touched early
 moving, so there is no stop on the paper (a stop leaves a big ink dot, 2026-12-12). --const-vel (default)
 asks movesx for constant speed (vel_opt=DR_MVS_VEL_CONST, installed DSR_ROBOT2.py; real-robot behaviour
 확인 필요).
+--resample MM (default off): re-place each stroke's points every MM mm along its length, corners kept, so movesx
+gets evenly spaced waypoints (font points: 0.01–15 mm apart). Speed log (default on, --no-log): each stroke runs as
+amovesx while the TCP position is polled → ros2_ws/logs/write_<time>.csv and one speed line per stroke.
 Needs workspace.json with workspace + pen + pen_zero (calibrate.py workspace, pen, zero).
 """
 from __future__ import annotations
@@ -115,6 +118,90 @@ def glyph_status(ch, glyph):
     return st + ('' if st == '통과' else ' ' + ' | '.join(err or rev))
 
 
+def resample(st, step, corner_deg=30.0):
+    """Re-place a stroke's points evenly along its length: [(x, y, z, press), ...] → same, about `step` mm apart.
+    Points where the direction turns by >= corner_deg are kept (corners stay sharp); each piece between them is
+    split into equal parts <= step, all fields interpolated linearly (z is linear in x, y and press, so this is exact
+    for the plane). Why: font points are dense at corners and stroke heads and sparse on straight runs (가 ㅏ: gaps
+    0.01–15 mm at 30 mm cells); movesx speed seemed to follow the spacing (2026-12-12, 추정 — check with the log).
+    step <= 0 → unchanged."""
+    if step <= 0 or len(st) < 2:
+        return list(st)
+    keep = [0]
+    for i in range(1, len(st) - 1):
+        a = (st[i][0] - st[i - 1][0], st[i][1] - st[i - 1][1])
+        b = (st[i + 1][0] - st[i][0], st[i + 1][1] - st[i][1])
+        na, nb = math.hypot(*a), math.hypot(*b)
+        if na and nb:
+            c = (a[0] * b[0] + a[1] * b[1]) / (na * nb)
+            if math.degrees(math.acos(max(-1.0, min(1.0, c)))) >= corner_deg:
+                keep.append(i)
+    keep.append(len(st) - 1)
+    out = [tuple(st[0])]
+    for i0, i1 in zip(keep, keep[1:]):
+        seg = st[i0:i1 + 1]
+        cum = [0.0]
+        for p, q in zip(seg, seg[1:]):
+            cum.append(cum[-1] + math.hypot(q[0] - p[0], q[1] - p[1]))
+        n = max(1, math.ceil(cum[-1] / step - 1e-9))
+        j = 0
+        for k in range(1, n + 1):
+            d = cum[-1] * k / n
+            while j < len(seg) - 2 and cum[j + 1] < d:
+                j += 1
+            span = cum[j + 1] - cum[j]
+            f = 0.0 if span == 0 else (d - cum[j]) / span
+            out.append(tuple(p + f * (q - p) for p, q in zip(seg[j], seg[j + 1])))
+    return out
+
+
+def gaps(strokes):
+    """Point spacing [mm, xy] over all strokes → (min, median, max), or None."""
+    g = sorted(math.hypot(b[0] - a[0], b[1] - a[1]) for st in strokes for a, b in zip(st, st[1:]))
+    return (g[0], g[len(g) // 2], g[-1]) if g else None
+
+
+def speed_profile(samples, min_dt=0.05):
+    """[(t, x, y, z), ...] → [(t, v mm/s)]: speed over windows of at least min_dt s (one service round trip is
+    noisy). Repeated identical samples (stale pose, case ⑭) simply widen the window."""
+    out, j = [], 0
+    for i in range(1, len(samples)):
+        while j < i - 1 and samples[i][0] - samples[j + 1][0] >= min_dt:
+            j += 1
+        dt = samples[i][0] - samples[j][0]
+        if dt >= min_dt:
+            out.append((samples[i][0], math.dist(samples[i][1:], samples[j][1:]) / dt))
+    return out
+
+
+def speed_summary(samples, target):
+    """One stroke's log → dict: samples, mean sample interval [ms], duration [s], path [mm], speed mean / p10 / p90 /
+    max [mm/s], share of time more than 20 % off the target speed (accel/decel at both ends included)."""
+    if len(samples) < 2:
+        return None
+    prof = speed_profile(samples)
+    vs = sorted(v for _, v in prof)
+    dur = samples[-1][0] - samples[0][0]
+    path = sum(math.dist(a[1:], b[1:]) for a, b in zip(samples, samples[1:]))
+    q = (lambda f: vs[min(len(vs) - 1, int(f * len(vs)))]) if vs else (lambda f: float('nan'))
+    off = sum(1 for v in vs if abs(v - target) > 0.2 * target) / len(vs) if vs else float('nan')
+    return {'n': len(samples), 'dt_ms': 1000 * dur / (len(samples) - 1), 'dur_s': dur, 'path_mm': path,
+            'mean': path / dur if dur else float('nan'), 'p10': q(0.1), 'p90': q(0.9), 'max': vs[-1] if vs else float('nan'),
+            'off20': off}
+
+
+def write_log(path, meta, logs):
+    """CSV: '# key: value' header lines, then stroke,t_s,x,y,z (t from each stroke's first sample)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, 'w', encoding='utf-8') as f:
+        for k, v in meta.items():
+            f.write(f'# {k}: {v}\n')
+        f.write('stroke,t_s,x,y,z\n')
+        for k, s in enumerate(logs, 1):
+            for t, x, y, z in s:
+                f.write(f'{k},{t - s[0][0]:.4f},{x:.3f},{y:.3f},{z:.3f}\n')
+
+
 def stroke_path(st, lead, lift, min_dir=1.0):
     """-> (entry, points, exit) for one stroke [(x, y, z, press), ...] in base mm: entry = lead mm behind the
     start along the first direction (first point >= min_dir away), lift mm higher; exit likewise past the end."""
@@ -145,6 +232,11 @@ def main():
     ap.add_argument('--lead-mm', type=float, default=0.5, help='획 시작 전·끝 뒤 공중 진입·이탈 거리 [mm] (기본 0.5, 3이면 시작 꼬리)')
     ap.add_argument('--lift-mm', type=float, default=3.0, help='진입·이탈점 높이 (획 첫·끝 점 위) [mm] (기본 3)')
     ap.add_argument('--no-const-vel', dest='const_vel', action='store_false', help='등속 옵션 끄기')
+    ap.add_argument('--resample', type=float, default=0.0, metavar='MM',
+                    help='획 점을 길이 기준 MM 간격으로 다시 찍기 (꺾이는 점은 유지). 0 = 끔(기본, 전후 비교용). 권장 1.0')
+    ap.add_argument('--no-log', dest='log', action='store_false',
+                    help='속도 기록 끄기 (기본: 획마다 손끝 위치를 기록해 ros2_ws/logs/에 CSV, 획별 속도 요약 출력)')
+    ap.add_argument('--log-file', help='속도 기록 CSV 경로 (기본 ros2_ws/logs/write_<시각>.csv)')
     ap.add_argument('--glyphs', help='글자 데이터 파일 (기본 glyph_data 채택안)')
     ap.add_argument('--plan', action='store_true', help='로봇을 움직이지 않고 배치·획만 출력')
     a = ap.parse_args()
@@ -165,6 +257,17 @@ def main():
     glyphs = load_glyphs(a.glyphs)
     strokes = plan_text(ws, glyphs, a.text, a.cell_mm, pmin, pmax,
                         row=a.row, col=a.col, line=a.line_mm)
+    g0 = gaps(strokes)
+    if a.resample > 0:
+        strokes = [resample(s, a.resample) for s in strokes]
+        g1 = gaps(strokes)
+        print(f'재분할 {a.resample:g} mm: 점 간격 최소/중앙/최대 {g0[0]:.2f}/{g0[1]:.2f}/{g0[2]:.2f} → '
+              f'{g1[0]:.2f}/{g1[1]:.2f}/{g1[2]:.2f} mm')
+    elif g0:
+        print(f'점 간격 최소/중앙/최대 {g0[0]:.2f}/{g0[1]:.2f}/{g0[2]:.2f} mm (재분할 끔, --resample 1 권장)')
+    long_ = [k for k, s in enumerate(strokes, 1) if len(s) + 1 > 100]
+    if long_:
+        print(f'경고: 획 {long_}은 점이 100개를 넘어 중간에 멈춤(먹 점) — --resample 간격을 늘리세요')
     n = sum(len(s) for s in strokes)
     line = 1.15 * a.cell_mm if a.line_mm is None else a.line_mm
     print(f"'{a.text}' {a.cell_mm:g} mm 칸, 줄 간격 {line:g} mm, 획 {len(strokes)}개 점 {n}개, "
@@ -180,17 +283,49 @@ def main():
     from dsr_robot import Robot
     r = Robot(cfg['robot'], 'hanseokbot_write', tcps=cfg.get('tcps'))
     safe = cfg['robot']['safe_height']
+    logs = []
     try:
         r.home()
         for st in strokes:
             entry, pts, exit_ = stroke_path(st, a.lead_mm, a.lift_mm)
             r.travel(entry[0], entry[1], entry[2] + safe)          # movejx in the air
             r.line(*entry)                                         # movel down to the entry point (still in the air)
-            r.spline(pts + [exit_], vel=a.speed, acc=a.acc, const_vel=a.const_vel)   # touch, write, leave: no stop
+            log = [] if a.log else None
+            r.spline(pts + [exit_], vel=a.speed, acc=a.acc, const_vel=a.const_vel, log=log)   # touch, write, leave: no stop
+            if log is not None:
+                logs.append(log)
             r.line(exit_[0], exit_[1], exit_[2] + safe)
         print('완료')
     finally:
         r.end()
+        if logs:
+            report_log(a, logs)
+
+
+def report_log(a, logs):
+    """Save the speed log and print one line per stroke (the whole spline, air entry/exit included)."""
+    import datetime
+    import subprocess
+    now = datetime.datetime.now()
+    path = Path(a.log_file) if a.log_file else ROOT / 'ros2_ws/logs' / f"write_{now:%Y%m%d_%H%M%S}.csv"
+    try:
+        commit = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '--short', 'HEAD'],
+                                capture_output=True, text=True).stdout.strip()
+    except OSError:
+        commit = ''
+    meta = {'time': now.isoformat(timespec='seconds'), 'commit': commit, 'text': a.text, 'cell_mm': a.cell_mm,
+            'speed': a.speed, 'acc': a.acc, 'const_vel': a.const_vel, 'resample_mm': a.resample,
+            'lead_mm': a.lead_mm, 'lift_mm': a.lift_mm, 'depth': f'{a.depth_min}~{a.depth_max}'}
+    write_log(path, meta, logs)
+    print(f'속도 기록: {path}  (목표 {a.speed:g} mm/s, 공중 진입·이탈 포함, ±20% 밖 = 가감속·속도 흔들림)')
+    for k, s in enumerate(logs, 1):
+        m = speed_summary(s, a.speed)
+        if m is None:
+            print(f'  획 {k}: 샘플 부족')
+            continue
+        print(f"  획 {k}: {m['dur_s']:.2f} s, {m['path_mm']:.1f} mm, 평균 {m['mean']:.1f}, "
+              f"10~90% {m['p10']:.1f}~{m['p90']:.1f}, 최대 {m['max']:.1f} mm/s, ±20% 밖 {100 * m['off20']:.0f}% "
+              f"(샘플 {m['n']}개, {m['dt_ms']:.0f} ms 간격)")
 
 
 if __name__ == '__main__':

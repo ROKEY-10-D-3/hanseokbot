@@ -15,7 +15,7 @@ tools/workspace_lib.py   종이 좌표 ↔ 로봇 좌표, 작업면 높이, 누�
 tools/dsr_robot.py       DSR_ROBOT2 래퍼 (교육 예제와 같은 방식)
 tools/gripper.py         RG2 open / close(디지털 출력 → 펜던트 그리퍼 프로그램 50·5 mm), mm(OnRobot 드라이버), width. 소유권 이전 없이 PC에서
 tools/pen_station.py     붓펜 거치대에서 집기·꽂기 (pick / place / up)
-tools/write_text.py      시험용: 쓰기 영역에 글자 쓰기 (--cell-mm 크기, --row/--col 시작 칸, 자동 줄바꿈, --plan 미리 보기)
+tools/write_text.py      시험용: 쓰기 영역에 글자 쓰기 (--cell-mm 크기, --row/--col 시작 칸, 자동 줄바꿈, --plan 미리 보기, --resample 1 점 재분할, 속도 기록 → logs/)
 src/                     ROS 2 패키지 (작성 예정)
 ```
 
