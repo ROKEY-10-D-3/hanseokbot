@@ -48,6 +48,12 @@ src/                     ROS 2 패키지 (작성 예정)
    그 1 mm를 0.2 mm 간격으로 다시 긋고 처음 묻은 offset 입력. 붓펜이 8 N 이상 밀리면 멈춤. 위에서부터(얇음→두꺼움) 내려가야 길이 오차가 있어도 붓이 상하지 않음.
    그리퍼 손끝과 붓펜의 TCP 길이 차, 붓펜을 물 때마다 달라지는 위치는 여기서 한 번에 보정됩니다.
 5. **`pose pen_holder`**, **`pose paper_pick`**, **`pose handover`**: 로봇을 그 자세로 옮겨 놓고 Enter.
+   `pen_holder`는 **그리퍼 손끝 TCP `GripperDA_v1`**(robot.yaml `pen_station.tcp`)로 읽어 저장합니다. 펜던트 숫자를 옮겨 적지 말고
+   로봇을 붓펜 잡는 자세에 두고 이 명령으로 읽으세요(2026-12-12: 옮겨 적은 값 z 371.72 → 공중에서 집음, 로봇에서 읽은 값 z 158.37 → 성공).
+6. **붓펜 집기·꽂기** (`tools/pen_station.py`, 팀 실기 패턴 `rokey/block_sort.py`: 이동은 `movel`, 홈만 `movej`, 반환값 ≠ 0이면 멈춤):
+   `pen_station.py pick` (홈 → 거치대 위 100 mm → 수직 하강 → 닫기 → 80 mm 들어 올림 → 홈, **2026-12-12 실기 성공**),
+   `pen_station.py place` (순응 제어 + 0.5 mm 스텝 하강으로 꽂기, **실기 미확인**), `pen_station.py up --mm 100` (지금 위치에서 위로).
+   `--plan`이면 로봇 없이 순서·좌표만 출력. 속도·높이는 robot.yaml `pen_station`.
 
 참고
 - **처음 실행 전에 `robot.yaml` paper의 `right_axis`/`down_axis`를 조그로 확인**: 종이 오른쪽(글씨 진행)과 아래가 로봇의 어느 축 방향인지. 거울상 조합이면 오류로 멈춥니다.
