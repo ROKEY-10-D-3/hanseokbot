@@ -95,15 +95,18 @@ class Robot:
         v, a = self.speeds['fine_l']
         self.D.movel(self._posx(x, y, z, *self.ori), vel=vel or v, acc=acc or a, ref=self.D.DR_BASE)
 
-    def spline(self, pts, vel, acc):
+    def spline(self, pts, vel, acc, const_vel=False):
         """Smooth path through [(x, y, z), ...] with the vertical orientation (movesx, base frame).
-        The installed DSR_ROBOT2.movesx takes a list of posx; at most 100 points per call (split here)."""
+        The installed DSR_ROBOT2.movesx takes a list of posx; at most 100 points per call (split here, the robot
+        stops between chunks). const_vel: vel_opt=DR_MVS_VEL_CONST (installed wrapper: DR_MVS_VEL_NONE 0,
+        DR_MVS_VEL_CONST 1; constant speed along the path, real-robot behaviour 확인 필요)."""
+        opt = self.D.DR_MVS_VEL_CONST if const_vel else self.D.DR_MVS_VEL_NONE
         for i in range(0, len(pts), 100):
             chunk = [self._posx(x, y, z, *self.ori) for x, y, z in pts[i:i + 100]]
             if len(chunk) == 1:
                 self.line(*pts[i], vel=vel, acc=acc)
             else:
-                self.D.movesx(chunk, vel=vel, acc=acc, ref=self.D.DR_BASE)
+                self.D.movesx(chunk, vel=vel, acc=acc, ref=self.D.DR_BASE, vel_opt=opt)
 
     def gripper(self, cmd, pad_mm=5.0, wait_s=0.5):
         """RG2: 'open' / 'close' through the controller digital outputs (DO2 / DO1, team block-sorting pattern;

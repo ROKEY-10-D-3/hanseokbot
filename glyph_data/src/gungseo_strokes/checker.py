@@ -116,6 +116,30 @@ def pillar_crossings(S, margin=15.0):
     return hits
 
 
+BAR_JAMO = set('ㄷㄸㅌㄹㄺㄻㄼㄽㄾㄿㅀ')   # X4: jamo with a middle bar that turns into a ㄴ part
+
+
+def hook_reversals(S, back=150.0, flat=80.0, drop=100.0, out_=100.0):
+    """X4: a stroke that starts with a horizontal bar drawn right -> left, turns down at its left end and then
+    runs right along the bottom (ㄷ·ㅌ·ㄹ middle bar carried on into the ㄴ part, written backwards). The real
+    order is the bar left -> right, then ㄴ from the bar's left end. Strokes that climb back up more than half the
+    drop after the bottom (ㅇ loops) are not counted. -> [(stroke, index of the left turn point)]"""
+    hits = []
+    for i, p in enumerate(S):
+        a = np.asarray(p, float)
+        if len(a) < 4:
+            continue
+        k = 0                                          # follow the leftward run while it stays level
+        while k + 1 < len(a) and a[k + 1, 0] <= a[k, 0] + 5 and abs(a[k + 1, 1] - a[0, 1]) < flat:
+            k += 1
+        if a[0, 0] - a[k, 0] < back:
+            continue
+        rest = a[k:]; j = int(rest[:, 1].argmax()); h = rest[j, 1] - a[k, 1]
+        if h > drop and rest[-1, 0] - a[k, 0] > out_ and rest[j:, 1].min() > rest[j, 1] - 0.5 * h:   # not a loop (ㅇ)
+            hits.append((i, k))
+    return hits
+
+
 def check_glyph(c, g, ref_n, warnings):
     S = [s['p'] for s in g['s']]
     # inked polyline: drop near-zero-width points (spur/nib placeholders); counted separately as R11
@@ -250,6 +274,8 @@ def check_glyph(c, g, ref_n, warnings):
 
     for k, m in (pillar_crossings(S)[:1] if vow not in HORI else []):   # ㅗㅛㅜㅠㅡ: no pillar
         err.append(f'X3 {k+1}획이 {m+1}획 모음 기둥을 가로지름')
+    for k, _ in (hook_reversals(S)[:1] if set(ini + (fin or '')) & BAR_JAMO else []):
+        err.append(f'X4 {k+1}획 가로획을 오른→왼으로 긋고 꺾어 내림')
     err.extend(sweep_order_errors(S))
     if warnings:
         info.append('R10 Tegaki 경고: ' + ';'.join(map(str, warnings))[:80])

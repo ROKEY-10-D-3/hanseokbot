@@ -60,6 +60,7 @@ outputs/                실행 결과 (git에는 .md 문서와 점수 요약만)
 | `scripts/run_tegaki.sh OUT [옵션]` | 650자 Tegaki 생성 + 획순 보고서, 실행 정보(RUN.txt) 기록 |
 | `scripts/postprocess.py IN OUT --no-drop` | 짧은 왕복 되짚기 자르기 (채택 설정) |
 | `scripts/fix_pillar_crossing.py IN OUT` | 자음 끝·ㅘ의 ㅡ가 ㅏ 곁획까지 이어져 기둥을 건너는 획(X3)을 실제 순서로 나누기 (자음 → 기둥 → 곁획) |
+| `scripts/fix_hook_stroke.py IN OUT` | ㄷㅌㄹ 가로획을 오른→왼으로 긋고 꺾어 ㄴ까지 간 획(X4)을 '가로획 왼→오른' + 'ㄴ'으로 나누기 |
 | `scripts/evaluate.py NAME glyphData.json [--iou]` | 획순 규칙 검사 + 형상 지표 → CSV/JSON |
 | `scripts/score_all.py [--dir 점수폴더 …]` | 채점한 후보들의 순위표 |
 | `scripts/demo_status.py [--plot]` | 채택안 기준 시연 글자 상태 → `docs/DEMO_GLYPHS.md` (+ 그림) |
