@@ -94,7 +94,15 @@ def pillars(S):
         a = np.asarray(p, float)
         if len(a) < 2 or np.ptp(a[:, 1]) < 350:
             continue
-        xm = float(np.median(a[:, 0])); core = a[np.abs(a[:, 0] - xm) < 25]
+        xm = float(np.median(a[:, 0])); band = np.abs(a[:, 0] - xm) < 25
+        # the core is one unbroken run of points in the band (two separate crossings — ㅋ's bar and its foot — are not
+        # a pillar, EVALUATION.md R3/X3 12/13)
+        runs, cur = [], []
+        for k in range(len(a)):
+            if band[k]: cur.append(k)
+            elif cur: runs.append(cur); cur = []
+        if cur: runs.append(cur)
+        core = max((a[r] for r in runs), key=lambda q: np.ptp(q[:, 1]), default=a[:0])
         if len(core) < 2 or np.ptp(core[:, 1]) < 300:
             continue
         out.append((i, xm, max(30.0, float(np.median(core[:, 2])) / 2), float(core[:, 1].min()), float(core[:, 1].max())))
@@ -187,7 +195,9 @@ def check_glyph(c, g, ref_n, warnings):
                 if abs(dx) > 2.5 * abs(dy) and dx < 0:
                     down = any(abs((q[j + 6] - q[j])[1]) > 2.5 * abs((q[j + 6] - q[j])[0]) and (q[j + 6] - q[j])[1] > 0
                                for j in range(max(0, k - 16), max(0, k - 5)))
-                    if k < 3 or down:
+                    ex, ey = q[-1] - q[k]
+                    sweep = ex < -150 and ey > 0.25 * -ex    # a flat 삐침 (ㅅ above ㅡ) sweeping left and down to its end
+                    if (k < 3 or down) and not sweep:
                         err.append(f'R2b {i+1}획 가로 조각 오른→왼'); break
         else:
             # R9 ring direction: visual CCW in y-down coords => negative shoelace
@@ -257,7 +267,12 @@ def check_glyph(c, g, ref_n, warnings):
         if cand:
             main = max(cand, key=lambda i: L[i])
             my = cen[main][1]
+            yb = Q[main][:, 1].mean(); bx0, bx1 = Q[main][:, 0].min(), Q[main][:, 0].max()
+            on_bar = lambda q: (vow in ('ㅗ', 'ㅛ') and np.ptp(q[:, 1]) > 1.5 * np.ptp(q[:, 0])
+                                and abs(q[-1, 1] - yb) < 0.08 * H and bx0 < q[:, 0].mean() < bx1)
             for i in top:
+                if on_bar(Q[i]):     # ㅗ 점·ㅛ 세로: stands on the bar, part of the vowel (EVALUATION.md R3/R4 12/13)
+                    continue
                 if cen[i][1] < my - 0.15:
                     region[i] = 'I'
                     if i > main:
