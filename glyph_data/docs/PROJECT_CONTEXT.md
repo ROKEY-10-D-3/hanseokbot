@@ -40,7 +40,7 @@ glyph_data(글자 데이터)의 현재 상태 요약. LLM은 glyph_data 작업 �
 - `outputs/check_review_v1`: 같은 TTF·2 fu에서 Raster 0.888103 vs Geometry 0.965080(nib 포함 0.974466). 넘침 5.17%→0.69%.
 - `outputs/tegaki_regen_v1`: 기본 설정 재생성 = 받은 Geometry 데이터 바이트 동일. Studio 캡처 값(spur 0.45/junction 0.7)은 IoU +0.0015로 미미.
 - `outputs/sujung_eval_v1`: sujung 평가, 현재 채택안 결정(RESULTS.md, 개선 8자 그림 improved.png).
-- `outputs/ref_eval_v1`: 후보 11개 순위, 이전 채택안 결정(RESULTS.md). 비교 페이지는 삭제(12/13), 획 레퍼런스 뷰어(`outputs/viewer_v1`, https://claude.ai/artifact/28WSF8KVDQRAkyw9dqwmRL)로 대체
+- `outputs/ref_eval_v1`: 후보 11개 순위, 이전 채택안 결정(RESULTS.md). 비교 페이지는 삭제(12/13), 획 레퍼런스 뷰어(`scripts/make_viewer.py`로 만듦, 지금 페이지 https://claude.ai/artifact/YQAX5ZEAUkcZt7BqTNwooQ)로 대체
 - 검사기 신뢰도: 각·갈·수 검출. 통과 표본 8자 중 2자(숭·대) 미검출 → 시연 글자는 육안 확인.
 
 ## 팀 결정 대기
