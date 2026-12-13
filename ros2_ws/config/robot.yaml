@@ -27,7 +27,7 @@ gripper:                           # RG2. open/close = 컨트롤러 디지털 �
 writing:                           # 글씨 배치 (write_text.py 기본값, HMI 최대 칸 수 = export_layout.py가 같은 값으로 계산)
   cell_mm: 25                      # 글자 칸 크기 [mm] (2026-12-12 실기: 20 → 30, 2026-12-13: 30 → 25 사용자 결정)
   line_ratio: 1.15                 # 줄 간격 = 칸 × 이 값
-  lut: brush_lut/data/2026-12-13/lut.json   # 깊이↔굵기 측정표 (2026-12-13 새 붓펜, 40 mm/s 가로선). none이면 깊이 직선 비례
+  lut: brush_lut/data/2026-12-13_v20/lut.json   # 깊이↔굵기 측정표 (12/13 새 붓펜, 20 mm/s·가속 100 가로선, 깊이 0~2.2, 둘째·셋째 바퀴). none이면 깊이 직선 비례
 
 paper:                             # 종이는 로봇 x·y축과 평행하게 놓는다고 가정
   size_mm: [210, 148]              # 글씨 방향 기준 가로 × 세로. A4 절반(A5) 가로
