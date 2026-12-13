@@ -137,7 +137,7 @@ th{font-weight:600;color:var(--sub);font-size:14px}
 <div class="kpis">
 <div class="kpi"><b>+0.22 → <em>+0.03</em> mm</b><span>명령보다 더 눌린 깊이 (획 가운데 중앙)</span></div>
 <div class="kpi"><b>19 → <em>5.5</em> mm/s</b><span>붓이 종이에 닿는 순간의 하강 속도</span></div>
-<div class="kpi"><b>429 → <em>207</em></b><span>획순 자동검사 오류 글자 (672자, 채택안). 후보는 84</span></div>
+<div class="kpi"><b>429 → <em>207</em></b><span>획순 자동검사 오류 글자 (672자, 채택안). 후보 smooth_v11은 15 (새 검사기, 실기 전)</span></div>
 <div class="kpi"><b><em>44</em>건</b><span>날짜별로 기록한 트러블슈팅</span></div>
 </div>
 </div>
@@ -220,7 +220,7 @@ th{font-weight:600;color:var(--sub);font-size:14px}
 <h3 style="margin-top:30px">정답표가 해결한 것과 남은 것</h3>
 <div class="grid2">
 <div><h3 style="font-size:17px">해결: "무엇이 맞는가"가 모든 글자에 대해 정해짐</h3>
-<p class="sub">완성형 2,350자도 결국 51개 자모의 조합이라, 정답표 하나로 어떤 글자든 자모 단위로 채점할 수 있습니다. 글자마다 고치던 방식(X3·X4 패치)을 자모 규칙으로 바꾼 결과 검사 오류가 207 → 84(smooth_v10)로 줄었습니다.</p></div>
+<p class="sub">완성형 2,350자도 결국 51개 자모의 조합이라, 정답표 하나로 어떤 글자든 자모 단위로 채점할 수 있습니다. 글자마다 고치던 방식(X3·X4 패치)을 자모 규칙으로 바꾼 결과 검사 오류가 207 → 84(smooth_v10)로 줄었고, 검사기 오판을 고친 새 기준에서는 213 → 15(smooth_v11, 실기 전)입니다.</p></div>
 <div><h3 style="font-size:17px">남음: 정답표는 경로를 "만들지는" 않음</h3>
 <p class="sub">정답표는 규칙(획 수·방향)이지 좌표가 아닙니다. 데이터에 없는 1,678자는 여전히 레퍼런스(인쇄체 또는 기존 글자에서 자모 획 빌려 조합) → Tegaki → 후처리를 거쳐야 하고, 정답표는 그 결과를 채점하고 다시 자르는 데 씁니다. 다시 자르기는 지금 ㄷ·ㄹ·ㅌ·ㅂ만 있고, 자모 영역 나누기는 근사라 빽빽한 글자에서 섞일 수 있습니다.</p></div>
 </div>
@@ -291,7 +291,7 @@ th{font-weight:600;color:var(--sub);font-size:14px}
 <li>Zingrebe, Gülzow, Deussen (2023). Robotic Writing of Arbitrary Unicode Characters Using Paintbrushes. <i>Robotics</i> 12(3):72 — 수직 하강 금지, 시작 깊이 제한, 끌림 보정. <a href="https://www.mdpi.com/2218-6581/12/3/72">mdpi.com</a></li>
 <li>Guo 외 (2025). Brush Stroke-Based Writing Trajectory Control Model for Robotic Chinese Calligraphy. <i>Electronics</i> 14(15):3000 — 역입은 최소 누름, 꺾임은 호. <a href="https://doi.org/10.3390/electronics14153000">doi</a></li>
 <li>Lin, Chen, Lin (2020). Calligraphy Brush Trajectory Control by a Robotic Arm. <i>Applied Sciences</i> 10(23):8694. <a href="https://doi.org/10.3390/app10238694">doi</a></li>
-<li>Wang 외. Robot Calligraphy using Pseudospectral Optimal Control with a Dynamic Brush Model. <a href="https://arxiv.org/pdf/2003.01565">arXiv</a></li>
+<li>Wang 외. Robot Calligraphy using Pseudospectral Optimal Control with a Dynamic Brush Model. <a href="https://arxiv.org/abs/1911.08002">arXiv</a></li>
 <li>Lam &amp; Yam (IROS 2009). Stroke Trajectory Generation with a Geometric Brush Footprint Model.</li>
 <li>Doosan Robotics 프로그래밍 매뉴얼 — movesx(1 mm 미만 구간이면 등속 거부, 실측), moveb(블렌딩 반경). <a href="https://manual.doosanrobotics.com/en/programming/2.9/Publish/movesx">movesx</a></li>
 </ol>
@@ -302,8 +302,8 @@ th{font-weight:600;color:var(--sub);font-size:14px}
 <h2>다음: 획 끝과 글자 크기 다듬기</h2>
 <ol class="next">
 <li><div><b>획 양 끝의 꼬리 줄이기</b><br><span class="sub">마지막 기록에서 xy 이탈이 가장 큰 곳은 꺾임(95% 0.21~0.25 mm)이 아니라 획 시작 앞 약 0.8 mm·끝 뒤 약 0.5 mm였습니다. 끝에서 제자리로 들기, 진입 처짐 줄이기를 먼저 합니다.</span></div></li>
-<li><div><b>칸 크기 25 → 18~20 mm 시험</b><br><span class="sub">붓펜이 안정적으로 내는 최대 굵기는 약 2.0 mm. 가장 굵은 획이 칸의 11%이므로 폰트 비율대로면 칸은 약 18 mm입니다. 지금은 획이 약 27% 가늘게 나와 굵기 차이가 작아 보입니다(추정).</span></div></li>
-<li><div><b>글자 데이터 후보 채택 판단</b><br><span class="sub">smooth_v6 실기 1회: ㅏ 곁획이 또렷하고 갈고리가 줄어듦. 최신 후보 smooth_v10(오류 84)은 실기 전입니다.</span></div></li>
+<li><div><b>칸 크기는 25 mm 유지 (축소 시험 보류)</b><br><span class="sub">붓펜이 안정적으로 내는 최대 굵기는 약 2.0 mm. 가장 굵은 획이 칸의 11%이므로 폰트 비율대로면 칸은 약 18 mm입니다(계산값). 지금은 획이 약 27% 가늘게 나와 굵기 차이가 작아 보입니다(추정).</span></div></li>
+<li><div><b>글자 데이터 후보 채택 판단</b><br><span class="sub">smooth_v6 실기 1회: ㅏ 곁획이 또렷하고 갈고리가 줄어듦. 최신 후보 smooth_v11(새 검사기 오류 15 · 통과 653, IoU 0.95983로 형상 기준 0.96008에 0.00025 미달)은 실기 전입니다.</span></div></li>
 <li><div><b>ㅇ의 6자 모양 — 끌림 보상 재시험</b><br><span class="sub">20 mm/s에서 효과가 있었고, 6 mm/s·시작 깊이 경사 조합에서는 아직 시험하지 않았습니다.</span></div></li>
 <li><div><b>시연 시간과 붓펜</b><br><span class="sub">6 mm/s에서 4글자에 획만 약 54초. 붓끝 갈라짐(삐침 톱니)은 붓펜 교체 때 측정표와 0점을 다시 잽니다.</span></div></li>
 </ol>
@@ -321,7 +321,7 @@ const TL=[
 {d:'12/12',s:'2단계',t:'안정적으로 쓰기',x:'종이 위에서 멈추면 먹이 고임 → 공중에서 진입하고 종이 위는 일정한 속도로 지나감. 펜을 쥘 때마다 높이가 달라짐 → 거치대 집기와 0점 측정.',c:['공중 진입 + 등속','TCP 하나 + 붓펜 길이','거치대 집기','stroke_order_v2 채택','긴급정지 없이 네 줄']},
 {d:'12/13 오전',s:'3단계',t:'굵기를 제대로 내기',x:'깊이별로 선을 그어 굵기 측정표를 만듦. 목표 40 mm/s가 10 mm/s로 써지던 원인(1 mm 미만 구간이면 등속 거부)을 찾아 고침. 떨림 때문에 20 mm/s, 붓펜 기울어짐 때문에 최대 깊이 2.2 mm.',c:['깊이↔굵기 측정표','재분할 1.05 mm 이상','20 mm/s · 가속 100','최대 깊이 2.6 → 2.2','끌림 보상(옵션)']},
 {d:'12/13 오후',s:'4단계',t:'숫자로 원인 찾기',x:'사진만으로는 원인을 가르기 어려워 손끝 위치 기록을 명령 경로와 비교하는 도구를 만듦. 닿는 순간 붓이 꽂혀 명령보다 0.2 mm 깊이 눌리는 것을 찾고, 네 번의 시도 끝에 시작 깊이 경사 + 6 mm/s를 채택.',c:['compare_log.py','시작 깊이 경사 0.5','6 mm/s 채택','깊이 오차 +0.03 mm','논문 조사']},
-{d:'지금',s:'5단계',t:'획 끝과 글자 크기 다듬기',x:'획 양 끝 꼬리, 칸 크기(굵기 차이), ㅇ의 6자 모양, 글자 데이터 후보 채택이 남음.',c:['획 끝 들기','칸 18~20 mm','smooth_v10 실기','끌림 보상 재시험'],now:1}
+{d:'지금',s:'5단계',t:'획 끝과 글자 크기 다듬기',x:'획 양 끝 꼬리, 칸 크기(굵기 차이), ㅇ의 6자 모양, 글자 데이터 후보 채택이 남음.',c:['획 끝 들기','칸 25 mm 유지','smooth_v11 실기','끌림 보상 재시험'],now:1}
 ];
 $('tl').innerHTML=TL.map(s=>`<div class="st${s.now?' now':''}"><div class="d">${s.d}<span>${s.s}</span></div><div><h3>${s.t}</h3><p>${s.x}</p><div class="chips">${s.c.map(c=>`<span class="chip">${c}</span>`).join('')}</div></div></div>`).join('');
 
@@ -340,7 +340,9 @@ const GV=[
 {n:'smooth_v7 (되짚기·돌기 자름)',e:125,p:542,k:'cand',note:'후보'},
 {n:'smooth_v8 (ㄷㄹㅌ 정답 획)',e:107,p:561,k:'cand',note:'후보'},
 {n:'smooth_v9 (남은 ㄷㄹㅌ 8자)',e:103,p:566,k:'cand',note:'후보'},
-{n:'smooth_v10 (ㅂ 다시 자르기)',e:84,p:585,k:'cand',note:'후보'}
+{n:'smooth_v10 (ㅂ 다시 자르기)',e:84,p:585,k:'cand',note:'후보'},
+{sep:'검사기 오판 4종 수정 (12/13): 같은 채택안 207 → 213, smooth_v10 84 → 88'},
+{n:'smooth_v11 (자모 단위 다시 놓기 108자)',e:15,p:653,k:'cand',note:'최신 후보, 실기 전'}
 ];
 $('glyph').innerHTML=GV.map(v=>v.sep?`<div class="sep">${v.sep}</div>`:`<div class="vr ${v.k}"><span>${v.n}</span><div class="bar"><i style="width:${(v.e/429*100).toFixed(1)}%"></i></div><span class="n">${v.e}<small>통과 ${v.p} · ${v.note}</small></span></div>`).join('');
 
@@ -425,7 +427,7 @@ const I=[
 ['12/13','⑨','삐침 톱니, 굵기 차이 작음, 획 머리 혹, 띄어쓰기','go','b','일부 개선, 원인 미확인'],
 ['12/13','⑩','진입을 낮춰 비스듬히 닿게 했더니 획 양 끝에 바늘 꼬리','x','p','실패 (옵션 꺼 둠)'],
 ['12/13','⑪','역입을 넣었더니 획 머리가 둥근 공, 깊이 오차 커짐','x','p','개선 없음 (옵션 꺼 둠)'],
-['12/13','⑫','시작 깊이 경사 시험에서 속도가 6 mm/s로 떨어짐','ok','p','해결 + 느린 쪽 채택'],
+['12/13','⑫','시작 깊이 경사 시험에서 속도가 6 mm/s로 떨어짐','ok','p','해결 + 느린 쪽 채택',1],
 ['12/13','⑬','개선 글자 데이터 smooth_v6를 채택안과 실기 비교','go','g','기록, 채택 판단 남음'],
 ['12/13','⑭','글씨 쓰는 중 로봇 연결이 끊김, 붓이 마름','ok','e','해결 (브링업 재시작)'],
 ['12/13','⑮','길들이기 선이 종이 끝에 너무 가깝고 얕음','ok','b','해결 (15 mm, 깊이 1.6)'],

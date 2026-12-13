@@ -2,7 +2,7 @@
 
 glyph_data(글자 데이터)의 현재 상태 요약. LLM은 glyph_data 작업 때만 필요한 절을 읽는다. 방식·단계는 `DEVELOPMENT_PLAN.md`, 평가 기준은 `EVALUATION.md`.
 경로는 `glyph_data/` 기준. 저장소: https://github.com/ROKEY-10-D-3/hanseokbot (공개, 프로젝트명 한석봇/HANSEOKBOT)
-마지막 갱신: 2026-12-12 (stroke_order_v2 후보, 자모 통일 설계 M0). 저장소 전체 상태는 `docs/STATUS.md`.
+마지막 갱신: 2026-12-13 (채택안 stroke_order_v2 유지, 최신 후보 smooth_v11 실기 전). 저장소 전체 상태는 `docs/STATUS.md`.
 
 ## 범위
 - 상위 프로젝트: 한석봇(HANSEOKBOT). 두산 M0609 + RG2 + 카트리지 붓펜으로 조선궁서체 한글 쓰기 (ROS 2, 1주, Notion 제출).

@@ -20,7 +20,7 @@
 | 획 나누기·순서·방향 | 한글 획순 규칙 — 채택 레퍼런스 + 자동 검사 + 시연 글자 육안 확인 |
 | 누름 깊이, 속도 | glyph_data 밖 — LUT는 brush_lut, 등속 실행은 ros2_ws |
 
-현재 채택안(`stroke_order_v2` = hangul_ext_v1 + X3 22자 + X4 10자, 672자, 2026-12-12): 현재 검사기 오류 183 / 통과 449, 시연 45자 오류 0. 이전 채택안 hangul_ext_v1은 오류 203 / 통과 429. 채택안 지정은 [data/adopted.json](data/adopted.json).
+현재 채택안(`stroke_order_v2` = hangul_ext_v1 + X3 22자 + X4 10자, 672자, 2026-12-12): R1 검사기 오류 207 / 통과 449(12/13 검사기 오판 수정 뒤 213), 최신 후보 smooth_v11(새 검사기 오류 15 / 통과 653, 실기 전, `docs/PERF_LOG.md`), 시연 45자 오류 0. 이전 채택안 hangul_ext_v1은 오류 203 / 통과 429. 채택안 지정은 [data/adopted.json](data/adopted.json).
 로봇 입력은 [outputs/stroke_order_v2/glyphData_best.json](outputs/stroke_order_v2/RESULTS.md) (= glyph_db, 이것을 그대로 씀). 이전 채택안(오류 291, 이전 검사기)에서 바뀐 과정은 [docs/STROKE_FIX_NOTES.md](docs/STROKE_FIX_NOTES.md).
 
 ### 최종으로 쓰는 파일 2개
@@ -54,9 +54,10 @@ outputs/                실행 결과 (git에는 .md 문서와 점수 요약만)
   ref_eval_v1/          레퍼런스·파라미터 후보 비교, 채택안
   sujung_eval_v1/       팀원 수동 수정본 평가
   stroke_fix_v1/        수정 137자 + 글자별 선택 (채택안의 653자 부분)
-  hangul_ext_v1/        19자 추가 = 현재 채택안(로봇 입력 672자)
+  hangul_ext_v1/        19자 추가 = 이전 채택안(12/12까지, 672자)
   stroke_order_v1/      X3 기둥 가로지르기 고침 (후보)
-  stroke_order_v2/      v1 + X4 ㄷㅌㄹ 가로획 고침 (최신 후보)
+  stroke_order_v2/      v1 + X4 ㄷㅌㄹ 가로획 고침 = 현재 채택안(12/12~)
+  smooth_v6~v11/        채택안 획 다듬기·자모 단위 다시 자르기 후보 (v11 = 최신 후보, 실기 전, git 제외)
   jamo_v1/              자모 단위 통일 조사 (설계: docs/JAMO_UNIFY_DESIGN.md)
 .archive/               원본 ZIP 보관 (git 제외)
 ```
