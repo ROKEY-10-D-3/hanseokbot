@@ -73,7 +73,7 @@ outputs/                실행 결과 (git에는 .md 문서와 점수 요약만)
 | `scripts/export_available_chars.py [--check]` | 채택안(로봇 입력)의 한글 목록 → `../hmi/static/available_chars.json` (HMI가 없는 글자 입력을 막음) |
 | `scripts/build_reference.py IN OUT NAME` | Tegaki 출력에서 규칙 보정 레퍼런스 만들기 |
 | `scripts/plot_glyphs.py OUT.png 글자 이름=파일 …` | 후보별 획 순서·방향 그림 |
-| `scripts/make_viewer.py outputs/<새 실행명> [이름=파일 …]` | 획 레퍼런스 뷰어(웹): 레퍼런스 전부 + 채택안 + 이전 채택안을 글자별로 비교, 모든 후보를 지금 검사기로 채점. 개발 도구(두 후보 판정 변화표·규칙별 증감, 판정·규칙·자모·획 수 필터, 획별 수치표, 명령 복사). 페이지는 올린 계정마다 따로: https://claude.ai/artifact/YQAX5ZEAUkcZt7BqTNwooQ (viewer_v8, 최신: smooth_v9·정답표), https://claude.ai/artifact/28WSF8KVDQRAkyw9dqwmRL (viewer_v1) |
+| `scripts/make_viewer.py outputs/<새 실행명> [이름=파일 …]` | 획 레퍼런스 뷰어(웹): 레퍼런스 전부 + 채택안 + 이전 채택안을 글자별로 비교, 모든 후보를 지금 검사기로 채점. 개발 도구(두 후보 판정 변화표·규칙별 증감, 판정·규칙·자모·획 수 필터, 획별 수치표, 명령 복사). 페이지는 올린 계정마다 따로: https://claude.ai/artifact/YQAX5ZEAUkcZt7BqTNwooQ (viewer_v9, 최신: smooth_v10·정답표), https://claude.ai/artifact/28WSF8KVDQRAkyw9dqwmRL (viewer_v1) |
 | `scripts/smooth_strokes.py IN_glyphData.json outputs/<새 실행명> [--slope 1.0]` | 로봇용 획 다듬기(머리·꼬리 되짚기, 폭 0 돌기, 굵기 급변 제한; 획 수·순서 그대로) + 동선 지표 motion.md |
 | `scripts/fix_jamo_bars.py IN_glyphData.json outputs/<새 실행명>` | ㄷ·ㄹ·ㅌ을 정답 획(ㅡ·ㄴ / ㄱ·ㅡ·ㄴ / ㅡ·ㅡ·ㄴ)으로 다시 자름. 정답 일치·판정·IoU 관문을 통과한 글자만 바꿈(fixes.json) |
 | `scripts/jamo_answer.py outputs/<새 실행명> [glyphData]` | 자모 획순 정답표(`data/jamo/answer_table.json`)와 데이터 대조 → RESULTS.md, `docs/JAMO_ANSWER.md` 다시 만듦 |

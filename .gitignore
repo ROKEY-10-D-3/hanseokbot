@@ -18,6 +18,7 @@
 !/glyph_data/outputs/smooth_v7/before_after.png
 !/glyph_data/outputs/smooth_v8/before_after.png
 !/glyph_data/outputs/smooth_v9/before_after.png
+!/glyph_data/outputs/smooth_v10/before_after.png
 # 로봇용 최종 glyphData·수정본·작업 스크립트·그림 (glyph_data/outputs/stroke_fix_v1/RESULTS.md)
 !/glyph_data/outputs/stroke_fix_v1/**
 # 목록 밖 19자 추가 (glyph_data/outputs/hangul_ext_v1/RESULTS.md). 생성 원본(gen*/)은 RUN.txt만
