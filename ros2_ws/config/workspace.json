@@ -1,6 +1,6 @@
 {
- "version": 17,
- "updated": "2026-12-12T17:24:23",
+ "version": 18,
+ "updated": "2026-12-13T13:28:20",
  "workspace": {
   "origin": [
    463.64,
@@ -182,12 +182,12 @@
   }
  },
  "pen_zero": {
-  "offset_mm": -1.0,
-  "max_press_mm": 1.6,
-  "measured": "2026-12-12 17:14",
+  "offset_mm": -1.1,
+  "max_depth_mm": 2.6,
+  "max_press_mm": 1.5,
+  "measured": "2026-12-13 13:28",
   "tcp_at_measure": "GripperDA_v1",
-  "pen_length_mm": 89.7,
-  "max_depth_mm": 2.6
+  "pen_length_mm": 89.7
  },
  "remeasure": {
   "pen": "붓펜 교체·잡는 위치 변경 → pen 다음 zero",

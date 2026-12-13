@@ -15,7 +15,8 @@ Depth (mm below the first-ink height pen_zero) = depth_min + (depth_max − dept
 depth_min defaults to 0 (first ink), depth_max to robot.yaml zero.max_depth_mm (2.6, never deeper: the limit is
 stored with pen_zero). Depths are relative to pen_zero, so they stay valid after a pen change.
 Cell 30 mm by default (2026-12-12: matches the thickest stroke; 5 cells × 3 rows).
-No depth↔width LUT yet: this linear mapping is a first test only.
+With a LUT (robot.yaml writing.lut or --lut): width mm = width × W/110 (thickest stroke = pen's widest line W) → depth
+from the table; --true-width uses cell/1000 instead (only sensible if the cell is about W/110 × 1000).
 Each stroke is one movesx: entry point (--lead-mm behind the start along the first direction, --lift-mm above
 it; default 0.5 / 3 mm = almost vertical: a slanted 3 / 2 mm entry touched early and left tails, 2026-12-12) -> stroke points -> exit point (ahead of the end, above it). The pen touches and leaves the paper while
 moving, so there is no stop on the paper (a stop leaves a big ink dot, 2026-12-12). --const-vel (default)
@@ -34,6 +35,7 @@ import math
 import sys
 from pathlib import Path
 
+import numpy as np
 import yaml
 
 HERE = Path(__file__).resolve().parent
@@ -54,6 +56,29 @@ def load_glyphs(path=None):
 
 def press_of(w, pmin, pmax, w_full):
     return pmin + (pmax - pmin) * min(1.0, max(0.0, w / w_full))
+
+
+def lut_press(lut, offset, dmin, dmax, mm_per_unit=None, w_full=110.0):
+    """Width → press through the measured depth↔width table (brush_lut lut.json, one direction's points).
+
+    A point's width in mm is width × mm_per_unit; the depth that draws it is read back from the table
+    (2026-12-13: the cell stays 30 mm for the pen, so by default mm_per_unit = W / w_full, the thickest glyph
+    stroke = the pen's widest line W at dmax; cell/1000 would put 60 % of the points at dmax)
+    (linear interpolation, widths made non-decreasing) and clipped to [dmin, dmax]. Returns press = offset + depth.
+    Widths outside the pen's range are clipped: f.clipped counts (thinner, thicker) points.
+    """
+    d = [p['depth_mm'] for p in lut]
+    wd = list(np.maximum.accumulate([p['width_mm'] for p in lut]))
+    lo, hi = float(np.interp(dmin, d, wd)), float(np.interp(dmax, d, wd))
+    mm_per_unit = hi / w_full if mm_per_unit is None else mm_per_unit
+
+    def f(w, *_):
+        target = w * mm_per_unit
+        f.clipped[0] += target < lo
+        f.clipped[1] += target > hi
+        return offset + min(dmax, max(dmin, float(np.interp(target, wd, d))))
+    f.range, f.clipped, f.mm_per_unit = (lo, hi), [0, 0], mm_per_unit
+    return f
 
 
 INK_BOTTOM = 1.02   # glyph ink reaches 1.02 × cell below the cell top (em y up to +138 with top at −880)
@@ -90,7 +115,7 @@ def layout(ws, n, cell, row=1, col=1, line=None):
     return cells
 
 
-def plan_text(ws, glyphs, text, cell, pmin, pmax, w_full=110.0, min_step=0.3, row=1, col=1, line=None):
+def plan_text(ws, glyphs, text, cell, pmin, pmax, w_full=110.0, min_step=0.3, row=1, col=1, line=None, press=None):
     """→ list of strokes, each a list of (x, y, z, press) in the base frame."""
     s = cell / EM
     flat = {**ws, 'pen_zero': None}
@@ -108,7 +133,7 @@ def plan_text(ws, glyphs, text, cell, pmin, pmax, w_full=110.0, min_step=0.3, ro
                     continue                                   # movesx dislikes near-duplicate points
                 last = (u, v)
                 bx, by = W.paper_to_base(ws, u, v)
-                pr = press_of(wd, pmin, pmax, w_full)
+                pr = press(wd) if press else press_of(wd, pmin, pmax, w_full)
                 out.append((bx, by, W.pen_z(flat, bx, by, pr), pr))
             if out:
                 strokes.append(out)
@@ -236,6 +261,9 @@ def main():
     ap.add_argument('--line-mm', type=float, help='줄 간격 [mm] (기본 칸 × robot.yaml writing.line_ratio 1.15)')
     ap.add_argument('--depth-min', type=float, default=0.0, help='가장 가는 획 깊이 [mm, 0점 기준] (기본 0 = 먹이 처음 묻는 곳)')
     ap.add_argument('--depth-max', type=float, help='가장 굵은 획 깊이 [mm, 0점 기준] (기본·한계 zero.max_depth_mm 2.6)')
+    ap.add_argument('--lut', help='깊이↔굵기 측정표 lut.json (기본 robot.yaml writing.lut). none이면 깊이 직선 비례')
+    ap.add_argument('--true-width', action='store_true',
+                    help='획 굵기를 칸과 같은 배율(칸/1000 mm)로. 기본은 가장 굵은 획 = 붓 최대 굵기 (30 mm 칸에선 기본 권장)')
     ap.add_argument('--speed', type=float, default=40.0, help='획 속도 [mm/s] (기본 40, 2026-12-12 실기)')
     ap.add_argument('--acc', type=float, default=400.0, help='획 가속도 [mm/s²] (기본 400: 40 mm/s까지 2 mm, 공중 진입 안에서 끝남)')
     ap.add_argument('--lead-mm', type=float, default=0.5, help='획 시작 전·끝 뒤 공중 진입·이탈 거리 [mm] (기본 0.5, 3이면 시작 꼬리)')
@@ -269,8 +297,22 @@ def main():
         raise SystemExit(f'깊이 {a.depth_min}~{dmax} mm가 올바르지 않음 (0점 기준, 한계 {dlim} mm)')
     pmin, pmax = pz['offset_mm'] + a.depth_min, pz['offset_mm'] + dmax          # plane-relative press for plan_text
     glyphs = load_glyphs(a.glyphs)
+    lut_path = a.lut or wcfg.get('lut')
+    press = None
+    if lut_path and lut_path != 'none':
+        lp = Path(lut_path) if Path(lut_path).is_absolute() else ROOT / lut_path
+        press = lut_press(json.loads(lp.read_text())['h'], pz['offset_mm'], a.depth_min, dmax,
+                          a.cell_mm / EM if a.true_width else None)
+        print(f'측정표 {lp.relative_to(ROOT) if lp.is_relative_to(ROOT) else lp}: 획 굵기 = 폭 × {press.mm_per_unit:.4f} mm '
+              f'→ 깊이 (붓 굵기 {press.range[0]:.2f}~{press.range[1]:.2f} mm'
+              + (', 칸과 같은 배율)' if a.true_width else ', 가장 굵은 획 110 단위 = 최대 굵기)'))
+    else:
+        print('측정표 없음: 깊이 직선 비례')
     strokes = plan_text(ws, glyphs, a.text, a.cell_mm, pmin, pmax,
-                        row=a.row, col=a.col, line=a.line_mm)
+                        row=a.row, col=a.col, line=a.line_mm, press=press)
+    if press:
+        n_pts = sum(len(st) for st in strokes)
+        print(f'굵기 범위 밖 점: 가늘어서 깊이 하한 {press.clipped[0]}/{n_pts}, 굵어서 상한 {press.clipped[1]}/{n_pts}')
     g0 = gaps(strokes)
     if a.resample > 0:
         strokes = [resample(s, a.resample) for s in strokes]
