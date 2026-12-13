@@ -83,6 +83,9 @@ def sweep_order_errors(S):
     return e
 
 
+R3_SHORT_LEFT = True   # R3 기둥 후보에서 자음 세로 빼기 (EVALUATION.md R3)
+
+
 def pillars(S):
     """Vertical vowel pillars: strokes whose straight core (points within 25 fu of the median x) runs >= 300 fu
     down. -> [(index, x, half_width, y_top, y_bottom)]"""
@@ -237,6 +240,8 @@ def check_glyph(c, g, ref_n, warnings):
     if vow in VERT:
         cand = [i for i in top if len(Q[i]) > 1 and cen[i][0] > 0.45 and L[i] > 0.35 * H
                 and abs(Q[i][-1, 1] - Q[i][0, 1]) > 2 * abs(Q[i][-1, 0] - Q[i][0, 0])]
+        if R3_SHORT_LEFT:   # a consonant vertical (ㅂ 오른 세로) is not the pillar: a much longer one stands right of it
+            cand = [i for i in cand if not any(cen[j][0] > cen[i][0] + 0.12 and L[j] > 1.5 * L[i] for j in cand)]
         if cand:
             main = min(cand, key=lambda i: cen[i][0])
             mx = cen[main][0]
@@ -269,7 +274,9 @@ def check_glyph(c, g, ref_n, warnings):
         if jm in ('ㅌ', '') or jm in PAIRS:
             continue
         idx = [i for i in range(n) if region[i] == key]
-        for a, b in zip(idx, idx[1:]):
+        for t, (a, b) in enumerate(zip(idx, idx[1:])):
+            if jm == 'ㅂ' and t == 0:   # 궁서체 ㅂ: the right vertical (2nd stroke) starts higher than the left one
+                continue
             if start[b][1] < start[a][1] - 0.12:
                 err.append(f'R4 {"초성" if key == "I" else "받침"} {b+1}획 시작이 앞 획보다 위'); break
 
