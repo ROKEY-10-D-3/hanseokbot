@@ -61,6 +61,7 @@ glyph_data(글자 데이터)의 현재 상태 요약. LLM은 glyph_data 작업 �
    - 2026-12-11 `outputs/stroke_fix_v1`: 수정 137자(시연 45 오류 0, 꿈뷔홉 외곽선 추적 추가, ㅈ·ㅊ 55, 세로모음·ㄹ받침 46) + 글자별 선택 → **로봇용 `glyphData_best.json`**(653자, 새 검사기 오류 191, IoU 0.9678). 채택안과 같은 기준 비교·Tegaki 재생성 확인은 남음. 과정 `docs/STROKE_FIX_NOTES.md`.
 3. 획 순서를 실제 쓰는 순서로(2026-12-11, `outputs/stroke_order_v1`, 채택 전 후보): 실기에서 '나'의 ㄴ이 끊기고 ㅏ가 '+'로 써져 검사기 X3(기둥 가로지르기) 추가, `scripts/fix_pillar_crossing.py`로 23자 중 22자 고침 → 오류 203→191, 통과 429→441, IoU 동일. 남은 것: 탈(손), 획 안 되돌아가는 가시 278자, 실기 재확인 후 채택 교체.
    - 2026-12-12 `outputs/stroke_order_v2`(v1 위, **12/12 채택**): 실기 '트'에서 검사기 X4(ㄷㅌㄹ 가로획 거꾸로 꺾기) 추가, `scripts/fix_hook_stroke.py`로 13자 중 10자 → 오류 191→183, 통과 441→449, IoU 동일. 륙·통·특은 손. 자모 표준 획순(hangul-writer) 전체 대조는 오탐 78%라 보류 — 자모 단위 방향 규칙 표가 다음 후보.
+   - 2026-12-13 후보 smooth_v7 (`scripts/smooth_strokes.py --slope 1.0`, 채택 전): 채택안을 획 수 그대로 다듬고 기둥→받침 ㄱ(각 악 식 …) 10자를 나눔 → 통과 449→542, 오류 207→125, 자모 정답 일치 437→493, IoU 0.9676→0.9604, 되돌아가는 획 203→41. 남은 ㄷㄹㅌ 불일치(ㄹ 흘림·↑ 갈고리 등)는 RESULTS.md. 실기 전후 비교 후 채택 결정. `outputs/smooth_v7/RESULTS.md`.
    - 2026-12-13 자모 획순 정답표 `data/jamo/answer_table.json`(문서 `docs/JAMO_ANSWER.md`) + 대조 `scripts/jamo_answer.py` → 채택안 모든 자모 일치 437/672, 검사기 통과 449자 중 404. 낮은 자모: ㅂ 33%, ㅌ 35%, ㄹ 51%, ㄷ 56% (가시 ←→·흘림·ㅂ 순서). `outputs/jamo_answer_v1/RESULTS.md`.
    - 결정(2026-12-12): 다음 버전은 자모 분리 후 자모 단위 통일(같은 자모·위치 = 같은 획 순서·방향), 궁서체 고유 획형(ㅌ 등)은 따로 정의. 글자별 패치는 멈춤. ㄹ 오류 비율 초성 35/52, 받침 39/90.
 4. ~~glyph_db 출력 형식 정의·구현~~ → 2026-12-12 결정: 채택 glyphData(`data/adopted.json` `robot_glyphs`)를 그대로 glyph_db로 씀. 따로 형식을 만들지 않음.
