@@ -290,8 +290,8 @@ def main():
     ap.add_argument('--lut', help='깊이↔굵기 측정표 lut.json (기본 robot.yaml writing.lut). none이면 깊이 직선 비례')
     ap.add_argument('--true-width', action='store_true',
                     help='획 굵기를 칸과 같은 배율(칸/1000 mm)로. 기본은 가장 굵은 획 = 붓 최대 굵기 (25~30 mm 칸에선 기본 권장)')
-    ap.add_argument('--speed', type=float, default=40.0, help='획 속도 [mm/s] (기본 40, 2026-12-12 실기)')
-    ap.add_argument('--acc', type=float, default=400.0, help='획 가속도 [mm/s²] (기본 400: 40 mm/s까지 2 mm, 공중 진입 안에서 끝남)')
+    ap.add_argument('--speed', type=float, default=20.0, help='획 속도 [mm/s] (기본 20: 12/13 40은 반동·떨림. 측정표도 같은 속도로)')
+    ap.add_argument('--acc', type=float, default=100.0, help='획 가속도 [mm/s²] (기본 100: 20 mm/s까지 2 mm, 12/13 400→100)')
     ap.add_argument('--lead-mm', type=float, default=0.5, help='획 시작 전·끝 뒤 공중 진입·이탈 거리 [mm] (기본 0.5, 3이면 시작 꼬리)')
     ap.add_argument('--lift-mm', type=float, default=3.0, help='진입·이탈점 높이 (획 첫·끝 점 위) [mm] (기본 3)')
     ap.add_argument('--no-const-vel', dest='const_vel', action='store_false', help='등속 옵션 끄기')

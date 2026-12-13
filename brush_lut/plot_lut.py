@@ -16,11 +16,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('csvs', nargs='+')
     ap.add_argument('--out', required=True)
+    ap.add_argument('--repeats', help='이 반복(긋는 순서)만 쓰기, 예: 2,3 (첫 바퀴는 붓이 덜 풀려 가늘게 나옴, 12/13)')
     ap.add_argument('--min-coverage', type=float, default=0.9, help='선 길이 중 먹이 덮인 비율이 이보다 낮으면 제외')
     a = ap.parse_args()
     rows = []
     for f in a.csvs:
         for r in csv.DictReader(open(f)):
+            if a.repeats and r.get('repeat') not in a.repeats.split(','):
+                continue
             if float(r.get('coverage') or 1) < a.min_coverage:      # broken (dotted) line: width is not defined
                 print(f"  제외: {r['dir']} 깊이 {r['depth']} {r.get('col', '')}열 (먹 덮인 비율 {float(r['coverage']):.0%})")
                 continue

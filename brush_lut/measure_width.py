@@ -31,11 +31,15 @@ def main():
     ap.add_argument('--threshold', type=int, default=0, help='0이면 Otsu 자동, 아니면 0~255 (어두운 쪽이 먹)')
     ap.add_argument('--config', default=str(Path(__file__).resolve().parent / 'config.yaml'),
                     help='선 간격(lines.spacing)을 읽을 설정 — 그을 때와 같은 파일')
+    ap.add_argument('--no-flatten', dest='flatten', action='store_false',
+                    help='그림자·조명 얼룩 평탄화 끄기 (기본: 큰 블러 배경으로 나눔, 12/13 그림자 사진)')
     ap.add_argument('--rotate', default='auto', choices=['auto', '0', '90', '180', '270'],
                     help='사진을 반시계로 돌려 종이 위쪽(깊이 0 줄)이 위로 오게 할 각도. auto: 선을 가로로 눕히고 위 줄이 가는 쪽')
     a = ap.parse_args()
 
     img = np.asarray(ImageOps.exif_transpose(Image.open(a.image)).convert('L'))   # phone photos carry a rotation tag
+    if a.flatten:
+        img = flatten(img)
     th = a.threshold or otsu(img)
     plan = sorted((r for r in csv.DictReader(open(a.plan_csv)) if int(r['sheet']) == a.sheet),
                   key=lambda r: int(r['index']))                    # row-major = scan order
@@ -101,6 +105,17 @@ def sweep(a, img, th, plan, spacing):
         w.writerows(rows)
     print('기록', out, f'(threshold {th})')
     check(im, [m | {'width_mm': m['width_mm']} for m in found], Path(a.image).with_name(Path(a.image).stem + '_check.png'))
+
+
+def flatten(img, sigma_frac=0.02):
+    """Divide by a heavily blurred background (closing removes the ink first) → even paper brightness under shadows."""
+    from scipy import ndimage as ndi
+    f = img.astype(float)
+    k = max(15, int(sigma_frac * max(img.shape)))
+    bg = ndi.grey_closing(f[::4, ::4], size=(k // 4 + 1, k // 4 + 1))           # ink (dark, thin) filled by paper
+    bg = ndi.gaussian_filter(bg, k / 8)
+    bg = ndi.zoom(bg, (img.shape[0] / bg.shape[0], img.shape[1] / bg.shape[1]), order=1)[:img.shape[0], :img.shape[1]]
+    return np.clip(f / np.maximum(bg, 1) * 230, 0, 255).astype(np.uint8)
 
 
 def otsu(img):

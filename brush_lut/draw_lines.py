@@ -50,6 +50,8 @@ def main():
     ap.add_argument('--depths', help='깊이 목록 덮어쓰기, 쉼표로 (예: 0.4,1.2,2.0). 기본 config.yaml')
     ap.add_argument('--repeats', type=int, help='반복 횟수 덮어쓰기 (기본 config.yaml)')
     ap.add_argument('--plan', action='store_true', help='로봇을 움직이지 않고 계획만 저장')
+    ap.add_argument('--cols-reverse', action='store_true',
+                    help='한 장 배치에서 마지막 열부터 긋기 (열=위치와 반복=시간 효과 가르기)')
     ap.add_argument('--sheet', type=int, help='이 장만 긋기 (종이를 바꿔 가며 장마다 따로 실행)')
     ap.add_argument('--config', default=str(HERE / 'config.yaml'))
     ap.add_argument('--robot-config', default=str(CONFIG / 'robot.yaml'))
@@ -83,7 +85,7 @@ def main():
         robot.home()                                        # start at home
     safe = rc['robot']['safe_height']
     sheets = layout(L['depths'], L['repeats'], a.dir, L['length'], L['spacing'], L['gap'], size[0], size[1], margin,
-                    sweep=L.get('order') == 'sweep')
+                    sweep=L.get('order') == 'sweep', cols_reverse=a.cols_reverse)
     rows = []
     try:
         for sheet in sheets:

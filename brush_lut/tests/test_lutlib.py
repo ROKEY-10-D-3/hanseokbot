@@ -82,3 +82,10 @@ def test_grid_widths_scale_from_pitch_and_dotted_line():
     assert abs(by[(3, 2)]['px_per_mm'] - ppm) < 0.01
     assert abs(by[(5, 3)]['width_mm'] - 2.5) < 0.11 and abs(by[(2, 1)]['width_mm'] - 1.1) < 0.11
     assert by[(1, 1)]['coverage'] < 0.2 and by[(1, 2)]['coverage'] == 1.0
+
+
+def test_sweep_cols_reverse_draws_last_column_first():
+    (sheet,) = layout([0, 1], 3, 'h', 50, 8, 10, 210, 148, 20, sweep=True, cols_reverse=True)
+    assert [ln['col'] for ln in sheet] == [3, 3, 2, 2, 1, 1]
+    assert [ln['repeat'] for ln in sheet] == [1, 1, 2, 2, 3, 3]
+    assert sorted(ln['index'] for ln in sheet) == list(range(1, 7))
