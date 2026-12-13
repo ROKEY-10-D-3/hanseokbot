@@ -8,7 +8,7 @@ usage: python3 scripts/fix_jamo_bars.py IN_glyphData.json outputs/<새 실행명
   ㄹ: [위 가로 → + 오른 세로 ↓] [가운데 가로 →] [왼 세로 ↓ + 아래 가로 →]
   ㅌ: [위 가로 →] [가운데 가로 →] [왼 세로 ↓ + 아래 가로 →]
 로 다시 만든다. 폭은 가장 가까운 원래 점의 폭. 다시 만든 글자는 (1) 그 자모가 정답표와 맞고 (2) 검사기 판정이 나빠지지 않고
-(3) IoU가 0.01 넘게 줄지 않을 때만 쓰고, 아니면 원래 글자를 둔다(이유를 fixes.json에 남김).
+(3) IoU가 IOU_DROP(0.006) 넘게 줄지 않을 때만 쓰고, 아니면 원래 글자를 둔다(이유를 fixes.json에 남김).
 결과: OUT/glyphData_best.json(전체), OUT/glyphData_best_hangul.json, OUT/fixes.json, OUT/RUN.txt
 """
 import hashlib, json, subprocess, sys
@@ -24,7 +24,10 @@ from gungseo_strokes.smooth import resample, simplify, smooth_w  # noqa: E402
 import jamo_answer as J  # noqa: E402
 
 FONT = ROOT / 'data/chosun_gs/chosun.ttf'
-NBAR = {'ㄷ': 2, 'ㄹ': 3, 'ㅌ': 3}
+# 글자 하나의 IoU 허용 감소(모양이 망가진 다시 자르기를 막는 안전장치). 획 순서·방향·개수를 먼저 맞춘다(사용자 결정 12/13):
+# 0.006으로 줄이면 평균 IoU는 형상 기준(0.96008)을 넘지만 순서가 맞게 고쳐진 4자(룹 불 립 밖)를 버림.
+IOU_DROP = 0.01
+NBAR = {'ㄷ': 2, 'ㄹ': 3, 'ㅌ': 3, 'ㅂ': 2}
 RANK = {'통과': 0, '검토': 1, '오류': 2}
 
 
@@ -107,6 +110,9 @@ def rebuild(jamo, strokes, ext=False, ink=None):
             return None
     hor = np.abs(P[:, 3]) >= np.abs(P[:, 4])
     H, V = P[hor], P[~hor]
+    if jamo == 'ㅂ':
+        out = _bieup(H, V, [resample(np.asarray(q, float), 5.0) for q in strokes])
+        return None if out is None else _finish(out)
     nb = NBAR[jamo]
     if len(H) < 6 * nb:
         return None
@@ -188,12 +194,87 @@ def rebuild(jamo, strokes, ext=False, ink=None):
         if len(lvv) == 0:
             lvv = np.array([[top[0, 0], (lv[0] + lv[1]) / 2, top[0, 2]]])
         out = [top, foot(lvv, bot, lv[0])]
+    return _finish(out)
+
+
+def _finish(out):
     res = []
     for a in out:
         a = resample(a, 10.0)
         a = smooth_w(a, slope=1.0)
         res.append(simplify(a))
     return res
+
+
+def _head(v, strokes):
+    """Prepend the stroke path that leads into the top of vertical v from above (궁서체 slanted head): of the stroke
+    points within 25 fu of its top, the one from which the path climbs back the longest."""
+    best = None
+    for a in strokes:
+        for k in np.flatnonzero(np.linalg.norm(a[:, :2] - v[0, :2], axis=1) < 25):
+            for step in (-1, 1):             # the stroke may have been drawn down (head before) or up (head after)
+                j = k
+                while (0 <= j + step < len(a) and a[j + step, 1] < a[j, 1] + 2 and abs(a[j + step, 0] - v[0, 0]) < 150
+                       and a[j + step, 1] < v[0, 1]):
+                    j += step
+                if best is None or abs(k - j) > best[0]:
+                    best = (abs(k - j), a, j, k)
+    if best is None or best[0] == 0:
+        return v
+    _, a, j, k = best
+    hd = a[j:k, :3] if j < k else a[k + 1:j + 1, :3][::-1]
+    return np.vstack([hd, v])
+
+
+def _bieup(H, V, strokes=()):
+    """ㅂ = [왼 세로 ↓] [오른 세로 ↓] [가운데 가로 →] [아래 가로 →] from horizontal (H) / vertical (V) points, or None."""
+    if len(V) < 12 or len(H) < 12:
+        return None
+    cx = np.quantile(V[:, 0], [0.1, 0.9])                         # two vertical lines: k-means on x
+    for _ in range(20):
+        lab = np.argmin(np.abs(V[:, :1] - cx[None]), 1)
+        if any((lab == k).sum() < 6 for k in range(2)):
+            return None
+        cx = np.array([np.median(V[lab == k, 0]) for k in range(2)])
+    cx.sort()
+    if cx[1] - cx[0] < 80:
+        return None
+    vs = []
+    for k in range(2):
+        v = V[np.abs(V[:, 0] - cx[k]) < 40]
+        v = _bin(v[:, :3], 1)
+        if len(v) < 3 or v[-1, 1] - v[0, 1] < 80:
+            return None
+        vs.append(v)
+    top = min(vs[0][0, 1], vs[1][0, 1]); bot = max(vs[0][-1, 1], vs[1][-1, 1])
+    h = H[(H[:, 1] > top + 0.25 * (bot - top)) & (H[:, 0] > cx[0] - 40) & (H[:, 0] < cx[1] + 80)]
+    if len(h) < 12:
+        return None
+    lv = np.quantile(h[:, 1], [0.1, 0.9])                          # two bars: k-means on y
+    for _ in range(20):
+        lab = np.argmin(np.abs(h[:, 1:2] - lv[None]), 1)
+        if any((lab == k).sum() < 6 for k in range(2)):
+            return None
+        lv = np.array([h[lab == k, 1].mean() for k in range(2)])
+    lv.sort(); gap = lv[1] - lv[0]
+    if gap < 60:
+        return None
+    bars = []
+    for k in range(2):
+        b = _bin(h[np.abs(h[:, 1] - lv[k]) < 0.45 * gap][:, :3], 0)
+        if len(b) < 3 or b[-1, 0] - b[0, 0] < 60:
+            return None
+        bars.append(b)
+    head = H[H[:, 1] < lv[0] - 0.3 * gap]                          # stroke heads above the middle bar are slanted
+    vs = []
+    for k in range(2):
+        v = np.vstack([V, head])
+        v = v[(np.abs(v[:, 0] - cx[k]) < 45) & (v[:, 1] <= lv[1] + 0.45 * gap)]   # ends at the bottom bar
+        v = _bin(v[:, :3], 1)
+        if len(v) < 3:
+            return None
+        vs.append(_head(v, strokes))
+    return [vs[0], vs[1], bars[0], bars[1]]
 
 
 _FONT = {}
@@ -348,6 +429,61 @@ def fix_glyph(c, g, ext=False, ink=None):
     return {**g, 's': [{'p': [[round(float(v), 1) for v in q] for q in a]} for a in out]}, done
 
 
+# 자동 규칙으로 못 푸는 글자: 좌표(1000/em, smooth_v9 기준)로 적은 편집. 점은 가장 가까운 점(6 fu 안)으로 찾는다.
+#   cut A B   : A까지 한 획, B부터 다른 획 (사이 되짚기는 버림)
+#   head A    : A가 있는 획을 A에서 시작 (앞의 되짚기 버림)
+#   join A B  : A에서 끝나는 획 뒤에 B에서 시작하는 획을 이음
+#   order [..]: 획을 시작점 목록 순서로
+MANUAL = {
+    '됐': [('cut', (553, -330), (560, -464)),        # ㅐ 왼 기둥을 내려갔다 120 fu 되짚어 올라와 곁획 → 기둥 / 곁획
+           ('cut', (545, -353), (553, -325)),        # ㅗ 가로 끝이 꺾여 ㅐ 왼 기둥 아래(−325→−249)까지 → 떼어
+           ('join', (553, -330), (553, -325)),       #   기둥 끝에 이음
+           ('head', (311, -239)),                    # 왼 ㅅ 삐침이 가운데서 위로 올라갔다 되돌아옴(180 fu) → 위 끝에서 시작
+           ('join', (658, -168), (632, -114)),       # 오른 ㅅ 삐침 머리 조각 + 삐침 (왼 ㅅ과 같은 모양)
+           ('order', [(127, -643), (184, -617), (208, -494), (69, -328), (437, -770), (560, -464), (595, -815),
+                      (311, -239), (395, -126), (591, -255), (658, -168)])],   # ㄷ, ㅗ, ㅐ, ㅆ
+}
+
+
+def manual_edit(g, ops):
+    """-> glyph after the MANUAL operations, or None if an anchor point is not found."""
+    S = [np.asarray(q['p'], float) for q in g['s']]
+
+    def find(pt, where='any', after=None):
+        best = None
+        for i, a in enumerate(S):
+            ks = {'any': range(len(a)), 'start': [0], 'end': [len(a) - 1]}[where]
+            if after is not None:                # B of a cut: later on the same stroke as A
+                ks = range(after[1] + 1, len(a)) if i == after[0] else []
+            for k in ks:
+                dd = np.hypot(*(a[k, :2] - pt))
+                if dd < 6 and (best is None or dd < best[0]):
+                    best = (dd, i, k)
+        return None if best is None else best[1:]
+    for op in ops:
+        if op[0] == 'cut':
+            f1 = find(op[1]); f2 = find(op[2], after=f1) if f1 else None
+            if not f1 or not f2:
+                return None
+            i = f1[0]; a = S[i]; S[i:i + 1] = [a[:f1[1] + 1], a[f2[1]:]]
+        elif op[0] == 'head':
+            f = find(op[1])
+            if not f:
+                return None
+            S[f[0]] = S[f[0]][f[1]:]
+        elif op[0] == 'join':
+            f1, f2 = find(op[1], 'end'), find(op[2], 'start')
+            if not f1 or not f2 or f1[0] == f2[0]:
+                return None
+            S[f1[0]] = np.vstack([S[f1[0]], S[f2[0]]]); del S[f2[0]]
+        elif op[0] == 'order':
+            idx = [find(pt, 'start') for pt in op[1]]
+            if None in idx or sorted(i for i, _ in idx) != list(range(len(S))):
+                return None
+            S = [S[i] for i, _ in idx]
+    return {**g, 's': [{'p': [[round(float(v), 1) for v in q] for q in a]} for a in S]}
+
+
 def main():
     src, outd = Path(sys.argv[1]), Path(sys.argv[2])
     if outd.exists():
@@ -374,7 +510,7 @@ def main():
             rec['use'] = False; rec['why'] = '다시 자른 것도 정답과 다름: ' + ' / '.join(f'{x[0]} {x[3]}' for x in pc[c])
         elif RANK[s1] > RANK[s0]:
             rec['use'] = False; rec['why'] = f'검사기 {s0}→{s1}: ' + '; '.join(check_glyph(c, g2, standard_strokes(c), None)[1])
-        elif io2 < io - 0.01:
+        elif io2 < io - IOU_DROP:
             rec['use'] = False; rec['why'] = f'IoU {io:.3f}→{io2:.3f}'
         else:
             rec['use'] = True
@@ -393,6 +529,21 @@ def main():
         if rec['use']:
             res[c] = g2
         log[c] = rec
+    for c, ops in MANUAL.items():         # hand edits: kept only if every jamo matches, verdict and IoU not worse
+        g0 = res[c]; g2 = manual_edit(g0, ops)
+        if g2 is None:
+            log[c] = {'manual': True, 'use': False, 'why': '편집 좌표를 못 찾음'}; continue
+        _, pc, _ = J.check({c: g2}, table)
+        s0 = check_glyph(c, g0, standard_strokes(c), None)[0]; s1 = check_glyph(c, g2, standard_strokes(c), None)[0]
+        io = iou_metrics([c], {c: g0}, FONT)[c][0]; io2 = iou_metrics([c], {c: g2}, FONT)[c][0]
+        ok = all(x[2] for x in pc[c])
+        rec = {'manual': True, 'jamo': [x[0] for x in pc[c]], 'before': [s0, round(io, 4)], 'after': [s1, round(io2, 4), ok]}
+        rec['use'] = ok and RANK[s1] <= RANK[s0] and io2 >= io - IOU_DROP
+        if not rec['use']:
+            rec['why'] = f'수동 편집 관문: 판정 {s0}→{s1}, IoU {io:.3f}→{io2:.3f}, ' + ' / '.join(f'{x[0]} {x[3]}' for x in pc[c])
+        else:
+            res[c] = g2
+        log[c] = rec
     outd.mkdir(parents=True)
     (outd / 'glyphData_best.json').write_text(json.dumps(res, ensure_ascii=False))
     (outd / 'glyphData_best_hangul.json').write_text(json.dumps({c: res[c] for c in han}, ensure_ascii=False))
@@ -404,7 +555,7 @@ def main():
         f'실행: {outd.name} ({datetime.now():%Y-%m-%d %H:%M}, 커밋 {commit})\n입력: {src} sha256 {sha(src)}…\n'
         f'명령: python3 scripts/fix_jamo_bars.py {src} {outd}\n'
         f'설정: ㄷㄹㅌ 가로대 k-means(2/3), 띠 0.45×간격, 8 fu 묶음, 폰트 먹 밖 점 뺌, 세로는 중앙 x ±40, ㄴ 왼쪽 말림 자름, '
-        f'모음 곁획·기둥 떼기(split_ticks·split_pillar), 관문 = 정답 일치(채점 분할 또는 다시 자른 획)·판정 안 나빠짐·IoU −0.01 이내\n'
+        f'모음 곁획·기둥 떼기(split_ticks·split_pillar), ㅂ(세로 2·가로 2, 비스듬한 머리 붙임), 수동 편집 MANUAL(됐), 관문 = 정답 일치(채점 분할 또는 다시 자른 획)·판정 안 나빠짐·IoU −{IOU_DROP} 이내\n'
         f'출력: glyphData_best.json sha256 {sha(outd / "glyphData_best.json")}… 고친 글자 {len(used)}: {"".join(used)}\n')
     print(f'{outd}: 시도 {len(log)}자, 고침 {len(used)}자 {"".join(used)}')
     for c, r in log.items():
