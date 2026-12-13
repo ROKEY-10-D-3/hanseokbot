@@ -1,6 +1,6 @@
 """Write hmi/static/layout.json: how many cells fit on the paper at the current glyph size.
 
-  python3 ros2_ws/tools/export_layout.py                 # robot.yaml writing.cell_mm (30 → 5 × 3 = 15 cells)
+  python3 ros2_ws/tools/export_layout.py                 # robot.yaml writing.cell_mm (25 → 6 × 3 = 18 cells)
   python3 ros2_ws/tools/export_layout.py --cell-mm 25    # try another size (does not change robot.yaml)
 
 The HMI limits input to max_cells (spaces count: write_text.py leaves a space's cell empty). Same formula as
