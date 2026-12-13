@@ -18,6 +18,7 @@ tools/pen_station.py     붓펜 거치대에서 집기·꽂기 (pick / place / u
 tools/export_layout.py   글자 크기(robot.yaml writing.cell_mm) → HMI 최대 칸 수 hmi/static/layout.json (25 mm = 6 × 3 = 18칸)
 tools/write_text.py      시험용: 쓰기 영역에 글자 쓰기 (--cell-mm 크기, --row/--col 시작 칸, 자동 줄바꿈, --plan 미리 보기, --resample 1 점 재분할, 속도 기록 → logs/)
 tools/compare_log.py     속도 기록(실제 손끝) ↔ 명령 경로 비교: 명령보다 깊이 눌린 양, 닿을 때 하강 속도, xy 이탈, 획별 깊이 프로필 (로봇 없이)
+tools/score_photo.py     사진 ↔ 조선궁서체 채점(오프라인, 로봇은 카메라 안 씀): 기준 표식(--marks)이나 기준점으로 종이를 펴고 글자마다 위치 어긋남·IoU·넘친 먹·빠진 먹·굵기 비(먹/폰트) + overlay.png
 src/                     ROS 2 패키지 (작성 예정)
 ```
 
