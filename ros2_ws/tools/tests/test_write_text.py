@@ -200,3 +200,26 @@ def test_stroke_path_exit_lead_default_is_lead():
     assert T.stroke_path(st, 0.5, 0.5, ink_z=ink) == T.stroke_path(st, 0.5, 0.5, ink_z=ink, exit_lead=None)
     _, _, ex = T.stroke_path(st, 0.5, 0.5, ink_z=ink, exit_lead=0.2)
     assert ex[:2] == pytest.approx((110.2, 50.0))
+
+
+def test_mark_strokes_inward_L_at_writing_area_corners():
+    w = ws()
+    import workspace_lib as W
+    marks, corners = T.mark_strokes(w, 3.0, arm=4.0)
+    assert corners == [(20, 128.0), (190.0, 128.0), (190.0, 20), (20, 20)]
+    for st in marks:
+        assert all(p[3] == 3.0 for p in st)
+        segs = [math.dist(a[:2], b[:2]) for a, b in zip(st, st[1:])]
+        assert min(segs) >= T.MIN_SEG_MM and sum(segs) == pytest.approx(8.0)
+    want = {0: [(20, 124.0), (20, 128.0), (24, 128.0)], 1: [(190.0, 124.0), (190.0, 128.0), (186.0, 128.0)],
+            2: [(190.0, 24.0), (190.0, 20.0), (186.0, 20.0)], 3: [(20, 24.0), (20, 20.0), (24.0, 20.0)]}
+    for k, (start, corner, end) in want.items():                 # arms point inward: never into the 20 mm margin
+        st = marks[k]
+        assert st[0][:2] == pytest.approx(W.paper_to_base(w, *start))
+        assert st[2][:2] == pytest.approx(W.paper_to_base(w, *corner))
+        assert st[-1][:2] == pytest.approx(W.paper_to_base(w, *end))
+
+
+def test_clearance_distance_to_mark_segments():
+    mark = [[(0.0, 0.0, 0, 0), (4.0, 0.0, 0, 0)]]
+    assert T.clearance([[(2.0, 3.0, 0, 0), (9.0, 0.0, 0, 0)]], mark) == pytest.approx(3.0)

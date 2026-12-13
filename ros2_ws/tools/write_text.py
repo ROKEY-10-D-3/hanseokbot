@@ -400,6 +400,44 @@ def warmup_strokes(ws, press, length=20.0, top_mm=15.0, n=1, gap=5.0, step=1.5):
     return out
 
 
+
+def mark_strokes(ws, press, arm=4.0, step=2.0):
+    """기준 표식 (12/13, 사진 측정용 — 로봇은 카메라를 쓰지 않음, 사진은 오프라인 채점만): an L at each corner of the
+    writing area (paper inset margin_mm on every side), arms arm mm pointing INTO the area along its edges. Inward
+    only, so nothing comes closer to the paper corners than the 20 mm margin (12/11 ①: at 15 mm the gripper touched
+    the corner fixture). The L corners are known in the robot frame, so a photo can be rectified to robot paper mm
+    (homography) independently of where the paper edge lies. → (strokes like plan_text's, [(u, v) corner] in paper mm,
+    order TL, TR, BR, BL). press is plane-relative."""
+    w = ws['workspace']
+    m, (pw, ph) = w['margin_mm'], w['size_mm']
+    flat = {**ws, 'pen_zero': None}
+    k = max(1, int(round(arm / step)))
+    corners = [(m, ph - m, 1, -1), (pw - m, ph - m, -1, -1), (pw - m, m, -1, 1), (m, m, 1, 1)]
+    out = []
+    for u, v, du, dv in corners:
+        pts = [(u, v + dv * arm * (1 - i / k)) for i in range(k)] + [(u + du * arm * i / k, v) for i in range(k + 1)]
+        st = []
+        for pu, pv in pts:
+            bx, by = W.paper_to_base(ws, pu, pv)
+            st.append((bx, by, W.pen_z(flat, bx, by, press), press))
+        out.append(st)
+    return out, [(u, v) for u, v, _, _ in corners]
+
+
+def clearance(strokes, marks):
+    """Smallest xy distance [mm] between any point of strokes and any segment of marks (both base-frame strokes)."""
+    best = math.inf
+    for mk in marks:
+        for a, b in zip(mk, mk[1:]):
+            ax, ay = b[0] - a[0], b[1] - a[1]
+            n2 = ax * ax + ay * ay
+            for st in strokes:
+                for p in st:
+                    t = 0.0 if n2 == 0 else max(0.0, min(1.0, ((p[0] - a[0]) * ax + (p[1] - a[1]) * ay) / n2))
+                    best = min(best, math.hypot(p[0] - a[0] - t * ax, p[1] - a[1] - t * ay))
+    return best
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('text', nargs='?', default='가나다')
@@ -426,6 +464,11 @@ def main():
     ap.add_argument('--exit-lead-mm', type=float, metavar='MM',
                     help='획 끝 들기(12/13 저녁, 시험): 이탈점을 끝점 뒤 MM에 둠(기본: --lead-mm). 0 = 끝점 바로 위로 들기. '
                          '로그상 끝점 뒤 약 0.5 mm까지 닿아 있었음(앞으로 가면서 올라감). 이탈 구간이 1.05 mm보다 짧으면 더 높이 듦')
+    ap.add_argument('--marks', action='store_true',
+                    help='기준 표식: 쓰기 영역 네 꼭짓점(여백 20 mm 선)에 안쪽으로 뻗는 ㄱ자 4개를 글씨 전에 그음. '
+                         '사진 채점(오프라인)에서 호모그래피 기준점. 글자와 가까우면 경고. 기본 끔')
+    ap.add_argument('--marks-arm', type=float, default=4.0, help='기준 표식 팔 길이 [mm] (기본 4)')
+    ap.add_argument('--marks-depth', type=float, default=1.0, help='기준 표식 깊이 [mm, 0점 기준] (기본 1.0)')
     ap.add_argument('--warmup', action='store_true',
                     help='길들이기 선: 글씨 전에 종이 위쪽 여백 가운데에 짧은 가로선 1개 (12/13 ③ 첫 선이 가늚). 기본 끔')
     ap.add_argument('--warmup-mm', type=float, default=20.0, help='길들이기 선 길이 [mm] (기본 20)')
@@ -542,6 +585,15 @@ def main():
         warm = warmup_strokes(ws, pz['offset_mm'] + a.warmup_depth, a.warmup_mm, a.warmup_top_mm, a.warmup_n)
         print(f'길들이기 선: {a.warmup_n}개 × {a.warmup_mm:g} mm, 깊이 {a.warmup_depth:g} mm, '
               f'종이 위 끝에서 {a.warmup_top_mm:g} mm 가운데 (속도 기록 안 함)')
+    marks = None
+    if a.marks:
+        if not 0 <= a.marks_depth <= dlim:
+            raise SystemExit(f'기준 표식 깊이 {a.marks_depth} mm가 0~{dlim} 밖')
+        marks, corners = mark_strokes(ws, pz['offset_mm'] + a.marks_depth, a.marks_arm)
+        gap = clearance(strokes, marks)
+        print(f'기준 표식: 쓰기 영역 꼭짓점 4곳 ㄱ자(팔 {a.marks_arm:g} mm, 깊이 {a.marks_depth:g} mm, 종이 mm '
+              + ', '.join(f'({u:g}, {v:g})' for u, v in corners) + f'), 글자 중심선까지 최소 {gap:.1f} mm'
+              + (' — 경고: 2 mm 미만이면 먹이 닿을 수 있음 (--col 2 등으로 피하기)' if gap < 2.0 else ''))
     if a.plan:
         return
     from dsr_robot import Robot
@@ -550,7 +602,7 @@ def main():
     logs = []
     try:
         r.home()
-        for warm_st in warm or []:
+        for warm_st in (warm or []) + (marks or []):                 # warm-up lines, then reference marks
             entry, pts, exit_ = stroke_path(warm_st, a.lead_mm, a.lift_mm if a.land_mm is None else a.land_mm, ink_z=ink_z)
             r.travel(entry[0], entry[1], entry[2] + safe)
             r.line(*entry, vel=a.approach_speed, acc=a.approach_acc)
@@ -588,7 +640,7 @@ def report_log(a, logs):
             'speed': a.speed, 'acc': a.acc, 'const_vel': a.const_vel, 'resample_mm': a.resample,
             'lead_mm': a.lead_mm, 'lift_mm': a.lift_mm, 'depth': f'{a.depth_min}~{a.depth_max}',
             # 12/13: compare_log.py rebuilds the commanded path from these (drag_k was missing → row 3 not identifiable)
-            'land_mm': a.land_mm, 'exit_lead_mm': a.exit_lead_mm, 'start_slope': a.start_slope, 'reverse_mm': a.reverse_mm, 'reverse_ratio': a.reverse_ratio, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'row': a.row, 'col': a.col, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
+            'land_mm': a.land_mm, 'exit_lead_mm': a.exit_lead_mm, 'start_slope': a.start_slope, 'reverse_mm': a.reverse_mm, 'reverse_ratio': a.reverse_ratio, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'marks': f'L{a.marks_arm}mm@{a.marks_depth}' if a.marks else 'off', 'row': a.row, 'col': a.col, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
             'approach_speed': a.approach_speed, 'approach_acc': a.approach_acc, 'true_width': a.true_width,
             'lut': a.lut or '', 'glyphs': a.glyphs or ''}
     write_log(path, meta, logs)
