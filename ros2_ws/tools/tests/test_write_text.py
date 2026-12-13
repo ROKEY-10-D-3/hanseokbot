@@ -159,3 +159,24 @@ def test_reverse_entry_lands_ahead_and_turns_back():
     short = st[:3]                                             # 2 mm < 2 × 1.5 → unchanged
     assert T.reverse_entry(short, w, 2.0, dist=1.5) == short
     assert T.reverse_entry(st, w, 2.0, dist=0) == st
+
+
+def test_start_slope_caps_depth_near_the_start():
+    w = {**ws(), 'pen_zero': None}
+    import workspace_lib as W
+    st = [(420.0 + x, 100.0, W.pen_z(w, 420.0 + x, 100.0, 4.0), 4.0) for x in range(0, 6)]   # depth 2 below ink 2.0
+    out = T.start_slope(st, 2.0, 0.5)
+    assert [p[3] - 2.0 for p in out] == pytest.approx([0.0, 0.5, 1.0, 1.5, 2.0, 2.0])
+    for p in out:                                              # z still matches the new press on the plane
+        assert p[2] == pytest.approx(W.pen_z(w, p[0], p[1], p[3]))
+    assert [p[:2] for p in out] == [p[:2] for p in st]
+    assert T.start_slope(st, 2.0, 0) == st
+
+
+def test_stroke_path_entry_never_closer_than_min_segment():
+    st = [(100.0, 50.0, 20.0, 2.4), (110.0, 50.0, 20.0, 2.4)]
+    ink = lambda x, y: 20.0                                    # first point at first-ink height (start depth 0)
+    entry, _, exit_ = T.stroke_path(st, lead=0.5, lift=0.5, ink_z=ink)
+    assert math.dist(entry, st[0][:3]) >= T.MIN_SEG_MM - 1e-9 and entry[2] == pytest.approx(20.5)
+    assert entry[1] == pytest.approx(50.0) and entry[0] < 100.0     # pushed back along −x, same height
+    assert math.dist(exit_, st[-1][:3]) >= T.MIN_SEG_MM - 1e-9 and exit_[0] > 110.0

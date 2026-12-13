@@ -247,6 +247,23 @@ def drag_comp(st, k, offset, ramp_mm=2.0, tan_mm=1.5, min_seg=MIN_SEG_MM):
     return res
 
 
+def start_slope(st, offset, slope):
+    """시작 깊이 경사 (경로 v2 B1, Zingrebe 2023: dropping the brush straight down leaves an ink blob, so the start
+    pressure is limited): depth (press − offset, below first ink) is capped at slope × path length from the start,
+    so the brush lands at first-ink height ON the start point and presses in gradually INSIDE the stroke (12/13 ⑧
+    --land-mm put the slope before the start and left tails). z follows the press change (z = plane − press + pen
+    length at the same x, y). slope <= 0 → unchanged."""
+    if slope <= 0 or len(st) < 2:
+        return list(st)
+    out, cum = [], 0.0
+    for i, p in enumerate(st):
+        if i:
+            cum += math.hypot(p[0] - st[i - 1][0], p[1] - st[i - 1][1])
+        press = min(p[3], offset + slope * cum) if p[3] > offset else p[3]
+        out.append((p[0], p[1], p[2] + (p[3] - press), press) + tuple(p[4:]))
+    return out
+
+
 def reverse_entry(st, ws, offset, dist=1.5, side=0.4, ratio=0.5, min_len=None):
     """역입 (12/13): the brush lands a little AHEAD on the stroke's own path and first moves backwards to the start,
     then turns and writes the stroke over that same piece, so the landing mark is hidden inside the stroke and the
@@ -338,6 +355,17 @@ def stroke_path(st, lead, lift, min_dir=1.0, ink_z=None):
         entry, exit_ = (ex, ey, s0[2] + lift), (xx, xy, s1[2] + lift)
     else:
         entry, exit_ = (ex, ey, ink_z(ex, ey) + lift), (xx, xy, ink_z(xx, xy) + lift)
+    # movesx refuses constant speed if any segment is < 1 mm (MIN_SEG_MM, 12/13 ⑤). Low entries (--land-mm 0.5,
+    # lead 0.5 → 0.71 mm) did exactly that: 12/13 ⑧ test 3 ran at ~6 mm/s instead of 20. Push entry/exit further
+    # back along the stroke direction (same height) until the segment is long enough.
+    def stretch(pt, s, u):
+        d = math.dist(pt, s[:3])
+        if d >= MIN_SEG_MM or (u[0] == 0.0 and u[1] == 0.0):
+            return pt
+        h = pt[2] - s[2]
+        need = math.sqrt(max(0.0, MIN_SEG_MM ** 2 - h * h))                   # horizontal distance required
+        return (s[0] - need * u[0], s[1] - need * u[1], pt[2])
+    entry, exit_ = stretch(entry, s0, u0), stretch(exit_, s1, u1)
     return entry, [tuple(p[:3]) for p in st], exit_
 
 
@@ -374,7 +402,7 @@ def main():
     ap.add_argument('--lut', help='깊이↔굵기 측정표 lut.json (기본 robot.yaml writing.lut). none이면 깊이 직선 비례')
     ap.add_argument('--true-width', action='store_true',
                     help='획 굵기를 칸과 같은 배율(칸/1000 mm)로. 기본은 가장 굵은 획 = 붓 최대 굵기 (25~30 mm 칸에선 기본 권장)')
-    ap.add_argument('--speed', type=float, default=20.0, help='획 속도 [mm/s] (기본 20: 12/13 40은 반동·떨림. 측정표도 같은 속도로)')
+    ap.add_argument('--speed', type=float, default=6.0, help='획 속도 [mm/s] (기본 6: 12/13 ⑧ 시험 3 느린 쪽이 더 고움(사용자 결정). 이전 20, 40은 반동·떨림. 측정표는 20 mm/s로 잼)')
     ap.add_argument('--acc', type=float, default=100.0, help='획 가속도 [mm/s²] (기본 100: 20 mm/s까지 2 mm, 12/13 400→100)')
     ap.add_argument('--approach-speed', type=float, default=10.0,
                     help='획 전 내리기·획 후 올리기 속도 [mm/s] (기본 10: 12/13 robot.yaml fine_l 30은 너무 빠름)')
@@ -392,6 +420,10 @@ def main():
     ap.add_argument('--warmup-n', type=int, default=1, help='길들이기 선 개수 (가로로 나란히, 붓이 말랐으면 3)')
     ap.add_argument('--warmup-top-mm', type=float, default=15.0,
                     help='길들이기 선 위치: 종이 위 끝에서 [mm] (기본 15, 여백 20 안쪽. 첫 줄 글자가 가까우면 줄이기)')
+    ap.add_argument('--start-slope', type=float, default=0.5, metavar='A',
+                    help='시작 깊이 경사 (경로 v2 B1, 기본 0.5 — 12/13 채택, 0 = 끔): 시작점에서 첫 먹 깊이로 닿고 획 안에서 '
+                         '깊이 ≤ A × 시작점에서 거리[mm]로 점점 누름 (시험 0.5·1.0). --land-mm을 안 주면 0.5로 '
+                         '(진입을 시작점 바로 위로 낮춤)')
     ap.add_argument('--reverse-mm', type=float, default=0.0, metavar='MM',
                     help='역입 (시험, 기본 0 = 끔): 획 시작점에서 진행 방향으로 MM 앞(살짝 위쪽)에 먼저 가볍게 닿아 '
                          '시작점으로 거슬러 간 뒤 획을 씀. 닿는 자국이 획 안에 묻힘. 시험 1.5. 획이 2×MM보다 짧으면 그대로')
@@ -452,6 +484,12 @@ def main():
               f'{g1[0]:.2f}/{g1[1]:.2f}/{g1[2]:.2f} mm')
     elif g0:
         print(f'점 간격 최소/중앙/최대 {g0[0]:.2f}/{g0[1]:.2f}/{g0[2]:.2f} mm (재분할 끔: 1 mm 미만 구간이면 등속 거부·약 9 mm/s)')
+    if a.start_slope > 0:
+        if a.land_mm is None:
+            a.land_mm = 0.5
+        strokes = [start_slope(s, pz['offset_mm'], a.start_slope) for s in strokes]
+        print(f'시작 깊이 경사 {a.start_slope:g} mm/mm: 시작점에서 첫 먹 깊이, 최대 깊이까지 '
+              f'{dmax / a.start_slope:.1f} mm (진입 = 첫 먹 높이 위 {a.land_mm:g} mm, {a.lead_mm:g} mm 앞)')
     if a.drag_k > 0:
         strokes = [drag_comp(s, a.drag_k, pz['offset_mm']) for s in strokes]
         g2 = gaps(strokes)
@@ -534,7 +572,7 @@ def report_log(a, logs):
             'speed': a.speed, 'acc': a.acc, 'const_vel': a.const_vel, 'resample_mm': a.resample,
             'lead_mm': a.lead_mm, 'lift_mm': a.lift_mm, 'depth': f'{a.depth_min}~{a.depth_max}',
             # 12/13: compare_log.py rebuilds the commanded path from these (drag_k was missing → row 3 not identifiable)
-            'land_mm': a.land_mm, 'reverse_mm': a.reverse_mm, 'reverse_ratio': a.reverse_ratio, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'row': a.row, 'col': a.col, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
+            'land_mm': a.land_mm, 'start_slope': a.start_slope, 'reverse_mm': a.reverse_mm, 'reverse_ratio': a.reverse_ratio, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'row': a.row, 'col': a.col, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
             'approach_speed': a.approach_speed, 'approach_acc': a.approach_acc, 'true_width': a.true_width,
             'lut': a.lut or '', 'glyphs': a.glyphs or ''}
     write_log(path, meta, logs)

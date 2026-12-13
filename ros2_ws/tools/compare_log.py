@@ -82,6 +82,9 @@ def commanded(meta, ws, cfg, row=None, col=None, drag_k=None):
     rs = _num(meta, 'resample_mm', 0.0)
     if rs > 0:
         st = [T.resample(s, rs) for s in st]
+    slope = _num(meta, 'start_slope', 0.0)
+    if slope > 0:
+        st = [T.start_slope(s, off, slope) for s in st]
     if k > 0:
         st = [T.drag_comp(s, k, off) for s in st]
     rev = _num(meta, 'reverse_mm', 0.0)
