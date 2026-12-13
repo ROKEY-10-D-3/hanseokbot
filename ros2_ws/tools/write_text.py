@@ -247,6 +247,30 @@ def drag_comp(st, k, offset, ramp_mm=2.0, tan_mm=1.5, min_seg=MIN_SEG_MM):
     return res
 
 
+def reverse_entry(st, ws, offset, dist=1.5, side=0.4, ratio=0.5, min_len=None):
+    """역입 (12/13): the brush lands a little AHEAD on the stroke's own path and first moves backwards to the start,
+    then turns and writes the stroke over that same piece, so the landing mark is hidden inside the stroke and the
+    head is drawn by a moving brush. Prepends one point A = start + dist·u + side·dist·n (u = first direction from
+    the start, n = u turned left, i.e. paper-up for a left→right stroke; the small side offset keeps the turn below
+    180° so the spline does not loop at a cusp) at depth ratio × the start depth (light touch). z of A is recomputed
+    for the plane. Strokes shorter than min_len (default 2·dist) are left as they are. dist <= 0 → unchanged."""
+    if dist <= 0 or len(st) < 2:
+        return list(st)
+    cum, j = 0.0, 1
+    while j < len(st) and math.hypot(st[j][0] - st[0][0], st[j][1] - st[0][1]) < 1.0:
+        j += 1
+    total = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(st, st[1:]))
+    if j >= len(st) or total < (2 * dist if min_len is None else min_len):
+        return list(st)
+    dx, dy = st[j][0] - st[0][0], st[j][1] - st[0][1]
+    n = math.hypot(dx, dy)
+    ux, uy = dx / n, dy / n
+    ax, ay = st[0][0] + dist * (ux - side * uy), st[0][1] + dist * (uy + side * ux)
+    press = offset + ratio * max(0.0, st[0][3] - offset)
+    flat = {**ws, 'pen_zero': None}
+    return [(ax, ay, W.pen_z(flat, ax, ay, press), press)] + list(st)
+
+
 def gaps(strokes):
     """Point spacing [mm, xy] over all strokes → (min, median, max), or None."""
     g = sorted(math.hypot(b[0] - a[0], b[1] - a[1]) for st in strokes for a, b in zip(st, st[1:]))
@@ -294,9 +318,12 @@ def write_log(path, meta, logs):
                 f.write(f'{k},{t - s[0][0]:.4f},{x:.3f},{y:.3f},{z:.3f}\n')
 
 
-def stroke_path(st, lead, lift, min_dir=1.0):
+def stroke_path(st, lead, lift, min_dir=1.0, ink_z=None):
     """-> (entry, points, exit) for one stroke [(x, y, z, press), ...] in base mm: entry = lead mm behind the
-    start along the first direction (first point >= min_dir away), lift mm higher; exit likewise past the end."""
+    start along the first direction (first point >= min_dir away), lift mm higher; exit likewise past the end.
+    ink_z: function (x, y) -> TCP z with the tip at first-ink height. Given, entry/exit are lift mm above THAT
+    height (--land-mm, 12/13 ⑧) instead of above the pressed first/last point, so the movel ends just above the
+    paper and the spline only drops lift + depth."""
     def unit(a, pts):
         for b in pts:
             d = math.hypot(b[0] - a[0], b[1] - a[1])
@@ -305,9 +332,34 @@ def stroke_path(st, lead, lift, min_dir=1.0):
         return 0.0, 0.0
     s0, s1 = st[0], st[-1]
     u0 = unit(s0, st[1:]); u1 = unit(s1, st[-2::-1])                 # u1 points back from the end
-    entry = (s0[0] - lead * u0[0], s0[1] - lead * u0[1], s0[2] + lift)
-    exit_ = (s1[0] - lead * u1[0], s1[1] - lead * u1[1], s1[2] + lift)
+    ex, ey = s0[0] - lead * u0[0], s0[1] - lead * u0[1]
+    xx, xy = s1[0] - lead * u1[0], s1[1] - lead * u1[1]
+    if ink_z is None:
+        entry, exit_ = (ex, ey, s0[2] + lift), (xx, xy, s1[2] + lift)
+    else:
+        entry, exit_ = (ex, ey, ink_z(ex, ey) + lift), (xx, xy, ink_z(xx, xy) + lift)
     return entry, [tuple(p[:3]) for p in st], exit_
+
+
+def warmup_strokes(ws, press, length=20.0, top_mm=15.0, n=1, gap=5.0, step=1.5):
+    """길들이기 선 (12/13 ③: 처음 긋는 선이 가늚 = 붓이 덜 풀림): n short horizontal lines top_mm below the paper
+    top (in the top margin: margin 20 mm, the first row's ink starts a little below it), centred left-right as a
+    group (the paper's corner fixtures are at the corners), gap mm apart. → strokes [(x, y, z, press), ...] like
+    plan_text's. press is plane-relative."""
+    w = ws['workspace']
+    pw, ph = w['size_mm']
+    flat = {**ws, 'pen_zero': None}
+    k = max(1, int(length // step))
+    u_left = pw / 2 - (n * length + (n - 1) * gap) / 2
+    out = []
+    for j in range(n):
+        st = []
+        for i in range(k + 1):
+            u, v = u_left + j * (length + gap) + length * i / k, ph - top_mm
+            bx, by = W.paper_to_base(ws, u, v)
+            st.append((bx, by, W.pen_z(flat, bx, by, press), press))
+        out.append(st)
+    return out
 
 
 def main():
@@ -329,6 +381,21 @@ def main():
     ap.add_argument('--approach-acc', type=float, default=30.0, help='내리기·올리기 가속 [mm/s²] (기본 30)')
     ap.add_argument('--lead-mm', type=float, default=0.5, help='획 시작 전·끝 뒤 공중 진입·이탈 거리 [mm] (기본 0.5, 3이면 시작 꼬리)')
     ap.add_argument('--lift-mm', type=float, default=3.0, help='진입·이탈점 높이 (획 첫·끝 점 위) [mm] (기본 3)')
+    ap.add_argument('--land-mm', type=float, metavar='MM',
+                    help='닿기 개선(12/13 ⑧, 시험): 진입·이탈점을 첫 먹 높이 위 MM에 둠(기본: 획 첫·끝 점 위 --lift-mm). '
+                         'movel(--approach-speed)이 종이 바로 위에서 멈추고 스플라인 안의 높이 차이가 작아짐. '
+                         '--lead-mm 1.5~2와 함께 (닿는 기울기 완만, 꼬리 = lead × MM/(MM+깊이))')
+    ap.add_argument('--warmup', action='store_true',
+                    help='길들이기 선: 글씨 전에 종이 위쪽 여백 가운데에 짧은 가로선 1개 (12/13 ③ 첫 선이 가늚). 기본 끔')
+    ap.add_argument('--warmup-mm', type=float, default=20.0, help='길들이기 선 길이 [mm] (기본 20)')
+    ap.add_argument('--warmup-depth', type=float, default=1.6, help='길들이기 선 깊이 [mm, 0점 기준] (기본 1.6)')
+    ap.add_argument('--warmup-n', type=int, default=1, help='길들이기 선 개수 (가로로 나란히, 붓이 말랐으면 3)')
+    ap.add_argument('--warmup-top-mm', type=float, default=15.0,
+                    help='길들이기 선 위치: 종이 위 끝에서 [mm] (기본 15, 여백 20 안쪽. 첫 줄 글자가 가까우면 줄이기)')
+    ap.add_argument('--reverse-mm', type=float, default=0.0, metavar='MM',
+                    help='역입 (시험, 기본 0 = 끔): 획 시작점에서 진행 방향으로 MM 앞(살짝 위쪽)에 먼저 가볍게 닿아 '
+                         '시작점으로 거슬러 간 뒤 획을 씀. 닿는 자국이 획 안에 묻힘. 시험 1.5. 획이 2×MM보다 짧으면 그대로')
+    ap.add_argument('--reverse-ratio', type=float, default=0.5, help='역입 첫 점 깊이 = 시작 깊이 × 이 값 (기본 0.5)')
     ap.add_argument('--drag-k', type=float, default=0.0, metavar='K',
                     help='끌림 보상: 붓끝이 뒤로 처지는 거리 = K × 깊이[mm]만큼 경로를 진행 방향으로 앞당김 (0 = 끔, 시험 0.6·1.2)')
     ap.add_argument('--no-const-vel', dest='const_vel', action='store_false', help='등속 옵션 끄기')
@@ -389,6 +456,12 @@ def main():
         strokes = [drag_comp(s, a.drag_k, pz['offset_mm']) for s in strokes]
         g2 = gaps(strokes)
         print(f'끌림 보상 {a.drag_k:g} × 깊이 (처음 2 mm는 서서히): 점 간격 최소/중앙/최대 {g2[0]:.2f}/{g2[1]:.2f}/{g2[2]:.2f} mm')
+    if a.reverse_mm > 0:
+        before = [len(s) for s in strokes]
+        strokes = [reverse_entry(s, ws, pz['offset_mm'], a.reverse_mm, ratio=a.reverse_ratio) for s in strokes]
+        n_rev = sum(len(s) > b for s, b in zip(strokes, before))
+        print(f'역입 {a.reverse_mm:g} mm (첫 점 깊이 × {a.reverse_ratio:g}): {n_rev}/{len(strokes)}획 '
+              f'(짧은 획은 그대로)')
     long_ = [k for k, s in enumerate(strokes, 1) if len(s) + 1 > 100]
     if long_:
         print(f'경고: 획 {long_}은 점이 100개를 넘어 중간에 멈춤(먹 점) — --resample 간격을 늘리세요')
@@ -400,8 +473,22 @@ def main():
     for ch, (r_, c_, u, v) in zip(a.text, layout(ws, len(a.text), a.cell_mm, a.row, a.col, a.line_mm)):
         print(f"  '{ch}' {r_}줄 {c_}칸: 종이 좌상단에서 오른쪽 {u:.0f} mm, 아래 {ws['workspace']['size_mm'][1] - v:.0f} mm"
               + (f"  [검사 {glyph_status(ch, glyphs[ch])}]" if ch != ' ' else ''))
+    ink_z = None
+    if a.land_mm is not None:
+        flat_ws = {**ws, 'pen_zero': None}
+        ink_z = lambda x, y: W.pen_z(flat_ws, x, y, pz['offset_mm'])      # tip at first-ink height
+        print(f'닿기: 진입·이탈점 = 첫 먹 높이 위 {a.land_mm:g} mm, {a.lead_mm:g} mm 앞뒤 '
+              f'(시작점 전에 먹이 묻는 거리 = lead × {a.land_mm:g}/({a.land_mm:g}+시작 깊이), 깊이 1 mm면 '
+              f'{a.lead_mm * a.land_mm / (a.land_mm + 1.0):.2f} mm)')
     for k, st in enumerate(strokes, 1):
         print(f'  획 {k}: 점 {len(st)}개, 시작 ({st[0][0]:.1f}, {st[0][1]:.1f}), 누름 {min(p[3] for p in st):.2f}~{max(p[3] for p in st):.2f}')
+    warm = None
+    if a.warmup:
+        if not 0 <= a.warmup_depth <= dlim:
+            raise SystemExit(f'길들이기 깊이 {a.warmup_depth} mm가 0~{dlim} 밖')
+        warm = warmup_strokes(ws, pz['offset_mm'] + a.warmup_depth, a.warmup_mm, a.warmup_top_mm, a.warmup_n)
+        print(f'길들이기 선: {a.warmup_n}개 × {a.warmup_mm:g} mm, 깊이 {a.warmup_depth:g} mm, '
+              f'종이 위 끝에서 {a.warmup_top_mm:g} mm 가운데 (속도 기록 안 함)')
     if a.plan:
         return
     from dsr_robot import Robot
@@ -410,8 +497,14 @@ def main():
     logs = []
     try:
         r.home()
+        for warm_st in warm or []:
+            entry, pts, exit_ = stroke_path(warm_st, a.lead_mm, a.lift_mm if a.land_mm is None else a.land_mm, ink_z=ink_z)
+            r.travel(entry[0], entry[1], entry[2] + safe)
+            r.line(*entry, vel=a.approach_speed, acc=a.approach_acc)
+            r.spline(pts + [exit_], vel=a.speed, acc=a.acc, const_vel=a.const_vel)   # same motion as a stroke, no log
+            r.line(exit_[0], exit_[1], exit_[2] + safe, vel=a.approach_speed, acc=a.approach_acc)
         for st in strokes:
-            entry, pts, exit_ = stroke_path(st, a.lead_mm, a.lift_mm)
+            entry, pts, exit_ = stroke_path(st, a.lead_mm, a.lift_mm if a.land_mm is None else a.land_mm, ink_z=ink_z)
             r.travel(entry[0], entry[1], entry[2] + safe)          # movejx in the air
             r.line(*entry, vel=a.approach_speed, acc=a.approach_acc)   # movel down to the entry point (still in the air)
             log = [] if a.log else None
@@ -441,7 +534,7 @@ def report_log(a, logs):
             'speed': a.speed, 'acc': a.acc, 'const_vel': a.const_vel, 'resample_mm': a.resample,
             'lead_mm': a.lead_mm, 'lift_mm': a.lift_mm, 'depth': f'{a.depth_min}~{a.depth_max}',
             # 12/13: compare_log.py rebuilds the commanded path from these (drag_k was missing → row 3 not identifiable)
-            'row': a.row, 'col': a.col, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
+            'land_mm': a.land_mm, 'reverse_mm': a.reverse_mm, 'reverse_ratio': a.reverse_ratio, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'row': a.row, 'col': a.col, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
             'approach_speed': a.approach_speed, 'approach_acc': a.approach_acc, 'true_width': a.true_width,
             'lut': a.lut or '', 'glyphs': a.glyphs or ''}
     write_log(path, meta, logs)

@@ -123,3 +123,39 @@ def test_drag_comp_circle_grows_to_trailing_radius():
     g = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(out, out[1:])]
     assert min(g) >= T.MIN_SEG_MM - 1e-9
     assert T.drag_comp(ring, 0, 0.0) == ring
+
+
+def test_stroke_path_land_above_first_ink():
+    st = [(100.0, 50.0, 20.0, 2.4), (110.0, 50.0, 19.5, 3.0)]
+    ink = lambda x, y: 21.0 + 0.01 * x                        # TCP z with the tip at first-ink height
+    entry, pts, exit_ = T.stroke_path(st, lead=2.0, lift=0.3, ink_z=ink)
+    assert entry == pytest.approx((98.0, 50.0, 21.0 + 0.98 + 0.3))   # 0.3 mm above first ink, not above the pressed point
+    assert exit_ == pytest.approx((112.0, 50.0, 21.0 + 1.12 + 0.3))
+    assert pts == [p[:3] for p in st]
+
+
+def test_warmup_strokes_in_top_margin_centre():
+    w = ws()
+    import workspace_lib as W
+    (st,) = T.warmup_strokes(w, 3.0, length=20.0, top_mm=15.0)
+    assert st[0][:2] == pytest.approx(W.paper_to_base(w, 95.0, 148 - 15.0))     # paper 210 wide → centred
+    assert st[-1][:2] == pytest.approx(W.paper_to_base(w, 115.0, 148 - 15.0))
+    assert all(p[3] == 3.0 for p in st)
+    three = T.warmup_strokes(w, 3.0, length=20.0, top_mm=15.0, n=3, gap=5.0)
+    assert len(three) == 3
+    assert three[0][0][:2] == pytest.approx(W.paper_to_base(w, 105.0 - 35.0, 133.0))   # 3×20 + 2×5 = 70 wide
+    assert three[2][-1][:2] == pytest.approx(W.paper_to_base(w, 105.0 + 35.0, 133.0))
+
+
+def test_reverse_entry_lands_ahead_and_turns_back():
+    w = {**ws(), 'pen_zero': None}
+    import workspace_lib as W
+    st = [(420.0 + x, 100.0, W.pen_z(w, 420.0 + x, 100.0, 3.0), 3.0) for x in range(0, 11)]
+    out = T.reverse_entry(st, w, 2.0, dist=1.5, side=0.4, ratio=0.5)
+    assert len(out) == len(st) + 1 and out[1:] == st
+    ax, ay, az, ap_ = out[0]
+    assert (ax, ay) == pytest.approx((421.5, 100.6))          # 1.5 ahead (+x), 0.4·1.5 to the left (+y)
+    assert ap_ == pytest.approx(2.5) and az == pytest.approx(W.pen_z(w, ax, ay, 2.5))   # half the start depth
+    short = st[:3]                                             # 2 mm < 2 × 1.5 → unchanged
+    assert T.reverse_entry(short, w, 2.0, dist=1.5) == short
+    assert T.reverse_entry(st, w, 2.0, dist=0) == st
