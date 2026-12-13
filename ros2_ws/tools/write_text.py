@@ -294,9 +294,12 @@ def write_log(path, meta, logs):
                 f.write(f'{k},{t - s[0][0]:.4f},{x:.3f},{y:.3f},{z:.3f}\n')
 
 
-def stroke_path(st, lead, lift, min_dir=1.0):
+def stroke_path(st, lead, lift, min_dir=1.0, ink_z=None):
     """-> (entry, points, exit) for one stroke [(x, y, z, press), ...] in base mm: entry = lead mm behind the
-    start along the first direction (first point >= min_dir away), lift mm higher; exit likewise past the end."""
+    start along the first direction (first point >= min_dir away), lift mm higher; exit likewise past the end.
+    ink_z: function (x, y) -> TCP z with the tip at first-ink height. Given, entry/exit are lift mm above THAT
+    height (--land-mm, 12/13 ⑧) instead of above the pressed first/last point, so the movel ends just above the
+    paper and the spline only drops lift + depth."""
     def unit(a, pts):
         for b in pts:
             d = math.hypot(b[0] - a[0], b[1] - a[1])
@@ -305,8 +308,12 @@ def stroke_path(st, lead, lift, min_dir=1.0):
         return 0.0, 0.0
     s0, s1 = st[0], st[-1]
     u0 = unit(s0, st[1:]); u1 = unit(s1, st[-2::-1])                 # u1 points back from the end
-    entry = (s0[0] - lead * u0[0], s0[1] - lead * u0[1], s0[2] + lift)
-    exit_ = (s1[0] - lead * u1[0], s1[1] - lead * u1[1], s1[2] + lift)
+    ex, ey = s0[0] - lead * u0[0], s0[1] - lead * u0[1]
+    xx, xy = s1[0] - lead * u1[0], s1[1] - lead * u1[1]
+    if ink_z is None:
+        entry, exit_ = (ex, ey, s0[2] + lift), (xx, xy, s1[2] + lift)
+    else:
+        entry, exit_ = (ex, ey, ink_z(ex, ey) + lift), (xx, xy, ink_z(xx, xy) + lift)
     return entry, [tuple(p[:3]) for p in st], exit_
 
 
@@ -329,6 +336,10 @@ def main():
     ap.add_argument('--approach-acc', type=float, default=30.0, help='내리기·올리기 가속 [mm/s²] (기본 30)')
     ap.add_argument('--lead-mm', type=float, default=0.5, help='획 시작 전·끝 뒤 공중 진입·이탈 거리 [mm] (기본 0.5, 3이면 시작 꼬리)')
     ap.add_argument('--lift-mm', type=float, default=3.0, help='진입·이탈점 높이 (획 첫·끝 점 위) [mm] (기본 3)')
+    ap.add_argument('--land-mm', type=float, metavar='MM',
+                    help='닿기 개선(12/13 ⑧, 시험): 진입·이탈점을 첫 먹 높이 위 MM에 둠(기본: 획 첫·끝 점 위 --lift-mm). '
+                         'movel(--approach-speed)이 종이 바로 위에서 멈추고 스플라인 안의 높이 차이가 작아짐. '
+                         '--lead-mm 1.5~2와 함께 (닿는 기울기 완만, 꼬리 = lead × MM/(MM+깊이))')
     ap.add_argument('--drag-k', type=float, default=0.0, metavar='K',
                     help='끌림 보상: 붓끝이 뒤로 처지는 거리 = K × 깊이[mm]만큼 경로를 진행 방향으로 앞당김 (0 = 끔, 시험 0.6·1.2)')
     ap.add_argument('--no-const-vel', dest='const_vel', action='store_false', help='등속 옵션 끄기')
@@ -400,6 +411,13 @@ def main():
     for ch, (r_, c_, u, v) in zip(a.text, layout(ws, len(a.text), a.cell_mm, a.row, a.col, a.line_mm)):
         print(f"  '{ch}' {r_}줄 {c_}칸: 종이 좌상단에서 오른쪽 {u:.0f} mm, 아래 {ws['workspace']['size_mm'][1] - v:.0f} mm"
               + (f"  [검사 {glyph_status(ch, glyphs[ch])}]" if ch != ' ' else ''))
+    ink_z = None
+    if a.land_mm is not None:
+        flat_ws = {**ws, 'pen_zero': None}
+        ink_z = lambda x, y: W.pen_z(flat_ws, x, y, pz['offset_mm'])      # tip at first-ink height
+        print(f'닿기: 진입·이탈점 = 첫 먹 높이 위 {a.land_mm:g} mm, {a.lead_mm:g} mm 앞뒤 '
+              f'(시작점 전에 먹이 묻는 거리 = lead × {a.land_mm:g}/({a.land_mm:g}+시작 깊이), 깊이 1 mm면 '
+              f'{a.lead_mm * a.land_mm / (a.land_mm + 1.0):.2f} mm)')
     for k, st in enumerate(strokes, 1):
         print(f'  획 {k}: 점 {len(st)}개, 시작 ({st[0][0]:.1f}, {st[0][1]:.1f}), 누름 {min(p[3] for p in st):.2f}~{max(p[3] for p in st):.2f}')
     if a.plan:
@@ -411,7 +429,7 @@ def main():
     try:
         r.home()
         for st in strokes:
-            entry, pts, exit_ = stroke_path(st, a.lead_mm, a.lift_mm)
+            entry, pts, exit_ = stroke_path(st, a.lead_mm, a.lift_mm if a.land_mm is None else a.land_mm, ink_z=ink_z)
             r.travel(entry[0], entry[1], entry[2] + safe)          # movejx in the air
             r.line(*entry, vel=a.approach_speed, acc=a.approach_acc)   # movel down to the entry point (still in the air)
             log = [] if a.log else None
@@ -441,7 +459,7 @@ def report_log(a, logs):
             'speed': a.speed, 'acc': a.acc, 'const_vel': a.const_vel, 'resample_mm': a.resample,
             'lead_mm': a.lead_mm, 'lift_mm': a.lift_mm, 'depth': f'{a.depth_min}~{a.depth_max}',
             # 12/13: compare_log.py rebuilds the commanded path from these (drag_k was missing → row 3 not identifiable)
-            'row': a.row, 'col': a.col, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
+            'land_mm': a.land_mm, 'row': a.row, 'col': a.col, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
             'approach_speed': a.approach_speed, 'approach_acc': a.approach_acc, 'true_width': a.true_width,
             'lut': a.lut or '', 'glyphs': a.glyphs or ''}
     write_log(path, meta, logs)
