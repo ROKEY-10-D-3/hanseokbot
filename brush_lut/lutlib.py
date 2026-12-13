@@ -9,7 +9,7 @@ import numpy as np
 
 
 # ---------- line layout ----------
-def layout(depths, repeats, direction, length, spacing, gap, paper_w, paper_h, margin, sweep=False):
+def layout(depths, repeats, direction, length, spacing, gap, paper_w, paper_h, margin, sweep=False, cols_reverse=False):
     """Place depths x repeats lines on sheets, row-major (the order the scanner script reads them).
 
     Returns a list of sheets; each sheet is a list of dicts with paper-relative start/end [mm].
@@ -20,6 +20,8 @@ def layout(depths, repeats, direction, length, spacing, gap, paper_w, paper_h, m
     sweep=True (one sheet, 2026-12-13): row = depth (top → bottom), column = repeat, and the DRAW order goes down one
     column (all depths) before the next, so ink loss / tip wear over time is not mistaken for a depth effect.
     'index' stays the row-major position (scan order); 'order' is the draw order; lines come back in draw order.
+    cols_reverse: draw the last column first (repeat numbers follow the draw order: col 3 = repeat 1), to tell a
+    position effect (column) from a time effect (repeat).
     """
     if direction not in ('h', 'v', 'hr', 'vr'):
         raise ValueError("direction must be 'h', 'v', 'hr' or 'vr'")
@@ -36,7 +38,7 @@ def layout(depths, repeats, direction, length, spacing, gap, paper_w, paper_h, m
             raise ValueError(f'sweep needs {len(depths)} rows × {repeats} per row on one sheet, '
                              f'only {rows} × {per_row} fit: shorten the lines or the spacing')
         lines = []
-        for r in range(repeats):
+        for n_rep, r in enumerate(range(repeats - 1, -1, -1) if cols_reverse else range(repeats)):
             for i, d in enumerate(depths):
                 a0, c = margin + r * (length + gap), margin + i * spacing
                 if direction[0] == 'h':
@@ -46,7 +48,7 @@ def layout(depths, repeats, direction, length, spacing, gap, paper_w, paper_h, m
                 if rev:
                     start, end = end, start
                 lines.append({'sheet': 1, 'index': i * per_row + r + 1, 'order': len(lines) + 1,
-                              'row': i + 1, 'col': r + 1, 'depth': float(d), 'repeat': r + 1, 'dir': direction,
+                              'row': i + 1, 'col': r + 1, 'depth': float(d), 'repeat': n_rep + 1, 'dir': direction,
                               'start': start, 'end': end})
         return [lines]
     jobs = [(d, r) for d in depths for r in range(repeats)]
