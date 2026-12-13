@@ -28,7 +28,7 @@ NBAR = {'ㄷ': 2, 'ㄹ': 3, 'ㅌ': 3}
 RANK = {'통과': 0, '검토': 1, '오류': 2}
 
 
-def jamo_strokes(c, S):
+def jamo_strokes(c, S, ticks=()):
     """Indices of the strokes of the initial and of the final consonant (same rule as jamo_answer._geo)."""
     pts = np.concatenate([np.asarray(p, float)[:, :2] for p in S]); lo = pts.min(0); sz = np.maximum(pts.max(0) - lo, 1)
     cen = [(np.asarray(p, float)[:, :2].mean(0) - lo) / sz for p in S]
@@ -38,7 +38,15 @@ def jamo_strokes(c, S):
     if vow in VERT: I = [i for i in rest if cen[i][0] < 0.45]
     elif vow in HORI: I = [i for i in rest if cen[i][1] < 0.45]
     else: I = [i for i in rest if cen[i][0] < 0.5 and cen[i][1] < 0.45]
-    vp = vowel_parts(S, vow)
+    vp = vowel_parts(S, vow) | set(ticks)
+    if vow not in VERT:                     # + a piece that continues a consonant stroke a little lower (ㅌ bottom bar)
+        A = [np.asarray(p, float)[:, :2] for p in S]
+        for i in rest:
+            if i in I or i in vp or cen[i][1] >= 0.55 or np.ptp(A[i][:, 1]) > np.ptp(A[i][:, 0]):
+                continue                    # horizontal pieces only (a vertical one here is a vowel tick)
+            if any(np.linalg.norm(A[j] - A[i][0], axis=1).min() < 40 for j in I):
+                I.append(i)
+        I.sort()
     return [i for i in I if i not in vp], [i for i in F if i not in vp]
 
 
@@ -81,7 +89,7 @@ def _bin(P, axis, step=8.0):
     return np.array(out)
 
 
-def rebuild(jamo, strokes, ext=False):
+def rebuild(jamo, strokes, ext=False, ink=None):
     """-> list of new strokes (arrays x, y, w) or None (shape not understood)."""
     P = []
     for p in strokes:
@@ -93,6 +101,10 @@ def rebuild(jamo, strokes, ext=False):
     if not P:
         return None
     P = np.vstack(P)
+    if ink is not None:                     # only points on the font's ink (paths that jump across white are dropped)
+        P = P[ink(P[:, :2])]
+        if len(P) < 10:
+            return None
     hor = np.abs(P[:, 3]) >= np.abs(P[:, 4])
     H, V = P[hor], P[~hor]
     nb = NBAR[jamo]
@@ -122,6 +134,8 @@ def rebuild(jamo, strokes, ext=False):
         x_at (the bar end it hangs from), binned along y."""
         v = V[(V[:, 1] > y0) & (V[:, 1] < y1) & ((V[:, 0] > xmid) if side == 'R' else (V[:, 0] < xmid))
               & (np.abs(V[:, 0] - x_at) < 150)]
+        if len(v):                          # one line only: drop points off the main x (hooks, jumps from other parts)
+            v = v[np.abs(v[:, 0] - np.median(v[:, 0])) < 40]
         return _bin(v[:, :3], 1) if len(v) else np.zeros((0, 3))
 
     def join(a, b):
@@ -145,6 +159,11 @@ def rebuild(jamo, strokes, ext=False):
 
     def foot(v, bar, y_start):
         """ㄴ: with ext, the ↓ starts at the height of the bar above it (touching it), then the bottom bar."""
+        xl = np.median(v[-3:, 0])            # bottom bar starts at the ↓, not left of it (궁서체 ㄴ curls left)
+        if (bar[:, 0] >= xl - 10).sum() >= 3:
+            bar = bar[bar[:, 0] >= xl - 10]
+        if len(v) > 1 and (v[:, 1] <= bar[0, 1] + 5).any():   # the ↓ ends where the bottom bar starts (no ← curl below it)
+            v = v[v[:, 1] <= bar[0, 1] + 5]
         if ext and v[0, 1] - y_start > 15:
             v = np.vstack([[v[0, 0], y_start, v[0, 2]], v])
         return join(v, bar)
@@ -177,21 +196,145 @@ def rebuild(jamo, strokes, ext=False):
     return res
 
 
-def fix_glyph(c, g, ext=False):
+_FONT = {}
+
+
+def ink_lookup(c, step=2.0, grow=3):
+    """-> f(points xy) -> bool array: point lies on the glyph's ink (font outline, grown by `grow` px of `step` fu)."""
+    from fontTools.ttLib import TTFont
+    from hangeul_audit.geometry import glyph_bounds, make_grid, target_mask
+    if 'gs' not in _FONT:
+        f = TTFont(FONT); _FONT['gs'] = f.getGlyphSet(); _FONT['cm'] = f.getBestCmap()
+    gs, cm = _FONT['gs'], _FONT['cm']; name = cm[ord(c)]
+    grid = make_grid(glyph_bounds(gs, name), [np.zeros((1, 3))], step)
+    m = target_mask(gs, name, grid)
+    for _ in range(grow):                   # dilate
+        m = m | np.roll(m, 1, 0) | np.roll(m, -1, 0) | np.roll(m, 1, 1) | np.roll(m, -1, 1)
+
+    def f(xy):
+        ix = np.floor((xy[:, 0] - grid.x0) / grid.step).astype(int); iy = np.floor((xy[:, 1] - grid.y0) / grid.step).astype(int)
+        ok = (ix >= 0) & (iy >= 0) & (ix < grid.width) & (iy < grid.height)
+        out = np.zeros(len(xy), bool); out[ok] = m[iy[ok], ix[ok]]
+        return out
+    return f
+
+
+def _tidy(a):
+    """A cut piece, spaced like the other strokes (10 fu, then simplified)."""
+    return simplify(resample(a, 10.0))
+
+
+def split_ticks(S, vow):
+    """Cut off a vowel tick (ㅗㅛㅜ…) drawn in one go with the consonant: a short mostly-vertical tail (80-300 fu)
+    after a turn of >= 40 deg, fairly straight and starting along its chord, ending within 60 fu of the vowel's long horizontal bar. -> (new stroke list, indices of the cut-off ticks)."""
+    if vow not in HORI and vow in VERT:
+        return S, set()
+    A = [np.asarray(p, float) for p in S]
+    pts = np.concatenate([a[:, :2] for a in A]); lo, hi = pts.min(0), pts.max(0); W, Hh = np.maximum(hi - lo, 1)
+    bars = [a for a in A if np.ptp(a[:, 0]) >= 0.55 * W and np.ptp(a[:, 1]) < 0.25 * Hh]
+    if not bars:
+        return S, set()
+    ybar = [b[:, 1].mean() for b in bars]
+    out, ticks = [], set()
+    for a in A:
+        if any(a is b for b in bars) or len(a) < 2:
+            out.append(a); continue
+        r = resample(a, 5.0); best = None
+        for m in (4, 8):                    # corners over 20 fu either side; if none, 40 fu (궁서체 corners are rounded)
+            for k in range(m, len(r) - m):
+                u = r[k] - r[k - m]; v = r[k + m] - r[k]
+                nu, nv = np.linalg.norm(u[:2]), np.linalg.norm(v[:2])
+                if nu < 1 or nv < 1:
+                    continue
+                ang = np.degrees(np.arccos(np.clip(np.dot(u[:2], v[:2]) / nu / nv, -1, 1)))
+                tail = r[k:]; L = np.linalg.norm(np.diff(tail[:, :2], axis=0), axis=1).sum()
+                head = np.linalg.norm(np.diff(r[:k + 1, :2], axis=0), axis=1).sum()
+                d = tail[-1, :2] - tail[0, :2]
+                nd = np.linalg.norm(d)
+                dev = np.abs(np.cross(d, tail[:, :2] - tail[0, :2])).max() / max(nd, 1)   # tick is nearly straight
+                q = tail[max(1, int(0.3 * len(tail))), :2] - tail[0, :2]               # its first 30 % goes along its chord
+                c0 = np.dot(q, d) / max(np.linalg.norm(q), 1) / max(nd, 1)
+                if (ang >= 40 and dev < 0.25 * L and c0 > np.cos(np.radians(30)) and 80 <= L <= 300 and head >= 100
+                        and abs(d[1]) > abs(d[0]) and min(abs(tail[-1, 1] - y) for y in ybar) < 60) \
+                        and (best is None or ang > best[0]):
+                    best = (ang, k)
+            if best is not None:
+                break
+        if best is None:
+            out.append(a); continue
+        k = best[1]; out += [_tidy(r[:k + 1]), _tidy(r[k:])]; ticks.add(len(out) - 1)
+    for t in sorted(ticks):                 # ㅛㅠ: ticks go left to right, so move a cut-off right tick after a
+        n = t + 1                           # following tick that lies left of it
+        while (n < len(out) and n not in ticks and np.ptp(out[n][:, 1]) > np.ptp(out[n][:, 0])
+               and np.ptp(out[n][:, 1]) < 0.35 * Hh and out[n][:, 0].mean() < out[t][:, 0].mean()):
+            n += 1
+        if n > t + 1:
+            out.insert(n - 1, out.pop(t)); ticks = (ticks - {t}) | {n - 1}
+    return out, ticks
+
+
+def split_pillar(S, vow, fin):
+    """For ㅏㅐㅑ… : (a) cut the pillar where a 받침 bar meets it from the left (the pillar ran on into the 받침),
+    (b) cut a horizontal stroke where it crosses the pillar and goes on 60-250 fu (the ㅏ tick drawn with the
+    consonant). The tick is put right after the pillar. -> (new stroke list, indices of the vowel pieces)."""
+    if vow not in VERT:
+        return S, set()
+    A = [np.asarray(p, float) for p in S]
+    pts = np.concatenate([a[:, :2] for a in A]); lo, hi = pts.min(0), pts.max(0); W, Hh = np.maximum(hi - lo, 1)
+    pil = [i for i, a in enumerate(A) if np.ptp(a[:, 1]) >= 0.5 * Hh and a[0, 0] > lo[0] + 0.5 * W]
+    if len(pil) != 1:
+        return S, set()
+    pi = pil[0]; P = resample(A[pi], 5.0)
+    top = P[P[:, 1] < P[0, 1] + 0.4 * np.ptp(P[:, 1])]; xp = np.median(top[:, 0])
+    pieces = {}; tick_of = None
+    if fin:                                                   # (a)
+        for i, a in enumerate(A):
+            if i == pi or np.ptp(a[:, 0]) < 150 or np.ptp(a[:, 0]) < 2 * np.ptp(a[:, 1]):
+                continue
+            end = a[np.argmax(a[:, 0]), :2]; dd = np.linalg.norm(P[:, :2] - end, axis=1); k = int(np.argmin(dd))
+            if dd[k] < 40 and P[k, 1] > P[0, 1] + 0.5 * np.ptp(P[:, 1]) and len(P) - k > 16:
+                pieces[pi] = [_tidy(P[:k + 1]), _tidy(P[k:])]; break
+    for i, a in enumerate(A):                                 # (b)
+        if i == pi or tick_of is not None:
+            continue
+        r = resample(a, 5.0)
+        if r[0, 0] > xp - 60 or r[-1, 0] - xp < 60 or r[-1, 0] - xp > 250:
+            continue
+        k = int(np.argmax(r[:, 0] > xp))
+        t = r[k:]
+        if (t[:, 0] > xp - 10).all() and np.ptp(t[:, 1]) < 0.5 * np.ptp(t[:, 0]) and k > 10:
+            pieces[i] = [_tidy(r[:k + 1]), _tidy(r[k:])]; tick_of = (i, 1)
+    out, vp = [], set()
+    tick = pieces[tick_of[0]][1] if tick_of else None
+    for i, a in enumerate(A):
+        for n, q in enumerate(pieces.get(i, [a])):
+            if tick_of and (i, n) == tick_of:
+                continue
+            out.append(q)
+            if i == pi and n == 0:
+                vp.add(len(out) - 1)
+                if tick is not None:
+                    out.append(tick); vp.add(len(out) - 1)
+    return out, vp
+
+
+def fix_glyph(c, g, ext=False, ink=None):
     """-> (new glyph or None, [(position, jamo)] rebuilt)."""
     ini, vow, fin = decompose(c)
-    S = [s['p'] for s in g['s']]
-    I, F = jamo_strokes(c, S)
+    S, ticks = split_ticks([s['p'] for s in g['s']], vow)
+    if not ticks:
+        S, ticks = split_pillar(S, vow, fin)
+    I, F = jamo_strokes(c, S, ticks)
     todo = [(idx, j, pos) for idx, j, pos in ((I, ini, '초성'), (F, fin, '받침')) if j in NBAR and idx]
     if not todo:
         return None, []
     new = [np.asarray(p, float) for p in S]; done = []
     repl = {}
     for idx, j, pos in todo:
-        r = rebuild(j, [S[i] for i in idx], ext)
+        r = rebuild(j, [S[i] for i in idx], ext, ink(c) if ink else None)
         if r is None:
             continue
-        repl[min(idx)] = (idx, r); done.append((pos, j))
+        repl[min(idx)] = (idx, r); done.append((pos, j, r))
     if not repl:
         return None, []
     out, skip = [], set()
@@ -216,12 +359,15 @@ def main():
     def gate(c, g2, done):
         _, pc, _ = J.check({c: g2}, table)
         _, pc0, _ = J.check({c: d[c]}, table)
-        want = {(pos, j) for pos, j in done}
+        want = {(pos, j) for pos, j, _ in done}
         sel = lambda x: (('받침' if x[1] == '받침' else '초성'), x[0]) in want
-        okj = all(x[2] for x in pc[c] if sel(x)); was = all(x[2] for x in pc0[c] if sel(x))
+        was = all(x[2] for x in pc0[c] if sel(x))
+        # the rebuilt consonant matches the answer: as the scorer splits the glyph, or (if another jamo has the
+        # wrong stroke count, so the scorer falls back to splitting by position) the rebuilt strokes themselves
+        okj = all(x[2] for x in pc[c] if sel(x)) or all(J.match([a.tolist() for a in r], ans[j])[0] for _, j, r in done)
         s0 = check_glyph(c, d[c], standard_strokes(c), None)[0]; s1 = check_glyph(c, g2, standard_strokes(c), None)[0]
         io = iou_metrics([c], {c: d[c]}, FONT)[c][0]; io2 = iou_metrics([c], {c: g2}, FONT)[c][0]
-        rec = {'jamo': [f'{j}({p})' for p, j in done], 'before': [s0, round(io, 4), was], 'after': [s1, round(io2, 4), okj]}
+        rec = {'jamo': [f'{j}({p})' for p, j, _ in done], 'before': [s0, round(io, 4), was], 'after': [s1, round(io2, 4), okj]}
         if was:
             rec['use'] = False; rec['why'] = '원래도 정답과 같음'
         elif not okj:
@@ -236,7 +382,7 @@ def main():
 
     for c in han:
         for ext in (False, True):          # first the bars as found; then with the joins pulled to the bars
-            g2, done = fix_glyph(c, d[c], ext)
+            g2, done = fix_glyph(c, d[c], ext, ink_lookup)
             if g2 is None:
                 break
             rec = gate(c, g2, done); rec['ext'] = ext
@@ -257,7 +403,8 @@ def main():
     (outd / 'RUN.txt').write_text(
         f'실행: {outd.name} ({datetime.now():%Y-%m-%d %H:%M}, 커밋 {commit})\n입력: {src} sha256 {sha(src)}…\n'
         f'명령: python3 scripts/fix_jamo_bars.py {src} {outd}\n'
-        f'설정: ㄷㄹㅌ 가로대 k-means(2/3), 띠 0.45×간격, 8 fu 묶음, 관문 = 정답 일치·판정 안 나빠짐·IoU −0.01 이내\n'
+        f'설정: ㄷㄹㅌ 가로대 k-means(2/3), 띠 0.45×간격, 8 fu 묶음, 폰트 먹 밖 점 뺌, 세로는 중앙 x ±40, ㄴ 왼쪽 말림 자름, '
+        f'모음 곁획·기둥 떼기(split_ticks·split_pillar), 관문 = 정답 일치(채점 분할 또는 다시 자른 획)·판정 안 나빠짐·IoU −0.01 이내\n'
         f'출력: glyphData_best.json sha256 {sha(outd / "glyphData_best.json")}… 고친 글자 {len(used)}: {"".join(used)}\n')
     print(f'{outd}: 시도 {len(log)}자, 고침 {len(used)}자 {"".join(used)}')
     for c, r in log.items():
