@@ -64,7 +64,7 @@ docs/         팀 제출물 원본: 아키텍처, 순서도, 인터페이스 정
 - **로봇 함수는 공식 문서로 확인**: 두산 로봇 함수(movel, movesx, 힘·순응 제어, 좌표계 등)를 쓰거나 바꿀 때는 [Doosan 프로그래밍 매뉴얼 V2.12.1](https://v2-manual.scroll.site/ko/v2-programming-manual/2.12.1/publish)에서 인자·단위·제약을 확인하고, 코드 주석에 해당 함수명을 남깁니다. **반환값은 설치된 ROS 래퍼(`ws_dsr/src/doosan-robot2/dsr_common2/imp/DSR_ROBOT2.py`)가 기준**입니다. 매뉴얼(DRL)과 다를 수 있습니다. 예: `check_force_condition`은 ROS 래퍼에서 조건을 만족하면 0을 돌려줍니다.
 - **확인한 것만 완료로**: 실기·측정으로 확인하지 않은 개선이나 로봇 동작은 완료로 적지 않습니다.
 - **테스트**: 코드를 바꾸면 해당 부분 테스트가 통과해야 합니다 (`cd glyph_data && python3 -m pytest -q`, `cd brush_lut && python3 -m pytest -q tests`, `cd ros2_ws/tools && python3 -m pytest -q tests`).
-- **커밋 금지 파일**: 폰트(`*.ttf`, `*.otf`), 원본 ZIP, 대용량 생성물, ROS 2 `build/ install/ log/`, HMI DB(`*.db`).
+- **커밋 금지 파일**: 폰트(`*.ttf`, `*.otf`; 단 조선궁서체 원본 `glyph_data/data/chosun_gs/chosun.ttf`는 예외, 수정 금지), 원본 ZIP, 대용량 생성물, ROS 2 `build/ install/ log/`, HMI DB(`*.db`).
 - **브랜치·PR**: 작업은 `feat/…`, `fix/…`, `exp/…` 브랜치에서 하고 PR로 합칩니다. 일정상 리뷰 없이 바로 병합해도 됩니다(PR 본문에 무엇을 바꿨는지만 적기).
 - **롤백**: 병합 후 문제가 생기면 `git revert -m 1 <병합 커밋>`(일반 커밋은 `git revert <커밋>`)으로 되돌리는 커밋을 만들어 올립니다. 이력을 지우는 `reset`·force push는 쓰지 않습니다.
 
@@ -112,5 +112,5 @@ scope 예: `glyph`, `checker`, `reference`, `tegaki`, `eval`, `ros2`, `planner`,
 한 커밋에는 한 가지 목적만 담고, 기준 변경과 그 기준으로 낸 결과는 나눠서 커밋합니다.
 
 ## 라이선스·자료
-- 조선궁서체(조선일보사): 무료·상업 사용 가능, 수정본 판매 금지·배포 형태 유지. 폰트 파일은 저장소에 넣지 않습니다. 폰트에서 뽑은 경로 데이터의 공개·상업 사용 가능 여부는 확인 필요.
+- 조선궁서체(조선일보사): 무료·상업 사용 가능, 무료 재배포 가능(대가 요구·수정 판매 금지, 배포 형태 그대로). 원본 TTF를 `glyph_data/data/chosun_gs/chosun.ttf`에 수정 없이 넣었습니다. 조건과 출처: [LICENSE.md](glyph_data/data/chosun_gs/LICENSE.md). 폰트에서 뽑은 경로 데이터의 공개·상업 사용 가능 여부는 확인 필요.
 - Tegaki: MIT. 이 저장소는 Tegaki 코드를 포함하지 않고 저장소 옆 폴더에서 실행합니다.

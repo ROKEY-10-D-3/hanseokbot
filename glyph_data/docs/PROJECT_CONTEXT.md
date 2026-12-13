@@ -28,7 +28,7 @@ glyph_data(글자 데이터)의 현재 상태 요약. LLM은 glyph_data 작업 �
 - 레퍼런스 계보: rokey(팀) → sujung(팀 수동 수정) → gungseo-sujung-fix2 → (이번) 글자별 선택 + 수정 137자 = hanseokbot-best.
 
 ## 입력 (검증 완료)
-- `data/chosun_gs/chosun.ttf`: 조선궁서체/ChosunGs, unitsPerEm 1000, sha256 `4e191bc3…7bea`. **git 제외**(라이선스: 배포 형태 유지).
+- `data/chosun_gs/chosun.ttf`: 조선궁서체/ChosunGs, unitsPerEm 1000, sha256 `4e191bc3…7bea`. 2026-12-13부터 저장소에 포함(원본 그대로, 무료 재배포 허용, `data/chosun_gs/LICENSE.md`).
 - `data/chosun_gs/glyphData.json`: 팀이 처음 받은 Tegaki Raster 출력 650자(3,577경로/29,534점). 기준선 비교용.
 - 원본 ZIP: `.archive/originals/tegaki_hangeul.zip`(git 제외). 해시·통계 `data/chosun_gs/manifest.json`.
 - 레퍼런스: `data/references/` (README에 출처·해시). 후보 `sujung.strokes.json`(팀 수동 수정본 변환, 평가 전).

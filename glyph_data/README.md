@@ -40,7 +40,7 @@ docs/
   EVALUATION.md         획순·형상 평가 기준
   STROKE_FIX_NOTES.md   ㅈ·ㅊ·시연 글자 수정 과정, 검사기 제안
 data/                   입력 (수정 금지)
-  chosun_gs/            조선궁서체 TTF(git 제외), 처음 받은 Raster 출력, manifest(해시·통계)
+  chosun_gs/            조선궁서체 TTF(원본, 수정 금지·LICENSE.md), 처음 받은 Raster 출력, manifest(해시·통계)
   references/           Tegaki 획순 레퍼런스: 채택본(hanseokbot-best), 이전 채택본(gungseo-sujung-fix2, gungseo-fix2), 수정본(stroke-fix), 외부(hangul-writer-650), 팀원 원본(rokey, sujung)
 src/
   hangeul_audit/        형상 평가 (TTF 대비 원형 펜 이동 영역, IoU) — 1단계 기준선
@@ -79,8 +79,8 @@ outputs/                실행 결과 (git에는 .md 문서와 점수 요약만)
 
 ## 준비
 1. Python 3.10+ 와 의존성: `pip install -r requirements.txt`
-2. 폰트: 조선일보 배포처(https://event.chosun.com/100/100font.html)에서 조선궁서체 TTF를 받아 `data/chosun_gs/chosun.ttf`로 둡니다.
-   SHA-256이 `data/chosun_gs/manifest.json`의 값과 같아야 합니다. **폰트는 git에 올리지 않습니다.**
+2. 폰트: 조선궁서체 TTF는 저장소에 들어 있습니다(`data/chosun_gs/chosun.ttf`, 원본 그대로, 조건은 `data/chosun_gs/LICENSE.md`).
+   SHA-256이 `data/chosun_gs/manifest.json`의 값과 같아야 합니다. **이 파일은 수정하지 않습니다**(라이선스: 배포 형태 그대로).
 3. Tegaki (저장소 루트 옆 폴더, 예: `hanseokbot/`과 나란히 `tegaki/`):
    ```bash
    curl -fsSL https://bun.sh/install | bash          # bun 1.4.x
@@ -119,5 +119,5 @@ python3 scripts/plot_glyphs.py outputs/my_run/check.png 각갈수 mine=outputs/m
 - 사람이 고친 글자는 출력에 수동 표시를 남기고, 자동 처리 성능으로 보고하지 않습니다.
 
 ## 라이선스·자료 주의
-- 조선궁서체: 무료·상업 사용 가능, 수정본 판매 금지·배포 형태 유지. 폰트에서 뽑은 경로 데이터의 상업 사용 가능 여부는 확인 필요.
+- 조선궁서체: 무료·상업 사용 가능, 무료 재배포 가능(대가 요구·수정 판매 금지, 배포 형태 그대로). 원본 TTF 포함, 조건·출처는 `data/chosun_gs/LICENSE.md`. 폰트에서 뽑은 경로 데이터의 상업 사용 가능 여부는 확인 필요.
 - Tegaki: MIT. Tegaki 코드는 포함하지 않고 저장소 옆 폴더에서 실행합니다.

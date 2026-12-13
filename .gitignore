@@ -1,5 +1,6 @@
-# 폰트: 라이선스상 배포 형태 유지 → 저장소에 올리지 않음 (glyph_data/README "준비" 참고)
+# 폰트: 조선궁서체 원본(chosun.ttf)만 추적. 수정·다른 폰트 금지 (glyph_data/data/chosun_gs/LICENSE.md)
 *.ttf
+!/glyph_data/data/chosun_gs/chosun.ttf
 *.otf
 *.ttc
 *.woff
