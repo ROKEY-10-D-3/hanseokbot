@@ -14,7 +14,8 @@ first-ink tip z − TCP-derived tip z. It is the fingertip, not the brush tip: b
 get_current_posx: actual or target pose is 확인 필요 (DSR manual).
 
 Per run it prints: actual − commanded depth while on paper (all / mid-stroke, 2 mm from both ends excluded),
-deepest actual depth, vertical speed at the first-ink crossing, xy distance from the commanded polyline.
+deepest actual depth, vertical speed at the first-ink crossing, xy distance from the commanded polyline, and how
+far the tip was on paper before the start point / past the end point (획 끝 들기 --exit-lead-mm 판정).
 """
 from __future__ import annotations
 
@@ -110,13 +111,14 @@ def analyse(strokes, logs, ws, off, end_mm=2.0):
     """Per stroke and in total: actual − commanded depth on paper, xy deviation, touchdown vertical speed."""
     flat = {**ws, 'pen_zero': None}
     ink = lambda x, y: W.pen_z(flat, x, y, off)                # TCP z when the tip is at first-ink height
-    res = {'ex': [], 'mid': [], 'dev': [], 'depth': [], 'vz': [], 'per': []}
+    res = {'ex': [], 'mid': [], 'dev': [], 'depth': [], 'vz': [], 'per': [], 'head': [], 'tail': []}
     for i, s in enumerate(strokes):
         lg = logs.get(i + 1, [])
         cum = [0.0]
         for a, b in zip(s, s[1:]):
             cum.append(cum[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
         ex, dev, dep, vz = [], [], [], None
+        head = tail = 0.0                                       # contact before the start / past the end [mm]
         for j, (t, x, y, z) in enumerate(lg):
             d = ink(x, y) - z
             if d <= 0:
@@ -130,6 +132,10 @@ def analyse(strokes, logs, ws, off, end_mm=2.0):
             cd = s[m][3] + f * (s[m + 1][3] - s[m][3]) - off
             pos = cum[m] + f * (cum[m + 1] - cum[m])
             ex.append(d - cd)
+            if d > 0.05 and m == 0 and f == 0.0:                  # nearest = start point → before the start
+                head = max(head, dd)
+            if d > 0.05 and m == len(s) - 2 and f == 1.0:          # nearest = end point → past the end
+                tail = max(tail, dd)
             dev.append(dd)
             dep.append(d)
             if end_mm < pos < cum[-1] - end_mm:
@@ -137,6 +143,9 @@ def analyse(strokes, logs, ws, off, end_mm=2.0):
         res['ex'] += ex
         res['dev'] += dev
         res['depth'] += dep
+        if len(s) >= 2 and lg:
+            res['head'].append(head)
+            res['tail'].append(tail)
         if vz is not None:
             res['vz'].append(vz)
         res['per'].append({'cmd0': s[0][3] - off, 'cmd1': s[-1][3] - off, 'n': len(ex),
@@ -192,6 +201,8 @@ def main():
     print(f"실제 최대 깊이 {max(r['depth']):.2f} mm (0점 기준)")
     print(f"첫 먹 높이를 지날 때 하강 속도 [mm/s]: 중앙 {np.median(r['vz']):.1f}, 범위 {min(r['vz']):.1f}~{max(r['vz']):.1f}")
     print(f"종이 위 xy 이탈 [mm]: 중앙 {p(r['dev'], 50):.2f}, 95% {p(r['dev'], 95):.2f}, 최대 {max(r['dev']):.2f}")
+    print(f"획 밖에 닿은 길이 [mm, 첫 먹 아래 0.05 mm 이상]: 시작점 앞 중앙 {p(r['head'], 50):.2f}·90% {p(r['head'], 90):.2f}, "
+          f"끝점 뒤 중앙 {p(r['tail'], 50):.2f}·90% {p(r['tail'], 90):.2f}")
     if a.per_stroke:
         print('획 | 명령 깊이 시작→끝 | 실제−명령 중앙/최대 | 실제 최대 깊이 | xy 이탈 최대 | 닿을 때 하강 속도')
         for i, q in enumerate(r['per'], 1):
