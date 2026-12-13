@@ -86,12 +86,19 @@ pen_station:                       # 붓펜 거치대에서 집기·꽂기 (tool
   home_speed: [60, 60]             # 홈 movej [deg/s, deg/s²] (공용 robot.speed.travel_j 30보다 빠르게, 2026-12-12)
   move_speed: [250, 250]           # 홈 ↔ 거치대 위 movel [mm/s, mm/s²] (2026-12-12 150→250)
   pick_speed: [50, 100]            # 집기 내려가기·뚜껑 빼기 movel [mm/s, mm/s²] (2026-12-12 30→50)
-  place_start_mm: 30               # 꽂기: 이 높이까지는 movel로, 그 아래는 순응 제어 + 스텝 하강.
-                                   # 펜 끝이 뚜껑 입구에 닿기 전이어야 함 → 뚜껑에 박히는 깊이 + 여유 (캘리퍼스로 재서 조정)
-  step_mm: 0.5                     # 꽂기 스텝 [mm] (block_sort SCAN_STEP)
-  step_speed: [20, 40]             # 스텝 movel [mm/s, mm/s²] (block_sort SCAN_STEP_VEL/ACC)
-  place_force_n: 8                 # z 힘 변화가 이만큼 되면 멈춤: 목표 높이 근처면 다 꽂힘, 아니면 걸림(실패)
-  place_stiffness: [3000, 3000, 3000, 200, 200, 200]  # 꽂기 순응 강성 [N/m ×3, Nm/rad ×3] (block_sort STIFFNESS)
-  seat_tol_mm: 1.0                 # 잡은 자세 z + 이 값까지 내려가면 다 꽂힌 것으로 봄
-  force_limit_n: 20                # 이보다 세게 밀리면 즉시 중단 (펜 밀림·뚜껑 어긋남)
+  cap_depth_mm: 15                 # 펜이 뚜껑에 들어가는 깊이 (2026-12-13 실측 15 mm)
+  place_clear_mm: 3                # 빠른 movel은 펜 끝이 뚜껑 입구 이만큼 위에서 멈춤 → 잡는 높이 + 18 mm
+                                   # (2026-12-13: 이전 place_start 30 mm + 0.5 mm 스텝 60번은 느리고 뚝뚝 끊김)
+  place_force_n: 20                # (2026-12-13 8→15→20: 8 N에서 뚜껑 입구 0.4 mm에 걸림, 15 N에서 끝까지 안 꽂힘) 꽂기: 순응 + 힘 제어로 아래로 미는 힘 [N] (set_desired_force, calibrate touch와 같은 방식)
+  place_stiffness: [3000, 3000, 500, 200, 200, 200]  # 꽂기 순응 강성 [N/m ×3, Nm/rad ×3]: z 부드럽게, xy 단단히
+  seat_force_n: 12                 # 바닥 힘 판정 (2026-12-13): 더 안 내려가고 아래 힘이 이만큼 오르면 뚜껑 바닥 (시작값, 실기 조정)
+  seat_still_s: 0.3                #   "더 안 내려감" = 이 시간 동안
+  seat_still_mm: 0.1               #   이만큼 미만 움직임
+  seat_window_mm: 2.0              # 바닥에 닿은 z가 잡는 높이 ± 이 값 안이어야 성공 (위면 걸림, 더 아래면 펜 밀림 의심 → 놓지 않음)
+                                   # (이전 seat_tol 0.3: 측정 z가 잡는 높이 + 0.3에 닿으면 놓음 → 힘이 오르기 전에 놓음)
+  stall_s: 1.0                     # 이 시간 동안 stall_mm 넘게 안 내려가면 걸림 → 쥔 채 물러남
+  stall_mm: 0.2
+  timeout_s: 10
+  interval_s: 0.02
+  force_limit_n: 30                # (2026-12-13 20→25→30, 미는 힘 20 N. 충돌 감지 약 60 N보다 낮게) 이보다 세게 밀리면 즉시 중단 (펜 밀림·뚜껑 어긋남)
   lateral_limit_n: 5               # 옆 힘이 이만큼 변하면 중단 (뚜껑 구멍과 xy가 어긋남)

@@ -3,14 +3,19 @@
   python3 ros2_ws/tools/pen_station.py pick --plan    # print the moves only, robot does not move
   python3 ros2_ws/tools/pen_station.py pick           # home → above holder → straight down → grip → pull up (uncap) → home
   python3 ros2_ws/tools/pen_station.py up --mm 100    # from where it is now, straight up 100 mm (movel, BASE +Z)
-  python3 ros2_ws/tools/pen_station.py place          # home → above holder → down to place_start → step down into cap → open → up → home
+  python3 ros2_ws/tools/pen_station.py place          # home → above holder → fast down to cap mouth + clear → force-push into cap → open → up → home
 
 Written in the team's real-robot pattern (ws_dsr/src/rokey/rokey/block_sort.py, verified on the robot):
 - every move is movel (straight line, BASE frame) except home (movej to robot.yaml home_posj); no movejx/sol
 - every motion's return value is checked: != 0 → stop at once (collision / protective stop)
 - gripper = controller digital outputs (DO1 close, DO2 open) + wait
-- pushing down with force: no set_desired_force (on the ROS2 path it does not push, block_sort note) →
-  compliance on, step_mm movel steps down, read the force after each step
+- pushing the pen into its cap (place): compliance + set_desired_force, one continuous push (2026-12-13).
+  block_sort notes set_desired_force does not push on the ROS2 path, but our calibrate.py workspace touch_down uses
+  the same calls and found all 5 points on the real robot (2026-12-11), so it is used here. The earlier 0.5 mm movel
+  steps were slow and jerky (60 stops) and judged "seated" by the commanded z, so the pen was released in the air.
+  Seated = BOTTOM FORCE: the measured z stops and the push force rises (the pen is all the way in), and that z is
+  within seat_window_mm of the grip z (a check, not the rule: the pen may sit a little differently in the gripper).
+  The earlier rule "measured z <= grip z + 0.3" released before the force rose (peak 5 N with 20 N commanded).
 - TCP / tool set in MANUAL mode, then back to AUTONOMOUS
 
 Reference pose: workspace.json poses.pen_holder = the pose holding the capped pen in the holder, read on the pendant
@@ -69,20 +74,42 @@ def plan(step, g, ps):
     if step == 'place':
         return [('home', None, '홈 (movej)'),
                 ('move', (up(ps['approach_mm']), 'move_speed'), f"거치대 위 {ps['approach_mm']:g} mm (movel)"),
-                ('move', (up(ps['place_start_mm']), 'pick_speed'), f"뚜껑 위 {ps['place_start_mm']:g} mm까지 (movel)"),
-                ('insert', z, f"순응 제어 + {ps['step_mm']:g} mm씩 내려 꽂기 (힘 {ps['place_force_n']:g} N 넘으면 멈춤) → 그리퍼 열기"),
+                ('move', (up(place_start(ps)), 'pick_speed'),
+                 f"펜 끝이 뚜껑 입구 {ps['place_clear_mm']:g} mm 위 = 잡는 높이 +{place_start(ps):g} mm (movel)"),
+                ('insert', z, f"순응 + 힘 제어로 한 번에 꽂기 (아래로 {ps['place_force_n']:g} N), 더 안 내려가고 힘이 "
+                              f"+{ps['seat_force_n']:g} N 오르면 바닥 → 잡는 높이 ±{ps['seat_window_mm']:g} mm 안이면 그리퍼 열기"),
                 ('move', (up(ps['approach_mm']), 'move_speed'), '대기 높이로'),
                 ('home', None, '홈 (movej)')]
     raise ValueError(step)
 
 
-def insert_steps(z_from, z_to, step):
-    """Commanded z after each step, from z_from down to z_to (last step shorter)."""
-    out, z = [], z_from
-    while z - z_to > 1e-6:
-        z = max(z_to, z - step)
-        out.append(round(z, 3))
-    return out
+def place_start(ps):
+    """Height above the grip z where the fast movel ends: the pen tip is place_clear_mm above the cap mouth."""
+    return ps['cap_depth_mm'] + ps['place_clear_mm']
+
+
+def _still(hist, now, window_s, mm):
+    """True when the measured z moved less than mm over the last window_s (needs that much history)."""
+    old = [z for t, z in hist if now - t >= window_s]
+    return bool(old) and old[-1] - hist[-1][1] < mm
+
+
+def insert_state(hist, dfz, z_seat, ps, now):
+    """Judge one sample of the force push (bottom-force rule, 2026-12-13).
+    hist = [(t, measured z), ...] so far; dfz = downward force rise since the push started [N].
+    → 'seated'   : stopped (seat_still_mm in seat_still_s) with dfz ≥ seat_force_n, z within z_seat ± seat_window_mm
+      'blocked'  : stopped with force but more than seat_window_mm ABOVE the seat (pen on the cap rim / stuck)
+      'too_deep' : z more than seat_window_mm BELOW the seat (pen slipped up in the gripper / no cap)
+      'stalled'  : stopped without the force rise for stall_s
+      'moving'"""
+    z = hist[-1][1]
+    if z < z_seat - ps['seat_window_mm']:
+        return 'too_deep'
+    if dfz >= ps['seat_force_n'] and _still(hist, now, ps['seat_still_s'], ps['seat_still_mm']):
+        return 'seated' if z <= z_seat + ps['seat_window_mm'] else 'blocked'
+    if _still(hist, now, ps['stall_s'], ps['stall_mm']):
+        return 'stalled'
+    return 'moving'
 
 
 # ---------- robot part (team block_sort.py pattern) ----------
@@ -134,9 +161,11 @@ class Station:
     def move(self, xyz, vel, acc):
         self._ok(self.D.movel(self.posx(*xyz, *self.ori), vel=vel, acc=acc, ref=self.D.DR_BASE), f'movel{tuple(xyz)}')
 
-    def step_down(self, dz, vel, acc):
-        self._ok(self.D.movel(self.posx(0, 0, -dz, 0, 0, 0), vel=vel, acc=acc, ref=self.D.DR_BASE,
-                              mod=self.D.DR_MV_MOD_REL), 'movel(step)')
+    def z(self):
+        p, _ = self.D.get_current_posx(ref=self.D.DR_BASE)
+        if p is None:
+            raise SystemExit('get_current_posx 실패')
+        return float(p[2])
 
     def gripper(self, close, wait_s=0.5):
         on, off = (1, 2) if close else (2, 1)
@@ -156,26 +185,44 @@ class Station:
         rclpy.shutdown()
 
 
-def insert(st, z_from, z_to, ps):
-    """Compliance on → step down, check force each step (block_sort measure_height pattern).
-    → (ok, reason, z_reached). Compliance stays on: open the gripper, then go up, then release (no snap)."""
+def insert(st, z_seat, ps):
+    """Compliance (z soft) + desired force straight down, watching the MEASURED z (calibrate touch_down order:
+    compliance → force → watch → release force). → (ok, reason, z_measured, peak_n). Compliance stays on."""
     D = st.D
-    st._ok(D.task_compliance_ctrl(stx=ps['place_stiffness'], time=0.5), 'task_compliance_ctrl')
-    D.wait(0.5)
-    f0 = st.force()
-    sv, sa = ps['step_speed']
-    z = z_from
-    for z_next in insert_steps(z_from, z_to + ps['seat_tol_mm'], ps['step_mm']):
-        st.step_down(z - z_next, sv, sa)
-        z = z_next
-        f = st.force()
-        if max(abs(v) for v in f[:3]) >= ps['force_limit_n']:
-            return False, f'힘 한계 {ps["force_limit_n"]} N', z
-        if abs(f[0] - f0[0]) >= ps['lateral_limit_n'] or abs(f[1] - f0[1]) >= ps['lateral_limit_n']:
-            return False, '옆 힘 (뚜껑 구멍과 xy 어긋남?)', z
-        if abs(f[2] - f0[2]) >= ps['place_force_n']:
-            return z <= z_to + ps['seat_tol_mm'] + 1e-6, f'누르는 힘 {abs(f[2] - f0[2]):.1f} N', z
-    return True, '목표 높이 도달', z
+    st._ok(D.set_ref_coord(D.DR_BASE), 'set_ref_coord(DR_BASE)')
+    st._ok(D.task_compliance_ctrl(stx=ps['place_stiffness'], time=0.3), 'task_compliance_ctrl')
+    force_on, peak, z = False, 0.0, st.z()
+    try:
+        D.wait(0.3)
+        f0 = st.force()
+        force_on = True
+        st._ok(D.set_desired_force(fd=[0, 0, -ps['place_force_n'], 0, 0, 0], dir=[0, 0, 1, 0, 0, 0],
+                                   time=0.2, mod=D.DR_FC_MOD_REL), 'set_desired_force')
+        t0 = time.monotonic()
+        hist = []
+        while True:
+            now, z, f = time.monotonic(), st.z(), st.force()
+            hist.append((now, z))
+            peak = max(peak, *(abs(v) for v in f[:3]))
+            if max(abs(v) for v in f[:3]) >= ps['force_limit_n']:
+                return False, f'힘 한계 {ps["force_limit_n"]} N', z, peak
+            if abs(f[0] - f0[0]) >= ps['lateral_limit_n'] or abs(f[1] - f0[1]) >= ps['lateral_limit_n']:
+                return False, '옆 힘 (뚜껑 구멍과 xy 어긋남?)', z, peak
+            state = insert_state(hist, abs(f[2] - f0[2]), z_seat, ps, now)   # sign as calibrate touch_down (abs)
+            if state == 'seated':
+                return True, f'바닥에 닿음 (힘 +{abs(f[2] - f0[2]):.1f} N)', z, peak
+            if state == 'blocked':
+                return False, f"잡는 높이보다 {z - z_seat:.1f} mm 위에서 막힘 (뚜껑 가장자리에 걸림?)", z, peak
+            if state == 'too_deep':
+                return False, f"잡는 높이보다 {z_seat - z:.1f} mm 더 내려감 (펜이 그리퍼 안에서 밀림? 뚜껑 없음?)", z, peak
+            if state == 'stalled':
+                return False, f"{ps['stall_s']:g}초 동안 힘 없이 안 내려감", z, peak
+            if now - t0 > ps['timeout_s']:
+                return False, f"시간 초과 {ps['timeout_s']:g}초", z, peak
+            time.sleep(ps['interval_s'])
+    finally:
+        if force_on:
+            st._ok(D.release_force(time=0.0), 'release_force')
 
 
 def run(st, steps, g, ps):
@@ -193,25 +240,24 @@ def run(st, steps, g, ps):
             xyz, sp = arg
             st.move(xyz, *speeds[sp])
         elif act == 'insert':
-            place_insert(st, z + ps['place_start_mm'], arg, ps)
+            place_insert(st, arg, ps)
         print(f'  지금 {st.where()}')
 
 
-def place_insert(st, z_from, z_to, ps):
-    """insert → open (pen stays) or keep holding on failure → back off 3 mm → release compliance (block_sort order:
-    releasing while pressed makes the arm snap to the commanded pose)."""
-    ok, why, zr = False, '중단', z_from
+def place_insert(st, z_seat, ps):
+    """insert → (seated) open, pen stays / (failed) keep holding → back off 3 mm → release compliance
+    (block_sort order: releasing while pressed makes the arm snap to the commanded pose)."""
+    ok, why, zr, peak = False, '중단', None, 0.0
     try:
-        ok, why, zr = insert(st, z_from, z_to, ps)
-        print(f'  {why}: z {zr:.2f} (목표 {z_to:.2f})')
+        ok, why, zr, peak = insert(st, z_seat, ps)
+        print(f'  {why}: 실제 z {zr:.2f} (잡는 높이 {z_seat:.2f}, 차이 {zr - z_seat:+.2f} mm), 최대 힘 {peak:.1f} N')
         if ok:
             st.gripper(close=False)
-        st.D.movel(st.posx(0, 0, 3.0, 0, 0, 0), vel=ps['step_speed'][0], acc=ps['step_speed'][1],
-                   ref=st.D.DR_BASE, mod=st.D.DR_MV_MOD_REL)
+        st.D.movel(st.posx(0, 0, 3.0, 0, 0, 0), vel=30, acc=60, ref=st.D.DR_BASE, mod=st.D.DR_MV_MOD_REL)
     finally:
         st.D.release_compliance_ctrl()
     if not ok:
-        raise SystemExit(f'꽂기 실패({why}): 붓펜을 쥔 채 멈춤, 목표보다 {zr - z_to:.1f} mm 위 → 펜 밀림·뚜껑 위치 확인')
+        raise SystemExit(f'꽂기 실패({why}): 붓펜을 쥔 채 멈춤 → 펜 밀림·뚜껑 위치 확인')
 
 
 def move_up(cfg, ps, mm):
