@@ -439,7 +439,11 @@ def report_log(a, logs):
         commit = ''
     meta = {'time': now.isoformat(timespec='seconds'), 'commit': commit, 'text': a.text, 'cell_mm': a.cell_mm,
             'speed': a.speed, 'acc': a.acc, 'const_vel': a.const_vel, 'resample_mm': a.resample,
-            'lead_mm': a.lead_mm, 'lift_mm': a.lift_mm, 'depth': f'{a.depth_min}~{a.depth_max}'}
+            'lead_mm': a.lead_mm, 'lift_mm': a.lift_mm, 'depth': f'{a.depth_min}~{a.depth_max}',
+            # 12/13: compare_log.py rebuilds the commanded path from these (drag_k was missing → row 3 not identifiable)
+            'row': a.row, 'col': a.col, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
+            'approach_speed': a.approach_speed, 'approach_acc': a.approach_acc, 'true_width': a.true_width,
+            'lut': a.lut or '', 'glyphs': a.glyphs or ''}
     write_log(path, meta, logs)
     print(f'속도 기록: {path}  (목표 {a.speed:g} mm/s, 공중 진입·이탈 포함, ±20% 밖 = 가감속·속도 흔들림)')
     for k, s in enumerate(logs, 1):
