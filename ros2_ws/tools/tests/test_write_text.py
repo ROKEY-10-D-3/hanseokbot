@@ -57,21 +57,29 @@ def test_stroke_path_enters_and_leaves_in_the_air():
 def test_resample_even_spacing_keeps_corners_and_ends():
     # an L (ㄱ-like): 10 mm right in 2 uneven gaps, then 6 mm down; z and press vary linearly
     st = [(0.0, 0.0, 10.0, 0.0), (0.3, 0.0, 9.97, 0.03), (10.0, 0.0, 9.0, 1.0), (10.0, -6.0, 9.0, 1.0)]
-    out = T.resample(st, 1.0)
+    out = T.resample(st, 2.0)
     assert out[0] == st[0] and out[-1] == pytest.approx(st[-1])
     assert any(p[:2] == pytest.approx((10.0, 0.0)) for p in out)          # corner kept
     g = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(out, out[1:])]
-    assert max(g) <= 1.0 + 1e-9 and min(g) >= 0.99                       # 10 + 6 equal 1 mm steps
-    assert len(out) == 17
-    mid = out[5]                                                           # 5 mm along the first leg
-    assert mid == pytest.approx((5.0, 0.0, 9.5, 0.5))
+    assert g == pytest.approx([2.0] * 8)                                   # 10 + 6 mm in equal 2 mm steps
+    mid = out[2]                                                           # 4 mm along the first leg
+    assert mid == pytest.approx((4.0, 0.0, 9.6, 0.4))
     assert T.resample(st, 0) == st
 
 
 def test_resample_straight_line_drops_dense_head():
     st = [(0.0, 0.0, 0, 0), (0.1, 0.0, 0, 0), (0.2, 0.0, 0, 0), (15.0, 0.0, 0, 0)]
-    out = T.resample(st, 1.0)
-    assert len(out) == 16 and T.gaps([out]) == pytest.approx((1.0, 1.0, 1.0))
+    out = T.resample(st, 1.5)
+    assert len(out) == 11 and T.gaps([out]) == pytest.approx((1.5, 1.5, 1.5))
+
+
+def test_resample_never_below_one_mm():
+    # movesx refuses constant speed for a segment < 1 mm (real robot 12/13): 1.0 step, wiggly curve, short corner leg
+    st = [(0.0, 0.0, 0, 0), (9.7, 0.0, 0, 0), (9.7, -0.6, 0, 0), (12.0, -0.6, 0, 0)]
+    for step in (0.5, 1.0, 1.5):
+        out = T.resample(st, step)
+        g = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(out, out[1:])]
+        assert min(g) >= T.MIN_SEG_MM - 1e-9 and out[-1] == pytest.approx(st[-1])
 
 
 def test_speed_summary_constant_and_jump():

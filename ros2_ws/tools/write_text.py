@@ -12,7 +12,7 @@ moving) if the text runs below the writing area.
 Glyphs: glyph_data adopted robot file (1000 units/em, y down, points [x, y, width] in writing order).
 Cell (r, c) top-left = paper (margin + (c−1)·cell, top − margin − (r−1)·line); em y = −880 is the cell top.
 Depth (mm below the first-ink height pen_zero) = depth_min + (depth_max − depth_min)·clip(width / width_full).
-depth_min defaults to 0 (first ink), depth_max to robot.yaml zero.max_depth_mm (2.6, never deeper: the limit is
+depth_min defaults to 0 (first ink), depth_max to robot.yaml zero.max_depth_mm (2.2 since 12/13, never deeper: the limit is
 stored with pen_zero). Depths are relative to pen_zero, so they stay valid after a pen change.
 Cell 30 mm by default (2026-12-12: matches the thickest stroke; 5 cells × 3 rows).
 With a LUT (robot.yaml writing.lut or --lut): width mm = width × W/110 (thickest stroke = pen's widest line W) → depth
@@ -22,7 +22,7 @@ it; default 0.5 / 3 mm = almost vertical: a slanted 3 / 2 mm entry touched early
 moving, so there is no stop on the paper (a stop leaves a big ink dot, 2026-12-12). --const-vel (default)
 asks movesx for constant speed (vel_opt=DR_MVS_VEL_CONST, installed DSR_ROBOT2.py; real-robot behaviour
 확인 필요).
---resample MM (default off): re-place each stroke's points every MM mm along its length, corners kept, so movesx
+--resample MM (default 1.5, segments >= 1.05 mm): re-place each stroke's points every MM mm along its length, corners kept, so movesx
 gets evenly spaced waypoints (font points: 0.01–15 mm apart). Speed log (default on, --no-log): each stroke runs as
 amovesx while the TCP position is polled → ros2_ws/logs/write_<time>.csv and one speed line per stroke.
 Needs workspace.json with workspace + pen + pen_zero (calibrate.py workspace, pen, zero).
@@ -152,10 +152,17 @@ def glyph_status(ch, glyph):
     return st + ('' if st == '통과' else ' ' + ' | '.join(err or rev))
 
 
-def resample(st, step, corner_deg=30.0):
+MIN_SEG_MM = 1.05   # movesx refuses constant speed if any segment is < 1 mm ("CONSTANT SPEED IS NOT AVAILABLE ...
+                    # Trans-dist near Zero (limit=1mm)") and then runs at ~9 mm/s for a 40 mm/s target (real robot
+                    # 2026-12-13: 0.96–0.99 mm segments → 9.5 mm/s; all >= 1.43 mm → 31 mm/s, alarm gone)
+
+
+def resample(st, step, corner_deg=30.0, min_seg=MIN_SEG_MM):
     """Re-place a stroke's points evenly along its length: [(x, y, z, press), ...] → same, about `step` mm apart.
-    Points where the direction turns by >= corner_deg are kept (corners stay sharp); each piece between them is
-    split into equal parts <= step, all fields interpolated linearly (z is linear in x, y and press, so this is exact
+    Points where the direction turns by >= corner_deg are kept (corners stay sharp) unless that would leave a piece
+    shorter than min_seg (the corner is then dropped); each piece is split into equal parts >= step (one part if the
+    piece is shorter than step), so no segment is shorter than min_seg except a whole stroke that short.
+    All fields are interpolated linearly (z is linear in x, y and press, so this is exact
     for the plane). Why: font points are dense at corners and stroke heads and sparse on straight runs (가 ㅏ: gaps
     0.01–15 mm at 30 mm cells); movesx speed seemed to follow the spacing (2026-12-12, 추정 — check with the log).
     step <= 0 → unchanged."""
@@ -171,13 +178,22 @@ def resample(st, step, corner_deg=30.0):
             if math.degrees(math.acos(max(-1.0, min(1.0, c)))) >= corner_deg:
                 keep.append(i)
     keep.append(len(st) - 1)
+    cum_all = [0.0]
+    for p, q in zip(st, st[1:]):
+        cum_all.append(cum_all[-1] + math.hypot(q[0] - p[0], q[1] - p[1]))
+    merged = [keep[0]]
+    for i in keep[1:-1]:
+        if cum_all[i] - cum_all[merged[-1]] >= min_seg and cum_all[-1] - cum_all[i] >= min_seg:
+            merged.append(i)
+    merged.append(keep[-1])
+    keep = merged
     out = [tuple(st[0])]
     for i0, i1 in zip(keep, keep[1:]):
         seg = st[i0:i1 + 1]
         cum = [0.0]
         for p, q in zip(seg, seg[1:]):
             cum.append(cum[-1] + math.hypot(q[0] - p[0], q[1] - p[1]))
-        n = max(1, math.ceil(cum[-1] / step - 1e-9))
+        n = max(1, math.floor(cum[-1] / max(step, min_seg) + 1e-9))
         j = 0
         for k in range(1, n + 1):
             d = cum[-1] * k / n
@@ -186,7 +202,17 @@ def resample(st, step, corner_deg=30.0):
             span = cum[j + 1] - cum[j]
             f = 0.0 if span == 0 else (d - cum[j]) / span
             out.append(tuple(p + f * (q - p) for p, q in zip(seg[j], seg[j + 1])))
-    return out
+    # chords across bends are shorter than the arc: drop points closer than min_seg (straight-line) to the last kept
+    # one; the end point always stays (its predecessor goes instead)
+    res = [out[0]]
+    for q in out[1:]:
+        if math.hypot(q[0] - res[-1][0], q[1] - res[-1][1]) >= min_seg:
+            res.append(q)
+    if res[-1] != out[-1]:
+        if len(res) > 1 and math.hypot(out[-1][0] - res[-1][0], out[-1][1] - res[-1][1]) < min_seg:
+            res.pop()
+        res.append(out[-1])
+    return res
 
 
 def gaps(strokes):
@@ -255,22 +281,23 @@ def stroke_path(st, lead, lift, min_dir=1.0):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('text', nargs='?', default='가나다')
-    ap.add_argument('--cell-mm', type=float, help='글자 칸 크기 [mm] (기본 robot.yaml writing.cell_mm = 30)')
+    ap.add_argument('--cell-mm', type=float, help='글자 칸 크기 [mm] (기본 robot.yaml writing.cell_mm = 25)')
     ap.add_argument('--row', type=int, default=1, help='시작 줄 (1부터)')
     ap.add_argument('--col', type=int, default=1, help='시작 칸 (1부터)')
     ap.add_argument('--line-mm', type=float, help='줄 간격 [mm] (기본 칸 × robot.yaml writing.line_ratio 1.15)')
     ap.add_argument('--depth-min', type=float, default=0.0, help='가장 가는 획 깊이 [mm, 0점 기준] (기본 0 = 먹이 처음 묻는 곳)')
-    ap.add_argument('--depth-max', type=float, help='가장 굵은 획 깊이 [mm, 0점 기준] (기본·한계 zero.max_depth_mm 2.6)')
+    ap.add_argument('--depth-max', type=float, help='가장 굵은 획 깊이 [mm, 0점 기준] (기본·한계 zero.max_depth_mm 2.2)')
     ap.add_argument('--lut', help='깊이↔굵기 측정표 lut.json (기본 robot.yaml writing.lut). none이면 깊이 직선 비례')
     ap.add_argument('--true-width', action='store_true',
-                    help='획 굵기를 칸과 같은 배율(칸/1000 mm)로. 기본은 가장 굵은 획 = 붓 최대 굵기 (30 mm 칸에선 기본 권장)')
+                    help='획 굵기를 칸과 같은 배율(칸/1000 mm)로. 기본은 가장 굵은 획 = 붓 최대 굵기 (25~30 mm 칸에선 기본 권장)')
     ap.add_argument('--speed', type=float, default=40.0, help='획 속도 [mm/s] (기본 40, 2026-12-12 실기)')
     ap.add_argument('--acc', type=float, default=400.0, help='획 가속도 [mm/s²] (기본 400: 40 mm/s까지 2 mm, 공중 진입 안에서 끝남)')
     ap.add_argument('--lead-mm', type=float, default=0.5, help='획 시작 전·끝 뒤 공중 진입·이탈 거리 [mm] (기본 0.5, 3이면 시작 꼬리)')
     ap.add_argument('--lift-mm', type=float, default=3.0, help='진입·이탈점 높이 (획 첫·끝 점 위) [mm] (기본 3)')
     ap.add_argument('--no-const-vel', dest='const_vel', action='store_false', help='등속 옵션 끄기')
-    ap.add_argument('--resample', type=float, default=0.0, metavar='MM',
-                    help='획 점을 길이 기준 MM 간격으로 다시 찍기 (꺾이는 점은 유지). 0 = 끔(기본, 전후 비교용). 권장 1.0')
+    ap.add_argument('--resample', type=float, default=1.5, metavar='MM',
+                    help='획 점을 길이 기준 MM 이상 간격으로 다시 찍기 (꺾이는 점 유지, 구간은 1.05 mm 이상). '
+                         '기본 1.5. 0 = 끔: 1 mm 미만 구간이 생겨 로봇이 등속을 거부하고 약 9 mm/s로 느려짐 (12/13)')
     ap.add_argument('--no-log', dest='log', action='store_false',
                     help='속도 기록 끄기 (기본: 획마다 손끝 위치를 기록해 ros2_ws/logs/에 CSV, 획별 속도 요약 출력)')
     ap.add_argument('--log-file', help='속도 기록 CSV 경로 (기본 ros2_ws/logs/write_<시각>.csv)')
@@ -320,7 +347,7 @@ def main():
         print(f'재분할 {a.resample:g} mm: 점 간격 최소/중앙/최대 {g0[0]:.2f}/{g0[1]:.2f}/{g0[2]:.2f} → '
               f'{g1[0]:.2f}/{g1[1]:.2f}/{g1[2]:.2f} mm')
     elif g0:
-        print(f'점 간격 최소/중앙/최대 {g0[0]:.2f}/{g0[1]:.2f}/{g0[2]:.2f} mm (재분할 끔, --resample 1 권장)')
+        print(f'점 간격 최소/중앙/최대 {g0[0]:.2f}/{g0[1]:.2f}/{g0[2]:.2f} mm (재분할 끔: 1 mm 미만 구간이면 등속 거부·약 9 mm/s)')
     long_ = [k for k, s in enumerate(strokes, 1) if len(s) + 1 > 100]
     if long_:
         print(f'경고: 획 {long_}은 점이 100개를 넘어 중간에 멈춤(먹 점) — --resample 간격을 늘리세요')

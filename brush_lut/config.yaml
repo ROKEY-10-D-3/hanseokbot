@@ -9,6 +9,6 @@ lines:
   acc: 400                  # write_text.py 기본과 같게 (40 mm/s까지 2 mm, 공중 진입 안에서 끝남)
   lead_mm: 0.5              # 공중 진입·이탈: 선 시작 앞·끝 뒤 거리 (write_text.py 기본)
   lift_mm: 3.0              # 진입·이탈점 높이 (write_text.py 기본)
-  resample_mm: 1.0          # 선을 이 간격 경유점으로 (write_text.py --resample 권장값과 같게)
-  depths: [0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4, 2.6]   # 0점 기준 깊이 [mm], 한계 zero.max_depth_mm 2.6
+  resample_mm: 1.0          # 선을 이 간격 경유점으로. 구간은 1.05 mm 이상으로 맞춰짐(12/13: 1 mm 미만이면 등속 거부) → 50 mm 선 1.064 mm
+  depths: [0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2]   # 0점 기준 깊이 [mm], 한계 zero.max_depth_mm 2.2 (12/13 2.6→2.2)
   repeats: 3
