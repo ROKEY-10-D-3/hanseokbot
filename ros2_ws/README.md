@@ -71,7 +71,7 @@ src/                     ROS 2 패키지 (작성 예정)
    로봇을 붓펜 잡는 자세에 두고 이 명령으로 읽으세요(2026-12-12: 옮겨 적은 값 z 371.72 → 공중에서 집음, 로봇에서 읽은 값 z 158.37 → 성공).
 6. **붓펜 집기·꽂기** (`tools/pen_station.py`, 팀 실기 패턴 `rokey/block_sort.py`: 이동은 `movel`, 홈만 `movej`, 반환값 ≠ 0이면 멈춤):
    `pen_station.py pick` (홈 → 거치대 위 100 mm → 수직 하강 → 닫기 → 80 mm 들어 올림 → 홈, **2026-12-12 실기 성공**),
-   `pen_station.py place` (순응 제어 + 0.5 mm 스텝 하강으로 꽂기, **실기 미확인**), `pen_station.py up --mm 100` (지금 위치에서 위로).
+   `pen_station.py place` (뚜껑 입구 3 mm 위까지 movel → 순응 + 힘 제어 20 N으로 한 번에 밀기 → 더 안 내려가고 힘이 12 N 넘게 오르면 바닥, 잡는 높이 ±2 mm 안이면 놓음. 뚜껑 깊이 15 mm 실측. 2026-12-13 실기 성공 1회, docs/2026-12-13/TROUBLESHOOTING.md ①), `pen_station.py up --mm 100` (지금 위치에서 위로).
    `--plan`이면 로봇 없이 순서·좌표만 출력. 속도·높이는 robot.yaml `pen_station`.
 
 참고
