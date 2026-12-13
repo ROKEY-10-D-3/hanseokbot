@@ -18,7 +18,7 @@
 - `glyph_data/data/`와 `.archive/`의 원본은 수정하지 않는다. 새 결과는 `glyph_data/outputs/<새 실행명>/`에 두고 기존 실행 폴더를 덮어쓰지 않는다.
 - 큰 JSON(glyphData 650자)은 통째로 출력하지 말고 필요한 글자만 읽는다. `outputs/`, `.archive/`는 정확한 경로로만 접근한다.
 - 실행마다 입력 해시·명령·설정을 결과 폴더에 남긴다(`run_tegaki.sh`는 RUN.txt를 자동 기록).
-- 폰트 파일(`*.ttf`, `*.otf`)은 커밋하지 않는다.
+- 폰트 파일은 `glyph_data/data/chosun_gs/chosun.ttf`(조선궁서체 원본, 라이선스상 수정 금지)만 저장소에 둔다. 이 파일을 고치거나 다른 폰트를 커밋하지 않는다.
 - glyph_data의 스크립트·테스트는 `glyph_data/`에서 실행한다(경로가 그 폴더 기준).
 
 ## 검증과 보고

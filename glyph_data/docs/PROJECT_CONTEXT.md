@@ -28,7 +28,7 @@ glyph_data(글자 데이터)의 현재 상태 요약. LLM은 glyph_data 작업 �
 - 레퍼런스 계보: rokey(팀) → sujung(팀 수동 수정) → gungseo-sujung-fix2 → (이번) 글자별 선택 + 수정 137자 = hanseokbot-best.
 
 ## 입력 (검증 완료)
-- `data/chosun_gs/chosun.ttf`: 조선궁서체/ChosunGs, unitsPerEm 1000, sha256 `4e191bc3…7bea`. **git 제외**(라이선스: 배포 형태 유지).
+- `data/chosun_gs/chosun.ttf`: 조선궁서체/ChosunGs, unitsPerEm 1000, sha256 `4e191bc3…7bea`. 2026-12-13부터 저장소에 포함(원본 그대로, 무료 재배포 허용, `data/chosun_gs/LICENSE.md`).
 - `data/chosun_gs/glyphData.json`: 팀이 처음 받은 Tegaki Raster 출력 650자(3,577경로/29,534점). 기준선 비교용.
 - 원본 ZIP: `.archive/originals/tegaki_hangeul.zip`(git 제외). 해시·통계 `data/chosun_gs/manifest.json`.
 - 레퍼런스: `data/references/` (README에 출처·해시). 후보 `sujung.strokes.json`(팀 수동 수정본 변환, 평가 전).
@@ -39,7 +39,7 @@ glyph_data(글자 데이터)의 현재 상태 요약. LLM은 glyph_data 작업 �
 - `outputs/check_review_v1`: 같은 TTF·2 fu에서 Raster 0.888103 vs Geometry 0.965080(nib 포함 0.974466). 넘침 5.17%→0.69%.
 - `outputs/tegaki_regen_v1`: 기본 설정 재생성 = 받은 Geometry 데이터 바이트 동일. Studio 캡처 값(spur 0.45/junction 0.7)은 IoU +0.0015로 미미.
 - `outputs/sujung_eval_v1`: sujung 평가, 현재 채택안 결정(RESULTS.md, 개선 8자 그림 improved.png).
-- `outputs/ref_eval_v1`: 후보 11개 순위, 이전 채택안 결정(RESULTS.md). 비교 페이지 https://claude.ai/artifact/5XwEVD1Cx1zFGazJXumT2z
+- `outputs/ref_eval_v1`: 후보 11개 순위, 이전 채택안 결정(RESULTS.md). 비교 페이지는 삭제(12/13), 획 레퍼런스 뷰어(`outputs/viewer_v1`, https://claude.ai/artifact/28WSF8KVDQRAkyw9dqwmRL)로 대체
 - 검사기 신뢰도: 각·갈·수 검출. 통과 표본 8자 중 2자(숭·대) 미검출 → 시연 글자는 육안 확인.
 
 ## 팀 결정 대기
