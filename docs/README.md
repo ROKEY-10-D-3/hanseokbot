@@ -15,4 +15,4 @@ Notion 제출용 산출물의 원본을 두는 곳입니다.
 - `TROUBLESHOOTING_INDEX.md`: 트러블슈팅 44건을 문제 유형 9개로 묶은 색인과 앞으로 쓰는 양식
 - `TEAM_WORKFLOW.md`: 여러 명이 함께 관리하는 방법 (브랜치·PR·이슈·문서 담당·주간 점검)
 - `notion/BRD_요약본.md`: Notion BRD 요약본 사본 (원본은 Notion)
-- `<날짜>/`: 그날 트러블슈팅(TROUBLESHOOTING). 12/11은 개발 기록(DEV_LOG), 12/13은 자료 조사(RESEARCH)·경로 v2 계획(PATH_V2_PLAN)도 있음
+- `<날짜>/`: 그날 트러블슈팅(TROUBLESHOOTING). 12/11은 개발 기록(DEV_LOG), 12/13은 자료 조사(RESEARCH)·경로 v2 계획(PATH_V2_PLAN)도 있음, 12/14는 붓 기울임·속도 리듬·경로 조사(RESEARCH_BRUSH_POSE)

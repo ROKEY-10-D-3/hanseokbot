@@ -67,7 +67,7 @@ footer{font-size:13px;color:var(--sub)}
 </head>
 <body>
 <nav><div class="scroll">
-<a href="#top">소개</a><a href="#why">왜</a><a href="#arch">구조</a><a href="#now">지금 상태</a><a href="#run">구동 방식</a><a href="#versions">버전 기록</a><a href="#refs">레퍼런스</a><a href="#gallery">사진</a><a href="#deliver">산출물</a><a href="#ts">트러블슈팅</a><a href="#team">팀·관리</a><a href="#todo">지금 할 일</a><a href="#map">문서 지도</a>
+<a href="#top">소개</a><a href="#why">왜</a><a href="#arch">구조</a><a href="#now">지금 상태</a><a href="#run">구동 방식</a><a href="#versions">버전 기록</a><a href="#refs">레퍼런스</a><a href="#gallery">사진</a><a href="#research">연구·다음 단계</a><a href="#deliver">산출물</a><a href="#ts">트러블슈팅</a><a href="#team">팀·관리</a><a href="#todo">지금 할 일</a><a href="#map">문서 지도</a>
 </div></nav>
 
 <header class="band" id="top"><div class="wrap">
@@ -264,6 +264,26 @@ footer{font-size:13px;color:var(--sub)}
 <p class="small">실기 사진(종이에 쓴 결과)은 아직 저장소에 없습니다. 발표용으로 고른 사진을 <code>docs/img/</code>에 넣고 여기에 추가합니다.</p>
 </div></section>
 
+
+<section class="band" id="research"><div class="wrap">
+<h2>연구와 다음 단계: 붓 기울임·비틀기·속도 리듬</h2>
+<p>지금은 깊이로만 굵기를 내고, 붓펜은 수직, 속도는 6 mm/s 등속입니다. 서예가처럼 기울이고 돌리고 속도를 바꾸는 연구가 있는지, 우리 장비로 가능한지 조사했습니다(12/14, 실기 확인 전).</p>
+<div class="grid3">
+<div class="card"><h3>기울임</h3><p class="sub"><b>가능.</b> M0609는 6축이라 손목 자세를 바꿀 수 있음. 먼저 붓끝 TCP 보정, 깊이 × 기울기 × 방향 측정표, 간섭 점검. 근거: CCD-BSM 2023(0~10°), Hsu 2023</p></div>
+<div class="card"><h3>속도 리듬</h3><p class="sub"><b>지금 방식으로는 불가.</b> movesx는 속도 하나. 대안 amovel 연쇄·servol_stream(추종 확인 필요). 근거: CalliSense 2025(교사는 중간 빠르고 양 끝 느림)</p></div>
+<div class="card"><h3>한글 궁체</h3><p class="sub">가로획은 역입으로 모나게, 세로획은 노봉으로 시작(『서예학연구』 27호). <b>한글 궁체 로봇 논문은 찾지 못함</b> → 우리 차별점</p></div>
+</div>
+<div class="tw" style="margin-top:16px"><table>
+<tr><th>시점</th><th>할 일</th><th>기대 효과 (추정)</th></tr>
+<tr><td>시연 전 (12/16 동결 전)</td><td>최대 깊이 묶기 · 획 방향별 기필(가로 얕은 역입) · 획 끝 제자리 들기 · 전체 굵기 배율 보정 · 6 mm/s 측정표 · 공중 이동 단축 · 힘 감시 안전 정지</td><td>깊이 한계 지킴, 꼬리·굵기 비 개선, 시연 시간 단축, 예외 사례</td></tr>
+<tr><td>시연 뒤 1</td><td>속도 리듬 (시작·꺾임 느리게, 중간 빠르게)</td><td>궁체다운 시작·꺾임 + 시간</td></tr>
+<tr><td>시연 뒤 2</td><td>작은 기울임 5~15° (붓끝 TCP, 기울기 측정표)</td><td>붓 자국 모양</td></tr>
+<tr><td>시연 뒤 3</td><td>사람에게 배우기 (붓펜 IMU + 영상 → 획 템플릿)</td><td>공개 자료에 없는 사람 실측값</td></tr>
+<tr><td>시연 뒤 4</td><td>사진 기반 반복 보정 (쓰기 → 찍기 → 비교 → 고치기)</td><td>글자별 IoU</td></tr>
+</table></div>
+<p class="small">쓰는 중 힘 제어는 권하지 않음(순응하면 깊이 오차가 커짐, 계산값). 자세한 근거·출처: <a href="2026-12-14/RESEARCH_BRUSH_POSE.md">RESEARCH_BRUSH_POSE.md</a> · 이전 조사 <a href="2026-12-13/RESEARCH.md">RESEARCH.md</a></p>
+</div></section>
+
 <section class="band" id="deliver"><div class="wrap">
 <h2>산출물 현황</h2>
 <p>최종 정리 때 모아야 할 문서입니다. <b>원본 위치를 한 곳만</b> 정하고, 다른 곳에서는 링크만 겁니다. 담당은 팀 회의에서 정해 이 표에 적습니다.</p>
@@ -322,17 +342,26 @@ footer{font-size:13px;color:var(--sub)}
 </div></section>
 
 <section class="band alt" id="todo"><div class="wrap">
-<h2>지금 할 일 (12/13 점검 결과)</h2>
+<h2>지금 할 일 (12/14 기준, 12/16 저녁 품질 동결)</h2>
+<p class="small">담당·상태는 Notion 「<a href="https://app.notion.com/p/4356cdfee5698162a101e2a6d6d47854">남은 일</a>」(25개)에서 관리합니다. 여기는 요약만 둡니다.</p>
+<div class="grid2">
+<div><h3>품질 (시연 전)</h3>
 <ol class="todo">
-<li><b>HMI PR #4 정리</b>: 12/11 QA 수정(pydantic 1 호환, 최대 20글자, 서버 검증 등)이 main에 없고 5개 파일에서 충돌. 작성자와 같이 합치거나 닫기. <span class="small">담당 D</span></li>
-<li><b>Notion 숫자 갱신</b>: 핵심 기술(650자·gungseo-fix2·칸 40 mm), 시스템 아키텍처·동작 순서도(20 mm/s), 발표 준비(오류 203→183). 이 페이지의 "지금 상태" 표로 맞춤.</li>
-<li><b>발표 자료 만들기 시작</b>: 위치(Notion/Drive/슬라이드)와 담당 정하기.</li>
-<li><b>예외 번호 하나로</b>: Notion R1~R14 ↔ 저장소 E1~E17 대응표. 시연에서 보일 예외 2종 이상 정하기.</li>
-<li><b>시연 시간 vs KPI 120초</b>: 시연 문장 길이·속도 결정.</li>
-<li><b>smooth_v11 실기 비교</b>: 채택안과 같은 종이·같은 문장. 로봇 PC가 다르면 파일 옮기기(outputs는 git 제외).</li>
-<li><b>공개 저장소 정리</b>: hmi README의 관리자 비밀번호 바꾸기, 커밋 이메일을 noreply로.</li>
-<li><b>SRD 작성</b>: BRD 요구 → 시스템 요구 ID → 검증 방법(KPI) 표.</li>
-</ol>
+<li><b>smooth_v11 실기 비교 + 6 mm/s 등속 확인</b>: 채택안과 같은 종이·같은 문장</li>
+<li><b>최대 깊이 묶기</b>: 실측 2.31 mm &gt; 한계 2.2 → 명령 약 2.0 mm</li>
+<li><b>획 방향별 기필</b>: 가로획 얕은 역입(깊이 × 0.15), 세로획 노봉 (<a href="#research">연구</a>)</li>
+<li><b>획 끝 제자리 들기</b>: <code>--exit-lead-mm 0</code>, 꼬리 0.48 → 0.2 mm 이하 목표</li>
+<li><b>굵기</b>: 6 mm/s 측정표 다시 재기, 사진 한 장으로 전체 굵기 배율 보정(굵기 비 0.74)</li>
+</ol></div>
+<div><h3>시스템·시연</h3>
+<ol class="todo">
+<li><b>시연 시간 vs KPI 120초</b>: 18칸이면 획만 약 243 s(계산). 칸 수·KPI·속도 결정, 공중 이동 단축(정지 3번 → 1번)</li>
+<li><b>HMI PR #4 정리</b>, 로봇↔HMI 토픽 이름 확정</li>
+<li><b>FSM·예외 처리 코드</b>, 시연 예외 2종 이상(힘 감시 안전 정지 후보), Notion R ↔ 저장소 E 대응표</li>
+<li><b>KPI 실측</b>, 발표 슬라이드, 1분 영상, SRD</li>
+<li><b>공개 저장소 정리</b>: 관리자 비밀번호 바꾸기, 커밋 이메일 noreply</li>
+</ol></div>
+</div>
 </div></section>
 
 <section class="band" id="map"><div class="wrap">
@@ -346,6 +375,7 @@ footer{font-size:13px;color:var(--sub)}
 <tr><td>개발 과정 한눈에</td><td><a href="DEV_OVERVIEW.html">DEV_OVERVIEW.html</a></td></tr>
 <tr><td>FSM·예외 설계</td><td><a href="FSM_DESIGN.md">FSM_DESIGN.md</a></td></tr>
 <tr><td>트러블슈팅</td><td><a href="TROUBLESHOOTING_INDEX.md">색인</a> · <a href="PRESENTATION_TROUBLESHOOTING.md">발표용</a> · <a href="2026-12-11/TROUBLESHOOTING.md">12/11</a> · <a href="2026-12-12/TROUBLESHOOTING.md">12/12</a> · <a href="2026-12-13/TROUBLESHOOTING.md">12/13</a></td></tr>
+<tr><td>자료 조사·다음 단계</td><td><a href="2026-12-14/RESEARCH_BRUSH_POSE.md">붓 기울임·속도 리듬·경로 (12/14)</a> · <a href="2026-12-13/RESEARCH.md">역입·끌림 (12/13)</a> · <a href="2026-12-13/PATH_V2_PLAN.md">경로 v2 계획</a></td></tr>
 <tr><td>팀 관리 방법</td><td><a href="TEAM_WORKFLOW.md">TEAM_WORKFLOW.md</a></td></tr>
 <tr><td>로봇 실행·보정</td><td><a href="../ros2_ws/README.md">ros2_ws/README.md</a></td></tr>
 <tr><td>글자 데이터</td><td><a href="../glyph_data/README.md">glyph_data/README.md</a> · <a href="../glyph_data/docs/PROJECT_CONTEXT.md">PROJECT_CONTEXT</a></td></tr>
