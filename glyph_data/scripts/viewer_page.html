@@ -4,77 +4,113 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>한석봇 획 레퍼런스 뷰어</title>
-<meta name="claude:search" content="조선궁서체 한글 획 레퍼런스와 로봇 입력 획 데이터를 글자별로 나란히 비교하는 뷰어. 글자를 입력하고 후보 레퍼런스를 골라 획 순서 번호, 방향 화살표, 붓 굵기, 글꼴 외곽선을 켜고 끄며, 획을 쓰는 순서대로 다시 그려 볼 수 있다. 채택안 자동검사의 오류·검토·통과 글자 목록에서 골라 볼 수도 있다.">
+<meta name="claude:search" content="조선궁서체 한글 획 레퍼런스와 로봇 입력 획 데이터를 글자별로 나란히 비교하는 뷰어. 글자를 입력하고 후보 레퍼런스를 골라 획 순서 번호, 방향 화살표, 붓 굵기, 글꼴 외곽선을 켜고 끄며, 획을 쓰는 순서대로 다시 그려 볼 수 있다. 채택안 자동검사의 오류·검토·통과 글자 목록에서 골라 볼 수도 있다. 자모 획순 정답표와 채택안 대조율을 보고 정답과 다르게 쓴 글자를 바로 불러온다. 개발 도구에서는 두 후보의 판정 변화표와 규칙별 증감, 판정·규칙·자모·획 수 필터, 획별 수치표, 명령 복사를 쓴다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Nanum+Myeongjo:wght@700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#ececec);--mute:light-dark(#6b6b6b,#a0a0a0);--line:light-dark(#e3e3e3,#2c2c2c);--panel:light-dark(#f5f5f3,#1b1b1b);--glyph:light-dark(#e2e2e2,#2e2e2e);--glyph-e:light-dark(#b9b9b9,#4a4a4a);--red:#d23a2c;--ochre:light-dark(#a46a10,#e0a643);--ok:light-dark(#2f6f5e,#7cc4ad);--head:#141414;--head-ink:#f4f4f4}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* 디자인: hmi/static/css (base·admin)와 같은 팔레트 — 한지 미색, 먹색, 단청 청록·붉은색·황색 */
+:root{color-scheme:light;--paper:#f5efe0;--card:#fffdf7;--ink:#2b2622;--ink-deep:#1d1a17;--mute:#7a6f63;--faint:#9a8f82;--line:#d8ccb6;--edge:#c9bda9;--red:#b8312f;--teal:#1f7a74;--yellow:#d9a441;--green:#3a8a4f;--amber:#b5772b;--glyph:#ece3cf;--glyph-e:#cdbfa5}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
-header{background:var(--head);color:var(--head-ink);padding:18px 20px 16px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;justify-content:space-between}
-h1{margin:0;font-size:clamp(24px,4vw,36px);line-height:1.05;font-weight:900;letter-spacing:-.02em}
-h1 b{color:var(--red)}
-#meta{font-size:13px;color:#b5b5b5}
-main{max-width:1600px;margin:0 auto;padding:16px}
-.panel{background:var(--panel);border-radius:12px;padding:14px;display:grid;gap:12px}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--teal);color:#fff;padding:18px 24px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;justify-content:space-between}
+h1{margin:0;font:700 clamp(24px,3.6vw,34px)/1.1 "Nanum Myeongjo","Noto Serif KR",serif}
+h1 small{font:500 15px "Noto Sans KR",sans-serif;opacity:.85;margin-left:10px}
+#meta{font-size:13px;opacity:.85}
+main{max-width:1600px;margin:0 auto;padding:20px 16px}
+.panel{background:var(--card);border-radius:14px;border-top:6px solid var(--yellow);padding:16px 18px;display:grid;gap:12px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.lab{font-size:13px;font-weight:700;color:var(--mute);width:4.5em;flex:none}
-input[type=text]{font:inherit;font-size:22px;padding:8px 12px;border:2px solid var(--ink);border-radius:8px;background:var(--bg);color:var(--ink);flex:1 1 220px;min-height:48px}
-button,.chip{font:inherit;font-size:14px;min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.lab{font-size:14px;font-weight:700;color:var(--mute);width:4.5em;flex:none}
+input[type=text]{font:inherit;font-size:22px;padding:8px 16px;border:2px solid var(--edge);border-radius:12px;background:var(--card);color:var(--ink);flex:1 1 220px;min-height:50px}
+input[type=text]:focus{border-color:var(--teal)}
+button,.chip{font:inherit;font-size:15px;min-height:40px;padding:6px 16px;border-radius:20px;border:1.5px solid var(--edge);background:var(--card);color:var(--ink);cursor:pointer}
 button:hover,.chip:hover{border-color:var(--ink)}
-button:focus-visible,.chip:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.chip[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .chip .n{opacity:.6;font-size:12px;margin-left:4px}
-.chip.ad{border-color:var(--red)}
+.chip.ad{border-color:var(--red);color:var(--red)}
 .chip[aria-pressed=true].ad{background:var(--red);border-color:var(--red);color:#fff}
-.primary{background:var(--red);color:#fff;border-color:var(--red);font-weight:700}
-label.t{display:inline-flex;gap:6px;align-items:center;font-size:14px;min-height:40px;padding:0 6px;cursor:pointer}
-label.t input{width:18px;height:18px;accent-color:var(--red)}
-input[type=range]{accent-color:var(--red);width:140px;flex:none}
+.primary{background:var(--teal);color:#fff;border-color:var(--teal);border-radius:10px;font-weight:700}
+.primary:hover{border-color:var(--ink-deep)}
+label.t{display:inline-flex;gap:6px;align-items:center;font-size:15px;min-height:40px;padding:0 6px;cursor:pointer}
+label.t input[type=checkbox]{width:18px;height:18px;accent-color:var(--teal)}
+input[type=range]{accent-color:var(--teal);width:140px;flex:none}
 #lists{display:none;gap:8px}
 #lists.on{display:grid}
 #pick{display:flex;flex-wrap:wrap;gap:4px;max-height:220px;overflow:auto;padding:4px}
-#pick button{min-height:36px;min-width:40px;padding:2px 6px;font-size:18px}
-#pick button.e{color:var(--red)}#pick button.r{color:var(--ochre)}
-#msg{font-size:14px;color:var(--mute);min-height:1.5em;margin:10px 2px}
+#pick button,#fRes button{min-height:36px;min-width:40px;padding:2px 6px;font-size:18px;border-radius:8px}
+#pick button.e{color:var(--red)}#pick button.r{color:var(--amber)}
+#msg{font-size:14px;color:var(--mute);min-height:1.5em;margin:12px 2px}
 .scroll{overflow-x:auto}
-#grid{display:grid;gap:0;margin-top:4px}
-.hd{position:sticky;top:0;z-index:2;background:var(--bg);font-size:13px;font-weight:700;padding:6px 8px;border-bottom:2px solid var(--ink);line-height:1.3}
-.hd small{display:block;font-weight:400;color:var(--mute)}
+#grid{display:grid;gap:0;margin-top:4px;background:var(--card);border-radius:14px;padding:4px 8px}
+.hd{position:sticky;top:0;z-index:2;background:var(--card);font-size:13px;font-weight:700;padding:8px;border-bottom:1px solid var(--line);line-height:1.3;color:var(--ink)}
+.hd small{display:block;font-weight:400;color:var(--faint)}
 .hd.ad{color:var(--red)}
-.ch{padding:8px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
-.ch .big{font-size:40px;line-height:1;font-weight:700}
-.st{font-size:12px;font-weight:700;border-radius:4px;padding:1px 6px;align-self:start;color:#fff}
-.st.오류{background:var(--red)}.st.검토{background:var(--ochre)}.st.통과{background:var(--ok)}
+.ch{padding:8px;border-bottom:1px solid #eee4d2;display:flex;flex-direction:column;gap:4px}
+.ch .big{font:700 40px/1 "Nanum Myeongjo",serif;color:var(--ink-deep)}
+.st,.pill{font-size:12px;font-weight:700;border-radius:10px;padding:1px 8px;align-self:start}
+.st.오류,.pill.오류{background:#fbe4e1;color:var(--red)}.st.검토,.pill.검토{background:#f8ecd9;color:var(--amber)}.st.통과,.pill.통과{background:#e3f1e6;color:var(--green)}
 .why{font-size:12px;color:var(--mute);line-height:1.35;word-break:keep-all}
-.cell{border-bottom:1px solid var(--line);padding:4px;position:relative;cursor:zoom-in}
+.cell{border-bottom:1px solid #eee4d2;padding:4px;position:relative;cursor:zoom-in}
+.cell:hover{background:#fbf7ec}
 .cell svg{display:block;width:100%;height:auto}
-.cell .k{position:absolute;right:8px;top:6px;font-size:12px;color:var(--mute)}
+.cell .k{position:absolute;right:8px;top:6px;font-size:12px;color:var(--faint)}
 .cell .k.diff{color:var(--red);font-weight:700}
-.none{display:grid;place-items:center;aspect-ratio:970/1080;color:var(--mute);font-size:13px;background:repeating-linear-gradient(45deg,transparent 0 8px,var(--panel) 8px 16px)}
+.pill{position:absolute;left:8px;top:6px;font-size:11px}
+.rule{font-size:12px;color:var(--mute);padding:0 6px 4px;line-height:1.3;word-break:keep-all}
+.none{display:grid;place-items:center;aspect-ratio:970/1080;color:var(--faint);font-size:13px;background:repeating-linear-gradient(45deg,transparent 0 8px,#f3ecdc 8px 16px)}
 svg .o{fill:var(--glyph);stroke:var(--glyph-e);stroke-width:3}
 svg .s{fill:none;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
 svg .w{opacity:.17}
-svg text{font:700 78px "Noto Sans KR",sans-serif;paint-order:stroke;stroke:var(--bg);stroke-width:14px}
+svg text{font:700 78px "Noto Sans KR",sans-serif;paint-order:stroke;stroke:var(--card);stroke-width:14px}
 .anim .s{stroke-dasharray:1;stroke-dashoffset:1;animation:draw var(--t) linear forwards;animation-delay:calc(var(--i)*var(--t))}
 .anim .f{opacity:0;animation:show .01s forwards;animation-delay:calc((var(--i) + 1)*var(--t))}
 .anim .w.f{animation-name:showw}
 @keyframes draw{to{stroke-dashoffset:0}}@keyframes show{to{opacity:1}}@keyframes showw{to{opacity:.17}}
 @media(prefers-reduced-motion:reduce){.anim .s,.anim .f{animation-duration:.01s;animation-delay:0s}}
-dialog{border:0;border-radius:14px;padding:0;max-width:min(920px,96vw);width:100%;background:var(--bg);color:var(--ink)}
-dialog::backdrop{background:rgba(0,0,0,.6)}
-#dlg .top{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);gap:8px}
+dialog{border:0;border-radius:14px;padding:0;max-width:min(920px,96vw);width:100%;background:var(--card);color:var(--ink);border-top:6px solid var(--teal)}
+dialog::backdrop{background:rgba(29,26,23,.55)}
+#dlg .top{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);gap:8px}
 #dlg .body{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;padding:12px}
-#dlg ol{margin:0;padding-left:1.6em;font-size:14px}
-#dlg li{margin:2px 0}
+details.dev{margin-top:16px;background:var(--card);border-radius:14px;border-top:6px solid var(--teal);padding:0 18px}
+details.dev>summary{cursor:pointer;font-weight:700;font-size:17px;min-height:50px;display:flex;align-items:center}
+details.dev[open]{padding-bottom:16px}
+.dg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.box{background:#fbf7ec;border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px;align-content:start}
+.box h3{margin:0;font-size:16px}
+select{font:inherit;font-size:16px;min-height:40px;padding:4px 10px;border-radius:10px;border:1.5px solid var(--edge);background:var(--card);color:var(--ink);max-width:100%}
+table.t{border-collapse:collapse;font-size:14px;width:100%}
+table.t th{color:var(--mute);font-weight:500;border-bottom:1px solid var(--line);padding:6px;text-align:right}
+table.t td{border-bottom:1px solid #eee4d2;padding:5px 6px;text-align:right;font-variant-numeric:tabular-nums}
+table.t th:first-child,table.t td:first-child{text-align:left}
+table.t button{min-height:30px;padding:2px 10px;font-size:13px;border-radius:10px}
+.up{color:var(--green);font-weight:700}.dn{color:var(--red);font-weight:700}
+#fRes{display:flex;flex-wrap:wrap;gap:3px;max-height:160px;overflow:auto}
+pre.cmd{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12px;white-space:pre-wrap;word-break:break-all;margin:0}
 @media(max-width:700px){#dlg .body{grid-template-columns:minmax(0,1fr)}.lab{width:100%}}
+details.ans{margin-top:16px;background:var(--card);border-radius:14px;border-top:6px solid var(--red);padding:0 18px}
+details.ans>summary{cursor:pointer;font-weight:700;font-size:17px;min-height:50px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+details.ans[open]{padding-bottom:16px}
+.tag{display:inline-block;padding:1px 9px;border-radius:10px;font-size:12px;font-weight:700;background:#eee8dd;color:var(--mute);white-space:nowrap}
+.tag.결정1212,.tag.결정1213{background:#e0efed;color:var(--teal)}.tag.팀1211{background:#f8ecd9;color:var(--amber)}
+table.a{border-collapse:collapse;width:100%;font-size:14px}
+table.a th{color:var(--mute);font-weight:500;text-align:left;border-bottom:1px solid var(--line);padding:6px}
+table.a td{border-bottom:1px solid #eee4d2;padding:7px 6px;vertical-align:top}
+table.a .j{font:700 30px/1 "Nanum Myeongjo",serif;color:var(--ink-deep);white-space:nowrap}
+.seq{display:flex;flex-wrap:wrap;gap:4px}
+.seq span{background:#fbf7ec;border:1px solid var(--line);border-radius:8px;padding:1px 7px;font-size:13px;white-space:nowrap}
+.seq b{color:var(--teal);margin-right:3px}
+.bar{height:8px;background:#eee4d2;border-radius:4px;overflow:hidden;margin:4px 0 2px;min-width:80px}
+.bar i{display:block;height:100%;background:var(--green)}
+.pos{display:grid;gap:3px;font-size:13px}
+.pos div{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.pos button{min-height:28px;padding:1px 8px;font-size:12px;border-radius:10px}
+.pos code{font-size:12px;background:#fbf7ec;border-radius:4px;padding:0 4px}
 footer{font-size:13px;color:var(--mute);padding:24px 16px 40px;max-width:1600px;margin:0 auto}
 footer code{font-size:12px}
 </style>
 </head>
 <body>
-<header><h1>한석봇 <b>획</b> 레퍼런스 뷰어</h1><div id="meta">불러오는 중…</div></header>
+<header><h1>한석봇 획 레퍼런스 뷰어<small>HANSEOKBOT 개발용</small></h1><div id="meta">불러오는 중…</div></header>
 <main>
 <section class="panel" aria-label="보기 설정">
   <div class="row"><span class="lab">글자</span><input type="text" id="chars" value="가나다한글" aria-label="볼 글자" autocomplete="off">
@@ -94,11 +130,41 @@ footer code{font-size:12px}
     <label class="t">크기 <input type="range" id="oSize" min="120" max="360" step="10" value="200"></label>
     <button class="primary" id="bPlay">획순 재생</button></div>
 </section>
+<details class="ans" id="ans"><summary>자모 획순 정답표 <span class="tag" id="aSum">불러오는 중</span></summary>
+  <p class="why" id="aBasis"></p>
+  <div class="scroll"><table class="a" id="aTab"></table></div>
+  <p class="why">일치 = 채택 로봇 입력에서 그 자모를 정답과 같은 획 수·순서·방향으로 쓴 글자 비율. 획 수가 정답과 같은 글자는 쓰는 순서대로 잘라 비교하고, 다르면 위치로 근사해 나눔. 세로 계열 획 머리의 짧은 →(기필 모양)는 허용. "다름" 버튼은 그 방식으로 쓴 글자를 아래 그리드로 불러옴. 원본 data/jamo/answer_table.json, 문서 docs/JAMO_ANSWER.md.</p>
+</details>
+<details class="dev" id="dev"><summary>개발 도구 — 후보 비교 · 필터 · 명령</summary>
+<div class="dg">
+  <div class="box"><h3>두 후보 비교 (지금 검사기로 다시 채점)</h3>
+    <div class="row"><select id="cA" aria-label="비교 A"></select><span>→</span><select id="cB" aria-label="비교 B"></select></div>
+    <div id="cSum" class="why"></div>
+    <table class="t" id="cMat"></table>
+    <table class="t" id="cRule"></table>
+  </div>
+  <div class="box"><h3>필터</h3>
+    <div class="row"><select id="fS" aria-label="필터 후보"></select>
+      <select id="fSt" aria-label="판정"><option value="">판정 전부</option><option>오류</option><option>검토</option><option>통과</option></select>
+      <select id="fR" aria-label="규칙"><option value="">규칙 전부</option></select></div>
+    <div class="row"><select id="fJ" aria-label="자모"><option value="">자모 전부</option></select>
+      <select id="fP" aria-label="자리"><option value="">어느 자리든</option><option value="0">초성</option><option value="1">중성</option><option value="2">받침</option></select>
+      <select id="fN" aria-label="획 수"><option value="">획 수 전부</option><option value="eq">기준과 같음</option><option value="gt">기준보다 많음</option><option value="lt">기준보다 적음</option></select></div>
+    <div class="row"><strong id="fCnt"></strong><button id="fPut">앞 40자 보기</button><button id="fCopy">글자 복사</button></div>
+    <div id="fRes" aria-label="필터 결과, 눌러서 추가"></div>
+  </div>
+  <div class="box"><h3>명령 (지금 글자·후보 기준)</h3>
+    <div class="row"><button id="kCopy">복사</button><span class="why" id="kMsg"></span></div>
+    <pre class="cmd" id="kCmd"></pre>
+  </div>
+</div>
+</details>
 <div id="msg" role="status"></div>
 <div class="scroll"><div id="grid"></div></div>
 </main>
-<dialog id="dlg"><div class="top"><strong id="dT"></strong><span class="row"><button id="dPlay" class="primary">획순 재생</button><button id="dX">닫기</button></span></div><div class="body"><div id="dS"></div><div><ol id="dL"></ol><p class="why" id="dW"></p></div></div></dialog>
+<dialog id="dlg"><div class="top"><strong id="dT"></strong><span class="row"><button id="dPlay" class="primary">획순 재생</button><button id="dX">닫기</button></span></div><div class="body"><div id="dS"></div><div><table class="t" id="dT2"></table><p class="why" id="dW"></p></div></div></dialog>
 <footer>
+<p>칸 왼쪽 위 색 표시는 그 후보를 지금 검사기로 채점한 판정이고, 칸 아래 회색 글씨는 걸린 규칙입니다(규칙 뜻은 glyph_data/docs/EVALUATION.md). 레퍼런스는 폭이 없어 폭 60으로 가정해 채점했습니다. 줄 머리의 판정은 채택 로봇 입력 기준입니다.</p>
 <p>획 색은 쓰는 순서(1, 2, 3…)대로 바뀝니다. ● 시작점, ▶ 끝 방향. 레퍼런스(.strokes.json)는 획 경로만 있어 굵기가 없고, 로봇 입력(glyphData)은 점마다 잉크 폭을 갖습니다. 오른쪽 위 숫자는 획 수이며, 같은 줄에서 다른 후보와 다르면 빨갛게 표시합니다. 오류·검토·통과는 채택안 자동검사 결과이고, 자동검사만으로 획순이 맞다고 볼 수는 없습니다.</p>
 <p id="fsrc"></p>
 <p>다시 만들기: <code>cd glyph_data &amp;&amp; python3 scripts/make_viewer.py outputs/viewer_&lt;날짜&gt;</code> 후 같은 페이지에 다시 올립니다.</p>
@@ -107,11 +173,11 @@ footer code{font-size:12px}
 {
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const COL = ['#1f77b4','#ff7f0e','#2ca02c','#d62728','#9467bd','#8c564b','#e377c2','#7f7f7f','#bcbd22','#17becf'];
+const COL = ['#1f7a74','#b8312f','#d9a441','#2f5e8c','#7a4e9c','#3a8a4f','#c4622d','#5b4636','#8a8a2e','#2b2622'];
 const KEY = 'hsb-viewer-v1';
-let IDX, OUT = {}, DATA = {}, sel = [], listTab = '오류';
+let IDX, OUT = {}, DATA = {}, SC = {}, ANS = null, sel = [], listTab = '오류';
 const st = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({chars: $('#chars').value, sel, opt: opts()})); } catch {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({chars: $('#chars').value, sel, opt: opts(), dev: $('#dev').open, ans: $('#ans').open, cA: $('#cA').value, cB: $('#cB').value, fS: $('#fS').value, f: Object.fromEntries(['fSt', 'fR', 'fJ', 'fP', 'fN'].map(k => [k, $('#' + k).value]))})); } catch {} };
 const opts = () => ({num: $('#oNum').checked, arr: $('#oArr').checked, w: $('#oW').checked, out: $('#oOut').checked, size: +$('#oSize').value});
 
 async function getJSON(url, note) {
@@ -152,7 +218,7 @@ function render() {
   const o = opts(), cs = chars(), S = sel.map(id => IDX.sources.find(s => s.id === id)).filter(Boolean);
   const g = $('#grid');
   g.style.gridTemplateColumns = `110px repeat(${S.length}, ${o.size}px)`;
-  let h = `<div class="hd">글자</div>` + S.map(s => `<div class="hd${s.adopted ? ' ad' : ''}">${esc(s.label)}<small>${s.kind === 'ref' ? '레퍼런스' : '로봇 입력 형식'}</small></div>`).join('');
+  let h = `<div class="hd">글자</div>` + S.map(s => `<div class="hd${s.adopted ? ' ad' : ''}">${esc(s.label)}<small>${s.kind === 'ref' ? '레퍼런스' : '로봇 입력 형식'}${s.counts ? ` · 오류 ${s.counts['오류']}/${s.scored}` : ''}</small></div>`).join('');
   for (const c of cs) {
     const t = IDX.status[c];
     h += `<div class="ch"><span class="big">${esc(c)}</span>${t ? `<span class="st ${esc(t[0])}">${esc(t[0])}</span><span class="why">${esc([t[1], t[2]].filter(Boolean).join(' · '))}</span>` : '<span class="why">채택안 채점 없음</span>'}</div>`;
@@ -160,11 +226,13 @@ function render() {
     const diff = new Set(ns).size > 1;
     for (const s of S) {
       const d = DATA[s.id]?.[c];
-      h += d ? `<div class="cell" tabindex="0" data-c="${esc(c)}" data-s="${esc(s.id)}"><span class="k${diff ? ' diff' : ''}">${d.length}획</span>${svg(c, d, o)}</div>`
+      const sc = SC[s.id]?.[c], rl = sc ? [sc[1], sc[2]].filter(Boolean).join(' · ') : '';
+      h += d ? `<div class="cell" tabindex="0" data-c="${esc(c)}" data-s="${esc(s.id)}">${sc ? `<span class="pill ${esc(sc[0])}">${esc(sc[0])}</span>` : ''}<span class="k${diff ? ' diff' : ''}">${d.length}획</span>${svg(c, d, o)}${rl ? `<div class="rule">${esc(rl)}</div>` : ''}</div>`
              : `<div class="cell"><div class="none">이 후보에 없음</div></div>`;
     }
   }
   g.innerHTML = h;
+  cmd();
   $('#msg').textContent = S.length ? `${cs.length}자 × 후보 ${S.length}개` : '위에서 후보를 하나 이상 고르세요.';
   save();
 }
@@ -198,15 +266,118 @@ function openCell(c, id) {
   const s = IDX.sources.find(x => x.id === id), d = DATA[id][c], o = {...opts(), num: true, arr: true};
   $('#dT').textContent = `${c} · ${s.label} · ${d.length}획`;
   $('#dS').innerHTML = svg(c, d, o, true);
-  $('#dL').innerHTML = d.map((st, i) => {
-    const n = st.length / 3, dx = st[st.length - 3] - st[0], dy = st[st.length - 2] - st[1];
-    const dir = Math.abs(dx) > Math.abs(dy) * 1.7 ? (dx > 0 ? '→' : '←') : Math.abs(dy) > Math.abs(dx) * 1.7 ? (dy > 0 ? '↓' : '↑') : (dx > 0 ? (dy > 0 ? '↘' : '↗') : (dy > 0 ? '↙' : '↖'));
-    return `<li style="color:${COL[i % 10]}"><span style="color:var(--ink)">${dir} 점 ${n}개, 시작 (${st[0]}, ${-st[1]})</span></li>`;
+  const hasW = d.some(st => st.some((v, k) => k % 3 === 2 && v > 0));
+  $('#dT2').innerHTML = `<tr><th>획</th><th>방향</th><th>점</th><th>길이</th>${hasW ? '<th>폭 최소/중앙/최대</th><th>0폭</th>' : ''}<th>시작 x,y</th></tr>` + d.map((st, i) => {
+    const P = []; for (let k = 0; k < st.length; k += 3) P.push(st.slice(k, k + 3));
+    let L = 0; for (let k = 1; k < P.length; k++) L += Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]);
+    const w = P.map(p => p[2]).sort((a, b) => a - b), pos = w.filter(v => v > 0);
+    return `<tr><td style="color:${COL[i % 10]};font-weight:700">${i + 1}</td><td>${sig(P)}</td><td>${P.length}</td><td>${Math.round(L)}</td>${hasW ? `<td>${pos.length ? pos[0] + '/' + pos[pos.length >> 1] + '/' + pos[pos.length - 1] : '-'}</td><td>${w.length - pos.length}</td>` : ''}<td>${P[0][0]},${P[0][1]}</td></tr>`;
   }).join('');
-  const t = IDX.status[c];
-  $('#dW').textContent = t ? `채택안 자동검사: ${t[0]}${t[1] ? ' · ' + t[1] : ''}${t[2] ? ' · ' + t[2] : ''}` : '';
+  const t = SC[id]?.[c], n0 = IDX.canon[c];
+  const pj = id === 'adopted' && ANS?.per_char[c];
+  $('#dW').textContent = (pj ? '정답표: ' + pj.map(x => `${x[0]}(${x[1]}) ${x[2] ? '같음' : '다름 ' + x[3]}`).join(' / ') + ' · ' : '') + (t ? `지금 검사기: ${t[0]}${t[1] ? ' · ' + t[1] : ''}${t[2] ? ' · ' + t[2] : ''}` : '채점 없음') + (n0 != null ? ` · 기준 획 수 ${n0}` : '') + ` · 방향은 60 fu 단위(→↓←↑), 길이는 fu(1000/em)`;
   $('#dlg').showModal(); play($('#dS'));
 }
+
+// ── 개발 도구 ──
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', JUNG = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ', JONG = ['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
+const jamo = c => { const s = c.charCodeAt(0) - 0xAC00; return s < 0 || s > 11171 ? null : [CHO[Math.floor(s / 588)], JUNG[Math.floor(s % 588 / 28)], JONG[s % 28]]; };
+function sig(P) {  // 방향 부호: 60 fu 넘게 쌓일 때마다 주된 축으로, 같은 부호는 합침
+  let out = '', ax = 0, ay = 0;
+  for (let k = 1; k < P.length; k++) {
+    ax += P[k][0] - P[k - 1][0]; ay += P[k][1] - P[k - 1][1];
+    if (Math.hypot(ax, ay) >= 60) { const d = Math.abs(ax) >= Math.abs(ay) ? (ax > 0 ? '→' : '←') : (ay > 0 ? '↓' : '↑'); if (!out.endsWith(d)) out += d; ax = ay = 0; }
+  }
+  return out || '·';
+}
+const rules = v => v ? (v[1] + ' | ' + v[2]).split(' | ').filter(Boolean).map(x => x.split(' ')[0]) : [];
+const show = (cs, ids, note) => { $('#chars').value = cs.slice(0, 40).join(''); if (ids) { sel = ids; drawSrcs(); } update().then(() => { $('#msg').textContent = note + (cs.length > 40 ? ` (${cs.length}자 중 앞 40자)` : ''); }); };
+function opt(selEl, keep) { selEl.innerHTML = IDX.sources.filter(s => s.scored).map(s => `<option value="${esc(s.id)}">${esc(s.label)} (오류 ${s.counts['오류']})</option>`).join(''); if (keep) selEl.value = keep; }
+function compare() {
+  const A = $('#cA').value, B = $('#cB').value, a = SC[A] || {}, b = SC[B] || {}, ST = ['통과', '검토', '오류'];
+  const cs = Object.keys(a).filter(c => b[c]);
+  const la = IDX.sources.find(s => s.id === A).label, lb = IDX.sources.find(s => s.id === B).label;
+  const cnt = (m, k) => cs.filter(c => m[c][0] === k).length;
+  $('#cSum').textContent = `공통 ${cs.length}자. ${la}: 통과 ${cnt(a, '통과')} / 오류 ${cnt(a, '오류')} → ${lb}: 통과 ${cnt(b, '통과')} / 오류 ${cnt(b, '오류')}`;
+  window.__cmp = {A, B, cs, a, b};
+  $('#cMat').innerHTML = `<tr><th>A＼B</th>${ST.map(s => `<th>${s}</th>`).join('')}</tr>` + ST.map(sa => `<tr><th>${sa}</th>${ST.map(sb => { const n = cs.filter(c => a[c][0] === sa && b[c][0] === sb).length; const cls = ST.indexOf(sb) < ST.indexOf(sa) ? 'up' : ST.indexOf(sb) > ST.indexOf(sa) ? 'dn' : ''; return `<td>${n ? `<button class="${cls}" data-m="${sa}|${sb}">${n}</button>` : 0}</td>`; }).join('')}</tr>`).join('');
+  const all = [...new Set(cs.flatMap(c => [...rules(a[c]), ...rules(b[c])]))].sort();
+  $('#cRule').innerHTML = `<tr><th>규칙</th><th>A 글자</th><th>B 글자</th><th>새로 걸림</th><th>고쳐짐</th></tr>` + all.map(r => {
+    const ina = cs.filter(c => rules(a[c]).includes(r)), inb = cs.filter(c => rules(b[c]).includes(r));
+    const nw = inb.filter(c => !ina.includes(c)).length, fx = ina.filter(c => !inb.includes(c)).length;
+    return `<tr><td>${esc(r)}</td><td>${ina.length}</td><td>${inb.length}</td><td>${nw ? `<button class="dn" data-r="${esc(r)}|n">+${nw}</button>` : 0}</td><td>${fx ? `<button class="up" data-r="${esc(r)}|f">−${fx}</button>` : 0}</td></tr>`;
+  }).join('');
+  save();
+}
+function filt() {
+  const s = $('#fS').value, m = SC[s] || {}, st = $('#fSt').value, r = $('#fR').value, j = $('#fJ').value, p = $('#fP').value, n = $('#fN').value, D = DATA[s];
+  const out = Object.keys(m).filter(c => {
+    if (st && m[c][0] !== st) return false;
+    if (r && !rules(m[c]).includes(r)) return false;
+    if (j) { const J = jamo(c); if (!J) return false; if (p === '' ? !J.some(x => x.includes(j) || x === j) : !(J[+p] === j || (+p !== 1 && J[+p].includes(j)))) return false; }
+    if (n && D) { const k = D[c]?.length, b = IDX.canon[c]; if (k == null || b == null) return false; if ((n === 'eq' && k !== b) || (n === 'gt' && k <= b) || (n === 'lt' && k >= b)) return false; }
+    return true;
+  });
+  window.__f = out;
+  $('#fCnt').textContent = `${out.length}자`;
+  $('#fRes').innerHTML = out.slice(0, 400).map(c => `<button data-c="${esc(c)}" title="${esc(m[c].slice(1).filter(Boolean).join(' · '))}">${esc(c)}</button>`).join('') + (out.length > 400 ? `<span class="why">… ${out.length - 400}자 더</span>` : '');
+  save();
+}
+function cmd() {
+  const cs = chars().join(''), S = sel.map(id => IDX.sources.find(s => s.id === id)).filter(Boolean);
+  const g = S.filter(s => s.kind !== 'ref'), r = S.filter(s => s.kind === 'ref');
+  let t = '# glyph_data/ 에서\n';
+  if (g.length) t += `python3 scripts/plot_glyphs.py outputs/check.png ${cs} ${g.map(s => `${s.label.replace(/[ ()★]/g, '')}=${s.path}`).join(' ')}\n`;
+  if (r.length) t += `# 레퍼런스(${r.map(s => s.label).join(', ')})는 plot_glyphs 형식이 아니라 뷰어에서 보세요\n`;
+  for (const s of g) t += `python3 scripts/evaluate.py ${s.id} ${s.path} --iou --out outputs/<새 실행명>/scores\n`;
+  t += `# 이 페이지 다시 만들기: python3 scripts/make_viewer.py outputs/viewer_<날짜>`;
+  $('#kCmd').textContent = t;
+}
+function drawAns() {
+  const A = ANS, by = {};
+  for (const r of A.rows) (by[r.jamo] ||= []).push(r);
+  const tot = Object.values(A.per_char), ok = tot.filter(v => v.every(x => x[2])).length;
+  $('#aSum').textContent = `채택안 모든 자모 일치 ${ok}/${tot.length}자`;
+  $('#aBasis').textContent = `기준: ${A.basis} ${A.order}`;
+  const refId = IDX.sources.find(s => s.kind === 'ref' && s.adopted)?.id;
+  window.__ansIds = [refId, 'adopted'].filter(Boolean);
+  let h = '';
+  for (const kind of ['자음', '모음']) {
+    h += `<tr><th>${kind}</th><th>순서·방향</th><th>근거</th><th>채택안 일치</th><th>자리별 · 다르게 쓴 방식</th></tr>`;
+    for (const e of A.entries.filter(x => x.kind === kind)) {
+      const rs = by[e.jamo] || [], n = rs.reduce((a, r) => a + r.n, 0), k = rs.reduce((a, r) => a + r.ok, 0);
+      const seq = e.compose ? `<span>${esc([...e.compose].join(' + '))} · ${e.strokes.length}획</span>` : e.strokes.map((s, i) => `<span><b>${i + 1}</b>${esc(s[0])} ${esc(s[1])}</span>`).join('');
+      const pos = rs.map(r => `<div><strong>${esc(r.pos)}</strong> ${r.ok}/${r.n}${r.ok ? ` <button data-a="${esc(r.ok_ex)}" data-n="${esc(e.jamo + ' ' + r.pos + ' 정답과 같음')}" class="up">같음</button>` : ''}${r.bad.slice(0, 3).map(b => ` <button class="dn" data-a="${esc(b[2])}" data-n="${esc(e.jamo + ' ' + r.pos + ' ' + b[0])}" title="${esc(b[2])}"><code>${esc(b[0])}</code> ${b[1]}</button>`).join('')}${r.bad.length > 3 ? ` <span class="why">외 ${r.bad.length - 3}가지</span>` : ''}</div>`).join('');
+      h += `<tr><td class="j">${esc(e.jamo)}</td><td><div class="seq">${seq}</div>${e.note ? `<div class="why">${esc(e.note)}</div>` : ''}</td><td><span class="tag ${esc(e.basis)}" title="${esc(A.tags[e.basis] || '')}">${esc(e.basis)}</span></td><td>${n ? `${Math.round(100 * k / n)}%<div class="bar"><i style="width:${100 * k / n}%"></i></div><span class="why">${k}/${n}</span>` : '<span class="why">데이터 없음</span>'}</td><td><div class="pos">${pos}</div></td></tr>`;
+    }
+  }
+  $('#aTab').innerHTML = h;
+}
+$('#aTab').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { show([...b.dataset.a], window.__ansIds, b.dataset.n + ` (${[...b.dataset.a].length}자)`); $('#grid').scrollIntoView({behavior: 'smooth', block: 'start'}); } });
+$('#ans').addEventListener('toggle', save);
+
+async function initDev() {
+  opt($('#cA'), st.cA || IDX.sources.find(s => s.id === 'g-stroke_order_v1')?.id); opt($('#cB'), st.cB || 'adopted'); opt($('#fS'), st.fS || 'adopted');
+  const codes = [...new Set(Object.values(SC).flatMap(m => Object.values(m).flatMap(rules)))].sort();
+  $('#fR').innerHTML += codes.map(c => `<option>${esc(c)}</option>`).join('');
+  $('#fJ').innerHTML += [...new Set([...CHO, ...JUNG, ...JONG.filter(Boolean)])].map(c => `<option>${c}</option>`).join('');
+  const f = st.f || {}; for (const k of ['fSt', 'fR', 'fJ', 'fP', 'fN']) if (f[k] != null) $('#' + k).value = f[k];
+  if (st.dev || location.hash === '#dev') $('#dev').open = true;
+  if (st.ans || location.hash === '#answer') $('#ans').open = true;
+  drawAns();
+  compare(); await need($('#fS').value); filt();
+}
+$('#cA').addEventListener('change', compare); $('#cB').addEventListener('change', compare);
+$('#cMat').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; const [sa, sb] = b.dataset.m.split('|'), C = window.__cmp; show(C.cs.filter(c => C.a[c][0] === sa && C.b[c][0] === sb), [C.A, C.B], `A ${sa} → B ${sb}`); });
+$('#cRule').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b) return; const [r, k] = b.dataset.r.split('|'), C = window.__cmp; show(C.cs.filter(c => k === 'n' ? rules(C.b[c]).includes(r) && !rules(C.a[c]).includes(r) : rules(C.a[c]).includes(r) && !rules(C.b[c]).includes(r)), [C.A, C.B], `${r} ${k === 'n' ? 'B에서 새로 걸림' : 'B에서 고쳐짐'}`); });
+['#fSt', '#fR', '#fJ', '#fP', '#fN'].forEach(s => $(s).addEventListener('change', filt));
+$('#fS').addEventListener('change', async () => { await need($('#fS').value); filt(); });
+$('#fRes').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) addChars([b.dataset.c]); });
+$('#fPut').addEventListener('click', () => { const s = $('#fS').value; show(window.__f || [], sel.includes(s) ? null : [...sel, s], `필터 결과 ${(window.__f || []).length}자`); });
+const copy = async (t, el) => { try { await navigator.clipboard.writeText(t); el.textContent = '복사했습니다'; } catch { el.textContent = '복사가 막혔습니다. 직접 선택해 복사하세요'; } };
+$('#fCopy').addEventListener('click', () => copy((window.__f || []).join(''), $('#msg')));
+$('#kCopy').addEventListener('click', () => copy($('#kCmd').textContent, $('#kMsg')));
+$('#dev').addEventListener('toggle', save);
 
 $('#srcs').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; const id = b.dataset.id; sel = sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]; drawSrcs(); update(); });
 document.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => preset(b.dataset.p)));
@@ -237,12 +408,15 @@ $('#dlg').addEventListener('click', e => { if (e.target === $('#dlg')) $('#dlg')
   try {
     IDX = await getJSON('data/index.json', '목록');
     OUT = await getJSON('data/outline.json', '글꼴 외곽선');
-    $('#meta').textContent = `채택안 ${IDX.adopted.name.split(' ')[0]} · 생성 ${IDX.generated} · 커밋 ${IDX.commit}`;
+    SC = await getJSON('data/scores.json', '채점표');
+    ANS = await getJSON('data/answer.json', '정답표');
+    $('#meta').textContent = `채택안 ${IDX.adopted.name.split(' ')[0]} · 생성 ${IDX.generated} · 커밋 ${IDX.commit} · 검사기 ${IDX.checker_sha}`;
     $('#fsrc').textContent = '후보 파일: ' + IDX.sources.map(s => `${s.label} = ${s.path}`).join(' / ');
     if (st.opt) { $('#oNum').checked = st.opt.num; $('#oArr').checked = st.opt.arr; $('#oW').checked = st.opt.w; $('#oOut').checked = st.opt.out; $('#oSize').value = st.opt.size; }
     if (st.chars) $('#chars').value = st.chars;
     sel = (st.sel || []).filter(id => IDX.sources.some(s => s.id === id));
-    if (!sel.length) preset('now'); else { drawSrcs(); update(); }
+    if (!sel.length) preset('now'); else { drawSrcs(); await update(); }
+    await initDev();
   } catch (e) { $('#msg').textContent = '불러오기 실패: ' + e.message; }
 })();
 }
