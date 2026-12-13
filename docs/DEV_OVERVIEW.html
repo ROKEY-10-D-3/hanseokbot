@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한석봇 개발 기록</title>
+<meta name="claude:search" content="한글 붓글씨 로봇의 개발 과정을 한 페이지에 정리한 기록. 단계별 타임라인, 글자 데이터·로봇 경로·측정표의 버전 변화 막대, 붓이 닿는 방식 실험 비교, 44건의 트러블슈팅을 날짜·상태·분야로 거르는 목록, 사용 기술과 참고 논문을 담았다. 먹색과 낙관 붉은색의 서예 느낌 개발 일지, 프로젝트 회고 페이지.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#151515,#ece9e2);--sub:light-dark(#5b5b5b,#a9a59c);--line:light-dark(#e2e0db,#2c2b29);--panel:light-dark(#f4f3f0,#1c1b1a);--red:light-dark(#c8102e,#ff5a6e);--blue:light-dark(#24407a,#8fb0ff);--paper:light-dark(#fbfaf7,#191817)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3{font-family:"Gowun Batang","Noto Serif KR",serif;line-height:1.15;margin:0 0 .4em}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(26px,3.4vw,36px)}
+h3{font-size:19px}
+p{margin:0 0 .8em;max-width:70ch}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--panel)}
+.sub{color:var(--sub)}
+.small{font-size:13px;color:var(--sub)}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;padding:8px max(5vw,16px);max-width:1240px;margin:0 auto}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}
+nav a:hover,nav a:focus-visible{background:var(--panel);outline:none}
+.scroll{overflow-x:auto}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(20px,4vw,56px);align-items:center}
+.lead{font-size:18px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px;margin-top:22px}
+.kpi b{display:block;font:700 clamp(26px,3vw,34px)/1.1 "Noto Sans KR",sans-serif}
+.kpi b em{font-style:normal;color:var(--red)}
+.kpi span{font-size:14px;color:var(--sub)}
+svg text{font-family:"Noto Sans KR",sans-serif}
+.fig{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:14px}
+.pipe{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:18px}
+.pipe div{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:18px}
+.pipe h3 small{display:block;font:600 13px "Noto Sans KR";color:var(--red);margin-bottom:4px}
+.pipe ul{margin:.4em 0 0;padding-left:1.1em}
+.tl{display:grid;gap:0;margin-top:20px}
+.st{display:grid;grid-template-columns:120px minmax(0,1fr);gap:20px;padding:18px 0;border-top:1px solid var(--line)}
+.st .d{font-weight:700}
+.st .d span{display:block;font-weight:400;color:var(--sub);font-size:14px}
+.st h3{margin-bottom:.3em}
+.st.now .d{color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{font-size:13px;padding:2px 9px;border-radius:99px;background:var(--panel);border:1px solid var(--line)}
+.ver{display:grid;gap:6px;margin-top:14px}
+.vr{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 92px;gap:12px;align-items:center;font-size:15px}
+.vr .bar{height:22px;background:var(--line);border-radius:4px;position:relative}
+.vr .bar i{position:absolute;inset:0 auto 0 0;border-radius:4px;background:var(--sub)}
+.vr.on .bar i{background:var(--red)}
+.vr.cand .bar i{background:var(--blue)}
+.vr .n{text-align:right;font-variant-numeric:tabular-nums}
+.vr .n small{display:block;font-size:12px;color:var(--sub)}
+.sep{font-size:13px;color:var(--sub);border-top:1px dashed var(--line);padding-top:6px;margin-top:6px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--sub);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,3vw,40px);margin-top:18px}
+.steps{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:10px}
+.steps li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:start}
+.steps .v{font-weight:700;color:var(--sub)}
+.steps li.on .v{color:var(--red)}
+.steps b{display:block}
+.exp{display:grid;gap:14px;margin-top:16px}
+.ex{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.ex .t b{display:block}
+.ex .t span{font-size:14px;color:var(--sub)}
+.mb{font-size:13px;color:var(--sub)}
+.mb .bar{height:14px;background:var(--line);border-radius:3px;margin-top:3px;position:relative}
+.mb .bar i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--sub)}
+.ex.win .mb .bar i{background:var(--red)}
+.ex.fail .t b::after{content:" · 실패";color:var(--sub);font-weight:400}
+.ex.win .t b::after{content:" · 채택";color:var(--red)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.ctl button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.ctl button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ctl button:focus-visible,.ctl input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.ctl input{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);flex:1 1 220px}
+.grp{display:flex;flex-wrap:wrap;gap:6px}
+.count{margin-top:12px;font-size:14px;color:var(--sub)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin-top:12px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.card .top{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--sub)}
+.card p{margin:0;font-size:15px;line-height:1.5}
+.card .s{font-size:13px}
+.s.ok{color:light-dark(#1d6b3a,#7fd39b)}
+.s.go{color:var(--blue)}
+.s.no{color:var(--red)}
+.s.x{color:var(--sub)}
+.key{font-size:12px;font-weight:700;color:var(--red)}
+.tech{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;margin-top:16px}
+.tech div{border-top:3px solid var(--ink);padding-top:12px}
+.tech b.n{display:block;font-size:22px;margin:4px 0}
+.refs{margin:14px 0 0;padding-left:1.2em}
+.refs li{margin-bottom:6px}
+a{color:var(--blue)}
+.next{counter-reset:n;list-style:none;padding:0;margin:14px 0 0;display:grid;gap:12px}
+.next li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px}
+.next li::before{counter-increment:n;content:counter(n);font:700 22px "Gowun Batang",serif;color:var(--red)}
+footer{font-size:13px;color:var(--sub)}
+@media(max-width:860px){.hero,.grid2{grid-template-columns:minmax(0,1fr)}.pipe{grid-template-columns:minmax(0,1fr)}.ex{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.st{grid-template-columns:minmax(0,1fr);gap:6px}.vr{grid-template-columns:minmax(0,1fr) 78px}.vr .bar{grid-column:1/-1;grid-row:2}}
+@media(prefers-reduced-motion:no-preference){.vr .bar i,.mb .bar i{transition:width .4s}}
+</style>
+</head>
+<body>
+
+<nav><div class="scroll">
+<a href="#top">요약</a><a href="#pipeline">구조</a><a href="#timeline">과정</a><a href="#versions">버전 변화</a><a href="#touch">닿는 방식 실험</a><a href="#issues">트러블슈팅</a><a href="#tech">기술·참고</a><a href="#next">다음</a>
+</div></nav>
+
+<header class="band" id="top"><div class="wrap hero">
+<div>
+<h1>천천히, 살짝 닿고, 점점 누르기</h1>
+<p class="lead">한석봇(HANSEOKBOT)은 두산 M0609 로봇팔이 붓펜으로 조선궁서체 한글을 쓰는 프로젝트입니다. 사흘(12/11~12/13) 동안 "움직이게 → 안정적으로 → 굵기를 재고 → 숫자로 원인을 찾는" 순서로 개선했습니다.</p>
+<div class="kpis">
+<div class="kpi"><b>+0.22 → <em>+0.03</em> mm</b><span>명령보다 더 눌린 깊이 (획 가운데 중앙)</span></div>
+<div class="kpi"><b>19 → <em>5.5</em> mm/s</b><span>붓이 종이에 닿는 순간의 하강 속도</span></div>
+<div class="kpi"><b>429 → <em>207</em></b><span>획순 자동검사 오류 글자 (672자, 채택안). 후보는 103</span></div>
+<div class="kpi"><b><em>44</em>건</b><span>날짜별로 기록한 트러블슈팅</span></div>
+</div>
+</div>
+<figure class="fig" style="margin:0">
+<svg viewBox="0 0 600 380" width="100%" role="img" aria-label="획 하나를 쓸 때 이전 방식과 지금 방식의 누르는 깊이 비교">
+<text x="16" y="26" font-size="15" font-weight="700" fill="currentColor">획 하나의 누르는 깊이 — 이전 vs 지금</text>
+<text x="16" y="46" font-size="12" fill="var(--sub)">개념도 (12/13 손끝 기록 수치 기반)</text>
+<g transform="translate(0,70)">
+<path d="M40 52 C60 30,70 30,90 36 L520 42 C540 42,552 50,556 60 C552 70,540 76,520 76 L90 80 C70 84,58 82,40 66 Z" fill="currentColor" opacity=".88"/>
+<circle cx="52" cy="58" r="17" fill="currentColor"/>
+<text x="20" y="18" font-size="13" fill="var(--sub)">이전: 시작에 먹 혹, 획이 고르게 굵음</text>
+</g>
+<g transform="translate(0,160)">
+<path d="M44 58 C120 50,200 44,300 42 L520 41 C540 41,552 49,556 58 C552 68,540 74,520 74 L300 75 C200 74,120 68,44 60 Z" fill="currentColor" opacity=".88"/>
+<text x="20" y="22" font-size="13" fill="var(--red)">지금: 첫 먹 높이에서 닿고 획 안에서 점점 누름</text>
+</g>
+<g transform="translate(0,252)">
+<line x1="40" y1="10" x2="40" y2="110" stroke="var(--line)"/>
+<line x1="40" y1="20" x2="570" y2="20" stroke="var(--line)" stroke-dasharray="3 4"/>
+<text x="46" y="15" font-size="11" fill="var(--sub)">첫 먹 높이 (깊이 0)</text>
+<polyline points="40,20 46,96 70,86 120,80 520,80 540,92 552,20" fill="none" stroke="var(--sub)" stroke-width="2.5"/>
+<polyline points="40,20 120,62 160,72 520,72 552,20" fill="none" stroke="var(--red)" stroke-width="3"/>
+<text x="62" y="112" font-size="12" fill="var(--sub)">이전: 19 mm/s로 꽂힘, 명령보다 0.2 mm 깊음</text>
+<text x="330" y="64" font-size="12" fill="var(--red)">지금: 경사 0.5 mm/mm, 오차 +0.03</text>
+<text x="572" y="112" font-size="11" fill="var(--sub)" text-anchor="end">획 진행 →</text>
+<text x="8" y="70" font-size="11" fill="var(--sub)" transform="rotate(-90 14 70)">깊이</text>
+</g>
+</svg>
+</figure>
+</div></header>
+
+<section class="band alt" id="pipeline"><div class="wrap">
+<h2>글씨 한 장은 세 단계를 거칩니다</h2>
+<p class="sub">모든 개선은 이 셋 중 하나를 고친 것입니다.</p>
+<div class="pipe">
+<div><h3><small>① 글자 데이터 · glyph_data</small>폰트 → 획 순서와 굵기</h3>
+<ul><li>조선궁서체 TTF에서 획의 가운데 선과 굵기를 뽑음 (Tegaki)</li><li>획순 레퍼런스로 순서·방향을 맞추고 자동검사기로 채점</li><li>채택안 <b>stroke_order_v2</b> (672자)</li></ul></div>
+<div><h3><small>② 로봇 경로 · ros2_ws</small>굵기 → 깊이, 움직이는 법</h3>
+<ul><li>칸 배치 → 굵기를 측정표로 깊이로 → 1.5 mm 간격 재분할</li><li>공중 진입 → <b>시작 깊이 경사</b> → 등속 스플라인(movesx)</li><li>기본 <b>6 mm/s</b>, 가속 100, 최대 깊이 2.2 mm</li></ul></div>
+<div><h3><small>③ 붓펜과 종이 · brush_lut</small>눌렀을 때 얼마나 굵나</h3>
+<ul><li>깊이 0~2.2 mm를 0.2 간격으로 그어 굵기를 잰 측정표</li><li>20 mm/s 표: 굵기 <b>0.52~2.01 mm</b>, 반복 오차 0.10 mm</li><li>붓펜 길이·0점(−1.1 mm)을 집을 때마다 확인</li></ul></div>
+</div>
+</div></section>
+
+<section class="band" id="timeline"><div class="wrap">
+<h2>사흘 동안의 다섯 단계</h2>
+<div class="tl" id="tl"></div>
+</div></section>
+
+<section class="band alt" id="versions"><div class="wrap">
+<h2>버전 변화: 같은 것을 여러 번 고친 기록</h2>
+<p class="sub">수치는 <code>docs/PERF_LOG.md</code>와 날짜별 트러블슈팅에서 가져왔습니다.</p>
+
+<h3 style="margin-top:22px">글자 데이터 — 획순 자동검사 오류 글자 수 (낮을수록 좋음)</h3>
+<p class="small">검사기가 엄격해질 때마다 같은 데이터도 오류가 늘어납니다. 점선 아래는 바뀐 검사기 기준입니다.</p>
+<div class="ver" id="glyph"></div>
+<div class="legend"><span><i style="background:var(--red)"></i>현재 채택</span><span><i style="background:var(--sub)"></i>이전 채택·기준</span><span><i style="background:var(--blue)"></i>후보 (채택 전)</span></div>
+
+<div class="grid2">
+<div>
+<h3>로봇 경로 — 속도와 닿는 방식</h3>
+<ul class="steps" id="motion"></ul>
+</div>
+<div>
+<h3>측정표 — 깊이에 따른 굵기</h3>
+<ul class="steps" id="lutsteps"></ul>
+<figure class="fig" style="margin:14px 0 0">
+<svg id="lut" viewBox="0 0 520 260" width="100%" role="img" aria-label="20 mm/s 측정표: 깊이 0~2.2 mm에서 굵기 0.52~2.01 mm"></svg>
+<figcaption class="small">20 mm/s 측정표 (깊이 0.6~2.0 mm에서 거의 직선, 0~0.4 mm는 흔들림 큼)</figcaption>
+</figure>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="touch"><div class="wrap">
+<h2>붓이 닿는 방식: 세 번 실패하고 네 번째에 찾음</h2>
+<p>손끝 위치 기록(약 250 Hz)을 명령 경로와 비교하는 도구 <code>compare_log.py</code>로 원인을 찾았습니다. 종이에 닿는 순간이 획 속도 그대로라 붓이 꽂히고, 명령보다 깊이 눌리고 있었습니다.</p>
+<div class="exp" id="exp"></div>
+<p class="small" style="margin-top:12px">판정 기준: 더 눌린 깊이 ≈ 0, 최대 깊이 ≤ 2.2 mm, 닿을 때 하강 ≤ 10 mm/s. 막대는 작을수록 좋습니다. 경사 시험에서 속도가 6 mm/s로 떨어진 것은 처음엔 버그였지만(진입 구간 0.71 mm → 로봇이 등속 거부), 느린 쪽이 더 고와서 그대로 채택했습니다.</p>
+</div></section>
+
+<section class="band alt" id="issues"><div class="wrap">
+<h2>트러블슈팅 44건</h2>
+<p class="sub">원문: <code>docs/2026-12-11·12·13/TROUBLESHOOTING.md</code>. 번호는 날짜마다 다시 시작하므로 "12/13 ⑧"처럼 날짜와 함께 부릅니다. <span class="key">핵심</span> 표시는 발표용 6건입니다.</p>
+<div class="ctl">
+<div class="grp" id="fd" role="group" aria-label="날짜"></div>
+<div class="grp" id="fs" role="group" aria-label="상태"></div>
+<div class="grp" id="fa" role="group" aria-label="분야"></div>
+<input id="q" type="search" placeholder="검색 (예: ㅇ, 역입, 연결)" aria-label="트러블슈팅 검색">
+</div>
+<div class="count" id="cnt"></div>
+<div class="cards" id="cards"></div>
+</div></section>
+
+<section class="band" id="tech"><div class="wrap">
+<h2>쓰인 기술과 근거</h2>
+<div class="tech" id="techs"></div>
+<h3 style="margin-top:34px">참고 자료</h3>
+<ol class="refs">
+<li>Zingrebe, Gülzow, Deussen (2023). Robotic Writing of Arbitrary Unicode Characters Using Paintbrushes. <i>Robotics</i> 12(3):72 — 수직 하강 금지, 시작 깊이 제한, 끌림 보정. <a href="https://www.mdpi.com/2218-6581/12/3/72">mdpi.com</a></li>
+<li>Guo 외 (2025). Brush Stroke-Based Writing Trajectory Control Model for Robotic Chinese Calligraphy. <i>Electronics</i> 14(15):3000 — 역입은 최소 누름, 꺾임은 호. <a href="https://doi.org/10.3390/electronics14153000">doi</a></li>
+<li>Lin, Chen, Lin (2020). Calligraphy Brush Trajectory Control by a Robotic Arm. <i>Applied Sciences</i> 10(23):8694. <a href="https://doi.org/10.3390/app10238694">doi</a></li>
+<li>Wang 외. Robot Calligraphy using Pseudospectral Optimal Control with a Dynamic Brush Model. <a href="https://arxiv.org/pdf/2003.01565">arXiv</a></li>
+<li>Lam &amp; Yam (IROS 2009). Stroke Trajectory Generation with a Geometric Brush Footprint Model.</li>
+<li>Doosan Robotics 프로그래밍 매뉴얼 — movesx(1 mm 미만 구간이면 등속 거부, 실측), moveb(블렌딩 반경). <a href="https://manual.doosanrobotics.com/en/programming/2.9/Publish/movesx">movesx</a></li>
+</ol>
+<p class="small">논문 내용은 요약이며 세부 수치 적용은 우리 실험으로 따로 확인했습니다. 전체 조사 기록: <code>docs/2026-12-13/RESEARCH.md</code></p>
+</div></section>
+
+<section class="band alt" id="next"><div class="wrap">
+<h2>다음: 획 끝과 글자 크기 다듬기</h2>
+<ol class="next">
+<li><div><b>획 양 끝의 꼬리 줄이기</b><br><span class="sub">마지막 기록에서 xy 이탈이 가장 큰 곳은 꺾임(95% 0.21~0.25 mm)이 아니라 획 시작 앞 약 0.8 mm·끝 뒤 약 0.5 mm였습니다. 끝에서 제자리로 들기, 진입 처짐 줄이기를 먼저 합니다.</span></div></li>
+<li><div><b>칸 크기 25 → 18~20 mm 시험</b><br><span class="sub">붓펜이 안정적으로 내는 최대 굵기는 약 2.0 mm. 가장 굵은 획이 칸의 11%이므로 폰트 비율대로면 칸은 약 18 mm입니다. 지금은 획이 약 27% 가늘게 나와 굵기 차이가 작아 보입니다(추정).</span></div></li>
+<li><div><b>글자 데이터 후보 채택 판단</b><br><span class="sub">smooth_v6 실기 1회: ㅏ 곁획이 또렷하고 갈고리가 줄어듦. 최신 후보 smooth_v9(오류 103)는 실기 전입니다.</span></div></li>
+<li><div><b>ㅇ의 6자 모양 — 끌림 보상 재시험</b><br><span class="sub">20 mm/s에서 효과가 있었고, 6 mm/s·시작 깊이 경사 조합에서는 아직 시험하지 않았습니다.</span></div></li>
+<li><div><b>시연 시간과 붓펜</b><br><span class="sub">6 mm/s에서 4글자에 획만 약 54초. 붓끝 갈라짐(삐침 톱니)은 붓펜 교체 때 측정표와 0점을 다시 잽니다.</span></div></li>
+</ol>
+</div></section>
+
+<footer class="band"><div class="wrap">한석봇(HANSEOKBOT) · 2026-12-13 기준 · 브라우저로 이 파일을 열어 봄 · 원문은 저장소의 <code>docs/</code>와 <code>docs/PERF_LOG.md</code></div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const TL=[
+{d:'12/11',s:'1단계',t:'일단 쓰게 만들기',x:'폰트에서 획 중심선과 굵기를 뽑아 로봇이 따라가게 함. 획 순서가 실제와 다르고, 종이 높이 오차로 너무 세게 눌러 긁힘.',c:['종이 평면 보정','붓펜 길이 측정','획순 레퍼런스 + 자동검사기','오류 429 → 191']},
+{d:'12/12',s:'2단계',t:'안정적으로 쓰기',x:'종이 위에서 멈추면 먹이 고임 → 공중에서 진입하고 종이 위는 일정한 속도로 지나감. 펜을 쥘 때마다 높이가 달라짐 → 거치대 집기와 0점 측정.',c:['공중 진입 + 등속','TCP 하나 + 붓펜 길이','거치대 집기','stroke_order_v2 채택','긴급정지 없이 네 줄']},
+{d:'12/13 오전',s:'3단계',t:'굵기를 제대로 내기',x:'깊이별로 선을 그어 굵기 측정표를 만듦. 목표 40 mm/s가 10 mm/s로 써지던 원인(1 mm 미만 구간이면 등속 거부)을 찾아 고침. 떨림 때문에 20 mm/s, 붓펜 기울어짐 때문에 최대 깊이 2.2 mm.',c:['깊이↔굵기 측정표','재분할 1.05 mm 이상','20 mm/s · 가속 100','최대 깊이 2.6 → 2.2','끌림 보상(옵션)']},
+{d:'12/13 오후',s:'4단계',t:'숫자로 원인 찾기',x:'사진만으로는 원인을 가르기 어려워 손끝 위치 기록을 명령 경로와 비교하는 도구를 만듦. 닿는 순간 붓이 꽂혀 명령보다 0.2 mm 깊이 눌리는 것을 찾고, 네 번의 시도 끝에 시작 깊이 경사 + 6 mm/s를 채택.',c:['compare_log.py','시작 깊이 경사 0.5','6 mm/s 채택','깊이 오차 +0.03 mm','논문 조사']},
+{d:'지금',s:'5단계',t:'획 끝과 글자 크기 다듬기',x:'획 양 끝 꼬리, 칸 크기(굵기 차이), ㅇ의 6자 모양, 글자 데이터 후보 채택이 남음.',c:['획 끝 들기','칸 18~20 mm','smooth_v9 실기','끌림 보상 재시험'],now:1}
+];
+$('tl').innerHTML=TL.map(s=>`<div class="st${s.now?' now':''}"><div class="d">${s.d}<span>${s.s}</span></div><div><h3>${s.t}</h3><p>${s.x}</p><div class="chips">${s.c.map(c=>`<span class="chip">${c}</span>`).join('')}</div></div></div>`).join('');
+
+const GV=[
+{n:'Tegaki 기본값',e:429,p:184,k:'base',note:'기준선'},
+{n:'gungseo-fix2 + 되짚기 자르기',e:299,p:326,k:'base',note:'채택'},
+{n:'sujung-fix2 (팀 수동 수정)',e:291,p:334,k:'base',note:'채택'},
+{sep:'검사기 변경: ㅈ 3획·ㅊ 4획, 쌍자음 예외'},
+{n:'stroke_fix_v1 (137자 수정)',e:191,p:422,k:'base',note:'채택'},
+{n:'hangul_ext_v1 (672자로 확장)',e:191,p:440,k:'base',note:'채택'},
+{sep:'검사기 추가: X3 기둥 가로지르기, X4 ㄷㅌㄹ 가로획'},
+{n:'stroke_order_v2 (X3 22자, X4 10자)',e:183,p:449,k:'on',note:'채택'},
+{sep:'검사기 강화: 이어 쓴 획도 오류 (R1). 같은 채택안이 183 → 207'},
+{n:'stroke_order_v2 (재채점)',e:207,p:449,k:'on',note:'현재 채택'},
+{n:'smooth_v6 (획 다듬기)',e:135,p:532,k:'cand',note:'실기 1회'},
+{n:'smooth_v7 (되짚기·돌기 자름)',e:125,p:542,k:'cand',note:'후보'},
+{n:'smooth_v8 (ㄷㄹㅌ 정답 획)',e:107,p:561,k:'cand',note:'후보'},
+{n:'smooth_v9 (남은 ㄷㄹㅌ 8자)',e:103,p:566,k:'cand',note:'후보'}
+];
+$('glyph').innerHTML=GV.map(v=>v.sep?`<div class="sep">${v.sep}</div>`:`<div class="vr ${v.k}"><span>${v.n}</span><div class="bar"><i style="width:${(v.e/429*100).toFixed(1)}%"></i></div><span class="n">${v.e}<small>통과 ${v.p} · ${v.note}</small></span></div>`).join('');
+
+const MO=[
+{v:'12/11',t:'수직으로 내려 쓰기',x:'깊이를 굵기에 직선 비례. 시작·끝에 먹 점'},
+{v:'12/12',t:'공중 진입 + 등속',x:'멈춤 없이 지나가 먹 점·꼬리 해결'},
+{v:'오전',t:'목표 40 mm/s → 실제 9~10',x:'1 mm 미만 구간이면 등속 거부 → 재분할 1.05 mm로 중앙 26.5 mm/s'},
+{v:'오전',t:'20 mm/s, 최대 깊이 2.2',x:'40 mm/s의 떨림·반동 줄임. 붓펜 기울어짐 방지'},
+{v:'오후',t:'닿는 방식 시도 3회',x:'비스듬히 닿기·역입 실패 → 시작 깊이 경사 성공'},
+{v:'저녁',t:'6 mm/s + 시작 깊이 경사 0.5',x:'깊이 오차 +0.03 mm, 최대 깊이 2.14~2.31 mm. 4글자 획 22 s → 54 s',on:1}
+];
+$('motion').innerHTML=MO.map(m=>`<li${m.on?' class="on"':''}><span class="v">${m.v}</span><div><b>${m.t}</b><span class="sub">${m.x}</span></div></li>`).join('');
+
+const LS=[
+{v:'12/12',t:'측정표 없음',x:'깊이를 굵기에 직선 비례 → 새 붓펜에서 ㅈ·ㅂ이 너무 굵음'},
+{v:'오전',t:'40 mm/s 측정표',x:'굵기 0.44~2.14 mm, 반복 오차 0.20 mm. 처음 그은 열이 가늚(붓이 덜 풀림)'},
+{v:'오후',t:'20 mm/s 측정표 (둘째·셋째 바퀴)',x:'굵기 0.52~2.01 mm, 반복 오차 0.10 mm. 글씨 전 길들이기 선 옵션',on:1}
+];
+$('lutsteps').innerHTML=LS.map(m=>`<li${m.on?' class="on"':''}><span class="v">${m.v}</span><div><b>${m.t}</b><span class="sub">${m.x}</span></div></li>`).join('');
+
+const LUT=[[0,.518],[.2,.646],[.4,.732],[.6,.805],[.8,.859],[1,.958],[1.2,1.059],[1.4,1.279],[1.6,1.458],[1.8,1.694],[2,1.85],[2.2,2.015]];
+{
+const W=520,H=260,L=48,R=16,T=16,B=40,X=d=>L+d/2.2*(W-L-R),Y=w=>H-B-(w/2.2)*(H-T-B);
+let g='';
+for(let d=0;d<=2.2001;d+=.4){g+=`<line x1="${X(d)}" y1="${T}" x2="${X(d)}" y2="${H-B}" stroke="var(--line)"/><text x="${X(d)}" y="${H-B+18}" font-size="12" text-anchor="middle" fill="var(--sub)">${d.toFixed(1)}</text>`}
+for(let w=0;w<=2.0001;w+=.5){g+=`<line x1="${L}" y1="${Y(w)}" x2="${W-R}" y2="${Y(w)}" stroke="var(--line)"/><text x="${L-8}" y="${Y(w)+4}" font-size="12" text-anchor="end" fill="var(--sub)">${w.toFixed(1)}</text>`}
+g+=`<rect x="${X(.6)}" y="${T}" width="${X(2)-X(.6)}" height="${H-T-B}" fill="var(--red)" opacity=".07"/>`;
+g+=`<text x="${X(1.3)}" y="${T+16}" font-size="12" text-anchor="middle" fill="var(--red)">안정 구간</text>`;
+g+=`<polyline points="${LUT.map(p=>X(p[0])+','+Y(p[1])).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`;
+g+=LUT.map(p=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="var(--red)"/>`).join('');
+g+=`<text x="${(L+W-R)/2}" y="${H-6}" font-size="12" text-anchor="middle" fill="var(--sub)">누르는 깊이 (mm, 0점 기준)</text><text x="14" y="${(T+H-B)/2}" font-size="12" text-anchor="middle" fill="var(--sub)" transform="rotate(-90 14 ${(T+H-B)/2})">굵기 (mm)</text>`;
+$('lut').innerHTML=g;
+}
+
+const EX=[
+{t:'기준 (20 mm/s)',x:'시작점 0.5 mm 뒤·3 mm 위에서 획과 함께 내려옴',ex:.25,v:18.7,m:2.54},
+{t:'비스듬히 닿기',x:'첫 먹 높이 위 0.3 mm에서 2 mm 미끄러져 들어감 (12/13 ⑩)',ex:.19,v:6.6,m:2.45,f:1,note:'획 양 끝에 바늘 꼬리'},
+{t:'역입 1.5 mm',x:'앞쪽에 먼저 닿아 거슬러 들어감 (12/13 ⑪)',ex:.17,v:21.7,m:2.70,f:1,note:'머리가 둥근 공, 최대 깊이 2.70'},
+{t:'시작 깊이 경사 0.5 + 6 mm/s',x:'시작점에서 첫 먹 깊이로 닿고 획 안에서 점점 누름 (12/13 ⑫·⑬)',ex:.03,v:5.5,m:2.14,w:1,note:'획 가장자리 매끈, 시작 혹 거의 없음'}
+];
+$('exp').innerHTML=EX.map(e=>`<div class="ex${e.f?' fail':''}${e.w?' win':''}"><div class="t"><b>${e.t}</b><span>${e.x}${e.note?'<br>→ '+e.note:''}</span></div><div class="mb">더 눌린 깊이 +${e.ex.toFixed(2)} mm · 최대 ${e.m.toFixed(2)} mm<div class="bar"><i style="width:${e.ex/.25*100}%"></i></div></div><div class="mb">닿을 때 하강 ${e.v} mm/s<div class="bar"><i style="width:${e.v/21.7*100}%"></i></div></div></div>`).join('');
+
+const A={g:'글자',p:'경로·속도',b:'붓·보정',e:'환경·연결'};
+const ST={ok:'해결',go:'진행 중',no:'미해결',x:'실패·기각'};
+const I=[
+['12/11','①','15 mm 여백에서 그리퍼가 모서리 고정판에 닿음','ok','b','해결'],
+['12/11','②','붓펜을 과하게 눌러 긁히는 소리','ok','b','해결'],
+['12/11','③','같은 PC에서 로봇 서비스가 안 보임','ok','e','해결'],
+['12/11','④','로봇 연결 객체가 비어 있음 (name mangling)','ok','e','해결'],
+['12/11','⑤','획 순서·방향이 실제 쓰는 순서와 다름 (나의 ㄴ이 끊기고 ㅏ가 +)','go','g','해결 22자, 진행 중',1],
+['12/11','⑥','획 순서 자동 수정 첫 시도에서 곁획 순서가 뒤바뀜','ok','g','해결'],
+['12/11','⑦','에뮬레이터에서 TCP 설정 실패','ok','e','해결'],
+['12/11','⑧','첫 서비스 호출이 멈춤, 종료 시 context invalid','ok','e','해결'],
+['12/11','⑨','다시 띄운 브링업이 robot_description을 기다리며 멈춤','ok','e','해결'],
+['12/11','⑩','종이를 바꾸자 같은 누름에서 먹이 안 묻음','go','b','진행 중'],
+['12/11','⑪','robot.yaml이 깨진 채 올라감','ok','e','해결'],
+['12/12','①','새 USB 랜 어댑터에 고정 IP가 없어 소유권을 못 받음','ok','e','해결'],
+['12/12','②','그리퍼를 열고 닫을 때마다 펜던트로 소유권을 넘겨야 함','ok','e','해결'],
+['12/12','③','흔한 글자도 쓸 수 없음 (672자뿐, 다람쥐 쳇바퀴)','no','g','미해결'],
+['12/12','④','획 시작·끝에 큰 먹 점이 생김','ok','p','해결 (공중 진입·등속)'],
+['12/12','⑤','ㅌ·ㄷ·ㄹ 가운데 가로획을 오른쪽에서 시작함','go','g','데이터 수정, 실기 확인 전',1],
+['12/12','⑥','글자별로 고치는 방식의 한계 — 표준 획순 전체 대조','go','g','보류 → 자모 정답표로'],
+['12/12','⑦','획 시작에 없던 꼬리·점이 생김 (정이 청처럼)','ok','p','해결'],
+['12/12','⑧','ㅗ·ㅜ 세로획이 가로획을 살짝 넘어감','ok','g','해결 (ㅜ 확인)'],
+['12/12','⑨','다의 ㅏ가 여전히 +처럼 보임','ok','g','해결'],
+['12/12','⑩','들의 ㄹ 받침 순서·방향이 매우 이상함','no','g','원인 확인, 미해결'],
+['12/12','⑪','펜을 쥔 상태에서 높이가 틀어져 너무 굵어짐 → 긴급정지','go','b','대응함, 반복 확인 남음',1],
+['12/12','⑫','붓펜을 바꾸자 TCP 두 개를 따로 맞춰야 함 → TCP 하나 + 붓펜 길이','ok','b','해결'],
+['12/12','⑬','붓펜 집기가 공중에서 그리퍼를 닫음','ok','b','해결'],
+['12/12','⑭','movejx 직후 현재 좌표가 홈 값 그대로 읽힘','go','e','우회, 원인 미확인'],
+['12/12','⑮','ㅂ이 여전히 이상하게 써짐','no','g','미해결'],
+['12/12','⑯','새 붓펜에서 ㅈ·ㅂ 등이 의도보다 굵게 나옴','go','b','측정표 적용, 다시 확인 전'],
+['12/12','⑰','ㅏ·ㅓ의 짧은 가로획이 짧고 굵게 나옴 → 역입·기필','no','p','미해결 (12/13 ⑪ 역입 개선 없음)'],
+['12/13','①','붓펜을 거치대 뚜껑에 다시 꽂지 못함','ok','b','해결 (힘 제어 20 N, 예외 처리 남음)'],
+['12/13','②','집기를 중간에 끊은 뒤 로봇 연결이 끊김','ok','e','해결 (브링업 재시작)'],
+['12/13','③','측정표에서 같은 깊이인데 오른쪽 열이 굵음','ok','b','원인 확인 (붓이 덜 풀린 시간 효과)'],
+['12/13','④','30 mm 칸에서 ㅇ이 통째로 최대 깊이로 눌림','ok','p','해결 (굵기 배율 분리)',1],
+['12/13','⑤','목표 40 mm/s가 아니라 약 10 mm/s로 써짐','ok','p','해결 (구간 1.05 mm 이상)',1],
+['12/13','⑥','40 mm/s에서 획이 떨리고 먹 방울, 깊으면 붓펜이 기울어짐','go','p','개선 (20 → 6 mm/s), 붓끝 갈라짐 남음'],
+['12/13','⑦','ㅇ이 숫자 6처럼 나옴 (붓끝 끌림)','go','p','개선 (끌림 보상 옵션)',1],
+['12/13','⑧','닿는 순간이 획 속도라 명령보다 깊이 눌림','ok','p','해결 (⑫ 시작 깊이 경사 + 6 mm/s)',1],
+['12/13','⑨','삐침 톱니, 굵기 차이 작음, 획 머리 혹, 띄어쓰기','go','b','일부 개선, 원인 미확인'],
+['12/13','⑩','진입을 낮춰 비스듬히 닿게 했더니 획 양 끝에 바늘 꼬리','x','p','실패 (옵션 꺼 둠)'],
+['12/13','⑪','역입을 넣었더니 획 머리가 둥근 공, 깊이 오차 커짐','x','p','개선 없음 (옵션 꺼 둠)'],
+['12/13','⑫','시작 깊이 경사 시험에서 속도가 6 mm/s로 떨어짐','ok','p','해결 + 느린 쪽 채택'],
+['12/13','⑬','개선 글자 데이터 smooth_v6를 채택안과 실기 비교','go','g','기록, 채택 판단 남음'],
+['12/13','⑭','글씨 쓰는 중 로봇 연결이 끊김, 붓이 마름','ok','e','해결 (브링업 재시작)'],
+['12/13','⑮','길들이기 선이 종이 끝에 너무 가깝고 얕음','ok','b','해결 (15 mm, 깊이 1.6)'],
+['12/13','⑯','에이전트 터미널에서 띄운 글씨 스크립트가 로봇을 안 움직임','no','e','원인 미확인']
+];
+const F={d:'all',s:'all',a:'all',q:''};
+const mk=(id,key,opts)=>{$(id).innerHTML=opts.map(([v,l])=>`<button type="button" data-k="${key}" data-v="${v}" aria-pressed="${F[key]===v}">${l}</button>`).join('')};
+const draw=()=>{
+ mk('fd','d',[['all','전체 날짜'],['12/11','12/11'],['12/12','12/12'],['12/13','12/13']]);
+ mk('fs','s',[['all','전체 상태'],...Object.entries(ST)]);
+ mk('fa','a',[['all','전체 분야'],...Object.entries(A)]);
+ const q=F.q.trim().toLowerCase();
+ const L=I.filter(r=>(F.d==='all'||r[0]===F.d)&&(F.s==='all'||r[3]===F.s)&&(F.a==='all'||r[4]===F.a)&&(!q||(r[2]+r[5]+A[r[4]]).toLowerCase().includes(q)));
+ const by=k=>L.filter(r=>r[3]===k).length;
+ $('cnt').textContent=`${L.length}건 — 해결 ${by('ok')} · 진행 중 ${by('go')} · 미해결 ${by('no')} · 실패·기각 ${by('x')}`;
+ $('cards').innerHTML=L.map(r=>`<div class="card"><div class="top"><span>${esc(r[0])} ${esc(r[1])} · ${A[r[4]]}</span>${r[6]?'<span class="key">핵심</span>':''}</div><p>${esc(r[2])}</p><span class="s ${r[3]}">${ST[r[3]]} — ${esc(r[5])}</span></div>`).join('')||'<p class="sub">맞는 사례가 없습니다.</p>';
+};
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;F[b.dataset.k]=b.dataset.v;draw()});
+$('q').addEventListener('input',e=>{F.q=e.target.value;draw()});
+draw();
+
+const TE=[
+{t:'획순 레퍼런스 + 자동검사기',n:'오류 429 → 207',x:'폰트 중심선(Tegaki)에 획 순서·방향 레퍼런스를 입히고, 규칙(R1 획 수, X3 기둥 가로지르기, X4 가로획 방향)으로 672자를 채점. 자동 판정만 믿지 않고 판단이 걸린 글자는 그림으로 확인.'},
+{t:'깊이↔굵기 측정표',n:'0.52~2.01 mm',x:'깊이 0~2.2 mm를 0.2 간격으로 가로선을 긋고 사진에서 굵기를 잼. 글씨의 굵기를 이 표로 깊이로 바꿈. 반복 오차 0.20 → 0.10 mm.'},
+{t:'재분할 1.05 mm',n:'9~10 → 26.5 mm/s',x:'movesx는 1 mm보다 짧은 구간이 하나라도 있으면 등속을 거부(실측). 점을 1.5 mm 간격으로 다시 놓고 1.05 mm 미만 구간을 없앰.'},
+{t:'손끝 기록 ↔ 명령 비교',n:'약 250 Hz',x:'compare_log.py: 로봇 없이 로그만으로 더 눌린 깊이, 최대 깊이, 닿을 때 하강 속도, xy 이탈, 획별 깊이 프로필을 계산. 사진으로 못 가르던 원인을 숫자로 가름.'},
+{t:'시작 깊이 경사',n:'+0.22 → +0.03 mm',x:'Zingrebe 2023의 "수직 하강 금지·시작 누름 제한"을 적용. 깊이를 시작점부터의 거리 × 0.5로 제한해, 첫 먹 높이에서 닿고 획 안에서 점점 누름.'},
+{t:'끌림 보상 (옵션)',n:'ㅇ 구멍 0.42 → 0.55',x:'눌린 붓끝은 손끝보다 깊이 × K만큼 뒤처짐. 경로를 진행 방향으로 그만큼 앞당김. 20 mm/s에서 ㅇ이 둥글어졌고, 기본은 꺼 둠.'},
+{t:'붓펜 집기·꽂기',n:'힘 제어 20 N',x:'거치대에서 집어 높이를 일정하게. 꽂을 때는 힘 제어로 누르고 바닥 힘으로 끝을 판정(실기 1회 성공).'},
+{t:'길들이기 선',n:'위 여백 15 mm',x:'처음 그은 선이 가는 시간 효과 대책. 글씨 전에 위 여백에 깊이 1.6 mm 선을 1~3개 그어 붓을 풂.'}
+];
+$('techs').innerHTML=TE.map(t=>`<div><h3>${t.t}</h3><b class="n">${t.n}</b><p class="sub">${t.x}</p></div>`).join('');
+}
+</script>
+</body>
+</html>
