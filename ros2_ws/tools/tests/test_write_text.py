@@ -180,3 +180,23 @@ def test_stroke_path_entry_never_closer_than_min_segment():
     assert math.dist(entry, st[0][:3]) >= T.MIN_SEG_MM - 1e-9 and entry[2] == pytest.approx(20.5)
     assert entry[1] == pytest.approx(50.0) and entry[0] < 100.0     # pushed back along −x, same height
     assert math.dist(exit_, st[-1][:3]) >= T.MIN_SEG_MM - 1e-9 and exit_[0] > 110.0
+
+
+def test_stroke_path_exit_lead_zero_lifts_straight_up():
+    st = [(100.0, 50.0, 20.0, 2.4), (110.0, 50.0, 18.5, 3.9)]          # end 1.5 mm below first ink
+    ink = lambda x, y: 20.0
+    entry, _, exit_ = T.stroke_path(st, lead=0.5, lift=0.5, ink_z=ink, exit_lead=0.0)
+    assert exit_ == pytest.approx((110.0, 50.0, 20.5))                    # straight above the end, 0.5 above first ink
+    assert entry[0] < 100.0                                               # entry unchanged (still lead behind)
+    shallow = [(100.0, 50.0, 20.0, 2.4), (110.0, 50.0, 19.8, 2.6)]        # end only 0.2 deep → leg 0.7 < 1.05
+    _, _, ex2 = T.stroke_path(shallow, lead=0.5, lift=0.5, ink_z=ink, exit_lead=0.0)
+    assert ex2[:2] == pytest.approx((110.0, 50.0))                        # not pushed forward
+    assert math.dist(ex2, shallow[-1][:3]) == pytest.approx(T.MIN_SEG_MM)  # raised instead
+
+
+def test_stroke_path_exit_lead_default_is_lead():
+    st = [(100.0, 50.0, 20.0, 2.4), (110.0, 50.0, 18.5, 3.9)]
+    ink = lambda x, y: 20.0
+    assert T.stroke_path(st, 0.5, 0.5, ink_z=ink) == T.stroke_path(st, 0.5, 0.5, ink_z=ink, exit_lead=None)
+    _, _, ex = T.stroke_path(st, 0.5, 0.5, ink_z=ink, exit_lead=0.2)
+    assert ex[:2] == pytest.approx((110.2, 50.0))
