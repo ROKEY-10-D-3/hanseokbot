@@ -9,5 +9,6 @@ Notion 제출용 산출물의 원본을 두는 곳입니다.
 - `STATUS.md`: 저장소 전체 진행 상황 (이어받는 사람이 먼저 읽음. LLM은 요청 시에만)
 - `PERF_LOG.md`: 측정값 변화 기록
 - `DEV_OVERVIEW.html`: 개발 과정 한눈에 보기 (단계·버전 변화·닿는 방식 실험·트러블슈팅 44건 거르기·기술과 참고 자료). 브라우저로 열기, 수치는 PERF_LOG·날짜 폴더 기준
+- `FSM_DESIGN.md`: 주문 처리 상태 기계(FSM) 설계와 예외·오류 처리 목록 E1~E17 (초안, 코드 전)
 - `PRESENTATION_TROUBLESHOOTING.md`: 발표용 핵심 트러블슈팅 6건과 전체 44건의 중요도·발표 분류 (원문은 날짜 폴더)
 - `<날짜>/`: 그날 개발 기록(DEV_LOG)·트러블슈팅(TROUBLESHOOTING)
