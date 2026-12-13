@@ -355,6 +355,17 @@ def stroke_path(st, lead, lift, min_dir=1.0, ink_z=None):
         entry, exit_ = (ex, ey, s0[2] + lift), (xx, xy, s1[2] + lift)
     else:
         entry, exit_ = (ex, ey, ink_z(ex, ey) + lift), (xx, xy, ink_z(xx, xy) + lift)
+    # movesx refuses constant speed if any segment is < 1 mm (MIN_SEG_MM, 12/13 ⑤). Low entries (--land-mm 0.5,
+    # lead 0.5 → 0.71 mm) did exactly that: 12/13 ⑧ test 3 ran at ~6 mm/s instead of 20. Push entry/exit further
+    # back along the stroke direction (same height) until the segment is long enough.
+    def stretch(pt, s, u):
+        d = math.dist(pt, s[:3])
+        if d >= MIN_SEG_MM or (u[0] == 0.0 and u[1] == 0.0):
+            return pt
+        h = pt[2] - s[2]
+        need = math.sqrt(max(0.0, MIN_SEG_MM ** 2 - h * h))                   # horizontal distance required
+        return (s[0] - need * u[0], s[1] - need * u[1], pt[2])
+    entry, exit_ = stretch(entry, s0, u0), stretch(exit_, s1, u1)
     return entry, [tuple(p[:3]) for p in st], exit_
 
 

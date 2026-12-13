@@ -171,3 +171,12 @@ def test_start_slope_caps_depth_near_the_start():
         assert p[2] == pytest.approx(W.pen_z(w, p[0], p[1], p[3]))
     assert [p[:2] for p in out] == [p[:2] for p in st]
     assert T.start_slope(st, 2.0, 0) == st
+
+
+def test_stroke_path_entry_never_closer_than_min_segment():
+    st = [(100.0, 50.0, 20.0, 2.4), (110.0, 50.0, 20.0, 2.4)]
+    ink = lambda x, y: 20.0                                    # first point at first-ink height (start depth 0)
+    entry, _, exit_ = T.stroke_path(st, lead=0.5, lift=0.5, ink_z=ink)
+    assert math.dist(entry, st[0][:3]) >= T.MIN_SEG_MM - 1e-9 and entry[2] == pytest.approx(20.5)
+    assert entry[1] == pytest.approx(50.0) and entry[0] < 100.0     # pushed back along −x, same height
+    assert math.dist(exit_, st[-1][:3]) >= T.MIN_SEG_MM - 1e-9 and exit_[0] > 110.0
