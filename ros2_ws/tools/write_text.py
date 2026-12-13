@@ -335,12 +335,15 @@ def write_log(path, meta, logs):
                 f.write(f'{k},{t - s[0][0]:.4f},{x:.3f},{y:.3f},{z:.3f}\n')
 
 
-def stroke_path(st, lead, lift, min_dir=1.0, ink_z=None):
+def stroke_path(st, lead, lift, min_dir=1.0, ink_z=None, exit_lead=None):
     """-> (entry, points, exit) for one stroke [(x, y, z, press), ...] in base mm: entry = lead mm behind the
     start along the first direction (first point >= min_dir away), lift mm higher; exit likewise past the end.
     ink_z: function (x, y) -> TCP z with the tip at first-ink height. Given, entry/exit are lift mm above THAT
     height (--land-mm, 12/13 ⑧) instead of above the pressed first/last point, so the movel ends just above the
-    paper and the spline only drops lift + depth."""
+    paper and the spline only drops lift + depth.
+    exit_lead: horizontal distance of the exit point past the end (default lead). 획 끝 들기 (12/13 저녁 시험):
+    the logs showed the tip still on paper ~0.5 mm past the end (it rises while moving lead mm forward); 0 lifts
+    straight up from the end point. If that leg is shorter than MIN_SEG_MM, the exit goes higher, not further."""
     def unit(a, pts):
         for b in pts:
             d = math.hypot(b[0] - a[0], b[1] - a[1])
@@ -350,7 +353,8 @@ def stroke_path(st, lead, lift, min_dir=1.0, ink_z=None):
     s0, s1 = st[0], st[-1]
     u0 = unit(s0, st[1:]); u1 = unit(s1, st[-2::-1])                 # u1 points back from the end
     ex, ey = s0[0] - lead * u0[0], s0[1] - lead * u0[1]
-    xx, xy = s1[0] - lead * u1[0], s1[1] - lead * u1[1]
+    el = lead if exit_lead is None else exit_lead
+    xx, xy = s1[0] - el * u1[0], s1[1] - el * u1[1]
     if ink_z is None:
         entry, exit_ = (ex, ey, s0[2] + lift), (xx, xy, s1[2] + lift)
     else:
@@ -365,7 +369,13 @@ def stroke_path(st, lead, lift, min_dir=1.0, ink_z=None):
         h = pt[2] - s[2]
         need = math.sqrt(max(0.0, MIN_SEG_MM ** 2 - h * h))                   # horizontal distance required
         return (s[0] - need * u[0], s[1] - need * u[1], pt[2])
-    entry, exit_ = stretch(entry, s0, u0), stretch(exit_, s1, u1)
+    def raise_(pt, s):
+        if math.dist(pt, s[:3]) >= MIN_SEG_MM:
+            return pt
+        d = math.hypot(pt[0] - s[0], pt[1] - s[1])
+        return (pt[0], pt[1], s[2] + math.sqrt(max(0.0, MIN_SEG_MM ** 2 - d * d)))
+    entry = stretch(entry, s0, u0)
+    exit_ = stretch(exit_, s1, u1) if exit_lead is None else raise_(exit_, s1)
     return entry, [tuple(p[:3]) for p in st], exit_
 
 
@@ -413,6 +423,9 @@ def main():
                     help='닿기 개선(12/13 ⑧, 시험): 진입·이탈점을 첫 먹 높이 위 MM에 둠(기본: 획 첫·끝 점 위 --lift-mm). '
                          'movel(--approach-speed)이 종이 바로 위에서 멈추고 스플라인 안의 높이 차이가 작아짐. '
                          '--lead-mm 1.5~2와 함께 (닿는 기울기 완만, 꼬리 = lead × MM/(MM+깊이))')
+    ap.add_argument('--exit-lead-mm', type=float, metavar='MM',
+                    help='획 끝 들기(12/13 저녁, 시험): 이탈점을 끝점 뒤 MM에 둠(기본: --lead-mm). 0 = 끝점 바로 위로 들기. '
+                         '로그상 끝점 뒤 약 0.5 mm까지 닿아 있었음(앞으로 가면서 올라감). 이탈 구간이 1.05 mm보다 짧으면 더 높이 듦')
     ap.add_argument('--warmup', action='store_true',
                     help='길들이기 선: 글씨 전에 종이 위쪽 여백 가운데에 짧은 가로선 1개 (12/13 ③ 첫 선이 가늚). 기본 끔')
     ap.add_argument('--warmup-mm', type=float, default=20.0, help='길들이기 선 길이 [mm] (기본 20)')
@@ -500,6 +513,8 @@ def main():
         n_rev = sum(len(s) > b for s, b in zip(strokes, before))
         print(f'역입 {a.reverse_mm:g} mm (첫 점 깊이 × {a.reverse_ratio:g}): {n_rev}/{len(strokes)}획 '
               f'(짧은 획은 그대로)')
+    if a.exit_lead_mm is not None:
+        print(f'획 끝 들기: 이탈점 = 끝점 뒤 {a.exit_lead_mm:g} mm (진입은 {a.lead_mm:g} mm), 이탈 구간이 1.05 mm보다 짧으면 더 높이')
     long_ = [k for k, s in enumerate(strokes, 1) if len(s) + 1 > 100]
     if long_:
         print(f'경고: 획 {long_}은 점이 100개를 넘어 중간에 멈춤(먹 점) — --resample 간격을 늘리세요')
@@ -542,7 +557,8 @@ def main():
             r.spline(pts + [exit_], vel=a.speed, acc=a.acc, const_vel=a.const_vel)   # same motion as a stroke, no log
             r.line(exit_[0], exit_[1], exit_[2] + safe, vel=a.approach_speed, acc=a.approach_acc)
         for st in strokes:
-            entry, pts, exit_ = stroke_path(st, a.lead_mm, a.lift_mm if a.land_mm is None else a.land_mm, ink_z=ink_z)
+            entry, pts, exit_ = stroke_path(st, a.lead_mm, a.lift_mm if a.land_mm is None else a.land_mm, ink_z=ink_z,
+                                            exit_lead=a.exit_lead_mm)
             r.travel(entry[0], entry[1], entry[2] + safe)          # movejx in the air
             r.line(*entry, vel=a.approach_speed, acc=a.approach_acc)   # movel down to the entry point (still in the air)
             log = [] if a.log else None
@@ -572,7 +588,7 @@ def report_log(a, logs):
             'speed': a.speed, 'acc': a.acc, 'const_vel': a.const_vel, 'resample_mm': a.resample,
             'lead_mm': a.lead_mm, 'lift_mm': a.lift_mm, 'depth': f'{a.depth_min}~{a.depth_max}',
             # 12/13: compare_log.py rebuilds the commanded path from these (drag_k was missing → row 3 not identifiable)
-            'land_mm': a.land_mm, 'start_slope': a.start_slope, 'reverse_mm': a.reverse_mm, 'reverse_ratio': a.reverse_ratio, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'row': a.row, 'col': a.col, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
+            'land_mm': a.land_mm, 'exit_lead_mm': a.exit_lead_mm, 'start_slope': a.start_slope, 'reverse_mm': a.reverse_mm, 'reverse_ratio': a.reverse_ratio, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'row': a.row, 'col': a.col, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
             'approach_speed': a.approach_speed, 'approach_acc': a.approach_acc, 'true_width': a.true_width,
             'lut': a.lut or '', 'glyphs': a.glyphs or ''}
     write_log(path, meta, logs)
