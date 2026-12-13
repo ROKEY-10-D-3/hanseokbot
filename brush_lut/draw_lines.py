@@ -82,7 +82,8 @@ def main():
         robot = Robot(rc['robot'], 'brush_lut', tcps=rc.get('tcps'))
         robot.home()                                        # start at home
     safe = rc['robot']['safe_height']
-    sheets = layout(L['depths'], L['repeats'], a.dir, L['length'], L['spacing'], L['gap'], size[0], size[1], margin)
+    sheets = layout(L['depths'], L['repeats'], a.dir, L['length'], L['spacing'], L['gap'], size[0], size[1], margin,
+                    sweep=L.get('order') == 'sweep')
     rows = []
     try:
         for sheet in sheets:
@@ -94,7 +95,7 @@ def main():
             for ln in sheet:
                 (x0, y0), (x1, y1) = W.paper_to_base(ws, *ln['start']), W.paper_to_base(ws, *ln['end'])
                 z0, z1 = W.pen_z(ws, x0, y0, ln['depth']), W.pen_z(ws, x1, y1, ln['depth'])
-                row = ({k: ln[k] for k in ('sheet', 'index', 'row', 'col', 'dir', 'depth', 'repeat')}
+                row = ({k: ln.get(k, ln['index']) for k in ('sheet', 'index', 'order', 'row', 'col', 'dir', 'depth', 'repeat')}
                        | {'x0': round(x0, 2), 'y0': round(y0, 2), 'x1': round(x1, 2), 'y1': round(y1, 2),
                           'z0': round(z0, 3), 'z1': round(z1, 3), 'speed': L['speed'],
                           't': time.strftime('%H:%M:%S'), 'v_mean': '', 'v_p10': '', 'v_p90': ''})
@@ -111,13 +112,14 @@ def main():
                 m = T.speed_summary(log, L['speed'])
                 if m:
                     row.update(v_mean=round(m['mean'], 1), v_p10=round(m['p10'], 1), v_p90=round(m['p90'], 1))
-                print(f"  {ln['sheet']}장 {ln['index']}번 깊이 {ln['depth']} mm 반복 {ln['repeat']}"
+                print(f"  {ln['sheet']}장 {ln['row']}줄 {ln['col']}열 깊이 {ln['depth']} mm 반복 {ln['repeat']}"
                       + (f"  속도 평균 {m['mean']:.1f}, 10~90% {m['p10']:.1f}~{m['p90']:.1f} mm/s" if m else ''))
     finally:
         if robot is not None:
             robot.end()                                     # lift and end at home
     tag = f'_s{a.sheet}' if a.sheet else ''
     path = out / (f'lines_{a.dir}{tag}_plan.csv' if a.plan else f'lines_{a.dir}{tag}.csv')
+    rows.sort(key=lambda r: (r['sheet'], r['index']))         # scan (row-major) order for measure_width
     with path.open('w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()

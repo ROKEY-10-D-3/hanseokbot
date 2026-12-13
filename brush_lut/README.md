@@ -18,25 +18,27 @@ data/<날짜>/        실험별 결과 (원본 스캔은 data/<날짜>/raw/, git
    종이는 테이프로 고정(로봇 축과 나란하지 않아도 됨 — 보정에서 회전을 잰다).
 2. **작업 영역 보정** (`ros2_ws/README.md` "작업 영역 보정"): `calibrate.py pen` → `workspace` → `check`(붓펜 없이) → 붓펜 집기 → `zero`.
    먼저 `sodvir`로 동작만 확인하고, 실제 값은 `sodreal`에서 잰다.
-3. **깊이별 직선** `draw_lines.py --dir h`, `--dir v`: 깊이 0점 기준 0~2.6 mm(0.2 간격, 14개) × 3회, 길이 90 mm.
+3. **깊이별 직선** `draw_lines.py --dir h`: 깊이 0점 기준 0~2.6 mm(0.2 간격, 14개) × 3회, 길이 50 mm, **종이 한 장**(2026-12-13).
+   줄 = 깊이(위 0 → 아래 2.6, 8 mm 간격), 열 = 반복. 긋는 순서는 열마다 깊이 한 바퀴씩(시간 변화와 깊이 효과를 나누려고).
    **글씨와 같은 움직임**(2026-12-12): 공중 진입·이탈(0.5 mm 앞·3 mm 위), 1 mm 재분할 스플라인, 40 mm/s 등속·가속 400. 종이 위에서 멈추지 않음.
    선마다 손끝 위치를 기록해 CSV에 속도(평균, 10~90%)를 남김 → 등속이 아닌 선은 굵기 비교에서 빼거나 따로 봄.
    방향 확인: `--dir hr`/`vr`(같은 자리를 거꾸로 ← ↑)를 `--depths 0.4,1.2,2.0 --repeats 2`처럼 일부만. 차이가 크면 둥근 펜 가정(방향 무관)을 바꿈.
-   A5(210×148, 여백 20) 기준 가로 4장(11개/장), 세로 3장(18개/장). 중간에 종이 교체 안내. 종이를 바꾸면 같은 자리에 붙이고, 판을 옮겼으면 `workspace`부터 다시.
-6. **굵기 재기**: 자를 함께 놓고 600 dpi 스캔(또는 위에서 수직 촬영) → `measure_width.py`.
-   `_check.png`에서 번호 순서가 계획(위→아래, 왼→오른)과 맞는지 꼭 확인한다.
+   한 장 배치는 `config.yaml`의 `order: sweep`. 빼면 예전 여러 장 배치(줄마다 선 하나, 장 사이 종이 교체 안내).
+6. **굵기 재기**: 위에서 수직으로 찍은 사진(그림자 없이) → `measure_width.py 사진 lines_h.csv`. 자는 없어도 됨:
+   8 mm 줄 간격으로 축척을 잡고(위치마다 따로, 비스듬한 사진 보정), 사진 회전은 위 줄이 가는 쪽으로 자동.
+   끊긴 선은 `coverage`(먹이 덮인 비율)로 남고 `plot_lut.py`가 90% 미만은 뺀다. `_check.png`로 칸이 맞는지 확인한다.
 7. **LUT**: `plot_lut.py` → 가로·세로 차이, 반복 편차, 굵기 범위 확인 → `docs/PERF_LOG.md`에 한 줄 기록.
 
 ```bash
 cd brush_lut
-python3 draw_lines.py --out data/2026-12-12 --dir h
-python3 draw_lines.py --out data/2026-12-12 --dir v
-python3 draw_lines.py --out data/2026-12-12 --dir hr --depths 0.4,1.2,2.0 --repeats 2   # 방향 확인
-python3 measure_width.py data/2026-12-12/raw/h1.png data/2026-12-12/lines_h.csv --sheet 1 --dpi 600
-python3 plot_lut.py data/2026-12-12/raw/*_widths.csv --out data/2026-12-12
+python3 draw_lines.py --out data/2026-12-13 --dir h                    # 한 장, 42개 (--plan: 계획만)
+python3 measure_width.py data/2026-12-13/raw/<사진>.jpg data/2026-12-13/lines_h.csv
+mv data/2026-12-13/raw/<사진>_widths.csv data/2026-12-13/widths_h.csv  # raw/는 git 제외
+python3 plot_lut.py data/2026-12-13/widths_h.csv --out data/2026-12-13
 ```
 
 ## 판단 기준
+- **2026-12-13 결과 (새 붓펜, 40 mm/s 가로선, 실제 34~37 mm/s):** 굵기 0.44~2.14 mm, 깊이에 거의 직선. 같은 깊이에서 3열이 1열보다 0.2~0.35 mm 굵음(위치·시간 원인 미확인). 글씨는 `ros2_ws/config/robot.yaml writing.lut`로 이 표를 씀.
 - 굵기 범위: 글자 한 칸 40 mm에서 필요한 굵기는 중앙값 3.0, 상위 5% 4.0, 최대 5.1 mm → **지금 30 mm 칸이면 × 0.75 = 중앙값 2.3, 상위 5% 3.0, 최대 3.8 mm**. 붓펜 최대 굵기로 글자 크기를 정한다.
 - 반복 편차가 크면(같은 깊이 std > 0.3 mm) 속도·종이·잉크 상태를 먼저 의심한다.
 - 선을 그을수록 굵기가 줄면 잉크 소모 영향 → 붓펜 교체 기준(HMI 관리자 페이지의 X회) 근거로 쓴다.
