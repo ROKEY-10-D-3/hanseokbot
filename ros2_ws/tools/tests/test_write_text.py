@@ -132,3 +132,13 @@ def test_stroke_path_land_above_first_ink():
     assert entry == pytest.approx((98.0, 50.0, 21.0 + 0.98 + 0.3))   # 0.3 mm above first ink, not above the pressed point
     assert exit_ == pytest.approx((112.0, 50.0, 21.0 + 1.12 + 0.3))
     assert pts == [p[:3] for p in st]
+
+
+def test_warmup_stroke_in_top_margin_centre():
+    w = ws()
+    st = T.warmup_stroke(w, 3.0, length=20.0)
+    import workspace_lib as W
+    u0, v0 = 95.0, 148 - 10.0                                  # paper 210 × 148, margin 20 → 10 mm below the top
+    assert st[0][:2] == pytest.approx(W.paper_to_base(w, u0, v0))
+    assert st[-1][:2] == pytest.approx(W.paper_to_base(w, u0 + 20.0, v0))
+    assert all(p[3] == 3.0 for p in st) and len(st) >= 2

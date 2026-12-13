@@ -317,6 +317,22 @@ def stroke_path(st, lead, lift, min_dir=1.0, ink_z=None):
     return entry, [tuple(p[:3]) for p in st], exit_
 
 
+def warmup_stroke(ws, press, length=20.0, step=1.5):
+    """길들이기 선 (12/13 ③: 처음 긋는 선이 가늚 = 붓이 덜 풀림): a short horizontal line in the top margin,
+    centred left-right (the paper's corner fixtures are at the corners), half-way between the paper top and the
+    writing area. → one stroke [(x, y, z, press), ...] like plan_text's. press is plane-relative."""
+    w = ws['workspace']
+    m, (pw, ph) = w['margin_mm'], w['size_mm']
+    flat = {**ws, 'pen_zero': None}
+    n = max(1, int(length // step))
+    out = []
+    for i in range(n + 1):
+        u, v = pw / 2 - length / 2 + length * i / n, ph - m / 2
+        bx, by = W.paper_to_base(ws, u, v)
+        out.append((bx, by, W.pen_z(flat, bx, by, press), press))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('text', nargs='?', default='가나다')
@@ -340,6 +356,10 @@ def main():
                     help='닿기 개선(12/13 ⑧, 시험): 진입·이탈점을 첫 먹 높이 위 MM에 둠(기본: 획 첫·끝 점 위 --lift-mm). '
                          'movel(--approach-speed)이 종이 바로 위에서 멈추고 스플라인 안의 높이 차이가 작아짐. '
                          '--lead-mm 1.5~2와 함께 (닿는 기울기 완만, 꼬리 = lead × MM/(MM+깊이))')
+    ap.add_argument('--warmup', action='store_true',
+                    help='길들이기 선: 글씨 전에 종이 위쪽 여백 가운데에 짧은 가로선 1개 (12/13 ③ 첫 선이 가늚). 기본 끔')
+    ap.add_argument('--warmup-mm', type=float, default=20.0, help='길들이기 선 길이 [mm] (기본 20)')
+    ap.add_argument('--warmup-depth', type=float, default=1.0, help='길들이기 선 깊이 [mm, 0점 기준] (기본 1.0)')
     ap.add_argument('--drag-k', type=float, default=0.0, metavar='K',
                     help='끌림 보상: 붓끝이 뒤로 처지는 거리 = K × 깊이[mm]만큼 경로를 진행 방향으로 앞당김 (0 = 끔, 시험 0.6·1.2)')
     ap.add_argument('--no-const-vel', dest='const_vel', action='store_false', help='등속 옵션 끄기')
@@ -420,6 +440,13 @@ def main():
               f'{a.lead_mm * a.land_mm / (a.land_mm + 1.0):.2f} mm)')
     for k, st in enumerate(strokes, 1):
         print(f'  획 {k}: 점 {len(st)}개, 시작 ({st[0][0]:.1f}, {st[0][1]:.1f}), 누름 {min(p[3] for p in st):.2f}~{max(p[3] for p in st):.2f}')
+    warm = None
+    if a.warmup:
+        if not 0 <= a.warmup_depth <= dlim:
+            raise SystemExit(f'길들이기 깊이 {a.warmup_depth} mm가 0~{dlim} 밖')
+        warm = warmup_stroke(ws, pz['offset_mm'] + a.warmup_depth, a.warmup_mm)
+        print(f'길들이기 선: 위쪽 여백 가운데 {a.warmup_mm:g} mm, 깊이 {a.warmup_depth:g} mm '
+              f'(종이 위에서 {ws["workspace"]["margin_mm"] / 2:g} mm, 속도 기록 안 함)')
     if a.plan:
         return
     from dsr_robot import Robot
@@ -428,6 +455,12 @@ def main():
     logs = []
     try:
         r.home()
+        if warm:
+            entry, pts, exit_ = stroke_path(warm, a.lead_mm, a.lift_mm if a.land_mm is None else a.land_mm, ink_z=ink_z)
+            r.travel(entry[0], entry[1], entry[2] + safe)
+            r.line(*entry, vel=a.approach_speed, acc=a.approach_acc)
+            r.spline(pts + [exit_], vel=a.speed, acc=a.acc, const_vel=a.const_vel)   # same motion as a stroke, no log
+            r.line(exit_[0], exit_[1], exit_[2] + safe, vel=a.approach_speed, acc=a.approach_acc)
         for st in strokes:
             entry, pts, exit_ = stroke_path(st, a.lead_mm, a.lift_mm if a.land_mm is None else a.land_mm, ink_z=ink_z)
             r.travel(entry[0], entry[1], entry[2] + safe)          # movejx in the air
@@ -459,7 +492,7 @@ def report_log(a, logs):
             'speed': a.speed, 'acc': a.acc, 'const_vel': a.const_vel, 'resample_mm': a.resample,
             'lead_mm': a.lead_mm, 'lift_mm': a.lift_mm, 'depth': f'{a.depth_min}~{a.depth_max}',
             # 12/13: compare_log.py rebuilds the commanded path from these (drag_k was missing → row 3 not identifiable)
-            'land_mm': a.land_mm, 'row': a.row, 'col': a.col, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
+            'land_mm': a.land_mm, 'warmup': f'{a.warmup_mm}mm@{a.warmup_depth}' if a.warmup else 'off', 'row': a.row, 'col': a.col, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
             'approach_speed': a.approach_speed, 'approach_acc': a.approach_acc, 'true_width': a.true_width,
             'lut': a.lut or '', 'glyphs': a.glyphs or ''}
     write_log(path, meta, logs)
