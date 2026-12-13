@@ -215,6 +215,38 @@ def resample(st, step, corner_deg=30.0, min_seg=MIN_SEG_MM):
     return res
 
 
+def drag_comp(st, k, offset, ramp_mm=2.0, tan_mm=1.5, min_seg=MIN_SEG_MM):
+    """끌림 보상 (12/13): a pressed brush tip trails the fingertip by about lag = k × depth (depth = press − offset,
+    mm below first ink), so the ink path is the command path pulled back along the motion (on a curve the trailing
+    tip runs on a smaller circle: ㅇ came out like a 6). Each point is moved ahead along its smoothed direction
+    (points within tan_mm before/after) by lag; the lag grows from 0 over the first ramp_mm (the tip lands
+    unbent) and stays full to the end (the stroke reaches its end). On a circle of radius r this gives radius
+    sqrt(r² + lag²) turned ahead, which a trailing tip draws as r. z is kept (plane height changes < 0.01 mm).
+    Points closer than min_seg after the move are dropped (movesx constant speed). k <= 0 → unchanged."""
+    if k <= 0 or len(st) < 2:
+        return list(st)
+    cum = [0.0]
+    for a, b in zip(st, st[1:]):
+        cum.append(cum[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    out = []
+    for i, p in enumerate(st):
+        j0 = max([j for j in range(i + 1) if cum[i] - cum[j] >= tan_mm] or [0])
+        j1 = min([j for j in range(i, len(st)) if cum[j] - cum[i] >= tan_mm] or [len(st) - 1])
+        dx, dy = st[j1][0] - st[j0][0], st[j1][1] - st[j0][1]
+        n = math.hypot(dx, dy)
+        lag = k * max(0.0, p[3] - offset) * (min(1.0, cum[i] / ramp_mm) if ramp_mm > 0 else 1.0)
+        ux, uy = (dx / n, dy / n) if n > 1e-9 else (0.0, 0.0)
+        out.append((p[0] + lag * ux, p[1] + lag * uy) + tuple(p[2:]))
+    res = [out[0]]
+    for q in out[1:-1]:
+        if math.hypot(q[0] - res[-1][0], q[1] - res[-1][1]) >= min_seg:
+            res.append(q)
+    if len(res) > 1 and math.hypot(out[-1][0] - res[-1][0], out[-1][1] - res[-1][1]) < min_seg:
+        res.pop()
+    res.append(out[-1])
+    return res
+
+
 def gaps(strokes):
     """Point spacing [mm, xy] over all strokes → (min, median, max), or None."""
     g = sorted(math.hypot(b[0] - a[0], b[1] - a[1]) for st in strokes for a, b in zip(st, st[1:]))
@@ -292,8 +324,13 @@ def main():
                     help='획 굵기를 칸과 같은 배율(칸/1000 mm)로. 기본은 가장 굵은 획 = 붓 최대 굵기 (25~30 mm 칸에선 기본 권장)')
     ap.add_argument('--speed', type=float, default=20.0, help='획 속도 [mm/s] (기본 20: 12/13 40은 반동·떨림. 측정표도 같은 속도로)')
     ap.add_argument('--acc', type=float, default=100.0, help='획 가속도 [mm/s²] (기본 100: 20 mm/s까지 2 mm, 12/13 400→100)')
+    ap.add_argument('--approach-speed', type=float, default=10.0,
+                    help='획 전 내리기·획 후 올리기 속도 [mm/s] (기본 10: 12/13 robot.yaml fine_l 30은 너무 빠름)')
+    ap.add_argument('--approach-acc', type=float, default=30.0, help='내리기·올리기 가속 [mm/s²] (기본 30)')
     ap.add_argument('--lead-mm', type=float, default=0.5, help='획 시작 전·끝 뒤 공중 진입·이탈 거리 [mm] (기본 0.5, 3이면 시작 꼬리)')
     ap.add_argument('--lift-mm', type=float, default=3.0, help='진입·이탈점 높이 (획 첫·끝 점 위) [mm] (기본 3)')
+    ap.add_argument('--drag-k', type=float, default=0.0, metavar='K',
+                    help='끌림 보상: 붓끝이 뒤로 처지는 거리 = K × 깊이[mm]만큼 경로를 진행 방향으로 앞당김 (0 = 끔, 시험 0.6·1.2)')
     ap.add_argument('--no-const-vel', dest='const_vel', action='store_false', help='등속 옵션 끄기')
     ap.add_argument('--resample', type=float, default=1.5, metavar='MM',
                     help='획 점을 길이 기준 MM 이상 간격으로 다시 찍기 (꺾이는 점 유지, 구간은 1.05 mm 이상). '
@@ -348,6 +385,10 @@ def main():
               f'{g1[0]:.2f}/{g1[1]:.2f}/{g1[2]:.2f} mm')
     elif g0:
         print(f'점 간격 최소/중앙/최대 {g0[0]:.2f}/{g0[1]:.2f}/{g0[2]:.2f} mm (재분할 끔: 1 mm 미만 구간이면 등속 거부·약 9 mm/s)')
+    if a.drag_k > 0:
+        strokes = [drag_comp(s, a.drag_k, pz['offset_mm']) for s in strokes]
+        g2 = gaps(strokes)
+        print(f'끌림 보상 {a.drag_k:g} × 깊이 (처음 2 mm는 서서히): 점 간격 최소/중앙/최대 {g2[0]:.2f}/{g2[1]:.2f}/{g2[2]:.2f} mm')
     long_ = [k for k, s in enumerate(strokes, 1) if len(s) + 1 > 100]
     if long_:
         print(f'경고: 획 {long_}은 점이 100개를 넘어 중간에 멈춤(먹 점) — --resample 간격을 늘리세요')
@@ -372,12 +413,12 @@ def main():
         for st in strokes:
             entry, pts, exit_ = stroke_path(st, a.lead_mm, a.lift_mm)
             r.travel(entry[0], entry[1], entry[2] + safe)          # movejx in the air
-            r.line(*entry)                                         # movel down to the entry point (still in the air)
+            r.line(*entry, vel=a.approach_speed, acc=a.approach_acc)   # movel down to the entry point (still in the air)
             log = [] if a.log else None
             r.spline(pts + [exit_], vel=a.speed, acc=a.acc, const_vel=a.const_vel, log=log)   # touch, write, leave: no stop
             if log is not None:
                 logs.append(log)
-            r.line(exit_[0], exit_[1], exit_[2] + safe)
+            r.line(exit_[0], exit_[1], exit_[2] + safe, vel=a.approach_speed, acc=a.approach_acc)
         print('완료')
     finally:
         r.end()

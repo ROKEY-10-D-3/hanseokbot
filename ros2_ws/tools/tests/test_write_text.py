@@ -112,3 +112,14 @@ def test_export_layout_reads_robot_yaml(tmp_path):
     assert info['cell_mm'] == cfg['writing']['cell_mm']
     assert info['max_cells'] == info['cols'] * info['rows']
     assert E.layout_info(cfg, 40)['max_cells'] == 8
+
+
+def test_drag_comp_circle_grows_to_trailing_radius():
+    r, lag = 4.0, 2.0                                              # depth 1 mm, k 2 → lag 2 mm
+    ring = [(r * math.cos(t), r * math.sin(t), 0.0, 1.0) for t in [k * 2 * math.pi / 40 for k in range(41)]]
+    out = T.drag_comp(ring, 2.0, 0.0, ramp_mm=0.0, tan_mm=0.3)
+    radii = [math.hypot(p[0], p[1]) for p in out[3:-3]]
+    assert min(radii) > r and abs(sum(radii) / len(radii) - math.hypot(r, lag)) < 0.15
+    g = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(out, out[1:])]
+    assert min(g) >= T.MIN_SEG_MM - 1e-9
+    assert T.drag_comp(ring, 0, 0.0) == ring
