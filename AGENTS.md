@@ -5,6 +5,8 @@
 ## 세션 시작
 - 세션 시작 때 다른 문서를 미리 읽지 않는다. 요청에 필요한 문서만, 필요한 절만 읽는다(`grep -n "^## "`로 절을 찾고 `sed -n`으로 그 절만).
 - `docs/STATUS.md`(사람용 진행 상황·인계 문서): 사용자가 진행 상황·인계·다음 작업·브리핑을 물을 때나 갱신을 요청할 때만 읽는다. 갱신은 해당 줄만 고친다(로그를 쌓지 않는다).
+- `docs/index.html`(프로젝트 허브: 구동 방식·버전 기록·산출물·문서 지도): 프로젝트 전체·발표·산출물 질문이면 여기서 `id="..."` 절만 grep으로 읽고, 숫자는 원본(PERF_LOG 마지막 '채택' 줄)에서 확인한다. 채택안·후보·기본값이 바뀌면 허브의 해당 표 줄도 고친다(최신이 위).
+- 큰 HTML(`docs/DEV_OVERVIEW.html`, `docs/index.html`)은 통째로 읽지 않는다(`grep -n`으로 줄을 찾아 그 부분만). 여러 문서를 훑는 점검은 하위 에이전트에 맡기고 결론만 받는다.
 - `glyph_data/docs/PROJECT_CONTEXT.md`: glyph_data 작업(채택안·후보 비교·결정)을 할 때만 필요한 절을 읽는다.
 - 방식·단계를 바꾸거나 단계 작업을 시작할 때만 `glyph_data/docs/DEVELOPMENT_PLAN.md`의 필요한 절을, 채점할 때 `glyph_data/docs/EVALUATION.md`를 본다.
 - 날짜 폴더(`docs/<날짜>/`)의 DEV_LOG·TROUBLESHOOTING은 기록용이다. 해당 사례를 요청받았을 때만 읽는다.
