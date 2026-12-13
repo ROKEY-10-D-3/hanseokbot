@@ -122,7 +122,7 @@ def main(argv):
     data = {c: g for c, g in json.loads(gpath.read_text()).items() if len(c) == 1 and '가' <= c <= '힣'}
     rows, per_char, verdict = check(data, table)
     full = sum(all(r[2] for r in v) for v in per_char.values())
-    summary = {'glyphs': str(gpath.relative_to(ROOT)), 'n': len(data), 'all_jamo_ok': full,
+    summary = {'glyphs': str(gpath.relative_to(ROOT) if gpath.is_relative_to(ROOT) else gpath), 'n': len(data), 'all_jamo_ok': full,
                'passed': sum(v == '통과' for v in verdict.values()),
                'passed_and_ok': sum(verdict[c] == '통과' and all(r[2] for r in v) for c, v in per_char.items())}
     ans, ent = expand(table)
