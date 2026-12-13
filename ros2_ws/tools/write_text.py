@@ -402,7 +402,7 @@ def main():
     ap.add_argument('--lut', help='깊이↔굵기 측정표 lut.json (기본 robot.yaml writing.lut). none이면 깊이 직선 비례')
     ap.add_argument('--true-width', action='store_true',
                     help='획 굵기를 칸과 같은 배율(칸/1000 mm)로. 기본은 가장 굵은 획 = 붓 최대 굵기 (25~30 mm 칸에선 기본 권장)')
-    ap.add_argument('--speed', type=float, default=20.0, help='획 속도 [mm/s] (기본 20: 12/13 40은 반동·떨림. 측정표도 같은 속도로)')
+    ap.add_argument('--speed', type=float, default=6.0, help='획 속도 [mm/s] (기본 6: 12/13 ⑧ 시험 3 느린 쪽이 더 고움(사용자 결정). 이전 20, 40은 반동·떨림. 측정표는 20 mm/s로 잼)')
     ap.add_argument('--acc', type=float, default=100.0, help='획 가속도 [mm/s²] (기본 100: 20 mm/s까지 2 mm, 12/13 400→100)')
     ap.add_argument('--approach-speed', type=float, default=10.0,
                     help='획 전 내리기·획 후 올리기 속도 [mm/s] (기본 10: 12/13 robot.yaml fine_l 30은 너무 빠름)')
@@ -420,8 +420,8 @@ def main():
     ap.add_argument('--warmup-n', type=int, default=1, help='길들이기 선 개수 (가로로 나란히, 붓이 말랐으면 3)')
     ap.add_argument('--warmup-top-mm', type=float, default=15.0,
                     help='길들이기 선 위치: 종이 위 끝에서 [mm] (기본 15, 여백 20 안쪽. 첫 줄 글자가 가까우면 줄이기)')
-    ap.add_argument('--start-slope', type=float, default=0.0, metavar='A',
-                    help='시작 깊이 경사 (경로 v2 B1, 시험, 기본 0 = 끔): 시작점에서 첫 먹 깊이로 닿고 획 안에서 '
+    ap.add_argument('--start-slope', type=float, default=0.5, metavar='A',
+                    help='시작 깊이 경사 (경로 v2 B1, 기본 0.5 — 12/13 채택, 0 = 끔): 시작점에서 첫 먹 깊이로 닿고 획 안에서 '
                          '깊이 ≤ A × 시작점에서 거리[mm]로 점점 누름 (시험 0.5·1.0). --land-mm을 안 주면 0.5로 '
                          '(진입을 시작점 바로 위로 낮춤)')
     ap.add_argument('--reverse-mm', type=float, default=0.0, metavar='MM',
