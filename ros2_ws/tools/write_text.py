@@ -317,19 +317,24 @@ def stroke_path(st, lead, lift, min_dir=1.0, ink_z=None):
     return entry, [tuple(p[:3]) for p in st], exit_
 
 
-def warmup_stroke(ws, press, length=20.0, step=1.5):
-    """길들이기 선 (12/13 ③: 처음 긋는 선이 가늚 = 붓이 덜 풀림): a short horizontal line in the top margin,
-    centred left-right (the paper's corner fixtures are at the corners), half-way between the paper top and the
-    writing area. → one stroke [(x, y, z, press), ...] like plan_text's. press is plane-relative."""
+def warmup_strokes(ws, press, length=20.0, top_mm=15.0, n=1, gap=5.0, step=1.5):
+    """길들이기 선 (12/13 ③: 처음 긋는 선이 가늚 = 붓이 덜 풀림): n short horizontal lines top_mm below the paper
+    top (in the top margin: margin 20 mm, the first row's ink starts a little below it), centred left-right as a
+    group (the paper's corner fixtures are at the corners), gap mm apart. → strokes [(x, y, z, press), ...] like
+    plan_text's. press is plane-relative."""
     w = ws['workspace']
-    m, (pw, ph) = w['margin_mm'], w['size_mm']
+    pw, ph = w['size_mm']
     flat = {**ws, 'pen_zero': None}
-    n = max(1, int(length // step))
+    k = max(1, int(length // step))
+    u_left = pw / 2 - (n * length + (n - 1) * gap) / 2
     out = []
-    for i in range(n + 1):
-        u, v = pw / 2 - length / 2 + length * i / n, ph - m / 2
-        bx, by = W.paper_to_base(ws, u, v)
-        out.append((bx, by, W.pen_z(flat, bx, by, press), press))
+    for j in range(n):
+        st = []
+        for i in range(k + 1):
+            u, v = u_left + j * (length + gap) + length * i / k, ph - top_mm
+            bx, by = W.paper_to_base(ws, u, v)
+            st.append((bx, by, W.pen_z(flat, bx, by, press), press))
+        out.append(st)
     return out
 
 
@@ -359,7 +364,10 @@ def main():
     ap.add_argument('--warmup', action='store_true',
                     help='길들이기 선: 글씨 전에 종이 위쪽 여백 가운데에 짧은 가로선 1개 (12/13 ③ 첫 선이 가늚). 기본 끔')
     ap.add_argument('--warmup-mm', type=float, default=20.0, help='길들이기 선 길이 [mm] (기본 20)')
-    ap.add_argument('--warmup-depth', type=float, default=1.0, help='길들이기 선 깊이 [mm, 0점 기준] (기본 1.0)')
+    ap.add_argument('--warmup-depth', type=float, default=1.6, help='길들이기 선 깊이 [mm, 0점 기준] (기본 1.6)')
+    ap.add_argument('--warmup-n', type=int, default=1, help='길들이기 선 개수 (가로로 나란히, 붓이 말랐으면 3)')
+    ap.add_argument('--warmup-top-mm', type=float, default=15.0,
+                    help='길들이기 선 위치: 종이 위 끝에서 [mm] (기본 15, 여백 20 안쪽. 첫 줄 글자가 가까우면 줄이기)')
     ap.add_argument('--drag-k', type=float, default=0.0, metavar='K',
                     help='끌림 보상: 붓끝이 뒤로 처지는 거리 = K × 깊이[mm]만큼 경로를 진행 방향으로 앞당김 (0 = 끔, 시험 0.6·1.2)')
     ap.add_argument('--no-const-vel', dest='const_vel', action='store_false', help='등속 옵션 끄기')
@@ -444,9 +452,9 @@ def main():
     if a.warmup:
         if not 0 <= a.warmup_depth <= dlim:
             raise SystemExit(f'길들이기 깊이 {a.warmup_depth} mm가 0~{dlim} 밖')
-        warm = warmup_stroke(ws, pz['offset_mm'] + a.warmup_depth, a.warmup_mm)
-        print(f'길들이기 선: 위쪽 여백 가운데 {a.warmup_mm:g} mm, 깊이 {a.warmup_depth:g} mm '
-              f'(종이 위에서 {ws["workspace"]["margin_mm"] / 2:g} mm, 속도 기록 안 함)')
+        warm = warmup_strokes(ws, pz['offset_mm'] + a.warmup_depth, a.warmup_mm, a.warmup_top_mm, a.warmup_n)
+        print(f'길들이기 선: {a.warmup_n}개 × {a.warmup_mm:g} mm, 깊이 {a.warmup_depth:g} mm, '
+              f'종이 위 끝에서 {a.warmup_top_mm:g} mm 가운데 (속도 기록 안 함)')
     if a.plan:
         return
     from dsr_robot import Robot
@@ -455,8 +463,8 @@ def main():
     logs = []
     try:
         r.home()
-        if warm:
-            entry, pts, exit_ = stroke_path(warm, a.lead_mm, a.lift_mm if a.land_mm is None else a.land_mm, ink_z=ink_z)
+        for warm_st in warm or []:
+            entry, pts, exit_ = stroke_path(warm_st, a.lead_mm, a.lift_mm if a.land_mm is None else a.land_mm, ink_z=ink_z)
             r.travel(entry[0], entry[1], entry[2] + safe)
             r.line(*entry, vel=a.approach_speed, acc=a.approach_acc)
             r.spline(pts + [exit_], vel=a.speed, acc=a.acc, const_vel=a.const_vel)   # same motion as a stroke, no log
@@ -492,7 +500,7 @@ def report_log(a, logs):
             'speed': a.speed, 'acc': a.acc, 'const_vel': a.const_vel, 'resample_mm': a.resample,
             'lead_mm': a.lead_mm, 'lift_mm': a.lift_mm, 'depth': f'{a.depth_min}~{a.depth_max}',
             # 12/13: compare_log.py rebuilds the commanded path from these (drag_k was missing → row 3 not identifiable)
-            'land_mm': a.land_mm, 'warmup': f'{a.warmup_mm}mm@{a.warmup_depth}' if a.warmup else 'off', 'row': a.row, 'col': a.col, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
+            'land_mm': a.land_mm, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'row': a.row, 'col': a.col, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
             'approach_speed': a.approach_speed, 'approach_acc': a.approach_acc, 'true_width': a.true_width,
             'lut': a.lut or '', 'glyphs': a.glyphs or ''}
     write_log(path, meta, logs)
