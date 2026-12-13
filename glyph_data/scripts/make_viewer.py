@@ -105,13 +105,20 @@ def main(argv):
     checker = ROOT / 'src/gungseo_strokes/checker.py'
     # 자모 획순 정답표 + 채택안 대조 (scripts/jamo_answer.py와 같은 계산)
     table = json.loads(jamo_answer.TABLE.read_text()); ans, ent = jamo_answer.expand(table)
-    ad = {c: g for c, g in json.loads((ROOT / adopted['glyphs']).read_text()).items() if len(c) == 1 and '가' <= c <= '힣'}
-    rows, per_char, _ = jamo_answer.check(ad, table)
+    han = lambda d: {c: g for c, g in d.items() if len(c) == 1 and '가' <= c <= '힣'}
+    by_src = {}
+    rows, per_char, _ = jamo_answer.check(han(json.loads((ROOT / adopted['glyphs']).read_text())), table)
+    by_src['adopted'] = {'rows': rows, 'per_char': per_char}
+    for sid, label, kind, path, _d in specs:                   # extra candidates (명령줄) are checked too
+        if kind == 'extra':
+            full = ROOT / path if not Path(path).is_absolute() else Path(path)
+            r2, p2, _ = jamo_answer.check(han(json.loads(full.read_text())), table)
+            by_src[sid] = {'rows': r2, 'per_char': p2}
     answer = {'basis': table['basis'], 'order': table['order'], 'tags': table['basis_tags'],
               'entries': [{'jamo': j, 'kind': '자음' if j in table['consonants'] else '모음', 'basis': e['basis'],
                            'note': e.get('note', ''), 'compose': e.get('compose', ''),
                            'strokes': [[s['desc'], s['show']] for s in ans[j]]} for j, e in ent.items()],
-              'rows': rows, 'per_char': per_char}
+              'by_src': by_src}
     (site / 'data/answer.json').write_text(json.dumps(answer, ensure_ascii=False, separators=(',', ':')))
 
     font = TTFont(ROOT / 'data/chosun_gs/chosun.ttf'); gs = font.getGlyphSet(); cm = font.getBestCmap()

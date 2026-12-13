@@ -131,9 +131,10 @@ footer code{font-size:12px}
     <button class="primary" id="bPlay">획순 재생</button></div>
 </section>
 <details class="ans" id="ans"><summary>자모 획순 정답표 <span class="tag" id="aSum">불러오는 중</span></summary>
+  <div class="row"><label for="aSrc">대조할 데이터</label> <select id="aSrc"></select></div>
   <p class="why" id="aBasis"></p>
   <div class="scroll"><table class="a" id="aTab"></table></div>
-  <p class="why">일치 = 채택 로봇 입력에서 그 자모를 정답과 같은 획 수·순서·방향으로 쓴 글자 비율. 획 수가 정답과 같은 글자는 쓰는 순서대로 잘라 비교하고, 다르면 위치로 근사해 나눔. 세로 계열 획 머리의 짧은 →(기필 모양)는 허용. "다름" 버튼은 그 방식으로 쓴 글자를 아래 그리드로 불러옴. 원본 data/jamo/answer_table.json, 문서 docs/JAMO_ANSWER.md.</p>
+  <p class="why">일치 = 고른 데이터(기본: 가장 최근 후보)에서 그 자모를 정답과 같은 획 수·순서·방향으로 쓴 글자 비율. 획 수가 정답과 같은 글자는 쓰는 순서대로 잘라 비교하고, 다르면 위치로 근사해 나눔. 세로 계열 획 머리의 짧은 →(기필 모양)는 허용. "다름" 버튼은 그 방식으로 쓴 글자를 아래 그리드로 불러옴. 원본 data/jamo/answer_table.json, 문서 docs/JAMO_ANSWER.md.</p>
 </details>
 <details class="dev" id="dev"><summary>개발 도구 — 후보 비교 · 필터 · 명령</summary>
 <div class="dg">
@@ -274,7 +275,7 @@ function openCell(c, id) {
     return `<tr><td style="color:${COL[i % 10]};font-weight:700">${i + 1}</td><td>${sig(P)}</td><td>${P.length}</td><td>${Math.round(L)}</td>${hasW ? `<td>${pos.length ? pos[0] + '/' + pos[pos.length >> 1] + '/' + pos[pos.length - 1] : '-'}</td><td>${w.length - pos.length}</td>` : ''}<td>${P[0][0]},${P[0][1]}</td></tr>`;
   }).join('');
   const t = SC[id]?.[c], n0 = IDX.canon[c];
-  const pj = id === 'adopted' && ANS?.per_char[c];
+  const pj = ANS?.by_src[id]?.per_char[c];
   $('#dW').textContent = (pj ? '정답표: ' + pj.map(x => `${x[0]}(${x[1]}) ${x[2] ? '같음' : '다름 ' + x[3]}`).join(' / ') + ' · ' : '') + (t ? `지금 검사기: ${t[0]}${t[1] ? ' · ' + t[1] : ''}${t[2] ? ' · ' + t[2] : ''}` : '채점 없음') + (n0 != null ? ` · 기준 획 수 ${n0}` : '') + ` · 방향은 60 fu 단위(→↓←↑), 길이는 fu(1000/em)`;
   $('#dlg').showModal(); play($('#dS'));
 }
@@ -334,16 +335,17 @@ function cmd() {
   $('#kCmd').textContent = t;
 }
 function drawAns() {
-  const A = ANS, by = {};
-  for (const r of A.rows) (by[r.jamo] ||= []).push(r);
-  const tot = Object.values(A.per_char), ok = tot.filter(v => v.every(x => x[2])).length;
-  $('#aSum').textContent = `채택안 모든 자모 일치 ${ok}/${tot.length}자`;
+  const A = ANS, sid = $('#aSrc').value, D = A.by_src[sid], by = {};
+  const lab = id => IDX.sources.find(s => s.id === id)?.label || id;
+  for (const r of D.rows) (by[r.jamo] ||= []).push(r);
+  const tot = Object.values(D.per_char), ok = tot.filter(v => v.every(x => x[2])).length;
+  $('#aSum').textContent = `${lab(sid)} 모든 자모 일치 ${ok}/${tot.length}자` + Object.keys(A.by_src).filter(k => k !== sid).map(k => { const t = Object.values(A.by_src[k].per_char); return ` · ${lab(k)} ${t.filter(v => v.every(x => x[2])).length}`; }).join('');
   $('#aBasis').textContent = `기준: ${A.basis} ${A.order}`;
   const refId = IDX.sources.find(s => s.kind === 'ref' && s.adopted)?.id;
-  window.__ansIds = [refId, 'adopted'].filter(Boolean);
+  window.__ansIds = [...new Set([refId, 'adopted', sid])].filter(Boolean);
   let h = '';
   for (const kind of ['자음', '모음']) {
-    h += `<tr><th>${kind}</th><th>순서·방향</th><th>근거</th><th>채택안 일치</th><th>자리별 · 다르게 쓴 방식</th></tr>`;
+    h += `<tr><th>${kind}</th><th>순서·방향</th><th>근거</th><th>정답과 일치</th><th>자리별 · 다르게 쓴 방식</th></tr>`;
     for (const e of A.entries.filter(x => x.kind === kind)) {
       const rs = by[e.jamo] || [], n = rs.reduce((a, r) => a + r.n, 0), k = rs.reduce((a, r) => a + r.ok, 0);
       const seq = e.compose ? `<span>${esc([...e.compose].join(' + '))} · ${e.strokes.length}획</span>` : e.strokes.map((s, i) => `<span><b>${i + 1}</b>${esc(s[0])} ${esc(s[1])}</span>`).join('');
@@ -355,15 +357,23 @@ function drawAns() {
 }
 $('#aTab').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) { show([...b.dataset.a], window.__ansIds, b.dataset.n + ` (${[...b.dataset.a].length}자)`); $('#grid').scrollIntoView({behavior: 'smooth', block: 'start'}); } });
 $('#ans').addEventListener('toggle', save);
+$('#aSrc').addEventListener('change', drawAns);
 
 async function initDev() {
-  opt($('#cA'), st.cA || IDX.sources.find(s => s.id === 'g-stroke_order_v1')?.id); opt($('#cB'), st.cB || 'adopted'); opt($('#fS'), st.fS || 'adopted');
+  // #cmp=A,B (source ids) opens the dev panel on that comparison; a build with extra candidates compares adopted → the first one
+  const hc = (location.hash.match(/cmp=([^&]+)/) || [])[1]?.split(',').map(decodeURIComponent);
+  const ex = IDX.sources.find(s => s.kind === 'extra')?.id;
+  const dA = hc?.[0] || st.cA || (ex ? 'adopted' : IDX.sources.find(s => s.id === 'g-stroke_order_v1')?.id), dB = hc?.[1] || st.cB || ex || 'adopted';
+  opt($('#cA'), dA); opt($('#cB'), dB); opt($('#fS'), hc ? dB : st.fS || 'adopted');
   const codes = [...new Set(Object.values(SC).flatMap(m => Object.values(m).flatMap(rules)))].sort();
   $('#fR').innerHTML += codes.map(c => `<option>${esc(c)}</option>`).join('');
   $('#fJ').innerHTML += [...new Set([...CHO, ...JUNG, ...JONG.filter(Boolean)])].map(c => `<option>${c}</option>`).join('');
   const f = st.f || {}; for (const k of ['fSt', 'fR', 'fJ', 'fP', 'fN']) if (f[k] != null) $('#' + k).value = f[k];
-  if (st.dev || location.hash === '#dev') $('#dev').open = true;
+  if (st.dev || location.hash === '#dev' || hc) $('#dev').open = true;
   if (st.ans || location.hash === '#answer') $('#ans').open = true;
+  const aIds = Object.keys(ANS.by_src);
+  $('#aSrc').innerHTML = aIds.map(id => `<option value="${esc(id)}">${esc(IDX.sources.find(s => s.id === id)?.label || id)}</option>`).join('');
+  $('#aSrc').value = aIds[aIds.length - 1];
   drawAns();
   compare(); await need($('#fS').value); filt();
 }

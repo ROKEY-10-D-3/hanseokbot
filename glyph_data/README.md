@@ -74,6 +74,7 @@ outputs/                실행 결과 (git에는 .md 문서와 점수 요약만)
 | `scripts/build_reference.py IN OUT NAME` | Tegaki 출력에서 규칙 보정 레퍼런스 만들기 |
 | `scripts/plot_glyphs.py OUT.png 글자 이름=파일 …` | 후보별 획 순서·방향 그림 |
 | `scripts/make_viewer.py outputs/<새 실행명> [이름=파일 …]` | 획 레퍼런스 뷰어(웹): 레퍼런스 전부 + 채택안 + 이전 채택안을 글자별로 비교, 모든 후보를 지금 검사기로 채점. 개발 도구(두 후보 판정 변화표·규칙별 증감, 판정·규칙·자모·획 수 필터, 획별 수치표, 명령 복사). 페이지는 올린 계정마다 따로: https://claude.ai/artifact/YQAX5ZEAUkcZt7BqTNwooQ (viewer_v4, HMI 디자인·자모 획순 정답표), https://claude.ai/artifact/28WSF8KVDQRAkyw9dqwmRL (viewer_v1) |
+| `scripts/smooth_strokes.py IN_glyphData.json outputs/<새 실행명> [--slope 1.0]` | 로봇용 획 다듬기(머리·꼬리 되짚기, 폭 0 돌기, 굵기 급변 제한; 획 수·순서 그대로) + 동선 지표 motion.md |
 | `scripts/jamo_answer.py outputs/<새 실행명> [glyphData]` | 자모 획순 정답표(`data/jamo/answer_table.json`)와 데이터 대조 → RESULTS.md, `docs/JAMO_ANSWER.md` 다시 만듦 |
 | `scripts/make_eval_page.py` | (이전) 12/11 후보 비교 페이지 데이터 |
 | `scripts/compare_variants.py`, `review_check.py`, `verify_report.py` | 이전 단계 비교·검증 (기록 재현용) |
