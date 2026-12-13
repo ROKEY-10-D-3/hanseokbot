@@ -22,10 +22,19 @@ TABLE = ROOT / 'data/jamo/answer_table.json'
 ARROW = '→↓←↑'
 
 
+SHORT = 200.0   # 이보다 짧은 획(점·곁획)은 시작→끝 한 방향으로 읽음 (12/13: ㅗ·ㅚ 점 ↘ 사선이 '→'·'↓→↓'로 읽히던 문제)
+
+
 def code(p, min_run=60.0):
     q = resample(np.asarray(p, float)[:, :2], 10.0)
     if len(q) < 2:
         return '·'
+    L = float(np.linalg.norm(np.diff(q, axis=0), axis=1).sum())
+    if min_run <= L < SHORT:          # a short stroke has one direction: the chord's main axis
+        dx, dy = q[-1] - q[0]
+        if np.hypot(dx, dy) < 0.5 * L:
+            return '·'                    # a hook that comes back on itself: no direction
+        return ARROW[(0 if dx >= 0 else 2) if abs(dx) >= abs(dy) else (1 if dy >= 0 else 3)]
     d = np.diff(q, axis=0)
     k = np.where(np.abs(d[:, 0]) >= np.abs(d[:, 1]), np.where(d[:, 0] >= 0, 0, 2), np.where(d[:, 1] >= 0, 1, 3))
     runs = []
@@ -143,7 +152,7 @@ def main(argv):
 
     # 사람용 정답표 문서
     doc = ['# 궁서체 자모 획순 정답표', '', '> 자동 생성: `python3 scripts/jamo_answer.py outputs/<실행명>` (원본 `data/jamo/answer_table.json`, 고칠 때는 json을 고치고 다시 만든다).', '',
-           f"- 기준: {table['basis']}", f"- {table['order']}", f"- {table['code']} 세로 계열(↓↙↘) 획은 머리의 → 하나(궁서체 기필 모양)를 허용하고, 획 수가 정답과 같은 글자는 쓰는 순서대로 초성·중성·받침 획 수만큼 잘라 비교한다(다르면 위치로 근사).", '',
+           f"- 기준: {table['basis']}", f"- {table['order']}", f"- {table['code']} 200 fu 미만의 짧은 획(점·곁획)은 시작→끝을 잇는 방향 하나로 읽는다(12/13). 세로 계열(↓↙↘) 획은 머리의 → 하나(궁서체 기필 모양)를 허용하고, 획 수가 정답과 같은 글자는 쓰는 순서대로 초성·중성·받침 획 수만큼 잘라 비교한다(다르면 위치로 근사).", '',
            '근거: ' + ' / '.join(f'**{k}** {v}' for k, v in table['basis_tags'].items()), '']
     agg = defaultdict(lambda: [0, 0])
     for r in rows: agg[r['jamo']][0] += r['ok']; agg[r['jamo']][1] += r['n']

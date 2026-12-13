@@ -83,6 +83,9 @@ def sweep_order_errors(S):
     return e
 
 
+R3_SHORT_LEFT = True   # R3 기둥 후보에서 자음 세로 빼기 (EVALUATION.md R3)
+
+
 def pillars(S):
     """Vertical vowel pillars: strokes whose straight core (points within 25 fu of the median x) runs >= 300 fu
     down. -> [(index, x, half_width, y_top, y_bottom)]"""
@@ -91,7 +94,15 @@ def pillars(S):
         a = np.asarray(p, float)
         if len(a) < 2 or np.ptp(a[:, 1]) < 350:
             continue
-        xm = float(np.median(a[:, 0])); core = a[np.abs(a[:, 0] - xm) < 25]
+        xm = float(np.median(a[:, 0])); band = np.abs(a[:, 0] - xm) < 25
+        # the core is one unbroken run of points in the band (two separate crossings — ㅋ's bar and its foot — are not
+        # a pillar, EVALUATION.md R3/X3 12/13)
+        runs, cur = [], []
+        for k in range(len(a)):
+            if band[k]: cur.append(k)
+            elif cur: runs.append(cur); cur = []
+        if cur: runs.append(cur)
+        core = max((a[r] for r in runs), key=lambda q: np.ptp(q[:, 1]), default=a[:0])
         if len(core) < 2 or np.ptp(core[:, 1]) < 300:
             continue
         out.append((i, xm, max(30.0, float(np.median(core[:, 2])) / 2), float(core[:, 1].min()), float(core[:, 1].max())))
@@ -184,7 +195,9 @@ def check_glyph(c, g, ref_n, warnings):
                 if abs(dx) > 2.5 * abs(dy) and dx < 0:
                     down = any(abs((q[j + 6] - q[j])[1]) > 2.5 * abs((q[j + 6] - q[j])[0]) and (q[j + 6] - q[j])[1] > 0
                                for j in range(max(0, k - 16), max(0, k - 5)))
-                    if k < 3 or down:
+                    ex, ey = q[-1] - q[k]
+                    sweep = ex < -150 and ey > 0.25 * -ex    # a flat 삐침 (ㅅ above ㅡ) sweeping left and down to its end
+                    if (k < 3 or down) and not sweep:
                         err.append(f'R2b {i+1}획 가로 조각 오른→왼'); break
         else:
             # R9 ring direction: visual CCW in y-down coords => negative shoelace
@@ -237,6 +250,8 @@ def check_glyph(c, g, ref_n, warnings):
     if vow in VERT:
         cand = [i for i in top if len(Q[i]) > 1 and cen[i][0] > 0.45 and L[i] > 0.35 * H
                 and abs(Q[i][-1, 1] - Q[i][0, 1]) > 2 * abs(Q[i][-1, 0] - Q[i][0, 0])]
+        if R3_SHORT_LEFT:   # a consonant vertical (ㅂ 오른 세로) is not the pillar: a much longer one stands right of it
+            cand = [i for i in cand if not any(cen[j][0] > cen[i][0] + 0.12 and L[j] > 1.5 * L[i] for j in cand)]
         if cand:
             main = min(cand, key=lambda i: cen[i][0])
             mx = cen[main][0]
@@ -252,7 +267,12 @@ def check_glyph(c, g, ref_n, warnings):
         if cand:
             main = max(cand, key=lambda i: L[i])
             my = cen[main][1]
+            yb = Q[main][:, 1].mean(); bx0, bx1 = Q[main][:, 0].min(), Q[main][:, 0].max()
+            on_bar = lambda q: (vow in ('ㅗ', 'ㅛ') and np.ptp(q[:, 1]) > 1.5 * np.ptp(q[:, 0])
+                                and abs(q[-1, 1] - yb) < 0.08 * H and bx0 < q[:, 0].mean() < bx1)
             for i in top:
+                if on_bar(Q[i]):     # ㅗ 점·ㅛ 세로: stands on the bar, part of the vowel (EVALUATION.md R3/R4 12/13)
+                    continue
                 if cen[i][1] < my - 0.15:
                     region[i] = 'I'
                     if i > main:
@@ -269,7 +289,9 @@ def check_glyph(c, g, ref_n, warnings):
         if jm in ('ㅌ', '') or jm in PAIRS:
             continue
         idx = [i for i in range(n) if region[i] == key]
-        for a, b in zip(idx, idx[1:]):
+        for t, (a, b) in enumerate(zip(idx, idx[1:])):
+            if jm == 'ㅂ' and t == 0:   # 궁서체 ㅂ: the right vertical (2nd stroke) starts higher than the left one
+                continue
             if start[b][1] < start[a][1] - 0.12:
                 err.append(f'R4 {"초성" if key == "I" else "받침"} {b+1}획 시작이 앞 획보다 위'); break
 
