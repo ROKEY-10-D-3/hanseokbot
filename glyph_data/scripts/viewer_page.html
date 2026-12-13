@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한석봇 획 레퍼런스 뷰어</title>
+<meta name="claude:search" content="조선궁서체 한글 획 레퍼런스와 로봇 입력 획 데이터를 글자별로 나란히 비교하는 뷰어. 글자를 입력하고 후보 레퍼런스를 골라 획 순서 번호, 방향 화살표, 붓 굵기, 글꼴 외곽선을 켜고 끄며, 획을 쓰는 순서대로 다시 그려 볼 수 있다. 채택안 자동검사의 오류·검토·통과 글자 목록에서 골라 볼 수도 있다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#141414,#ececec);--mute:light-dark(#6b6b6b,#a0a0a0);--line:light-dark(#e3e3e3,#2c2c2c);--panel:light-dark(#f5f5f3,#1b1b1b);--glyph:light-dark(#e2e2e2,#2e2e2e);--glyph-e:light-dark(#b9b9b9,#4a4a4a);--red:#d23a2c;--ochre:light-dark(#a46a10,#e0a643);--ok:light-dark(#2f6f5e,#7cc4ad);--head:#141414;--head-ink:#f4f4f4}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--head);color:var(--head-ink);padding:18px 20px 16px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;justify-content:space-between}
+h1{margin:0;font-size:clamp(24px,4vw,36px);line-height:1.05;font-weight:900;letter-spacing:-.02em}
+h1 b{color:var(--red)}
+#meta{font-size:13px;color:#b5b5b5}
+main{max-width:1600px;margin:0 auto;padding:16px}
+.panel{background:var(--panel);border-radius:12px;padding:14px;display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lab{font-size:13px;font-weight:700;color:var(--mute);width:4.5em;flex:none}
+input[type=text]{font:inherit;font-size:22px;padding:8px 12px;border:2px solid var(--ink);border-radius:8px;background:var(--bg);color:var(--ink);flex:1 1 220px;min-height:48px}
+button,.chip{font:inherit;font-size:14px;min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover,.chip:hover{border-color:var(--ink)}
+button:focus-visible,.chip:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip .n{opacity:.6;font-size:12px;margin-left:4px}
+.chip.ad{border-color:var(--red)}
+.chip[aria-pressed=true].ad{background:var(--red);border-color:var(--red);color:#fff}
+.primary{background:var(--red);color:#fff;border-color:var(--red);font-weight:700}
+label.t{display:inline-flex;gap:6px;align-items:center;font-size:14px;min-height:40px;padding:0 6px;cursor:pointer}
+label.t input{width:18px;height:18px;accent-color:var(--red)}
+input[type=range]{accent-color:var(--red);width:140px;flex:none}
+#lists{display:none;gap:8px}
+#lists.on{display:grid}
+#pick{display:flex;flex-wrap:wrap;gap:4px;max-height:220px;overflow:auto;padding:4px}
+#pick button{min-height:36px;min-width:40px;padding:2px 6px;font-size:18px}
+#pick button.e{color:var(--red)}#pick button.r{color:var(--ochre)}
+#msg{font-size:14px;color:var(--mute);min-height:1.5em;margin:10px 2px}
+.scroll{overflow-x:auto}
+#grid{display:grid;gap:0;margin-top:4px}
+.hd{position:sticky;top:0;z-index:2;background:var(--bg);font-size:13px;font-weight:700;padding:6px 8px;border-bottom:2px solid var(--ink);line-height:1.3}
+.hd small{display:block;font-weight:400;color:var(--mute)}
+.hd.ad{color:var(--red)}
+.ch{padding:8px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.ch .big{font-size:40px;line-height:1;font-weight:700}
+.st{font-size:12px;font-weight:700;border-radius:4px;padding:1px 6px;align-self:start;color:#fff}
+.st.오류{background:var(--red)}.st.검토{background:var(--ochre)}.st.통과{background:var(--ok)}
+.why{font-size:12px;color:var(--mute);line-height:1.35;word-break:keep-all}
+.cell{border-bottom:1px solid var(--line);padding:4px;position:relative;cursor:zoom-in}
+.cell svg{display:block;width:100%;height:auto}
+.cell .k{position:absolute;right:8px;top:6px;font-size:12px;color:var(--mute)}
+.cell .k.diff{color:var(--red);font-weight:700}
+.none{display:grid;place-items:center;aspect-ratio:970/1080;color:var(--mute);font-size:13px;background:repeating-linear-gradient(45deg,transparent 0 8px,var(--panel) 8px 16px)}
+svg .o{fill:var(--glyph);stroke:var(--glyph-e);stroke-width:3}
+svg .s{fill:none;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+svg .w{opacity:.17}
+svg text{font:700 78px "Noto Sans KR",sans-serif;paint-order:stroke;stroke:var(--bg);stroke-width:14px}
+.anim .s{stroke-dasharray:1;stroke-dashoffset:1;animation:draw var(--t) linear forwards;animation-delay:calc(var(--i)*var(--t))}
+.anim .f{opacity:0;animation:show .01s forwards;animation-delay:calc((var(--i) + 1)*var(--t))}
+.anim .w.f{animation-name:showw}
+@keyframes draw{to{stroke-dashoffset:0}}@keyframes show{to{opacity:1}}@keyframes showw{to{opacity:.17}}
+@media(prefers-reduced-motion:reduce){.anim .s,.anim .f{animation-duration:.01s;animation-delay:0s}}
+dialog{border:0;border-radius:14px;padding:0;max-width:min(920px,96vw);width:100%;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+#dlg .top{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);gap:8px}
+#dlg .body{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;padding:12px}
+#dlg ol{margin:0;padding-left:1.6em;font-size:14px}
+#dlg li{margin:2px 0}
+@media(max-width:700px){#dlg .body{grid-template-columns:minmax(0,1fr)}.lab{width:100%}}
+footer{font-size:13px;color:var(--mute);padding:24px 16px 40px;max-width:1600px;margin:0 auto}
+footer code{font-size:12px}
+</style>
+</head>
+<body>
+<header><h1>한석봇 <b>획</b> 레퍼런스 뷰어</h1><div id="meta">불러오는 중…</div></header>
+<main>
+<section class="panel" aria-label="보기 설정">
+  <div class="row"><span class="lab">글자</span><input type="text" id="chars" value="가나다한글" aria-label="볼 글자" autocomplete="off">
+    <button id="bList">채택안 글자 목록</button><button id="bDiff" title="선택한 후보들끼리 획 수가 다른 글자">획 수 다른 글자</button></div>
+  <div id="lists" class="row">
+    <div class="row" id="tabs"></div>
+    <div id="pick" aria-label="눌러서 글자 추가"></div>
+  </div>
+  <div class="row"><span class="lab">후보</span><div class="row" id="srcs"></div></div>
+  <div class="row"><span class="lab">묶음</span>
+    <button data-p="now">채택 레퍼런스 + 로봇 입력</button><button data-p="refs">레퍼런스 전부</button><button data-p="hist">채택안 이력</button></div>
+  <div class="row"><span class="lab">표시</span>
+    <label class="t"><input type="checkbox" id="oNum" checked>번호</label>
+    <label class="t"><input type="checkbox" id="oArr" checked>화살표</label>
+    <label class="t"><input type="checkbox" id="oW" checked>굵기</label>
+    <label class="t"><input type="checkbox" id="oOut" checked>글꼴 외곽</label>
+    <label class="t">크기 <input type="range" id="oSize" min="120" max="360" step="10" value="200"></label>
+    <button class="primary" id="bPlay">획순 재생</button></div>
+</section>
+<div id="msg" role="status"></div>
+<div class="scroll"><div id="grid"></div></div>
+</main>
+<dialog id="dlg"><div class="top"><strong id="dT"></strong><span class="row"><button id="dPlay" class="primary">획순 재생</button><button id="dX">닫기</button></span></div><div class="body"><div id="dS"></div><div><ol id="dL"></ol><p class="why" id="dW"></p></div></div></dialog>
+<footer>
+<p>획 색은 쓰는 순서(1, 2, 3…)대로 바뀝니다. ● 시작점, ▶ 끝 방향. 레퍼런스(.strokes.json)는 획 경로만 있어 굵기가 없고, 로봇 입력(glyphData)은 점마다 잉크 폭을 갖습니다. 오른쪽 위 숫자는 획 수이며, 같은 줄에서 다른 후보와 다르면 빨갛게 표시합니다. 오류·검토·통과는 채택안 자동검사 결과이고, 자동검사만으로 획순이 맞다고 볼 수는 없습니다.</p>
+<p id="fsrc"></p>
+<p>다시 만들기: <code>cd glyph_data &amp;&amp; python3 scripts/make_viewer.py outputs/viewer_&lt;날짜&gt;</code> 후 같은 페이지에 다시 올립니다.</p>
+</footer>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COL = ['#1f77b4','#ff7f0e','#2ca02c','#d62728','#9467bd','#8c564b','#e377c2','#7f7f7f','#bcbd22','#17becf'];
+const KEY = 'hsb-viewer-v1';
+let IDX, OUT = {}, DATA = {}, sel = [], listTab = '오류';
+const st = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({chars: $('#chars').value, sel, opt: opts()})); } catch {} };
+const opts = () => ({num: $('#oNum').checked, arr: $('#oArr').checked, w: $('#oW').checked, out: $('#oOut').checked, size: +$('#oSize').value});
+
+async function getJSON(url, note) {
+  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
+  const rd = r.body.getReader(); const parts = []; let n = 0;
+  for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); n += value.length; if (note) $('#msg').textContent = `${note} ${Math.round(n / 1024)} KB 받는 중…`; }
+  return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+}
+async function need(id) {
+  if (DATA[id]) return;
+  const s = IDX.sources.find(x => x.id === id);
+  DATA[id] = await getJSON(s.file, s.label);
+}
+const chars = () => [...new Set([...$('#chars').value].filter(c => c.trim()))];
+
+function svg(c, strokes, o, big) {
+  const W = (o.w && strokes.some(s => s[2])) ? 1 : 0;
+  let h = `<svg viewBox="-30 -930 970 1080" role="img" aria-label="${esc(c)} ${strokes.length}획">`;
+  if (o.out && OUT[c]) h += `<path class="o" transform="scale(1,-1)" d="${esc(OUT[c])}"/>`;
+  strokes.forEach((s, i) => {
+    const col = COL[i % 10], P = [];
+    for (let k = 0; k < s.length; k += 3) P.push([s[k], s[k + 1], s[k + 2]]);
+    let g = `<g style="--i:${i}">`;
+    if (W) g += P.map(p => p[2] > 0 ? `<circle class="w f" cx="${p[0]}" cy="${p[1]}" r="${p[2] / 2}" fill="${col}"/>` : '').join('');
+    g += P.length > 1 ? `<polyline class="s" pathLength="1" stroke="${col}" points="${P.map(p => p[0] + ',' + p[1]).join(' ')}"/>` : '';
+    g += `<circle class="f" cx="${P[0][0]}" cy="${P[0][1]}" r="${big ? 14 : 18}" fill="${col}"/>`;
+    if (o.arr && P.length > 1) {
+      const [a, b] = [P[P.length - 2], P[P.length - 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, z = 46;
+      g += `<polygon class="f" fill="${col}" points="${b[0] + ux * 18},${b[1] + uy * 18} ${b[0] - ux * z - uy * z * .6},${b[1] - uy * z + ux * z * .6} ${b[0] - ux * z + uy * z * .6},${b[1] - uy * z - ux * z * .6}"/>`;
+    }
+    if (o.num) g += `<text class="f" x="${P[0][0] + 22}" y="${P[0][1] - 18}" fill="${col}">${i + 1}</text>`;
+    h += g + '</g>';
+  });
+  return h + '</svg>';
+}
+
+function render() {
+  const o = opts(), cs = chars(), S = sel.map(id => IDX.sources.find(s => s.id === id)).filter(Boolean);
+  const g = $('#grid');
+  g.style.gridTemplateColumns = `110px repeat(${S.length}, ${o.size}px)`;
+  let h = `<div class="hd">글자</div>` + S.map(s => `<div class="hd${s.adopted ? ' ad' : ''}">${esc(s.label)}<small>${s.kind === 'ref' ? '레퍼런스' : '로봇 입력 형식'}</small></div>`).join('');
+  for (const c of cs) {
+    const t = IDX.status[c];
+    h += `<div class="ch"><span class="big">${esc(c)}</span>${t ? `<span class="st ${esc(t[0])}">${esc(t[0])}</span><span class="why">${esc([t[1], t[2]].filter(Boolean).join(' · '))}</span>` : '<span class="why">채택안 채점 없음</span>'}</div>`;
+    const ns = S.map(s => DATA[s.id]?.[c]?.length).filter(n => n != null);
+    const diff = new Set(ns).size > 1;
+    for (const s of S) {
+      const d = DATA[s.id]?.[c];
+      h += d ? `<div class="cell" tabindex="0" data-c="${esc(c)}" data-s="${esc(s.id)}"><span class="k${diff ? ' diff' : ''}">${d.length}획</span>${svg(c, d, o)}</div>`
+             : `<div class="cell"><div class="none">이 후보에 없음</div></div>`;
+    }
+  }
+  g.innerHTML = h;
+  $('#msg').textContent = S.length ? `${cs.length}자 × 후보 ${S.length}개` : '위에서 후보를 하나 이상 고르세요.';
+  save();
+}
+function play(el) { el.classList.remove('anim'); void el.offsetWidth; el.style.setProperty('--t', '.55s'); el.classList.add('anim'); }
+
+async function update() {
+  try { for (const id of sel) await need(id); render(); }
+  catch (e) { $('#msg').textContent = '불러오기 실패: ' + e.message; }
+}
+function drawSrcs() {
+  $('#srcs').innerHTML = IDX.sources.map(s => `<button class="chip${s.adopted ? ' ad' : ''}" aria-pressed="${sel.includes(s.id)}" data-id="${esc(s.id)}" title="${esc(s.path + (s.desc ? '\n' + s.desc : ''))}">${esc(s.label)}<span class="n">${s.count}자</span></button>`).join('');
+}
+function drawList() {
+  const groups = {오류: [], 검토: [], 통과: []};
+  for (const [c, t] of Object.entries(IDX.status)) (groups[t[0]] ||= []).push(c);
+  $('#tabs').innerHTML = Object.entries(groups).map(([k, v]) => `<button class="chip" aria-pressed="${k === listTab}" data-t="${k}">${k}<span class="n">${v.length}</span></button>`).join('') + `<button id="bAdd">이 목록 앞 20자 넣기</button><button id="bClr">글자 비우기</button>`;
+  const cls = {오류: 'e', 검토: 'r', 통과: ''}[listTab];
+  $('#pick').innerHTML = (groups[listTab] || []).map(c => `<button class="${cls}" data-c="${esc(c)}" title="${esc([IDX.status[c][1], IDX.status[c][2]].filter(Boolean).join(' · '))}">${esc(c)}</button>`).join('');
+}
+const addChars = s => { $('#chars').value = [...new Set([...chars(), ...s])].join(''); render(); };
+
+function preset(p) {
+  const A = IDX.sources;
+  if (p === 'now') sel = [A.find(s => s.kind === 'ref' && s.adopted)?.id, 'adopted'].filter(Boolean);
+  if (p === 'refs') sel = A.filter(s => s.kind === 'ref').map(s => s.id);
+  if (p === 'hist') sel = A.filter(s => s.kind !== 'ref' && s.kind !== 'extra').map(s => s.id).reverse();
+  drawSrcs(); update();
+}
+
+function openCell(c, id) {
+  const s = IDX.sources.find(x => x.id === id), d = DATA[id][c], o = {...opts(), num: true, arr: true};
+  $('#dT').textContent = `${c} · ${s.label} · ${d.length}획`;
+  $('#dS').innerHTML = svg(c, d, o, true);
+  $('#dL').innerHTML = d.map((st, i) => {
+    const n = st.length / 3, dx = st[st.length - 3] - st[0], dy = st[st.length - 2] - st[1];
+    const dir = Math.abs(dx) > Math.abs(dy) * 1.7 ? (dx > 0 ? '→' : '←') : Math.abs(dy) > Math.abs(dx) * 1.7 ? (dy > 0 ? '↓' : '↑') : (dx > 0 ? (dy > 0 ? '↘' : '↗') : (dy > 0 ? '↙' : '↖'));
+    return `<li style="color:${COL[i % 10]}"><span style="color:var(--ink)">${dir} 점 ${n}개, 시작 (${st[0]}, ${-st[1]})</span></li>`;
+  }).join('');
+  const t = IDX.status[c];
+  $('#dW').textContent = t ? `채택안 자동검사: ${t[0]}${t[1] ? ' · ' + t[1] : ''}${t[2] ? ' · ' + t[2] : ''}` : '';
+  $('#dlg').showModal(); play($('#dS'));
+}
+
+$('#srcs').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; const id = b.dataset.id; sel = sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]; drawSrcs(); update(); });
+document.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => preset(b.dataset.p)));
+$('#chars').addEventListener('input', () => { clearTimeout(window.__t); window.__t = setTimeout(render, 250); });
+['#oNum', '#oArr', '#oW', '#oOut', '#oSize'].forEach(s => $(s).addEventListener('input', render));
+$('#bPlay').addEventListener('click', () => play($('#grid')));
+$('#bList').addEventListener('click', () => { $('#lists').classList.toggle('on'); drawList(); });
+$('#lists').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.t) { listTab = b.dataset.t; drawList(); }
+  else if (b.dataset.c) addChars([b.dataset.c]);
+  else if (b.id === 'bAdd') addChars([...$('#pick').querySelectorAll('[data-c]')].slice(0, 20).map(x => x.dataset.c));
+  else if (b.id === 'bClr') { $('#chars').value = ''; render(); }
+});
+$('#bDiff').addEventListener('click', () => {
+  if (sel.length < 2) { $('#msg').textContent = '후보를 2개 이상 고르면 획 수가 다른 글자를 찾습니다.'; return; }
+  const base = DATA[sel[0]], out = Object.keys(base).filter(c => { const ns = sel.map(id => DATA[id]?.[c]?.length).filter(n => n != null); return ns.length > 1 && new Set(ns).size > 1; });
+  $('#chars').value = out.slice(0, 40).join(''); render();
+  $('#msg').textContent = `획 수가 다른 글자 ${out.length}자${out.length > 40 ? ' (앞 40자만 표시)' : ''}`;
+});
+$('#grid').addEventListener('click', e => { const c = e.target.closest('.cell[data-c]'); if (c) openCell(c.dataset.c, c.dataset.s); });
+$('#grid').addEventListener('keydown', e => { const c = e.target.closest('.cell[data-c]'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openCell(c.dataset.c, c.dataset.s); } });
+$('#dX').addEventListener('click', () => $('#dlg').close());
+$('#dPlay').addEventListener('click', () => play($('#dS')));
+$('#dlg').addEventListener('click', e => { if (e.target === $('#dlg')) $('#dlg').close(); });
+
+(async () => {
+  try {
+    IDX = await getJSON('data/index.json', '목록');
+    OUT = await getJSON('data/outline.json', '글꼴 외곽선');
+    $('#meta').textContent = `채택안 ${IDX.adopted.name.split(' ')[0]} · 생성 ${IDX.generated} · 커밋 ${IDX.commit}`;
+    $('#fsrc').textContent = '후보 파일: ' + IDX.sources.map(s => `${s.label} = ${s.path}`).join(' / ');
+    if (st.opt) { $('#oNum').checked = st.opt.num; $('#oArr').checked = st.opt.arr; $('#oW').checked = st.opt.w; $('#oOut').checked = st.opt.out; $('#oSize').value = st.opt.size; }
+    if (st.chars) $('#chars').value = st.chars;
+    sel = (st.sel || []).filter(id => IDX.sources.some(s => s.id === id));
+    if (!sel.length) preset('now'); else { drawSrcs(); update(); }
+  } catch (e) { $('#msg').textContent = '불러오기 실패: ' + e.message; }
+})();
+}
+</script>
+</body>
+</html>

@@ -73,7 +73,8 @@ outputs/                실행 결과 (git에는 .md 문서와 점수 요약만)
 | `scripts/export_available_chars.py [--check]` | 채택안(로봇 입력)의 한글 목록 → `../hmi/static/available_chars.json` (HMI가 없는 글자 입력을 막음) |
 | `scripts/build_reference.py IN OUT NAME` | Tegaki 출력에서 규칙 보정 레퍼런스 만들기 |
 | `scripts/plot_glyphs.py OUT.png 글자 이름=파일 …` | 후보별 획 순서·방향 그림 |
-| `scripts/make_eval_page.py` | 비교 웹 페이지 데이터 |
+| `scripts/make_viewer.py outputs/<새 실행명> [이름=파일 …]` | 획 레퍼런스 뷰어(웹): 레퍼런스 전부 + 채택안 + 이전 채택안을 글자별로 비교. 페이지 https://claude.ai/artifact/28WSF8KVDQRAkyw9dqwmRL (slug `09257c33-44a1-4115-95ac-ccfc13615ca3`에 다시 올림) |
+| `scripts/make_eval_page.py` | (이전) 12/11 후보 비교 페이지 데이터 |
 | `scripts/compare_variants.py`, `review_check.py`, `verify_report.py` | 이전 단계 비교·검증 (기록 재현용) |
 
 ## 준비
