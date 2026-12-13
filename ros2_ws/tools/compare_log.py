@@ -84,6 +84,9 @@ def commanded(meta, ws, cfg, row=None, col=None, drag_k=None):
         st = [T.resample(s, rs) for s in st]
     if k > 0:
         st = [T.drag_comp(s, k, off) for s in st]
+    rev = _num(meta, 'reverse_mm', 0.0)
+    if rev > 0:
+        st = [T.reverse_entry(s, ws, off, rev, ratio=_num(meta, 'reverse_ratio', 0.5)) for s in st]
     return st, off, k, row
 
 
