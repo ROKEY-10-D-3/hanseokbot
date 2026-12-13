@@ -14,6 +14,7 @@
 !/glyph_data/outputs/*/scores/*.json
 !/glyph_data/outputs/*/scores/*.csv
 !/glyph_data/outputs/sujung_eval_v1/improved.png
+!/glyph_data/outputs/checker_r1_v1/changed.png
 # 로봇용 최종 glyphData·수정본·작업 스크립트·그림 (glyph_data/outputs/stroke_fix_v1/RESULTS.md)
 !/glyph_data/outputs/stroke_fix_v1/**
 # 목록 밖 19자 추가 (glyph_data/outputs/hangul_ext_v1/RESULTS.md). 생성 원본(gen*/)은 RUN.txt만

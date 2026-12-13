@@ -159,8 +159,9 @@ def check_glyph(c, g, ref_n, warnings):
 
     # R1 count
     n = len(S)
+    # 2026-12-13: 정자체 획 수를 지킴 → 적어도 오류 (이어 쓴 ㄹ·ㅌ 등, EVALUATION.md §0)
     if n > ref_n: err.append(f'R1 획 수 {n}>{ref_n}')
-    elif n < ref_n: rev.append(f'R1 획 수 {n}<{ref_n}')
+    elif n < ref_n: err.append(f'R1 획 수 {n}<{ref_n}')
 
     closed = []
     for i, q in enumerate(Q):

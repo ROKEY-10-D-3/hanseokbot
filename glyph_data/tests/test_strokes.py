@@ -161,3 +161,11 @@ def test_x4_hook_reversal_and_fix():
     assert S[1] == [[260, -500, 70], [450, -500, 70], [650, -530, 60]]  # bar left -> right
     assert S[2][0] == [260, -500, 70] and S[2][-1] == [460, -300, 70]   # then ㄴ from its left end
     assert fh.fix_glyph('나', g) is None                                 # no ㄷㄸㅌㄹ: untouched
+
+
+def test_r1_fewer_strokes_is_error():
+    # 2026-12-13: 이어 쓴 획(획 수 부족)도 오류. '으' = ㅇ + ㅡ 2획인데 ㅡ만 1획.
+    bar = [[150, -300, 60], [450, -300, 60], [750, -300, 60]]
+    g = {'s': [{'p': bar}]}
+    status, err, rev, _ = check_glyph('으', g, standard_strokes('으'), None)
+    assert status == '오류' and any(e.startswith('R1 획 수 1<2') for e in err), (status, err, rev)
