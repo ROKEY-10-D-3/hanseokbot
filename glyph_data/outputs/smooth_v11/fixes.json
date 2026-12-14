@@ -1,0 +1,8814 @@
+{
+ "갈": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9539,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9513,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "감": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9504,
+   true
+  ],
+  "after": [
+   0,
+   0,
+   0
+  ],
+  "use": true,
+  "why": "원래도 정답과 같음",
+  "ext": false,
+  "post": [
+   "t_join"
+  ],
+  "iou": [
+   0.9504,
+   0.9504
+  ]
+ },
+ "갑": {
+  "jamo": [
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9202,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9228,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "갖": {
+  "jamo": [
+   "ㅈ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9404,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9403,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "같": {
+  "jamo": [
+   "ㅌ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9533,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9513,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "걸": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9601,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9571,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "검": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9551,
+   true
+  ],
+  "after": [
+   "통과",
+   0.955,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "것": {
+  "jamo": [
+   "ㅅ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9674,
+   true
+  ],
+  "after": [
+   0,
+   0,
+   0
+  ],
+  "use": true,
+  "why": "원래도 정답과 같음",
+  "ext": false,
+  "post": [
+   "t_head"
+  ],
+  "iou": [
+   0.9674,
+   0.9674
+  ]
+ },
+ "결": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.962,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9592,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "겸": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9563,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9561,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "골": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9659,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9631,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "곱": {
+  "jamo": [
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9592,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9592,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "곳": {
+  "jamo": [
+   "ㅅ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9678,
+   true
+  ],
+  "after": [
+   0,
+   0,
+   0
+  ],
+  "use": true,
+  "why": "원래도 정답과 같음",
+  "ext": false,
+  "post": [
+   "t_head"
+  ],
+  "iou": [
+   0.9678,
+   0.9674
+  ]
+ },
+ "굴": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9678,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9623,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "궁": {
+  "jamo": [
+   "ㅜ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9717,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9707,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "vowel": true
+ },
+ "글": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9662,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9622,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "금": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9659,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9646,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "급": {
+  "jamo": [
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9648,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9645,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "길": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9584,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9552,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "김": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9541,
+   true
+  ],
+  "after": [
+   "통과",
+   0.954,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "깨": {
+  "jamo": [
+   "ㄲ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9624,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9624,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "께": {
+  "jamo": [
+   "ㄲ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9612,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9612,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "꾸": {
+  "jamo": [
+   "ㅜ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9576,
+   false
+  ],
+  "after": [
+   "오류",
+   0.9574,
+   true
+  ],
+  "use": false,
+  "why": "맞던 자모가 틀려짐: ㄲ →↓ | →↓ | → | → / ㅜ ↓",
+  "vowel": true
+ },
+ "끌": {
+  "jamo": [
+   "ㄲ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9629,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9594,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "끝": {
+  "jamo": [
+   "ㄲ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9639,
+   false
+  ],
+  "after": [
+   0,
+   0,
+   0
+  ],
+  "use": true,
+  "why": "맞던 자모가 틀려짐: ㄲ →↓ | → | ↓ | → / ㅌ → | →↓→",
+  "ext": true,
+  "post": [
+   "t_swap"
+  ],
+  "iou": [
+   0.9639,
+   0.9639
+  ]
+ },
+ "끼": {
+  "jamo": [
+   "ㄲ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9562,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9562,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "날": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.959,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9566,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "남": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9561,
+   true
+  ],
+  "after": [
+   0,
+   0,
+   0
+  ],
+  "use": true,
+  "why": "원래도 정답과 같음",
+  "ext": false,
+  "post": [
+   "t_x3"
+  ],
+  "iou": [
+   0.9561,
+   0.9561
+  ]
+ },
+ "낮": {
+  "jamo": [
+   "ㅈ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9453,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9451,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "널": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9641,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9612,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "넘": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9607,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9606,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "넷": {
+  "jamo": [
+   "ㅅ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9667,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9666,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "념": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9617,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9616,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "놀": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9657,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9618,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "놓": {
+  "jamo": [
+   "ㅗ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9629,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9629,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "vowel": true
+ },
+ "늘": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9681,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9644,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "님": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9647,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9645,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "다": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9582,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9518,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "단": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.935,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9328,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "달": {
+  "jamo": [
+   "ㄷ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9293,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9246,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "담": {
+  "jamo": [
+   "ㄷ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9353,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9337,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "답": {
+  "jamo": [
+   "ㄷ(초성)",
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9347,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9295,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "당": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9449,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9436,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "대": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9458,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9446,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "더": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9715,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9672,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "덕": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9471,
+   true
+  ],
+  "after": [
+   "통과",
+   0.945,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "던": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9619,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9599,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "덜": {
+  "jamo": [
+   "ㄷ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9601,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9551,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "데": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9635,
+   true
+  ],
+  "after": [
+   "통과",
+   0.961,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "덴": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9604,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9397,
+   false
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "델": {
+  "jamo": [
+   "ㄷ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.959,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9543,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "도": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9598,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9559,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "독": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9663,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9616,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "돈": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9656,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9619,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "돌": {
+  "jamo": [
+   "ㄷ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9539,
+   true
+  ],
+  "after": [
+   "통과",
+   0.951,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "동": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9696,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9653,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "됐": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9519,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9301,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "되": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.971,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9687,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "된": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9625,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9584,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "될": {
+  "jamo": [
+   "ㄷ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9528,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9502,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "됨": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9567,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9542,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "두": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9612,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9597,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "둔": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9654,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9631,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "둘": {
+  "jamo": [
+   "ㄷ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9562,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9526,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "둥": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9691,
+   true
+  ],
+  "after": [
+   "통과",
+   0.967,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "뒤": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9703,
+   true
+  ],
+  "after": [
+   0,
+   0,
+   0
+  ],
+  "use": true,
+  "why": "원래도 정답과 같음",
+  "ext": false,
+  "post": [
+   "t_swap"
+  ],
+  "iou": [
+   0.9703,
+   0.9703
+  ]
+ },
+ "드": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9691,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9646,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "득": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9687,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9631,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "든": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9704,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9646,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "들": {
+  "jamo": [
+   "ㄷ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9589,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9555,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "등": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9715,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9664,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "디": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9605,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9526,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "딩": {
+  "jamo": [
+   "ㄷ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9473,
+   true
+  ],
+  "after": [
+   "통과",
+   0.943,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "따": {
+  "jamo": [
+   "ㄸ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9531,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9455,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "딸": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9464,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9444,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "때": {
+  "jamo": [
+   "ㄸ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.956,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9497,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "떠": {
+  "jamo": [
+   "ㄸ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9456,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9403,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "떤": {
+  "jamo": [
+   "ㄸ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9547,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9504,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "떨": {
+  "jamo": [
+   "ㄸ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9504,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9449,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "뜻": {
+  "jamo": [
+   "ㄸ(초성)",
+   "ㅅ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9661,
+   true
+  ],
+  "after": [
+   0,
+   0,
+   0
+  ],
+  "use": true,
+  "why": "원래도 정답과 같음",
+  "ext": false,
+  "post": [
+   "t_head"
+  ],
+  "iou": [
+   0.9661,
+   0.9659
+  ]
+ },
+ "라": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9515,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9481,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "락": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9582,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9535,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "란": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9576,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9531,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "람": {
+  "jamo": [
+   "ㄹ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9531,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9478,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "랍": {
+  "jamo": [
+   "ㄹ(초성)",
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9526,
+   false
+  ],
+  "after": [
+   "검토",
+   0.9474,
+   true
+  ],
+  "use": true,
+  "ext": false,
+  "post2": {
+   "post": [
+    "t_spur"
+   ],
+   "after": [
+    0,
+    0,
+    0
+   ],
+   "iou": [
+    0.9474,
+    0.946
+   ],
+   "use": true
+  }
+ },
+ "랑": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9627,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9588,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "래": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.966,
+   true
+  ],
+  "after": [
+   "통과",
+   0.961,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "랙": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9613,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9571,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "랜": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9601,
+   true
+  ],
+  "after": [
+   "통과",
+   0.956,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "램": {
+  "jamo": [
+   "ㄹ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9566,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9524,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "략": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9521,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9475,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "량": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9585,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9542,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "러": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.972,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9678,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "런": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9648,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9592,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "럼": {
+  "jamo": [
+   "ㄹ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9603,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9568,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "럽": {
+  "jamo": [
+   "ㄹ(초성)",
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9549,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9531,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "렇": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9464,
+   true
+  ],
+  "after": [
+   0,
+   0,
+   0
+  ],
+  "use": true,
+  "why": "원래도 정답과 같음",
+  "ext": false,
+  "post": [
+   "t_swap"
+  ],
+  "iou": [
+   0.9464,
+   0.9464
+  ]
+ },
+ "레": {
+  "jamo": [
+   "ㅔ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9596,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9595,
+   true
+  ],
+  "use": true,
+  "vowel": true
+ },
+ "렉": {
+  "jamo": [
+   "ㅔ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9541,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9541,
+   true
+  ],
+  "use": true,
+  "vowel": true
+ },
+ "렌": {
+  "jamo": [
+   "ㅔ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.955,
+   false
+  ],
+  "after": [
+   "통과",
+   0.955,
+   true
+  ],
+  "use": true,
+  "vowel": true
+ },
+ "려": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9713,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9671,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "력": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9647,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9614,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "련": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9663,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9609,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "렬": {
+  "jamo": [
+   "ㄹ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9587,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9551,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "렸": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.945,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9419,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "령": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9718,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9688,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "례": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9668,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9632,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "로": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9566,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9537,
+   false
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "록": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9639,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9608,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "론": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9641,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9617,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "롤": {
+  "jamo": [
+   "ㄹ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9546,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9464,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "롭": {
+  "jamo": [
+   "ㄹ(초성)",
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9304,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9289,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "롯": {
+  "jamo": [
+   "ㄹ(초성)",
+   "ㅅ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9625,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9598,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "룡": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.952,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9491,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "루": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9563,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9511,
+   false
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "룹": {
+  "jamo": [
+   "ㅜ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9259,
+   false
+  ],
+  "after": [
+   "오류",
+   0.9259,
+   true
+  ],
+  "use": true,
+  "vowel": true
+ },
+ "류": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9525,
+   true
+  ],
+  "after": [
+   "통과",
+   0.95,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "륙": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9581,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9547,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "률": {
+  "jamo": [
+   "ㅠ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9525,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9525,
+   true
+  ],
+  "use": true,
+  "note": "부호는 원래도 정답, 검사기 오류→통과 (가로 순서 등)",
+  "vowel": true
+ },
+ "른": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9671,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9647,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "를": {
+  "jamo": [
+   "ㄹ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9571,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9538,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "름": {
+  "jamo": [
+   "ㄹ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9509,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9495,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "릉": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9441,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9418,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "리": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9676,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9599,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "릭": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9641,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9582,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "린": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9596,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9531,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "릴": {
+  "jamo": [
+   "ㄹ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9629,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9547,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "림": {
+  "jamo": [
+   "ㄹ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9584,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9521,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "립": {
+  "jamo": [
+   "ㄹ(초성)",
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9522,
+   true
+  ],
+  "after": [
+   0,
+   0,
+   0
+  ],
+  "use": true,
+  "why": "맞던 자모가 틀려짐: ㅂ →↓ | ↓→↓ | → | →",
+  "ext": true,
+  "post": [
+   "t_join"
+  ],
+  "iou": [
+   0.9522,
+   0.9522
+  ]
+ },
+ "링": {
+  "jamo": [
+   "ㄹ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9678,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9624,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "마": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9634,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9634,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "막": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9583,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9582,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "만": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9548,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9544,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "많": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9592,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9592,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "말": {
+  "jamo": [
+   "ㅁ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9546,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9522,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "망": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9645,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9644,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "맞": {
+  "jamo": [
+   "ㅁ(초성)",
+   "ㅈ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9428,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9425,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "맡": {
+  "jamo": [
+   "ㅁ(초성)",
+   "ㅌ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9529,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9516,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "매": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9626,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9623,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "맥": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9629,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9628,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "맨": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.962,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9614,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "맹": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9655,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9654,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "머": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9673,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9674,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "먹": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9622,
+   false
+  ],
+  "after": [
+   "오류",
+   0.9601,
+   true
+  ],
+  "use": false,
+  "why": "맞던 자모가 틀려짐: ㅁ →↓ | → / ㅓ →↓ | → | →↓ / ㄱ ↓ | →",
+  "ext": true
+ },
+ "먼": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9605,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9603,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "며": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.968,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9679,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "면": {
+  "jamo": [
+   "ㅕ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9544,
+   false
+  ],
+  "after": [
+   "오류",
+   0.9544,
+   false
+  ],
+  "use": false,
+  "why": "다시 자른 것도 정답과 다름: ㅁ →↓ | → | ↓ | → / ㅕ → | ↓→ | →↓ / ㄴ →↓→",
+  "vowel": true
+ },
+ "멸": {
+  "jamo": [
+   "ㅁ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9625,
+   true
+  ],
+  "after": [
+   "통과",
+   0.962,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "명": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9667,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9665,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "모": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9584,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9584,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "목": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9624,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9621,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "몬": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9643,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9644,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "몰": {
+  "jamo": [
+   "ㅁ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9586,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9568,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "못": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9632,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9628,
+   true
+  ],
+  "use": true,
+  "ext": false,
+  "only": "초성"
+ },
+ "몽": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9664,
+   false
+  ],
+  "after": [
+   "통과",
+   0.966,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "묘": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.958,
+   true
+  ],
+  "after": [
+   "통과",
+   0.958,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "무": {
+  "jamo": [
+   "ㅜ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9582,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9582,
+   true
+  ],
+  "use": true,
+  "vowel": true,
+  "prev": {
+   "jamo": [
+    "ㅁ(초성)"
+   ],
+   "before": [
+    "오류",
+    0.9584,
+    false
+   ],
+   "after": [
+    "오류",
+    0.9582,
+    true
+   ],
+   "use": true,
+   "ext": false
+  }
+ },
+ "문": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9629,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9627,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "물": {
+  "jamo": [
+   "ㅁ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9558,
+   false
+  ],
+  "after": [
+   "통과",
+   0.952,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "뮤": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9591,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9578,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "므": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9674,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9673,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "미": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9684,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9683,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "민": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9606,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9602,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "밀": {
+  "jamo": [
+   "ㅁ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9597,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9568,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "밍": {
+  "jamo": [
+   "ㅁ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9677,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9675,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "바": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9608,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9608,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "박": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9346,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9345,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "밖": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9436,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9436,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "반": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9507,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9505,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "받": {
+  "jamo": [
+   "ㅂ(초성)",
+   "ㄷ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9319,
+   true
+  ],
+  "after": [
+   "통과",
+   0.931,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "발": {
+  "jamo": [
+   "ㅂ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9576,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9571,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "밝": {
+  "jamo": [
+   "ㅂ(초성)",
+   "ㄺ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9461,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9424,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "방": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9521,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9521,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "배": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9642,
+   true
+  ],
+  "after": [
+   "통과",
+   0.964,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "백": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9527,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9465,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "밴": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.945,
+   true
+  ],
+  "after": [
+   "통과",
+   0.945,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "버": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9649,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9649,
+   true
+  ],
+  "use": true,
+  "note": "부호는 원래도 정답, 검사기 오류→통과 (가로 순서 등)",
+  "ext": false
+ },
+ "번": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9559,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9559,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "벌": {
+  "jamo": [
+   "ㅂ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.958,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9568,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "범": {
+  "jamo": [
+   "ㅂ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9491,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9455,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "법": {
+  "jamo": [
+   "ㅂ(초성)",
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9534,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9506,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "베": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9632,
+   true
+  ],
+  "after": [
+   "통과",
+   0.963,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "벤": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9351,
+   false
+  ],
+  "after": [
+   "오류",
+   0.9259,
+   true
+  ],
+  "use": false,
+  "why": "검사기 통과→오류: R2 3획 거꾸로(-32°); X1 3획 ↗ 거꾸로 삐침",
+  "ext": true
+ },
+ "벨": {
+  "jamo": [
+   "ㅂ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9613,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9409,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "벽": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9595,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9595,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "변": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9569,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9569,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "별": {
+  "jamo": [
+   "ㅂ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9576,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9574,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "병": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9652,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9652,
+   true
+  ],
+  "use": true,
+  "note": "부호는 원래도 정답, 검사기 오류→통과 (가로 순서 등)",
+  "ext": false
+ },
+ "복": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9594,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9592,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "본": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.961,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9607,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "볼": {
+  "jamo": [
+   "ㅂ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9449,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9436,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "봇": {
+  "jamo": [
+   "ㅂ(초성)",
+   "ㅅ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9555,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9552,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "봉": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9584,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9584,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "부": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9325,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9292,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "북": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9439,
+   true
+  ],
+  "after": [
+   "통과",
+   0.944,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "분": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9618,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9615,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "불": {
+  "jamo": [
+   "ㅂ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9466,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9443,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "붕": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9602,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9603,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "붙": {
+  "jamo": [
+   "ㅂ(초성)",
+   "ㅌ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9484,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9472,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "브": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9566,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9522,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "블": {
+  "jamo": [
+   "ㅂ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9486,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9467,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "비": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9651,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9652,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "빈": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9552,
+   false
+  ],
+  "after": [
+   "통과",
+   0.955,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "빌": {
+  "jamo": [
+   "ㅂ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9611,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9607,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "빛": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9545,
+   false
+  ],
+  "after": [
+   1,
+   2,
+   1
+  ],
+  "use": true,
+  "why": "맞던 자모가 틀려짐: ㅂ →↓ | → | → / ㅣ →↓ | →↓ / ㅊ → | ← | ↓→",
+  "ext": true,
+  "post": [
+   "t_swap"
+  ],
+  "iou": [
+   0.9545,
+   0.9545
+  ]
+ },
+ "빠": {
+  "jamo": [
+   "ㅃ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9554,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9549,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "뿐": {
+  "jamo": [
+   "ㅃ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9438,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9419,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "사": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9584,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9582,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "삭": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.951,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9506,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "산": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9498,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9494,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "살": {
+  "jamo": [
+   "ㅅ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9494,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9465,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "삼": {
+  "jamo": [
+   "ㅅ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9483,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9478,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "상": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.96,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9597,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "새": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9629,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9629,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "색": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9568,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9568,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "생": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9618,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9618,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "샤": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9512,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9511,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "서": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9611,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9611,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "석": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9642,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9637,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "선": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9557,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9557,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "설": {
+  "jamo": [
+   "ㅅ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9548,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9507,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "섬": {
+  "jamo": [
+   "ㅅ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9546,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9542,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "섭": {
+  "jamo": [
+   "ㅅ(초성)",
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9511,
+   false
+  ],
+  "after": [
+   "통과",
+   0.951,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "성": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9672,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9667,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "세": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.963,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9629,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "센": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9572,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9572,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "셀": {
+  "jamo": [
+   "ㅅ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.955,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9516,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "셔": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9636,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9637,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "션": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9577,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9576,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "소": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9608,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9608,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "속": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9631,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9629,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "손": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9625,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9623,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "솔": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9578,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9559,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false,
+  "only": "받침"
+ },
+ "송": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9674,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9672,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "쇄": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9465,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9464,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "쇼": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9571,
+   true
+  ],
+  "after": [
+   "통과",
+   0.957,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "수": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9539,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9534,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "숙": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9638,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9636,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "순": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9617,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9614,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "술": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9599,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9563,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "숨": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9605,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9604,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "숭": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9679,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9678,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "슈": {
+  "jamo": [
+   "ㅠ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9583,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9583,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "vowel": true
+ },
+ "스": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9684,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9679,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "슨": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9606,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9606,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "슬": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.956,
+   true
+  ],
+  "after": [
+   0,
+   0,
+   0
+  ],
+  "use": true,
+  "why": "원래도 정답과 같음",
+  "ext": false,
+  "post": [
+   "t_head"
+  ],
+  "iou": [
+   0.956,
+   0.9575
+  ]
+ },
+ "습": {
+  "jamo": [
+   "ㅅ(초성)",
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9585,
+   false
+  ],
+  "after": [
+   "오류",
+   0.9581,
+   true
+  ],
+  "use": true,
+  "ext": false,
+  "post2": {
+   "post": [
+    "t_head"
+   ],
+   "after": [
+    0,
+    0,
+    0
+   ],
+   "iou": [
+    0.9581,
+    0.9581
+   ],
+   "use": true
+  }
+ },
+ "승": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9697,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9697,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "시": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9627,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9627,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "식": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9613,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9613,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "신": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9555,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9554,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "실": {
+  "jamo": [
+   "ㅅ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.956,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9509,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "심": {
+  "jamo": [
+   "ㅅ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9518,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9516,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "십": {
+  "jamo": [
+   "ㅅ(초성)",
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9442,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9399,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "싱": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.965,
+   true
+  ],
+  "after": [
+   "통과",
+   0.965,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "알": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9614,
+   true
+  ],
+  "after": [
+   "통과",
+   0.959,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "암": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9603,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9602,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "압": {
+  "jamo": [
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9544,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9535,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "앨": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.968,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9655,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "얻": {
+  "jamo": [
+   "ㄷ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9651,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9627,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "얼": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9656,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9629,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "엄": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9623,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9621,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "업": {
+  "jamo": [
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9584,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9582,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "에": {
+  "jamo": [
+   "ㅔ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9731,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9731,
+   true
+  ],
+  "use": true,
+  "vowel": true
+ },
+ "엔": {
+  "jamo": [
+   "ㅔ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9665,
+   false
+  ],
+  "after": [
+   "오류",
+   0.9665,
+   true
+  ],
+  "use": false,
+  "why": "검사기 통과→오류: R1 획 수 6>5",
+  "vowel": true
+ },
+ "엘": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9699,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9692,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "열": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9676,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9651,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "염": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9656,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9655,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "예": {
+  "jamo": [
+   "ㅖ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9712,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9711,
+   true
+  ],
+  "use": true,
+  "vowel": true
+ },
+ "옛": {
+  "jamo": [
+   "ㅖ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9676,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9668,
+   true
+  ],
+  "use": true,
+  "vowel": true
+ },
+ "올": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9647,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9626,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "옮": {
+  "jamo": [
+   "ㄻ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9591,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9567,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "울": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9657,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9622,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "움": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9684,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9683,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "월": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.961,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9597,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "윌": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9613,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9595,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "율": {
+  "jamo": [
+   "ㅠ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9583,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9583,
+   true
+  ],
+  "use": true,
+  "vowel": true
+ },
+ "을": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9695,
+   true
+  ],
+  "after": [
+   "통과",
+   0.966,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "음": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9697,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9696,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "읍": {
+  "jamo": [
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9606,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9604,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "일": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9657,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9628,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "임": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9631,
+   true
+  ],
+  "after": [
+   "통과",
+   0.963,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "입": {
+  "jamo": [
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9397,
+   true
+  ],
+  "after": [
+   "통과",
+   0.94,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "자": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9609,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9605,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "작": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9514,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9513,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "잔": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9516,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9515,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "잘": {
+  "jamo": [
+   "ㅈ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.95,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9466,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "잠": {
+  "jamo": [
+   "ㅈ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9502,
+   true
+  ],
+  "after": [
+   "통과",
+   0.95,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "잡": {
+  "jamo": [
+   "ㅈ(초성)",
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9524,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9524,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "장": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9574,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9573,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "재": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9678,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9678,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "쟁": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9632,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9631,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "저": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9585,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9581,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "적": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9538,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9536,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "전": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9539,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9537,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "절": {
+  "jamo": [
+   "ㅈ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9529,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9501,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "점": {
+  "jamo": [
+   "ㅈ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9512,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9509,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "접": {
+  "jamo": [
+   "ㅈ(초성)",
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.951,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9504,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "정": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9621,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9619,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "제": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.965,
+   false
+  ],
+  "after": [
+   "통과",
+   0.965,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "젝": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9599,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9599,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "젠": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9599,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9599,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "젤": {
+  "jamo": [
+   "ㅈ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9595,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9561,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "져": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9606,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9603,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "졌": {
+  "jamo": [
+   "ㅕ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9403,
+   false
+  ],
+  "after": [
+   1,
+   0,
+   0
+  ],
+  "use": true,
+  "why": "다시 자른 것도 정답과 다름: ㅈ → | ↓← / ㅕ → | →↑→ | →↓ / ㅆ ↓← | ↓← | ↓ | →",
+  "vowel": true,
+  "post": [
+   "t_cut_end",
+   "t_swap"
+  ],
+  "iou": [
+   0.9403,
+   0.9403
+  ]
+ },
+ "조": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9543,
+   true
+  ],
+  "after": [
+   "통과",
+   0.954,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "족": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9618,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9618,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "졸": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9537,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9523,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "좋": {
+  "jamo": [
+   "ㅗ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9604,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9604,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "vowel": true
+ },
+ "좌": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9416,
+   false
+  ],
+  "after": [
+   "통과",
+   0.939,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "죄": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9448,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9421,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "주": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9171,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9169,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "죽": {
+  "jamo": [
+   "ㅜ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9631,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9631,
+   true
+  ],
+  "use": true,
+  "vowel": true
+ },
+ "줄": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9611,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9577,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "즈": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9608,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9608,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "즘": {
+  "jamo": [
+   "ㅈ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9575,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9574,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "지": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9637,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9635,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "직": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9556,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9553,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "진": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.956,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9558,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "질": {
+  "jamo": [
+   "ㅈ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9519,
+   true
+  ],
+  "after": [
+   "통과",
+   0.949,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "짐": {
+  "jamo": [
+   "ㅈ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9529,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9526,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "집": {
+  "jamo": [
+   "ㅈ(초성)",
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.953,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9528,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "징": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.964,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9638,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "짜": {
+  "jamo": [
+   "ㅉ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9521,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9517,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "쪽": {
+  "jamo": [
+   "ㅗ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9284,
+   false
+  ],
+  "after": [
+   "오류",
+   0.923,
+   false
+  ],
+  "use": false,
+  "why": "다시 자른 것도 정답과 다름: ㅉ ← | → | ↓ | ↓← | → | → / ㅗ → / ㄱ →↓",
+  "vowel": true
+ },
+ "차": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9568,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9566,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "착": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.944,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9439,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "찬": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9507,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9506,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "찰": {
+  "jamo": [
+   "ㅊ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9424,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9396,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "참": {
+  "jamo": [
+   "ㅊ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9491,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9483,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "창": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9564,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9563,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "찾": {
+  "jamo": [
+   "ㅊ(초성)",
+   "ㅈ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9416,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9415,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "채": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9584,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9583,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "책": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9555,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9553,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "처": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9608,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9607,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "척": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9556,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9555,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "천": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9535,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9535,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "철": {
+  "jamo": [
+   "ㅊ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9491,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9467,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "첫": {
+  "jamo": [
+   "ㅊ(초성)",
+   "ㅅ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9567,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9565,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "청": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9605,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9604,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "체": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9608,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9604,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "쳐": {
+  "jamo": [
+   "ㅕ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.954,
+   false
+  ],
+  "after": [
+   1,
+   0,
+   0
+  ],
+  "use": true,
+  "why": "다시 자른 것도 정답과 다름: ㅊ → | → | ↓← / ㅕ → | →↓↑→ | →↓",
+  "vowel": true,
+  "post": [
+   "t_cut_end"
+  ],
+  "iou": [
+   0.954,
+   0.954
+  ]
+ },
+ "초": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9551,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9551,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "촉": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9551,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9548,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "촌": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9651,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9649,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "총": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9579,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9577,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "최": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9492,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9488,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "축": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9494,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9495,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "출": {
+  "jamo": [
+   "ㅊ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9526,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9525,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "충": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9554,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9554,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "취": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9658,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9658,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "츠": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9601,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9601,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "측": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9538,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9536,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "층": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9577,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9576,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "치": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9606,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9605,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "칙": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9564,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9562,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "친": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.956,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9559,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "칠": {
+  "jamo": [
+   "ㅊ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9464,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9435,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "침": {
+  "jamo": [
+   "ㅊ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9518,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9515,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "칭": {
+  "jamo": [
+   "ㅊ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9615,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9614,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "칼": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9565,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9542,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "컬": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9615,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9589,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "컴": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9596,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9595,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "컵": {
+  "jamo": [
+   "ㅓ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9561,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9561,
+   true
+  ],
+  "use": true,
+  "vowel": true
+ },
+ "콜": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9675,
+   true
+  ],
+  "after": [
+   "통과",
+   0.966,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "쿠": {
+  "jamo": [
+   "ㅜ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9687,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9685,
+   true
+  ],
+  "use": true,
+  "vowel": true
+ },
+ "큐": {
+  "jamo": [
+   "ㅠ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9672,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9672,
+   true
+  ],
+  "use": true,
+  "vowel": true
+ },
+ "클": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9584,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9559,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "킬": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9618,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9591,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "타": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9405,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9363,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "탁": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9466,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9412,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "탄": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9538,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9473,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "탈": {
+  "jamo": [
+   "ㅌ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9208,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9157,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "탐": {
+  "jamo": [
+   "ㅌ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9391,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9367,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "탑": {
+  "jamo": [
+   "ㅌ(초성)",
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9433,
+   false
+  ],
+  "after": [
+   "검토",
+   0.9355,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "탕": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9589,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9535,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "태": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9665,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9613,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "택": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9602,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9564,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "터": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9657,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9624,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "턴": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9578,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9543,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "털": {
+  "jamo": [
+   "ㅌ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.959,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9508,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "테": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.961,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9573,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "텍": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9569,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9537,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "텐": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9578,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9558,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "텔": {
+  "jamo": [
+   "ㅌ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9535,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9448,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "템": {
+  "jamo": [
+   "ㅌ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9504,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9482,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "톤": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9632,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9603,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "톨": {
+  "jamo": [
+   "ㅌ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9465,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9432,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "통": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9569,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9554,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "퇴": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9624,
+   true
+  ],
+  "after": [
+   "검토",
+   0.9554,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "투": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9541,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9499,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "튀": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9667,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9639,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "튜": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9516,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9492,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "트": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.97,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9655,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "특": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9563,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9545,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "틀": {
+  "jamo": [
+   "ㅌ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9518,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9485,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "티": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9593,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9548,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "틴": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9583,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9532,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "팀": {
+  "jamo": [
+   "ㅌ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9536,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9487,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "팅": {
+  "jamo": [
+   "ㅌ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9642,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9584,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "팔": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9555,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9533,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "펜": {
+  "jamo": [
+   "ㅔ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9618,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9618,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "vowel": true
+ },
+ "폴": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9562,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9549,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "풀": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9608,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9568,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "품": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.961,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9605,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "플": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9595,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9572,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "필": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9674,
+   true
+  ],
+  "after": [
+   "통과",
+   0.964,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "하": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9643,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9609,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "학": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9631,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9593,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "한": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9586,
+   true
+  ],
+  "after": [
+   "통과",
+   0.956,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "할": {
+  "jamo": [
+   "ㅎ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9607,
+   false
+  ],
+  "after": [
+   "통과",
+   0.955,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "함": {
+  "jamo": [
+   "ㅎ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9594,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9563,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "합": {
+  "jamo": [
+   "ㅎ(초성)",
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9515,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9491,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "항": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9669,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9645,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "해": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.969,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9666,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "핵": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9673,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9655,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "했": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9558,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9546,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "행": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9705,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9688,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "향": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9639,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9615,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "허": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9712,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9677,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "헌": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9673,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9648,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "험": {
+  "jamo": [
+   "ㅎ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9639,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9605,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "헤": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9676,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9656,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "헨": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9667,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9646,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "헬": {
+  "jamo": [
+   "ㅎ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9663,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9629,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "혀": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9723,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9686,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "혁": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9674,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9652,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "현": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9687,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9663,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "혈": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9611,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9565,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "협": {
+  "jamo": [
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9561,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9471,
+   true
+  ],
+  "use": true,
+  "note": "부호는 원래도 정답, 검사기 오류→통과 (가로 순서 등)",
+  "ext": false,
+  "only": "받침"
+ },
+ "형": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.971,
+   true
+  ],
+  "after": [
+   "통과",
+   0.969,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "혜": {
+  "jamo": [
+   "ㅖ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9696,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9695,
+   true
+  ],
+  "use": true,
+  "vowel": true
+ },
+ "혹": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.965,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9632,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "혼": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9675,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9654,
+   true
+  ],
+  "use": true,
+  "note": "부호는 원래도 정답, 검사기 오류→통과 (가로 순서 등)",
+  "ext": false
+ },
+ "홀": {
+  "jamo": [
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9528,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9503,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "홈": {
+  "jamo": [
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9649,
+   true
+  ],
+  "after": [
+   "오류",
+   0.9648,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "화": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9678,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9662,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "확": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9646,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9633,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "환": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9642,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9631,
+   true
+  ],
+  "use": true,
+  "ext": false,
+  "post2": {
+   "post": [
+    "t_swap"
+   ],
+   "after": [
+    0,
+    0,
+    0
+   ],
+   "iou": [
+    0.9631,
+    0.9631
+   ],
+   "use": true
+  }
+ },
+ "활": {
+  "jamo": [
+   "ㅎ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "오류",
+   0.9555,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9512,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "황": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9689,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9676,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "회": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "오류",
+   0.9723,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9698,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "획": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9681,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9668,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "후": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9666,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9636,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "훈": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9659,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9636,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "휘": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9714,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9698,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "휴": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9656,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9629,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "흐": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.975,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9712,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "흑": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9684,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9657,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "흔": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9695,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9671,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "흥": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9689,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9667,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "희": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9753,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9732,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "히": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9682,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9646,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "힌": {
+  "jamo": [
+   "ㅎ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9678,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9652,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "힘": {
+  "jamo": [
+   "ㅎ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9626,
+   false
+  ],
+  "after": [
+   "통과",
+   0.959,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "꿈": {
+  "jamo": [
+   "ㄲ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.958,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9579,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "홉": {
+  "jamo": [
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9556,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9555,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "샘": {
+  "jamo": [
+   "ㅅ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9529,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9528,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "톰": {
+  "jamo": [
+   "ㅌ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9398,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9373,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "잭": {
+  "jamo": [
+   "ㅈ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9597,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9596,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "셉": {
+  "jamo": [
+   "ㅅ(초성)",
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.93,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9295,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "븐": {
+  "jamo": [
+   "ㅂ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9489,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9488,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "첼": {
+  "jamo": [
+   "ㅊ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.94,
+   true
+  ],
+  "after": [
+   "통과",
+   0.937,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "슐": {
+  "jamo": [
+   "ㅅ(초성)",
+   "ㄹ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9584,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9556,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "꽃": {
+  "jamo": [
+   "ㄲ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9607,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9607,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "봄": {
+  "jamo": [
+   "ㅂ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9564,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9563,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "웃": {
+  "jamo": [
+   "ㅅ(받침)"
+  ],
+  "before": [
+   "검토",
+   0.9617,
+   true
+  ],
+  "after": [
+   "검토",
+   0.9616,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "쁨": {
+  "jamo": [
+   "ㅃ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9369,
+   false
+  ],
+  "after": [
+   "통과",
+   0.9368,
+   true
+  ],
+  "use": true,
+  "ext": false
+ },
+ "믿": {
+  "jamo": [
+   "ㅁ(초성)",
+   "ㄷ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.932,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9295,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "솜": {
+  "jamo": [
+   "ㅅ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9602,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9601,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "엽": {
+  "jamo": [
+   "ㅂ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9353,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9352,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "흠": {
+  "jamo": [
+   "ㅎ(초성)",
+   "ㅁ(받침)"
+  ],
+  "before": [
+   "통과",
+   0.9664,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9646,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "싶": {
+  "jamo": [
+   "ㅅ(초성)"
+  ],
+  "before": [
+   "통과",
+   0.9508,
+   true
+  ],
+  "after": [
+   "통과",
+   0.9507,
+   true
+  ],
+  "use": false,
+  "why": "원래도 정답과 같음",
+  "ext": false
+ },
+ "개": {
+  "post": [
+   "t_spur"
+  ],
+  "after": [
+   0,
+   0,
+   0
+  ],
+  "iou": [
+   0.9625,
+   0.9573
+  ],
+  "use": true
+ },
+ "게": {
+  "post": [
+   "t_spur"
+  ],
+  "after": [
+   0,
+   0,
+   0
+  ],
+  "iou": [
+   0.9608,
+   0.9566
+  ],
+  "use": true
+ },
+ "계": {
+  "post": [
+   "t_spur"
+  ],
+  "after": [
+   0,
+   0,
+   0
+  ],
+  "iou": [
+   0.9621,
+   0.9571
+  ],
+  "use": true
+ },
+ "또": {
+  "post": [
+   "t_swap"
+  ],
+  "after": [
+   1,
+   2,
+   1
+  ],
+  "iou": [
+   0.9427,
+   0.9427
+  ],
+  "use": true
+ },
+ "원": {
+  "post": [
+   "t_swap"
+  ],
+  "after": [
+   0,
+   0,
+   0
+  ],
+  "iou": [
+   0.9687,
+   0.9687
+  ],
+  "use": true
+ },
+ "웠": {
+  "post": [
+   "t_cut_end"
+  ],
+  "after": [
+   1,
+   0,
+   0
+  ],
+  "iou": [
+   0.9575,
+   0.9575
+  ],
+  "use": true
+ },
+ "준": {
+  "post": [
+   "t_swap"
+  ],
+  "after": [
+   0,
+   0,
+   0
+  ],
+  "iou": [
+   0.9566,
+   0.9566
+  ],
+  "use": true
+ },
+ "페": {
+  "post": [
+   "t_swap"
+  ],
+  "after": [
+   0,
+   0,
+   0
+  ],
+  "iou": [
+   0.9619,
+   0.9619
+  ],
+  "use": true
+ }
+}
