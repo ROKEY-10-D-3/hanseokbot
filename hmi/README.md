@@ -7,9 +7,8 @@
 | 무엇 | 어디 | 누가 쓰나 |
 |---|---|---|
 | 관람객 화면 + 관리자 페이지 (웹) | `static/` + `server.py` | 관람객, 부스 담당 |
-| 관리자 로봇 조작 **데스크톱 앱** (PyQt5 + rclpy, ROS 2와 직접 통신) | `admin_qt/` → [admin_qt/README.md](admin_qt/README.md) | 운영자 (실제 운영에서 로봇 조작은 이 앱 권장) |
 
-웹 관리자의 `로봇 조작` 페이지와 `admin_qt` 앱은 **같은 토픽·같은 약속**(INTEGRATION.md §2-1)을 씁니다. 둘 다 켜 둬도 되지만, 버튼은 한쪽에서만 누르세요.
+관리자 로봇 조작은 웹 관리자 페이지의 `로봇 조작` 하나로 합니다. PyQt 데스크톱 앱(`admin_qt`)은 쓰지 않기로 해서(2026-12-14) 지웠고, 코드는 **`archive/hmi-admin-pyqt` 브랜치**에 보관했습니다(머지하지 않는 보관용).
 
 설계 원본: Notion "UI 초기 디자인". 조선궁서체 TTF는 저장소에 없으므로 직접 넣어야 합니다.
 
@@ -32,7 +31,7 @@ python3 server.py                         # → http://localhost:8000  (Chrome�
 - 한 PC에서 rosbridge·서버·브라우저를 모두 실행합니다. 서버 API에는 인증이 없으니 외부(`--host 0.0.0.0`)로 열지 마세요.
 - **로봇 없이 확인**: ROS2가 있으면 `python3 tools/fake_robot.py`, ROS2가 없으면(맥북 등) `python3 tools/mock_rosbridge.py`. 명령·자동 테스트·체크리스트는 **[TESTING.md](TESTING.md)**, 로봇과 합칠 때는 [INTEGRATION.md](INTEGRATION.md).
 - 관리자 비밀번호: `admin` (`static/js/config.js`에서 변경)
-- **관리자 로봇 조작 앱**: `cd hmi && python3 -m admin_qt` (ROS 없이 화면만: `--sim`). 설치(`sudo apt install python3-pyqt5`)·실행은 [admin_qt/README.md](admin_qt/README.md).
+- 관리자 `로봇 조작`의 명령 기록은 화면에 최근 12줄, 전체는 `hmi/logs/admin_robot.log`(1 MB × 4개 순환, 커밋 안 함, 위치는 `HANSEOKBOT_LOG_DIR`로 변경)에 남습니다.
 
 ## 화면
 
@@ -48,7 +47,7 @@ python3 server.py                         # → http://localhost:8000  (Chrome�
 | 관리자 | 대시보드(붓펜 n/X·ROS 연결·오늘 작성), 작업 기록(작성·오류, CSV), 문구 관리(DB 편집), 로봇 조작(정지·홈·펜 들기/꽂기·그리퍼·A5 배치 미리보기), 사용자 모드 복귀 |
 
 - 종이는 **A5 가로(210×148 mm), 여백 2 cm, 글자 칸 25 mm**(`config.js`의 `PAPER`, 로봇 `robot.yaml`과 같은 값)입니다. 한 장에 **6칸 × 3줄 = 최대 18칸(띄어쓰기 포함)**까지 씁니다.
-- 화선지 미리보기(입력·작성 중·완성·관리자 로봇 조작, PyQt 관리자 앱)는 **가운데 정렬**입니다. 띄어쓰기(어절) 단위로 줄을 나누고 줄마다 가로 가운데, 줄 덩어리 전체를 세로 가운데에 놓습니다(줄 안 띄어쓰기는 반 칸, 긴 어절은 고르게 자름, 어절로 3줄을 넘으면 6칸씩 글자 단위). 규칙은 로봇 쪽 `ros2_ws/tools/paper_layout.py`이고, `js/paper.js`는 그걸 그대로 옮긴 것입니다(`tests/test_paper_js_matches_python.py`가 같은 문구로 좌표를 비교). 관리자 `로봇 조작`에서는 줄 띠·가운데선·칸 번호·치수까지 보입니다.
+- 화선지 미리보기(입력·작성 중·완성·관리자 로봇 조작)는 **가운데 정렬**입니다. 띄어쓰기(어절) 단위로 줄을 나누고 줄마다 가로 가운데, 줄 덩어리 전체를 세로 가운데에 놓습니다(줄 안 띄어쓰기는 반 칸, 긴 어절은 고르게 자름, 어절로 3줄을 넘으면 6칸씩 글자 단위). 규칙은 로봇 쪽 `ros2_ws/tools/paper_layout.py`이고, `js/paper.js`는 그걸 그대로 옮긴 것입니다(`tests/test_paper_js_matches_python.py`가 같은 문구로 좌표를 비교). 관리자 `로봇 조작`에서는 줄 띠·가운데선·칸 번호·치수까지 보입니다.
 - 로봇 `write_text.py`의 기본 배치도 가운데 정렬이라(2026-12-14부터, 예전 방식은 `--align top_left`) 옵션 없이 쓰면 미리보기와 같은 자리에 씁니다. 로봇을 `--align top_left`로 돌릴 때는 `config.js` `PAPER.ALIGN`도 `'top_left'`로 바꿔 주세요.
 - 화면은 1600×900 기준으로 만들고 창 크기에 맞춰 비율 그대로 확대·축소합니다(1366×768, 1920×1080, F11 모두 스크롤 없음).
 - 입력 화면(내 이름·원하는 글자·K-스타) 오른쪽 위 `← 뒤로 · Back`, Enter = 확인, Esc = 처음으로. 모든 화면 오른쪽 위 연한 ⚙ = 관리자(뒤로가기·30초 자동 닫힘).
@@ -67,7 +66,7 @@ hmi/
 ├─ db.py                SQLite 테이블 생성·초기 데이터·쿼리
 ├─ seed_data.json       초기 데이터 (추천 문구·속담, K-스타 이름, 예외 글자)
 ├─ fonts/               ChosunGs.TTF 넣는 곳 (커밋 안 함)
-├─ admin_qt/            관리자 로봇 조작 데스크톱 앱 (PyQt5 + rclpy) — admin_qt/README.md
+├─ logs/               관리자 로봇 조작 기록 admin_robot.log (server.py가 만듦, 커밋 안 함)
 │  ├─ app.py            창 (상태 줄·정지·조작 버튼·기록), links.py (rclpy 연결 / --sim), paper.py (A5 배치)
 │  └─ tests/            pytest (ROS 없이, QT_QPA_PLATFORM=offscreen)
 ├─ tests/               pytest: 웹 paper.js 배치 = 로봇 paper_layout.py 배치 (node 필요)
