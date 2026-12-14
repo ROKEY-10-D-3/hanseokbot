@@ -1,0 +1,352 @@
+"""fsm_core 단위 테스트 (FSM_DESIGN 7절 1단계): 가짜 로봇으로 상태 전이·거절 규칙·예외 주입."""
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import fsm_core as F  # noqa: E402
+
+
+class FakeIO:
+    """RobotIO 가짜. faults: {동작이름: [예외, ...]} 순서대로 한 번씩 던짐."""
+
+    def __init__(self, hand=False, faults=None, stroke_hook=None):
+        self.hand = hand
+        self.calls = []
+        self.faults = {k: list(v) for k, v in (faults or {}).items()}
+        self.stroke_hook = stroke_hook
+        self.reconnect = True
+
+    def _f(self, name):
+        self.calls.append(name)
+        q = self.faults.get(name)
+        if q:
+            e = q.pop(0)
+            if e is not None:
+                raise e
+
+    def connect(self): self._f('connect')
+    def pen_in_hand(self): self.calls.append('pen_in_hand'); return self.hand
+
+    def plan(self, text):
+        self._f('plan')
+        return F.Plan(text, [(c, [f'{c}1', f'{c}2']) for c in text if c != ' '])
+
+    def pick(self, check): self._f('pick'); self.hand = True
+    def warmup(self, check): self._f('warmup')
+
+    def write_stroke(self, stroke, check):
+        self._f('stroke')
+        if self.stroke_hook:
+            self.stroke_hook(stroke)
+        check()
+
+    def place(self, check): self._f('place'); self.hand = False; return '바닥 12.3 N'
+    def home(self, check): self._f('home'); check()
+    def lift(self, mm, check): self._f('lift')
+    def grip(self, close): self._f('grip_close' if close else 'grip_open'); self.hand = close and self.hand
+    def lift_if_touching(self): self._f('lift_if_touching')
+    def stop_motion(self): self._f('stop_motion')
+    def pause_motion(self): self._f('pause_motion')
+    def resume_motion(self): self._f('resume_motion')
+    def wait_reconnect(self, t): self.calls.append('wait_reconnect'); return self.reconnect
+
+
+class Rec:
+    def __init__(self):
+        self.ev = []
+
+    def out(self, reject=False):
+        o = F.Outputs(status=lambda s: self.ev.append(('status', s)),
+                      progress=lambda n: self.ev.append(('progress', n)),
+                      done=lambda ok: self.ev.append(('done', ok)),
+                      pen_dropped=lambda v: self.ev.append(('pen', v)),
+                      admin_result=lambda cid, cmd, ok, msg: self.ev.append(('admin', cid, cmd, ok, msg)))
+        if reject:
+            o.reject = lambda why: self.ev.append(('reject', why))
+        return o
+
+    def of(self, kind):
+        return [e[1:] if len(e) > 2 else e[1] for e in self.ev if e[0] == kind]
+
+
+def make(hand=False, faults=None, cfg=None, reject=False, **kw):
+    io, r = FakeIO(hand, faults, **kw), Rec()
+    fsm = F.HanseokFSM(io, r.out(reject), cfg or F.Config(glyphs=set('사랑해대한민국봇')))
+    fsm.init()
+    return fsm, io, r
+
+
+def test_hmi_status_mapping():
+    S = F.State
+    assert F.hmi_status(S.IDLE) == 'idle'
+    assert {F.hmi_status(s) for s in (S.CHECK, S.PICK, S.PREP, S.WRITE, S.PLACE, S.DONE, S.PAUSED)} == {'writing'}
+    assert F.hmi_status(S.MAINT) == 'busy'
+    assert {F.hmi_status(s) for s in (S.ERROR, S.RECOVER)} == {'error'} and F.hmi_status(S.INIT) is None
+
+
+def test_validate():
+    cfg = F.Config(glyphs=set('사랑해대한민국'))
+    assert F.validate('  사랑해   대한민국 ', cfg) == '사랑해 대한민국'
+    for bad in ('', '   ', 'abc', '사랑해!', '사' * 19, '사랑봇'):
+        with pytest.raises(F.Reject):
+            F.validate(bad, cfg)
+
+
+def test_init_pen_in_hand_lifts_then_home():
+    fsm, io, r = make(hand=True)
+    assert r.of('status') == ['idle']                       # INIT 동안은 아무것도 안 보냄
+    assert fsm.state == F.State.IDLE and fsm.pen_at == F.PenAt.HAND
+    assert io.calls[:4] == ['connect', 'pen_in_hand', 'lift', 'home']
+
+
+def test_init_fail_is_error():
+    fsm, io, r = make(faults={'connect': [RuntimeError('드라이버 없음')]})
+    assert fsm.state == F.State.ERROR and r.of('status')[-1] == 'error'
+
+
+def test_happy_path_progress_and_done():
+    fsm, io, r = make()
+    fsm.submit_text('사랑해 대한민국')
+    assert fsm.run_once(0)
+    assert r.of('progress') == [1, 2, 3, 4, 5, 6, 7]       # 공백 뺀 글자 수, 글자 끝날 때마다
+    assert r.of('done') == [True]
+    assert io.calls.count('pick') == 1 and io.calls.count('stroke') == 14
+    assert 'place' not in io.calls                          # place_after_job 끔
+    st = r.of('status')
+    assert st[-1] == 'idle' and 'writing' in st and 'busy' not in st
+    assert fsm.state == F.State.IDLE and fsm.pen_at == F.PenAt.HAND
+    fsm.submit_text('봇')                                   # 두 번째 주문은 펜을 쥐고 있으니 집지 않음
+    fsm.run_once(0)
+    assert io.calls.count('pick') == 1
+
+
+def test_place_after_job():
+    fsm, io, r = make(cfg=F.Config(place_after_job=True))
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert 'place' in io.calls and fsm.pen_at == F.PenAt.HOLDER and r.of('done') == [True]
+
+
+def test_reject_without_reject_topic_sends_done_false():
+    fsm, io, r = make()
+    fsm.submit_text('없는글자'); fsm.run_once(0)
+    assert r.of('done') == [False] and fsm.state == F.State.IDLE
+    assert 'pick' not in io.calls and 'stroke' not in io.calls
+
+
+def test_reject_with_reject_topic():
+    fsm, io, r = make(reject=True)
+    fsm.submit_text('없는글자'); fsm.run_once(0)
+    assert r.of('done') == [] and len(r.of('reject')) == 1 and fsm.state == F.State.IDLE
+
+
+def test_plan_reject_e12():
+    fsm, io, r = make(faults={'plan': [F.Reject('여백 밖')]})
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert r.of('done') == [False] and fsm.state == F.State.IDLE
+
+
+def test_admin_busy_then_idle():
+    fsm, io, r = make()
+    fsm.submit_admin(1, 'home'); fsm.run_once(0)
+    assert r.of('admin') == [(1, 'home', True, '홈 도착')]
+    st = r.of('status')
+    assert st[-2:] == ['busy', 'idle']
+
+
+def test_text_while_admin_queued_rejected():                  # 거절 규칙 3 (QA P1)
+    fsm, io, r = make()
+    fsm.submit_admin(1, 'pen_pick')
+    fsm.submit_text('봇')
+    assert r.of('done') == [False]
+    fsm.run_once(0)
+    assert fsm.run_once(0) is False                         # 쓰기는 큐에 안 들어감
+    assert 'stroke' not in io.calls
+
+
+def test_admin_while_writing_rejected_but_control_accepted():
+    fsm, io, r = make()
+    fsm.submit_text('봇')
+    fsm.submit_admin(2, 'home')
+    assert r.of('admin') == [(2, 'home', False, '작업 중')]
+    fsm.submit_admin(3, 'nope')
+    assert r.of('admin')[-1][2] is False
+
+
+def test_second_text_while_writing_ignored():
+    fsm, io, r = make()
+    fsm.submit_text('봇'); fsm.submit_text('사랑')
+    assert r.of('done') == []
+    fsm.run_once(0)
+    assert fsm.run_once(0) is False and r.of('done') == [True]
+
+
+def test_grasp_retry_once_then_ok():                          # E1: 한 번 다시
+    fsm, io, r = make(faults={'pick': [F.GraspFailed()]})
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert io.calls.count('pick') == 2 and r.of('done') == [True]
+
+
+def test_grasp_fails_twice_error():
+    fsm, io, r = make(faults={'pick': [F.GraspFailed(), F.GraspFailed()]})
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert r.of('done') == [False] and fsm.state == F.State.ERROR and fsm.error_msg.startswith('E1')
+
+
+def test_no_pen_no_retry():                                   # E2: 다시 안 함
+    fsm, io, r = make(faults={'pick': [F.NoPen()]})
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert io.calls.count('pick') == 1 and fsm.state == F.State.ERROR
+
+
+def test_collision_no_lift():                                 # E4: 보호정지 뒤 움직이지 않음
+    fsm, io, r = make(hand=True, faults={'stroke': [None, F.RobotFault('E4', '보호정지', can_move=False)]})
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert fsm.state == F.State.ERROR and r.of('done') == [False]
+    after = io.calls[io.calls.index('stroke'):]
+    assert 'stop_motion' in after and 'lift_if_touching' not in after
+
+
+def test_over_press_lifts_first():                            # E5: 들기 먼저
+    fsm, io, r = make(hand=True, faults={'stroke': [F.RobotFault('E5', '과도한 누름')]})
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert fsm.state == F.State.ERROR and 'lift_if_touching' in io.calls
+
+
+def test_comm_lost_pause_and_resume_same_stroke():           # E3 → PAUSED → 같은 획부터
+    fsm, io, r = make(hand=True, faults={'stroke': [None, F.CommLost()]})
+    seen = []
+    io.stroke_hook = seen.append
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert r.of('done') == [True] and io.calls.count('stroke') == 3
+    assert seen == ['봇1', '봇2']                           # 실패한 획은 hook 전에 끊김 → 다시 씀
+    assert 'wait_reconnect' in io.calls and 'lift_if_touching' in io.calls
+    assert 'error' not in r.of('status')                       # PAUSED 동안 writing 유지
+
+
+def test_comm_lost_timeout_error():
+    fsm, io, r = make(hand=True, faults={'stroke': [F.CommLost()]})
+    io.reconnect = False
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert fsm.state == F.State.ERROR and r.of('done') == [False]
+
+
+def test_pen_dropped_watch_flag():                            # E6: 감시 깃발 → 1초마다 낙하
+    fsm, io, r = make(hand=True)
+    fsm.submit_text('사랑')
+    io.stroke_hook = lambda s: s == '사2' and fsm.raise_fault(F.RobotFault('E6', '붓펜 낙하'))
+    fsm.run_once(0)
+    assert fsm.state == F.State.ERROR and r.of('done') == [False] and r.of('progress') == []          # 깃발은 그 획 끝 확인에서 걸려 '사' 완료 전 멈춤
+    assert fsm.pen_dropped and r.of('pen') == [True]
+    fsm.heartbeat()
+    assert r.of('pen') == [True, True] and r.of('status')[-1] == 'error'
+    fsm.run_once(0)                                         # 깃발로 넣은 'fault' 일은 조용히 소비
+    assert fsm.state == F.State.ERROR
+
+
+def test_fault_while_idle():
+    fsm, io, r = make(hand=True)
+    fsm.raise_fault(F.RobotFault('E6', '붓펜 낙하'))
+    fsm.run_once(0)
+    assert fsm.state == F.State.ERROR and fsm.pen_dropped
+
+
+def test_error_admin_keeps_error_until_home():               # RECOVER → IDLE은 홈 복귀 (FSM_DESIGN 1절)
+    fsm, io, r = make(faults={'pick': [F.NoPen()]})
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert fsm.state == F.State.ERROR
+    fsm.submit_text('봇')                                   # 오류 중 쓰기 → 거절
+    assert r.of('done')[-1] is False
+    fsm.submit_admin(1, 'lift'); fsm.run_once(0)
+    assert fsm.state == F.State.ERROR and r.of('admin')[-1][2] is True
+    fsm.submit_admin(2, 'home'); fsm.run_once(0)
+    assert fsm.state == F.State.IDLE and fsm.error_msg == ''
+
+
+def test_stop_while_idle_noop():
+    fsm, io, r = make()
+    fsm.submit_admin(9, 'stop')
+    assert r.of('admin') == [(9, 'stop', True, '멈출 동작 없음')] and fsm.state == F.State.IDLE
+
+
+def test_stop_during_write_goes_error():                      # 정지: 남은 순서 버리고 ERROR, 스스로 안 움직임
+    fsm, io, r = make(hand=True)
+    fsm.submit_text('사랑')
+    io.stroke_hook = lambda s: s == '사1' and fsm.submit_admin(5, 'stop')
+    fsm.run_once(0)
+    assert fsm.state == F.State.ERROR and r.of('done') == [False]
+    assert (5, 'stop', True, '남은 동작 버림') in r.of('admin')
+    assert io.calls.count('stroke') == 1 and 'lift_if_touching' not in io.calls
+    assert 'stop_motion' in io.calls
+
+
+def test_pause_resume_threaded():
+    fsm, io, r = make(hand=True)
+    fsm.submit_text('사랑')
+    gate = threading.Event()
+
+    def hook(s):
+        if s == '사1':
+            fsm.submit_admin(1, 'pause')
+            gate.set()
+    io.stroke_hook = hook
+    t = threading.Thread(target=fsm.run_once, args=(1,))
+    t.start()
+    assert gate.wait(2)
+    for _ in range(100):
+        if 'pause_motion' in io.calls:
+            break
+        time.sleep(0.01)
+    assert 'pause_motion' in io.calls and r.of('status')[-1] == 'writing'
+    fsm.submit_admin(2, 'resume')
+    t.join(2)
+    assert not t.is_alive()
+    assert r.of('done') == [True]
+    cmds = [(a[1], a[2]) for a in r.of('admin')]
+    assert ('pause', True) in cmds and ('resume', True) in cmds
+    assert io.calls.index('pause_motion') < io.calls.index('resume_motion')
+
+
+def test_resume_without_pause():
+    fsm, io, r = make()
+    fsm.submit_admin(1, 'resume')
+    assert r.of('admin') == [(1, 'resume', False, '일시정지 상태 아님')]
+
+
+def test_grip_open_unknown_pen_then_pick_on_next_job():
+    fsm, io, r = make(hand=True)
+    fsm.submit_admin(1, 'grip_open'); fsm.run_once(0)
+    assert fsm.pen_at == F.PenAt.UNKNOWN
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert 'pick' in io.calls and r.of('done') == [True]
+
+
+def test_job_record_updates_each_stroke():
+    recs = []
+    io, r = FakeIO(hand=True), Rec()
+    fsm = F.HanseokFSM(io, r.out(), F.Config(), on_record=lambda rec: recs.append((rec.done_strokes, rec.status)))
+    fsm.init()
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert recs == [(0, 'running'), (1, 'running'), (2, 'running'), (2, 'done')]
+
+
+def test_run_forever_thread():
+    io, r = FakeIO(hand=True), Rec()
+    fsm = F.HanseokFSM(io, r.out(), F.Config())
+    stop = threading.Event()
+    t = threading.Thread(target=fsm.run_forever, args=(stop,))
+    t.start()
+    for _ in range(100):
+        if fsm.state == F.State.IDLE:
+            break
+        time.sleep(0.01)
+    fsm.submit_text('봇')
+    for _ in range(200):
+        if r.of('done'):
+            break
+        time.sleep(0.01)
+    stop.set(); t.join(2)
+    assert r.of('done') == [True]
