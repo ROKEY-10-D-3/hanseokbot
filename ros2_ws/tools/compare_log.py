@@ -83,6 +83,9 @@ def commanded(meta, ws, cfg, row=None, col=None, drag_k=None):
     rs = _num(meta, 'resample_mm', 0.0)
     if rs > 0:
         st = [T.resample(s, rs) for s in st]
+    hold = _num(meta, 'end_hold', 0.0)                   # 세로획 끝처리 (12/14~; older logs have none → off)
+    if hold > 0:
+        st = [T.hold_end(s, off, hold) if T.vertical_stroke(s, ws) else s for s in st]
     slope = _num(meta, 'start_slope', 0.0)
     if slope > 0:
         st = [T.start_slope(s, off, slope) for s in st]
