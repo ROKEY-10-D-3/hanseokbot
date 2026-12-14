@@ -247,3 +247,15 @@ def test_plan_reports_missing_glyph_in_one_line():
                        capture_output=True, text=True)
     assert r.returncode != 0 and 'Traceback' not in r.stderr
     assert '글자 데이터에 없음: 닳' in r.stderr
+
+
+def test_cli_default_is_center_and_top_left_keeps_old_grid():
+    import subprocess
+    def plan(*args):
+        r = subprocess.run([sys.executable, str(Path(T.__file__)), '봇', '--plan', *args], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        return [l for l in r.stdout.splitlines() if l.startswith("  '봇'")][0]
+    assert '오른쪽 92.5 mm' in plan()                              # 가운데: (210 − 25) / 2
+    assert '오른쪽 20.0 mm, 아래 20.0 mm' in plan('--align', 'top_left')   # 예전: 왼쪽 위 칸
+    r = subprocess.run([sys.executable, str(Path(T.__file__)), '봇', '--plan', '--row', '2'], capture_output=True, text=True)
+    assert r.returncode != 0 and 'top_left' in r.stderr

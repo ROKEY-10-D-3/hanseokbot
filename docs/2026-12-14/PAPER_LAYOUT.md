@@ -4,7 +4,7 @@
 짧은 문구가 종이 구석에 몰려서 **가운데 정렬**을 새 방식으로 정했습니다(사용자 결정).
 
 - 브랜치: `claude/project-thread-2n71ha` (main에는 아직 합치지 않음)
-- 한 줄 요약: `write_text.py "문구" --align center` 를 붙이면 가운데 정렬로 씁니다. 안 붙이면 예전과 똑같습니다.
+- 한 줄 요약: `write_text.py "문구"`는 이제 **기본이 가운데 정렬**입니다. 예전 방식은 `--align top_left`.
 
 ![실기 결과: 사랑해 대한민국](img/real_center_saranghae.jpg)
 
@@ -16,7 +16,7 @@
 
 왼쪽(①)이 예전 방식, 가운데(②)가 이번에 정한 방식입니다. ③은 비교용으로만 만들었습니다.
 
-| | ① 왼쪽 위부터 (예전, `--align grid`) | ② 가운데 정렬 (새 방식, `--align center`) |
+| | ① 왼쪽 위부터 (예전, `--align top_left`) | ② 가운데 정렬 (기본, `--align center`) |
 |---|---|---|
 | 위치 | 왼쪽 위 구석부터 채움. 오른쪽 20 mm는 항상 빔 | 종이 한가운데. 위아래·좌우 여백이 같음 |
 | 줄 나누기 | 6칸마다 기계적으로 → "사랑해 대한 / 민국"처럼 단어가 잘림 | 띄어쓰기 기준 → "사랑해 / 대한민국" |
@@ -34,7 +34,7 @@
 paper_layout.py   ← 배치 계산만 함 (로봇·ROS 몰라도 됨, 표준 라이브러리만)
      ▲               입력: 문구 + 칸 설정  →  출력: 글자마다 칸 좌표(mm)
      │
-write_text.py --align center   ← 위 결과를 받아 로봇 좌표로 바꾸고 획을 그림
+write_text.py (기본 center)    ← 위 결과를 받아 로봇 좌표로 바꾸고 획을 그림
 plot_paper_layout.py           ← 위 결과로 비교 그림(SVG)을 그림
 (화면 paper.js)                ← 아직 연결 안 함. 같은 결과를 쓰게 만들 예정
 ```
@@ -42,7 +42,7 @@ plot_paper_layout.py           ← 위 결과로 비교 그림(SVG)을 그림
 | 파일 | 하는 일 |
 |---|---|
 | `ros2_ws/tools/paper_layout.py` | 정렬 계산. `arrange(문구, 칸설정, mode)` → 글자별 칸 좌표 |
-| `ros2_ws/tools/write_text.py` | 로봇으로 쓰기. `--align center`면 `center_places()`가 `paper_layout.arrange()`를 불러 위치를 받음 |
+| `ros2_ws/tools/write_text.py` | 로봇으로 쓰기. 기본(`--align center`)에서 `center_places()`가 `paper_layout.arrange()`를 불러 위치를 받음 |
 | `ros2_ws/tools/plot_paper_layout.py` | 방식 비교 그림 `docs/2026-12-14/img/paper_layout_compare.svg` 생성 |
 | `ros2_ws/tools/tests/test_paper_layout.py` | 1자·6자·띄어쓰기·18자·넘침·빈 문구·한글 외 글자 테스트 |
 | `ros2_ws/tools/tests/test_write_text.py` | 가운데 1자 위치, 넘침 거절, 없는 글자 메시지 테스트 추가 |
@@ -62,7 +62,8 @@ python3 ros2_ws/tools/plot_paper_layout.py                        # 비교 그�
 ### 3-2. 로봇으로 쓰기 — `write_text.py` 옵션
 | 옵션 | 뜻 | 언제 |
 |---|---|---|
-| `--align center` | 가운데 정렬로 씀 (안 붙이면 예전처럼 왼쪽 위부터) | 항상 (새 방식) |
+| `--align center` | 가운데 정렬 (**기본값**, 안 붙여도 됨) | 항상 |
+| `--align top_left` | 예전 방식: 왼쪽 위 칸부터 (`--row`·`--col`은 이때만) | 예전 결과와 비교할 때 |
 | `--plan` | 로봇을 움직이지 않고 줄 나눔·글자 위치·획만 출력 | 매번 맨 먼저 |
 | `--hover-mm 30` | 모든 점을 30 mm 위로 올려 **종이에 닿지 않게** 움직임 | 실제로 쓰기 전 위치 확인 |
 | `--marks` | 쓰기 영역 네 모서리(여백 20 mm 선)에 작은 ㄱ자를 먼저 그음 (기존 옵션) | 종이 위치가 맞는지 잴 때 |
@@ -81,8 +82,8 @@ python3 ros2_ws/tools/plot_paper_layout.py                        # 비교 그�
    source ~/ws_cobot_pjt/ws_dsr/install/setup.bash
    ros2 launch m0609_rg2_bringup bringup.launch.py mode:=virtual host:=127.0.0.1 port:=12345 model:=m0609
    # 터미널 2 (위 export·source 두 줄 똑같이)
-   python3 ros2_ws/tools/write_text.py "사랑해 대한민국" --align center --plan
-   python3 ros2_ws/tools/write_text.py "사랑해 대한민국" --align center --hover-mm 30
+   python3 ros2_ws/tools/write_text.py "사랑해 대한민국" --plan
+   python3 ros2_ws/tools/write_text.py "사랑해 대한민국" --hover-mm 30
    ```
 2. 실제 로봇 (새 터미널, 팀 설정 `ROS_DOMAIN_ID=70`)
    ```
@@ -125,6 +126,6 @@ python3 ros2_ws/tools/plot_paper_layout.py                        # 비교 그�
 ## 6. 다음 할 일
 - [ ] `--marks`를 붙여 한 장 더 쓰고, ㄱ자 표식이 종이 가장자리에서 20 mm인지 자로 잼 → 종이 위치 오차와 배치 오차 분리
 - [ ] 표식이 어긋나 있으면 `calibrate.py workspace`로 다시 재고 같은 문구로 비교
-- [ ] 화면 미리보기(`hmi/static/js/paper.js`, 관리자 앱 `paper.py`)를 가운데 정렬로 맞추기
-- [ ] 로봇 기본값을 `--align center`로 바꿀지 팀과 결정 (지금은 예전 동작을 지키려고 `grid`가 기본)
+- [ ] 화면 미리보기(`hmi/static/js/paper.js`, 관리자 앱 `paper.py`)를 같은 규칙으로 맞추기 (feat/sbh-dboard에서 진행 중)
+- [x] 로봇 기본값을 가운데 정렬로 바꿈 (main에 합칠 준비, 사용자 결정). 예전 방식은 `--align top_left`
 - [ ] main에 합칠 때 PR로 (지금은 이 브랜치에만 있음)

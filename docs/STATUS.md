@@ -19,7 +19,7 @@ LLM은 진행 상황·인계를 요청받았을 때만 읽는다(AGENTS.md).
 | 붓펜 넣기·빼기 | `python3 ros2_ws/tools/gripper.py open` / `close` | 디지털 출력 → 펜던트 그리퍼 프로그램(50·5 mm). 소유권 이전 불필요 |
 | 종이 평면 | `calibrate.py workspace` (펜 **없이** 그리퍼 손끝) | 펜 없이 잰 12/11 값 그대로 (⑪: 집기 반복 후 0점이 같은지 확인 남음) |
 | 붓펜 길이·0점 | `calibrate.py pen --touch` → `zero` (평면 기준 −2.0~+2.0, 0.1 mm 간격 쭉 긋기, `q` 멈춤 → 처음 먹 offset 입력) | TCP는 `GripperDA_v1` 하나, 붓펜 길이 89.7 mm(12/12 교체, 사례 ⑫). 0점 −1.1 mm, 최대 깊이 0점 +2.2 = 평면 기준 +1.1 (2026-12-13, 집기 후 다시 잼. 12/12는 −1.0. 최대 깊이 2.6→2.2: 깊으면 붓펜이 기울어짐) |
-| 글씨 | `write_text.py "문장" [--row N --col N] [--warmup] [--glyphs 파일]` (데이터 기본 = 채택안) | `--plan`: 로봇 안 움직이고 배치·점 간격·글자별 검사 판정 출력. 쓰면 획별 속도 요약 + `ros2_ws/logs/` CSV. `--warmup`(`--warmup-n 3`): 위쪽 여백에 길들이기 선. 후보 글자 데이터는 `--glyphs glyph_data/outputs/<실행>/glyphData_best.json` |
+| 글씨 | `write_text.py "문장" [--warmup] [--glyphs 파일]` (기본 가운데 정렬, 예전 왼쪽 위 방식은 `--align top_left --row N --col N`) (데이터 기본 = 채택안) | `--plan`: 로봇 안 움직이고 배치·점 간격·글자별 검사 판정 출력. 쓰면 획별 속도 요약 + `ros2_ws/logs/` CSV. `--warmup`(`--warmup-n 3`): 위쪽 여백에 길들이기 선. 후보 글자 데이터는 `--glyphs glyph_data/outputs/<실행>/glyphData_best.json` |
 | 로그 비교 | `python3 ros2_ws/tools/compare_log.py ros2_ws/logs/write_<시각>.csv [--strokes 2,4]` | 로봇 없이: 명령보다 깊게 눌린 양, 최대 깊이, 닿을 때 하강 속도, xy 이탈, 획별 깊이 프로필 |
 | 측정표 선 | `brush_lut/draw_lines.py --out data/<날짜> --dir h` (v, hr, vr) | 글씨와 같은 움직임(공중 진입, 1 mm 재분할, 20 mm/s·가속 100), 깊이 0~2.2 (0.2), 한 장 42→36개, 선마다 속도 기록 |
 
