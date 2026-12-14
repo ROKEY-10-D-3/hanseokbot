@@ -52,7 +52,9 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
 **ROS PC·실기에서 확인할 것** (12/14 1차 ROS PC QA: fake 6/8, virtual 4/7, real 안 함 → 아래 1·2·3 고침, 다시 확인)
 - 격리: `domain:=99`만으로는 bashrc의 `ROS_DISCOVERY_SERVER`·`ROS_SUPER_CLIENT`가 남음 → 시험 전에 `unset` (virtual도 `domain:=99` 권장)
 - 고친 것: ① 노드 홈(거치대 홈 포함) 뒤마다 팔 자세(solution space)를 다시 읽음. 접속 때 자세로 movejx가 돌아 팔이 뒤집혀 특이점·J1 속도 알람(가상 2-5) ② rosbridge·rosapi를 실행 파일로 직접 띄워 각각 다시 뜸 ③ 화면 로봇 응답 없음 잠금 5초로 켬
-- 가상에는 `/onrobot_joint_states`·`/dsr01/robot_disconnection`이 없음(있는 것: `/dsr01/gripper_joint_states`) → 첫 작성 전 관리자 `펜 들기` 필요, real에서 이름 확인
+- 2차 ROS PC QA(0a1b90a): fake 9/9, virtual 2/8. 고친 것: ④ 이동마다 도착 확인(목표와 2 mm 넘게 다르면 정지·ERROR, 자동 들기 안 함). 노드 밖 move_stop 뒤 다음 획을 쓰러 가던 문제와, 알람으로 엉뚱한 곳에 멈춘 뒤 계속 가던 문제
+- 남은 문제: 가상에서 획 끝 드는 movel(스플라인 바로 뒤)에서 J1 속도(3210)·특이점(3205) 알람. `write_text.py` 단독, 세로획 끝처리를 꺼도 남 → 노드 문제가 아님. 가상 에뮬레이터는 TCP가 적용되지 않은 것으로 보임(보고 좌표 = 플랜지 계산값). 실기 허공 시험(`--hover-mm 30`)으로 가상만의 문제인지 확인
+- 가상에는 `/onrobot_joint_states`가 없음(2차: `/dsr01/robot_disconnection`은 있음)(있는 것: `/dsr01/gripper_joint_states`) → 첫 작성 전 관리자 `펜 들기` 필요, real에서 이름 확인
 1. `mode:=fake domain:=99`: 화면에서 관람객 작성 1회, 관리자 홈 이동·펜 들기·일시정지·재개·정지 1회씩. `ros2 topic list | grep hanseokbot`이 9개(토픽 7 + write_rejected + robot_detail)
 2. 프로세스를 하나씩 `kill`: rosbridge·server.py는 2초 뒤 다시 뜨고 화면이 다시 연결, 노드는 안 뜸(화면 잠김), 드라이버 kill → 전체 종료
 3. `mode:=virtual`: `ros2 service list | grep -E 'move_(stop|pause|resume)'` 이름이 `hmi_topics.py`와 같은지, 관리자 홈 이동, 짧은 글자(`봇`) 작성 순서, 일시정지·재개가 실제로 멈추고 이어지는지, 정지 뒤 `error`

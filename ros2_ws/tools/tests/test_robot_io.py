@@ -63,8 +63,12 @@ class FakeD:
         self.state = state
         self.calls = []
 
+    on_move = None
+
     def amovesx(self, chunk, **kw):
         self.calls.append(('amovesx', len(chunk)))
+        if self.on_move:
+            self.on_move(chunk[-1][:3])
         return 0
 
     def check_motion(self):
@@ -84,15 +88,29 @@ class FakeRobot:
     def __init__(self, D):
         self.D = D
         self.lines = []
+        self.pos = (0.0, 0.0, 0.0)
+        self.off = None                                     # (몇 번째 이동, 실제로 간 곳): 이상 이동 흉내
+        D.on_move = self._moved
+
+    def _moved(self, p):
+        n = len(self.lines) + sum(1 for c in self.D.calls if isinstance(c, tuple))
+        self.pos = tuple(p)
+        if self.off and self.off[0] == n:
+            self.pos = self.off[1]
 
     def _posx(self, *a):
         return a
 
     def line(self, *a, **kw):
         self.lines.append(a)
+        self._moved(a[:3])
 
     def travel(self, *a):
         self.lines.append(('travel',) + a)
+        self._moved(a[:3])
+
+    def current(self):
+        return list(self.pos)
 
 
 def real_io(D, writer):
@@ -154,6 +172,27 @@ def test_write_stroke_order(writer):
     io.write_stroke(((0, 0, 1), [(0, 0, 0), (1, 0, 0)], (2, 0, 1)), lambda: None)
     r = io.r
     assert r.lines[0][0] == 'travel' and r.lines[1] == (0, 0, 1) and r.lines[-1][:2] == (2, 0)
+
+
+def test_external_stop_mid_move_is_caught(writer):
+    # 2차 QA: 노드 밖에서 move_stop → movel이 예외 없이 일찍 돌아옴 → 다음 획을 쓰러 가면 안 됨
+    D = FakeD([2, 0])
+    io = real_io(D, writer)
+    io.r.off = (1, (0.0, 0.0, 30.0))                        # 두 번째 이동(내리기)이 공중에서 멈춤
+    with pytest.raises(F.RobotFault) as e:
+        io.write_stroke(((0, 0, 1), [(0, 0, 0), (1, 0, 0)], (2, 0, 1)), lambda: None)
+    assert e.value.code == 'E9' and e.value.can_move is False and 'stop' in D.calls
+    assert ('amovesx', 3) not in D.calls                    # 스플라인을 보내지 않음
+
+
+def test_runaway_on_lift_is_caught(writer):
+    # 2차 QA: 획 끝 들기 movel에서 J1 속도·특이점 알람으로 엉뚱한 곳에 멈춤 → 바로 ERROR
+    D = FakeD([2, 0])
+    io = real_io(D, writer)
+    io.r.off = (4, (180.0, 15.0, 40.0))
+    with pytest.raises(F.RobotFault) as e:
+        io.write_stroke(((0, 0, 1), [(0, 0, 0), (1, 0, 0)], (2, 0, 1)), lambda: None)
+    assert e.value.can_move is False and '획 끝 들기' in str(e.value)
 
 
 def test_first_stroke_after_connect_goes_home_and_reads_arm_config(writer):

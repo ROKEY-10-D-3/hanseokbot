@@ -208,6 +208,25 @@ class RealIO:
             return F.RobotFault(code, f'로봇 상태 {s} {STATE_STOPPED[s]}', can_move=False)
         return None
 
+    ARRIVE_MM = 2.0                                   # 이동이 끝났다고 돌아왔을 때 목표와 이만큼 넘게 다르면 이상
+
+    def _arrived(self, target, what):
+        """이동 함수가 돌아온 뒤 실제로 목표에 있는지 본다 (PR #20 2차 QA).
+        - 노드 밖(펜던트·다른 프로그램)에서 move_stop하면 movel·movejx가 예외 없이 일찍 돌아온다 → 다음 획을 쓰러 감
+        - 컨트롤러 안전 감시(J1 속도 3210·특이점 3205)로 엉뚱한 곳에서 멈춰도 다음 동작을 보냄
+        목표와 ARRIVE_MM 넘게 다르면 정지하고 can_move=False로 ERROR (자동 들기도 안 함, 관리자가 확인)."""
+        p = self.r.current()
+        d = math.dist(p, target)
+        if d <= self.ARRIVE_MM:
+            return
+        try:
+            self.stop_motion()
+        except Exception:  # noqa: BLE001
+            pass
+        f = self.robot_state_fault()
+        raise f or F.RobotFault('E9', f'{what}: 목표에서 {d:.1f} mm 떨어져 멈춤 (밖에서 정지했거나 이상 이동, '
+                                      f'현재 {tuple(round(v, 1) for v in p)})', can_move=False)
+
     def _ret(self, ret, what):
         if ret is not None and ret != 0 and ret is not True:
             f = self.robot_state_fault()
@@ -242,6 +261,7 @@ class RealIO:
                 elif act == 'move':
                     xyz, sp = arg
                     self.st.move(xyz, *speeds[sp])
+                    self._arrived(xyz, note)
                 elif act == 'insert':
                     self.PS.place_insert(self.st, arg, self.ps)
             except F.RobotFault:
@@ -297,17 +317,25 @@ class RealIO:
         if not self._sol_home:                             # 접속 뒤 아직 홈에 안 갔음 → 팔 자세를 모름: 먼저 홈
             self.log('- 팔 자세 확인을 위해 먼저 홈')
             self.home(check)
+        above = (entry[0], entry[1], entry[2] + w.safe)
+        up = (exit_[0], exit_[1], exit_[2] + w.safe)
         try:
-            r.travel(entry[0], entry[1], entry[2] + w.safe)
+            r.travel(*above)
+            self._arrived(above, '공중 이동')
             check()
             r.line(*entry, vel=av, acc=aa)
+            self._arrived(entry, '내리기')
         except F.RobotFault:
             raise
         except Exception as e:  # noqa: BLE001
             raise self.robot_state_fault() or _fault(e)
         self._spline(pts + [exit_], check)
+        self._arrived(exit_, '획 끝')
         try:
-            r.line(exit_[0], exit_[1], exit_[2] + w.safe, vel=av, acc=aa)
+            r.line(*up, vel=av, acc=aa)
+            self._arrived(up, '획 끝 들기')
+        except F.RobotFault:
+            raise
         except Exception as e:  # noqa: BLE001
             raise self.robot_state_fault() or _fault(e)
 
