@@ -80,16 +80,4 @@ LLM은 진행 상황·인계를 요청받았을 때만 읽는다(AGENTS.md).
 6. 나중: 띄어쓰기 폭, 줄 정렬, 자모 통일 M5(2,350자).
 
 ## 6. 문서 지도
-| 무엇 | 어디 |
-|---|---|
-| LLM 작업 규칙 | `AGENTS.md` |
-| 개요·구조·커밋 규칙 | `README.md` |
-| 로봇 실행·보정·붓펜 기록 | `ros2_ws/README.md` |
-| 글자 데이터 맥락·결정·수치 | `glyph_data/docs/PROJECT_CONTEXT.md` |
-| 검사 규칙 | `glyph_data/docs/EVALUATION.md` |
-| 자모 통일 설계 | `glyph_data/docs/JAMO_UNIFY_DESIGN.md` |
-| 측정값 변화 기록 | `docs/PERF_LOG.md` (구역별 마지막 '채택' 줄 = 현재 채택안) |
-| 날짜별 개발 기록·트러블슈팅 | `docs/2026-12-11/`, `docs/2026-12-12/`, `docs/2026-12-13/` |
-| 자료 조사(역입·시작 누름·끌림·꺾임) | `docs/2026-12-13/RESEARCH.md` |
-| 자료 조사(붓 기울임·비틀기·속도 리듬, 경로·시간, 도입할 기술) | `docs/2026-12-14/RESEARCH_BRUSH_POSE.md` |
-| 로봇 경로 버전업 계획 | `docs/2026-12-13/PATH_V2_PLAN.md` |
+목록은 한 곳에만 둡니다. 자주 보는 문서는 허브 `docs/index.html` 「문서 지도」, 저장소의 md·HTML 전부는 `docs/LIBRARY.html`(문서 모음, `python3 docs/make_library.py`로 생성). 사이트: https://rokey-10-d-3.github.io/hanseokbot/docs/

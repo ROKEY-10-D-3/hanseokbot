@@ -43,6 +43,7 @@
 - 의미 있는 결정·실행 결과·다음 작업이 바뀌면 `glyph_data/docs/PROJECT_CONTEXT.md`의 해당 부분을 짧게 고친다. 대화 전문이나 반복 로그는 쌓지 않는다.
 - 평가 규칙을 바꾸면 `glyph_data/docs/EVALUATION.md`와 `glyph_data/src/gungseo_strokes/checker.py`를 함께 고친다.
 - 사람이 읽는 개요·구조가 바뀌면 해당 README를 고친다.
+- md·HTML 문서를 추가·삭제하거나 제목을 바꾸면 `python3 docs/make_library.py`로 `docs/LIBRARY.html`(문서 모음)을 다시 만든다. 문서 목록을 다른 문서에 새로 쌓지 않는다(허브 「문서 지도」는 자주 보는 문서만).
 - 명칭은 한석봇(HANSEOKBOT)으로 통일한다.
 - git 충돌은 루트 README "충돌이 났을 때" 절차를 따른다. 남의 변경을 버리거나 force push·reset --hard를 하려면 먼저 사용자에게 묻는다.
 - 커밋은 사용자가 요청할 때만 하고, 루트 README의 커밋 규칙을 따른다. 저장소는 공개이므로 개인 이메일 등 개인정보를 커밋에 넣지 않는다.

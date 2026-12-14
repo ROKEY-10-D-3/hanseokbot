@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한석봇 시스템 아키텍처</title>
+<meta name="claude:search" content="붓펜으로 한글 궁서체를 쓰는 협동로봇 시스템의 아키텍처 문서. 웹 화면, FastAPI 서버, SQLite, rosbridge, ROS 2 노드, 로봇 컨트롤러와 오프라인 글자 데이터의 연결을 그림과 표로 보여 준다. 기술 스택 표, 데이터 흐름, 토픽 정의, 목표 노드 구조가 들어 있는 발표용 구조도다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* docs/index.html(프로젝트 허브)와 같은 색·글꼴. 밝은 화면만 씀 */
+:root{color-scheme:light;--bg:#fff;--ink:#151515;--sub:#5b5b5b;--line:#e2e0db;--panel:#f4f3f0;--red:#c8102e;--blue:#24407a;--ok:#1d6b3a;--warn:#8a5a00}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans KR",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3{font-family:"Gowun Batang","Noto Serif KR",serif;line-height:1.25;margin:0 0 .4em}
+h1{font-size:clamp(30px,4.6vw,46px)}h2{font-size:clamp(24px,3.2vw,32px)}h3{font-size:18px}
+p{margin:0 0 .8em;max-width:72ch}
+a{color:var(--blue)}
+code{font-size:.9em;background:var(--panel);padding:1px 5px;border-radius:4px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(5vw,16px)}
+header{padding:clamp(28px,4vw,48px) 0 12px}
+header .sub{font-size:18px;color:var(--sub)}
+.seal{display:inline-block;color:#fff;background:var(--red);font-family:"Gowun Batang",serif;padding:2px 8px;border-radius:4px;font-size:14px;margin-bottom:10px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px;flex-wrap:wrap;overflow:visible;padding-block:8px}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:5px 10px;border-radius:8px;font-size:15px}
+nav a:hover,nav a:focus-visible{background:var(--panel);outline:none}
+@media(max-width:900px){nav{position:static}}
+section{padding:clamp(28px,4vw,48px) 0}
+section:nth-of-type(even){background:var(--panel)}
+section:nth-of-type(even) .card,section:nth-of-type(even) table,section:nth-of-type(even) figure{background:var(--bg)}
+.lead{color:var(--sub);max-width:75ch;margin:-4px 0 18px}
+figure{margin:0;border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--bg)}
+figure svg{display:block;width:100%;height:auto}
+figcaption{font-size:14px;color:var(--sub);margin-top:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card p{margin:6px 0}.card ul{margin:6px 0;padding-left:18px;font-size:15px}
+.st{display:inline-block;font-size:12.5px;padding:1px 8px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.ok{color:var(--ok)}.weak{color:var(--warn)}.none{color:var(--red)}.draft{color:var(--blue)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 18px;font-size:14.5px}
+.flow span{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--bg)}
+.flow i{font-style:normal;color:var(--sub)}
+.flow .on{border-color:var(--red);color:var(--red)}
+.flow b{flex-basis:100%;font-size:14px;color:var(--sub);font-weight:600;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:14.5px;background:var(--bg)}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;background:var(--panel)}
+.small{font-size:13.5px;color:var(--sub)}
+footer{padding:24px 0 40px;color:var(--sub);font-size:13px;border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<nav><div class="wrap">
+<a href="#top">전체 구조</a><a href="#stack">기술 스택</a><a href="#flow">데이터 흐름</a><a href="#topics">토픽</a><a href="#node">노드 구조 (예정)</a><a href="#gap">남은 일</a><a href="index.html">← 허브</a>
+</div></nav>
+
+<header id="top"><div class="wrap">
+<span class="seal">한석봇 · 시스템 아키텍처</span>
+<h1>화면은 웹, 기록은 SQLite, 로봇은 ROS 2 토픽으로 연결합니다</h1>
+<p class="sub">관람객 화면이 FastAPI 서버와는 REST로, 로봇과는 rosbridge를 거친 ROS 2 토픽으로 이야기합니다. 글자 모양과 붓 굵기는 미리 만든 파일로 넣습니다. 로봇 쪽 통합 노드(<code>hanseokbot_node</code>)는 설계만 되어 있고, 지금은 스크립트로 씁니다.</p>
+</div></header>
+
+<section style="padding-top:8px"><div class="wrap">
+<figure>
+<svg viewBox="0 0 960 400" role="img" aria-label="웹 화면이 REST로 FastAPI 서버와 SQLite에, WebSocket으로 rosbridge와 ROS 2 토픽을 거쳐 예정된 hanseokbot_node와 로봇 컨트롤러에 연결되고, 오프라인 산출물 파일은 노드가 시작할 때 읽는다" font-family="Noto Sans KR, sans-serif" font-size="13" fill="currentColor">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c8102e"/></marker></defs>
+<g stroke="currentColor" fill="none" stroke-width="1.4">
+<rect x="20" y="160" width="170" height="80" rx="8"/>
+<rect x="270" y="40" width="180" height="64" rx="8"/>
+<rect x="540" y="40" width="160" height="64" rx="8"/>
+<rect x="270" y="270" width="180" height="64" rx="8"/>
+<rect x="770" y="262" width="170" height="80" rx="8"/>
+<rect x="770" y="40" width="170" height="130" rx="8" stroke-dasharray="2 3"/>
+</g>
+<rect x="530" y="258" width="180" height="88" rx="8" fill="none" stroke="#c8102e" stroke-width="1.8" stroke-dasharray="6 4"/>
+<g text-anchor="middle">
+<text x="105" y="188" font-weight="700">관람객·관리자 화면</text><text x="105" y="208">HTML·CSS·JS</text><text x="105" y="226" font-size="12" fill="#5b5b5b">roslibjs</text>
+<text x="360" y="68" font-weight="700">HMI 서버</text><text x="360" y="88">FastAPI + uvicorn</text>
+<text x="620" y="68" font-weight="700">DB</text><text x="620" y="88">SQLite</text>
+<text x="360" y="298" font-weight="700">rosbridge_server</text><text x="360" y="318">WebSocket :9090</text>
+<text x="620" y="284" font-weight="700" fill="#c8102e">hanseokbot_node</text><text x="620" y="304">FSM · 감시 (예정)</text><text x="620" y="324" font-size="12" fill="#5b5b5b">지금은 write_text.py 등</text>
+<text x="855" y="290" font-weight="700">로봇 컨트롤러</text><text x="855" y="310">M0609 + RG2</text><text x="855" y="328" font-size="12" fill="#5b5b5b">붓펜</text>
+<text x="855" y="64" font-weight="700">오프라인 산출물</text><text x="855" y="88">glyphData (672자)</text><text x="855" y="110">깊이↔굵기 LUT</text><text x="855" y="132">workspace.json</text><text x="855" y="156" font-size="12" fill="#5b5b5b">glyph_data · brush_lut</text>
+</g>
+<g stroke="currentColor" stroke-width="1.4" fill="none">
+<path d="M190 180 L270 90" marker-end="url(#ar)"/>
+<path d="M450 72 L540 72" marker-end="url(#ar)"/>
+<path d="M190 220 L270 290" marker-start="url(#ar)" marker-end="url(#ar)"/>
+<path d="M450 302 L530 302" marker-start="url(#arr)" marker-end="url(#arr)" stroke="#c8102e"/>
+<path d="M710 302 L770 302" marker-end="url(#ar)"/>
+<path d="M800 170 L680 258" marker-end="url(#ar)" stroke-dasharray="4 3"/>
+</g>
+<g font-size="12">
+<text x="160" y="122">REST</text><text x="140" y="138" fill="#5b5b5b">문구·기록·잠금</text>
+<text x="495" y="62" text-anchor="middle">SQL</text>
+<text x="150" y="272" fill="#5b5b5b">WebSocket</text>
+<text x="490" y="292" text-anchor="middle" fill="#c8102e">토픽 5개</text>
+<text x="740" y="292" text-anchor="middle">DSR</text><text x="740" y="324" text-anchor="middle" fill="#5b5b5b">서비스</text>
+<text x="752" y="222" fill="#5b5b5b">시작할 때 읽음</text>
+</g>
+</svg>
+<figcaption>빨간 점선이 아직 없는 부분입니다. 화면 쪽(왼쪽 위)은 동작하고, 로봇 쪽은 지금 스크립트가 직접 로봇 서비스를 부릅니다. 토픽 5개는 화면에 이미 구현되어 있고 받는 쪽은 가짜 로봇(<code>hmi/tools/fake_robot.py</code>)뿐입니다.</figcaption>
+</figure>
+</div></section>
+
+<section id="stack"><div class="wrap">
+<h2>기술 스택</h2>
+<p class="lead">저장소 코드 기준입니다. ROS 버전은 개발 PC 기준이라 로봇 PC는 확인이 필요합니다.</p>
+<table class="stack"><thead><tr><th>층</th><th>쓰는 것</th><th>하는 일</th><th>위치</th></tr></thead><tbody>
+<tr><td>FE</td><td>순수 HTML·CSS·JS (프레임워크 없음), roslibjs</td><td>관람객 입력(글자·이름·K-스타), 작성 중 진행률, 완성 화면, 관리자 화면(대시보드·작업 기록·문구 관리)</td><td><code>hmi/static/</code></td></tr>
+<tr><td>BE</td><td>FastAPI + uvicorn (Python)</td><td>문구·K-스타·예외 글자 관리, 작업 기록과 CSV 내보내기, 붓펜 사용 횟수, 관리자 잠금</td><td><code>hmi/server.py</code></td></tr>
+<tr><td>DB</td><td>SQLite (<code>hanseokbot.db</code>)</td><td>위 데이터 저장. 비어 있으면 <code>seed_data.json</code>으로 채움</td><td><code>hmi/db.py</code></td></tr>
+<tr><td>통신</td><td>rosbridge_server (WebSocket :9090)</td><td>웹 화면 ↔ ROS 2 토픽 중계</td><td><code>hmi/INTEGRATION.md</code></td></tr>
+<tr><td>로봇</td><td>ROS 2 Jazzy · Ubuntu 24.04 (개발 PC), doosan-robot2 <code>DSR_ROBOT2</code></td><td>M0609 이동, RG2 그리퍼(디지털 출력), 힘 제어로 펜 꽂기</td><td><code>ros2_ws/</code></td></tr>
+<tr><td>글자 데이터</td><td>Python, Tegaki, 자체 획순 검사기</td><td>조선궁서체 TTF → 획 위치·순서·굵기 (glyphData)</td><td><code>glyph_data/</code></td></tr>
+<tr><td>붓 측정</td><td>Python, 로봇으로 직선 긋기 + 사진</td><td>누름 깊이 ↔ 획 굵기 측정표 (LUT)</td><td><code>brush_lut/</code></td></tr>
+<tr><td>협업</td><td>GitHub (이슈 → 브랜치 → PR → Squash merge), Notion</td><td>코드·문서 관리, 기획·할 일</td><td><code>docs/TEAM_WORKFLOW.md</code></td></tr>
+</tbody></table>
+</div></section>
+
+<section id="flow"><div class="wrap">
+<h2>데이터 흐름: 미리 만들고, 받으면 바로 쓴다</h2>
+<p class="lead">글자 모양과 붓 특성은 시연 전에 파일로 만들어 둡니다. 관람객이 문구를 넣으면 그 파일로 바로 경로를 만듭니다.</p>
+<div class="flow"><b>오프라인 · 글자 (A)</b><span>조선궁서체 TTF</span><i>→</i><span>Tegaki 획 추출</span><i>→</i><span>획순 정답표·검사·후처리</span><i>→</i><span class="on">채택 glyphData 672자</span></div>
+<div class="flow"><b>오프라인 · 붓 (B)</b><span>작업면·0점 보정</span><i>→</i><span>깊이별 직선 긋기</span><i>→</i><span>사진으로 굵기 측정</span><i>→</i><span class="on">깊이↔굵기 LUT</span></div>
+<div class="flow"><b>온라인 · 한 번의 주문 (C·D)</b><span>문구 입력 (HMI)</span><i>→</i><span>토픽 write_text</span><i>→</i><span>칸 배치·mm 변환 (25 mm, A5 6×3)</span><i>→</i><span>굵기 → 깊이 (LUT)</span><i>→</i><span>3D 궤적 (x, y, z)</span><i>→</i><span class="on">M0609 필기 6 mm/s</span><i>→</i><span>진행률·완료 토픽</span></div>
+</div></section>
+
+<section id="topics"><div class="wrap">
+<h2>로봇 ↔ 화면 토픽 5개</h2>
+<p class="lead">화면 쪽은 구현되어 있습니다. 이름이 아직 임시(<code>TEMP_</code>)라서 로봇 노드를 만들 때 확정합니다. 원본: <code>hmi/INTEGRATION.md</code>.</p>
+<table class="stack"><thead><tr><th>내용</th><th>토픽 (임시)</th><th>타입</th><th>방향</th><th>언제</th></tr></thead><tbody>
+<tr><td>쓸 글자</td><td><code>/TEMP_write_text</code></td><td>std_msgs/String</td><td>웹 → 로봇</td><td>관람객이 확인을 누를 때</td></tr>
+<tr><td>진행률</td><td><code>/TEMP_write_progress</code></td><td>std_msgs/Int32</td><td>로봇 → 웹</td><td>글자 하나를 다 쓸 때마다</td></tr>
+<tr><td>쓰기 완료</td><td><code>/TEMP_write_done</code></td><td>std_msgs/Bool</td><td>로봇 → 웹</td><td>작업이 끝날 때 (성공·실패)</td></tr>
+<tr><td>붓펜 낙하</td><td><code>/TEMP_pen_dropped</code></td><td>std_msgs/Bool</td><td>로봇 → 웹</td><td>감지 순간부터 다시 꽂을 때까지 1초마다</td></tr>
+<tr><td>로봇 상태</td><td><code>/TEMP_robot_status</code></td><td>std_msgs/String</td><td>로봇 → 웹</td><td>바뀔 때 + 1초마다 (idle·writing·error)</td></tr>
+</tbody></table>
+<p class="small">관리자 버튼(그리퍼, 홈, 펜 들기·꽂기, 정지)용 명령 토픽과 상세 상태 토픽은 아직 없습니다. 노드를 만들 때 함께 정합니다.</p>
+</div></section>
+
+<section id="node"><div class="wrap">
+<h2>목표 노드 구조: 프로세스 하나, 스레드 셋</h2>
+<p class="lead">원본: <code>docs/FSM_DESIGN.md</code> 6~7절. 상태 12개와 예외 E1~E17은 같은 문서에 있습니다.</p>
+<div class="grid">
+<div class="card"><h3>실행기 스레드</h3><ul><li>HMI 토픽 받기 (write_text, 관리자 명령)</li><li>상태를 1초마다 발행</li><li>드라이버 오류·연결 끊김 감지</li></ul></div>
+<div class="card"><h3>FSM 스레드</h3><ul><li>주문 하나를 상태표대로 실행</li><li>로봇 서비스는 이 스레드에서만 부름</li><li>획 사이마다 정지 깃발 확인 → 획 단위로 재개</li></ul></div>
+<div class="card"><h3>감시 스레드</h3><ul><li>그리퍼 폭, 외력, 로봇 상태만 읽음</li><li>"멈춰야 함" 깃발만 세움</li><li>기획서 SR-03</li></ul></div>
+</div>
+<h3 style="margin-top:22px">만드는 순서</h3>
+<table class="stack"><thead><tr><th>단계</th><th>내용</th><th>로봇 없이 확인</th></tr></thead><tbody>
+<tr><td>1</td><td>FSM 코어: 순수 Python, 로봇 함수는 바꿔 끼움. 가짜 로봇으로 상태 전이·예외 단위 테스트</td><td>가능 (pytest)</td></tr>
+<tr><td>2</td><td>ROS 2 노드 + 토픽 5개. 가짜 로봇 자리에 진짜 노드를 넣고 화면으로 흐름 확인</td><td>가능</td></tr>
+<tr><td>3</td><td>실제 로봇 함수 연결 (<code>pen_station</code>, <code>write_text</code> 재사용), 가상 모드</td><td>동작 순서만. 힘·그리퍼 판정은 불가</td></tr>
+<tr><td>4</td><td>실기에서 예외 재현 (펜 빼 두기, 덜 잡기, 손으로 막기 등)</td><td>불가</td></tr>
+</tbody></table>
+</div></section>
+
+<section id="gap"><div class="wrap">
+<h2>남은 일과 확인 필요</h2>
+<table class="stack"><thead><tr><th>항목</th><th>상태</th><th>내용</th></tr></thead><tbody>
+<tr><td>통합 노드</td><td><span class="st none">없음</span></td><td>설계만 있음. 동결(12/16) 전에 1~2단계까지 할지 12/14 브리핑 D7에서 결정</td></tr>
+<tr><td>토픽 이름</td><td><span class="st weak">임시</span></td><td><code>TEMP_</code> 5개 확정, 관리자 명령 토픽 추가</td></tr>
+<tr><td>정지 명령</td><td><span class="st none">버그</span></td><td>시간이 초과되면 <code>D.stop</code>을 부르려 하지만 설치된 래퍼에 <code>stop</code>이 없어 실제로는 멈춤 요청이 가지 않음 (FSM_DESIGN 6절)</td></tr>
+<tr><td>여러 스레드에서 로봇 호출</td><td><span class="st draft">확인 필요</span></td><td><code>DSR_ROBOT2</code>는 전역 노드 하나로 서비스를 부름. 동시에 불러도 안전한지 모름 → 로봇 호출은 FSM 스레드 하나로 제한</td></tr>
+<tr><td>로봇 PC 환경</td><td><span class="st draft">확인 필요</span></td><td>ROS 버전·rosbridge 설치 여부 (개발 PC는 Jazzy)</td></tr>
+<tr><td>Notion 「시스템 아키텍처」</td><td><span class="st weak">갱신 필요</span></td><td>속도 20 → 6 mm/s, 이 페이지 그림으로 교체</td></tr>
+</tbody></table>
+</div></section>
+
+<footer><div class="wrap">기준 날짜 2026-12-14. 출처: <code>hmi/</code> 코드와 <code>INTEGRATION.md</code>, <code>docs/FSM_DESIGN.md</code>, <code>ros2_ws/config/robot.yaml</code>, 허브 「시스템 구조」. 숫자의 원본은 <code>docs/PERF_LOG.md</code>입니다.</div></footer>
+</body>
+</html>

@@ -10,6 +10,8 @@
 사용자가 입력한 한글 문구를 **조선궁서체 모양 그대로, 올바른 획순으로, 굵기가 변하는 붓펜 글씨로** 종이에 쓰는 협동로봇 시스템입니다.
 DOOSAN ROKEY 협동로봇 프로젝트(1주, 팀 D-3)의 결과물입니다.
 
+**문서 사이트:** https://rokey-10-d-3.github.io/hanseokbot/docs/ (프로젝트 허브 · 아키텍처 · 개발 기록 · 트러블슈팅. main에 push하면 1~2분 뒤 반영)
+
 - 로봇: 두산 M0609, OnRobot RG2 그리퍼, 카트리지식 붓펜 (스프링 홀더, 수직 고정)
 - 소프트웨어: ROS 2 (doosan-robot2 / dsr_control2), Python, Tegaki(폰트 → 획 데이터)
 
