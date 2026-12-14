@@ -27,7 +27,7 @@ HMI(`feat/sbh-dboard`)와 가운데 정렬(`claude/project-thread-2n71ha`)을 ma
 
 - [ ] `python3 -m pytest ros2_ws/tools/tests -q` → 89 passed (① 합친 뒤 기준. numpy·pyyaml·opencv·pillow 필요)
   - pytest 9에서는 `test_write_text.py`의 5개가 `pytest.approx()` 중첩 튜플 오류로 실패한다. Ubuntu 24.04 apt pytest(7.4)에서는 통과. 테스트 코드 문제이고 기능 문제는 아님.
-- [ ] `cd hmi && QT_QPA_PLATFORM=offscreen python3 -m pytest tests admin_qt/tests -q` → 43 passed
+- [ ] `cd hmi && python3 -m pytest tests -q` → 30 passed (PyQt 앱을 지운 뒤 기준. 합칠 때는 admin_qt 포함 43)
   - `hmi/tests/test_paper_js_matches_python.py`: 같은 문구 15개 × (center·top_left)로 웹 `paper.js`와 로봇 `paper_layout.py`의 줄 나눔·칸 좌표가 0.001 mm 안에서 같은지 비교 (node 필요)
 - [ ] 브라우저로 원하는 글자 `사랑해 대한민국` → 두 줄 가운데 정렬, 작성 중·완성 화면도 같은 배치 (`hmi/TESTING.md` 체크리스트)
 - [ ] `python3 ros2_ws/tools/paper_layout.py "사랑해 대한민국"`의 칸 좌표와 HMI 미리보기가 같은 자리
@@ -38,7 +38,7 @@ HMI(`feat/sbh-dboard`)와 가운데 정렬(`claude/project-thread-2n71ha`)을 ma
 
 ## 4. 아직 안 정한 것: ROS 통신 규약 (`/TEMP_` 토픽 이름)
 
-**결정(2026-12-14): 규약은 나중에 정하고 먼저 main에 합친다.** 지금 토픽 이름은 전부 임시 `/TEMP_…`이고, 합친 뒤 로봇 노드(FSM, `docs/FSM_DESIGN.md`)를 만들 때 확정한다. 웹과 PyQt 앱은 rosbridge·rclpy로 이 이름만 바라보므로 이름만 바꾸면 된다.
+**결정(2026-12-14): 규약은 나중에 정하고 먼저 main에 합친다.** 지금 토픽 이름은 전부 임시 `/TEMP_…`이고, 합친 뒤 로봇 노드(FSM, `docs/FSM_DESIGN.md`)를 만들 때 확정한다. 웹 화면은 rosbridge로 이 이름만 바라보므로 이름만 바꾸면 된다.
 
 정할 것
 - 토픽 7개 이름: `write_text`, `write_progress`, `write_done`, `pen_dropped`, `robot_status`, `admin_cmd`, `admin_result` (네임스페이스 `/dsr01` 아래로 둘지 포함)
@@ -51,11 +51,10 @@ HMI(`feat/sbh-dboard`)와 가운데 정렬(`claude/project-thread-2n71ha`)을 ma
 | 파일 | 위치 |
 |---|---|
 | `hmi/static/js/config.js` | `TOPICS` (25~34줄, `TODO(통합)`) |
-| `hmi/admin_qt/config.py` | `TOPICS` (8~15줄) |
 | `hmi/tools/fake_robot.py` | 36~42줄 상수 + 맨 위 설명 |
 | `hmi/tools/mock_rosbridge.py` | 토픽 상수 + 맨 위 설명 |
 | `hmi/INTEGRATION.md` | 토픽 표(§2, §2-1)·바꿀 값 표 1·2번 |
-| `hmi/TESTING.md`, `hmi/admin_qt/README.md` | 명령 예시 |
+| `hmi/TESTING.md` | 명령 예시 |
 | `docs/ARCHITECTURE.html` | "로봇 ↔ 화면 토픽 7개 + 정지 서비스" 표 |
 | `docs/FSM_DESIGN.md` | 175줄 HMI 토픽 설명 |
 | `docs/index.html` | 301줄 산출물 표("토픽 이름이 TEMP_") 상태 갱신 |

@@ -55,6 +55,9 @@ HS.api = (function () {
     startHealthCheck,
     health:        ()          => request('GET', '/api/health'),
 
+    // 관리자 '로봇 조작' 명령 기록 → server.py가 logs/admin_robot.log에 한 줄씩
+    robotLog:      (d)         => request('POST', '/api/robot-log', d),
+
     // 추천 문구
     phrases:       ()          => request('GET', '/api/phrases'),
     addPhrase:     (d)         => request('POST', '/api/phrases', d),

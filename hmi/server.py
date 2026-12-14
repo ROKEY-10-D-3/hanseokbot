@@ -28,6 +28,9 @@ from __future__ import annotations
 import argparse
 import csv
 import io
+import logging
+import logging.handlers
+import os
 import re
 from pathlib import Path
 from typing import Optional
@@ -42,6 +45,8 @@ import db
 HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
 FONTS_DIR = HERE / "fonts"
+# 관리자 '로봇 조작' 명령 기록 파일 (1 MB × 4개 순환). 위치는 HANSEOKBOT_LOG_DIR로 바꿈. 커밋하지 않음(.gitignore)
+LOG_DIR = Path(os.environ.get("HANSEOKBOT_LOG_DIR") or HERE / "logs")
 
 app = FastAPI(title="한석봇 HMI", docs_url="/api/docs", redoc_url=None)
 
@@ -77,6 +82,12 @@ class WriteLogIn(BaseModel):
 class WriteLogResult(BaseModel):
     result: str                    # done / failed / timeout
     detail: str = ""
+
+
+class RobotLogIn(BaseModel):
+    cmd: str                       # home / lift / ... / stop / info
+    state: str                     # sent / ok / fail / timeout / info
+    msg: str = ""
 
 
 class LockIn(BaseModel):
@@ -252,6 +263,32 @@ def put_log(row_id: int, r: WriteLogResult):
         raise HTTPException(400, "result는 done / failed / timeout 중 하나여야 합니다")
     if not db.finish_write_log(row_id, r.result, r.detail):
         raise HTTPException(404, "없는 기록입니다")
+    return {"ok": True}
+
+
+_robot_log = None
+
+
+def robot_logger():
+    """관리자 로봇 조작 기록 파일 (처음 쓸 때 연다)"""
+    global _robot_log
+    if _robot_log is None:
+        LOG_DIR.mkdir(parents=True, exist_ok=True)
+        _robot_log = logging.getLogger("hanseokbot.robot")
+        _robot_log.setLevel(logging.INFO)
+        _robot_log.propagate = False
+        h = logging.handlers.RotatingFileHandler(LOG_DIR / "admin_robot.log", maxBytes=1_000_000, backupCount=3, encoding="utf-8")
+        h.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
+        _robot_log.addHandler(h)
+    return _robot_log
+
+
+@app.post("/api/robot-log")
+def post_robot_log(r: RobotLogIn):
+    """관리자 '로봇 조작' 화면의 명령·결과 한 줄을 파일(logs/admin_robot.log)에 남긴다.
+    화면 기록은 새로고침하면 지워지므로, 사고 뒤 '언제 무엇을 눌렀나'를 확인하려고 둔다."""
+    clip = lambda s, n: " ".join(str(s or "").split())[:n]     # 줄바꿈 제거, 길이 제한 (로그 위조·폭주 방지)
+    robot_logger().info("%s %s %s", clip(r.cmd, 32), clip(r.state, 16), clip(r.msg, 500))
     return {"ok": True}
 
 

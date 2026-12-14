@@ -12,6 +12,8 @@ mock_rosbridge.py — ROS2 없이 화면 흐름을 확인하는 '가짜 rosbridg
     마지막에 /TEMP_write_done(true)를 보낸다. /TEMP_robot_status 는 writing → idle.
   - 관리자 '로봇 조작': /TEMP_admin_cmd {"id","cmd"}를 받으면 ADMIN_SEC초 뒤 /TEMP_admin_result {"id","cmd","ok","msg"}.
     쓰는 중이면 움직이는 명령은 ok=false(거절). 정지 서비스(/dsr01/motion/move_stop) 호출은 success=true로 응답.
+  - rosapi 흉내: /rosapi/subscribers(/TEMP_admin_cmd 구독 노드 = 가짜 로봇 1개), /rosapi/services(정지 서비스 포함)
+    → 관리자 '로봇 조작'의 '명령 받는 노드'·'정지 서비스' 표시와 버튼 막기를 확인할 수 있다 (n·x 명령).
   - 터미널에 명령을 입력하고 Enter를 누르면 이상 상황을 흉내 낸다 (아래 표).
 
 실행
@@ -27,6 +29,8 @@ mock_rosbridge.py — ROS2 없이 화면 흐름을 확인하는 '가짜 rosbridg
   i  상태 idle로 되돌리기 (/robot_status = idle, /pen_dropped = false)
   h  로봇 노드 멈춤 켜기/끄기 (켜면 /robot_status 1초 주기 발행을 멈춤 → '로봇 응답 없음' 잠금 확인용)
   a  관리자 명령 실패 모드 켜기/끄기 (켜면 /admin_result ok=false)
+  n  로봇 노드 없음 켜기/끄기 (켜면 /admin_cmd 구독 0개 → 화면 버튼이 막혀야 함)   시작부터: --no-node
+  x  정지 서비스 없음 켜기/끄기 (켜면 서비스 목록에서 빠지고 호출이 실패 → 빨간 경고)   시작부터: --no-stop
   q  종료         ※ Ctrl+C로 끄면 화면에서는 '통신 끊김' 잠금이 걸린다(정상 동작).
 """
 import argparse
@@ -55,6 +59,8 @@ heartbeat = True      # /robot_status를 1초마다 다시 보냄 (실제 로봇
 args = None
 admin_fail = False
 admin_job = None      # 지금 하는 관리자 동작 (asyncio.Task)
+no_node = False       # 로봇 노드 없음 흉내 (/rosapi/subscribers가 빈 목록)
+no_stop = False       # 정지 서비스 없음 흉내 (서비스 목록에서 빠지고 호출 실패)
 last = {}            # 토픽별 마지막 값 (새 화면이 구독하면 상태를 바로 보내 줌)
 
 
@@ -163,6 +169,18 @@ async def handler(ws):
             elif op == "publish" and m.get("topic") == T_ADMIN_CMD:
                 print(f"[수신] {T_ADMIN_CMD} = {m['msg']['data']}")
                 await admin(m["msg"]["data"])
+            elif op == "call_service" and m.get("service") == "/rosapi/subscribers":
+                subs = [] if no_node or m.get("args", {}).get("topic") != T_ADMIN_CMD else ["/fake_robot"]
+                await ws.send(json.dumps({"op": "service_response", "id": m.get("id"), "service": m["service"],
+                                          "result": True, "values": {"subscribers": subs}}))
+            elif op == "call_service" and m.get("service") == "/rosapi/services":
+                srvs = ["/rosapi/subscribers", "/rosapi/services"] + ([] if no_stop else [SRV_STOP])
+                await ws.send(json.dumps({"op": "service_response", "id": m.get("id"), "service": m["service"],
+                                          "result": True, "values": {"services": srvs}}))
+            elif op == "call_service" and m.get("service") == SRV_STOP and no_stop:
+                print(f"[수신] {SRV_STOP} → 서비스 없음 흉내로 실패")
+                await ws.send(json.dumps({"op": "service_response", "id": m.get("id"), "service": SRV_STOP,
+                                          "result": False, "values": f"Service {SRV_STOP} does not exist"}))
             elif op == "call_service" and m.get("service") == SRV_STOP:
                 print(f"[수신] {SRV_STOP} {m.get('args')}")
                 cancel_job()
@@ -180,7 +198,7 @@ async def handler(ws):
 
 async def keyboard():
     """터미널 명령 처리 (한 줄씩)"""
-    global silent, heartbeat, admin_fail
+    global silent, heartbeat, admin_fail, no_node, no_stop
     loop = asyncio.get_running_loop()
     while True:
         line = await loop.run_in_executor(None, sys.stdin.readline)
@@ -201,21 +219,28 @@ async def keyboard():
             await publish(T_PEN, False); await publish(T_STATUS, "idle")
         elif cmd == "a":
             admin_fail = not admin_fail; print(f"  관리자 명령 실패 모드: {'켬' if admin_fail else '끔'}")
+        elif cmd == "n":
+            no_node = not no_node; print(f"  로봇 노드 없음: {'켬' if no_node else '끔'}")
+        elif cmd == "x":
+            no_stop = not no_stop; print(f"  정지 서비스 없음: {'켬' if no_stop else '끔'}")
         elif cmd == "q":
             raise SystemExit
         elif cmd:
-            print("  명령: p(붓펜 낙하) e(오류) f(실패) s(무응답) h(로봇 노드 멈춤) i(정상화) a(관리자 명령 실패) q(종료)")
+            print("  명령: p(붓펜 낙하) e(오류) f(실패) s(무응답) h(로봇 노드 멈춤) i(정상화) a(관리자 명령 실패) n(노드 없음) x(정지 서비스 없음) q(종료)")
 
 
 async def main():
-    global args
+    global args, no_node, no_stop
     ap = argparse.ArgumentParser(description="가짜 rosbridge + 가짜 로봇")
     ap.add_argument("--port", type=int, default=9090)
     ap.add_argument("--char-sec", type=float, default=1.5, help="글자 하나 쓰는 데 걸리는 시간(초)")
+    ap.add_argument("--no-node", action="store_true", help="처음부터 '로봇 노드 없음' (n 명령과 같음)")
+    ap.add_argument("--no-stop", action="store_true", help="처음부터 '정지 서비스 없음' (x 명령과 같음)")
     args = ap.parse_args()
+    no_node, no_stop = args.no_node, args.no_stop
     async with websockets.serve(handler, "127.0.0.1", args.port):
         print(f"가짜 rosbridge → ws://localhost:{args.port}  (글자당 {args.char_sec}초)")
-        print("명령: p(붓펜 낙하) e(오류) f(실패) s(무응답) h(로봇 노드 멈춤) i(정상화) a(관리자 명령 실패) q(종료) + Enter")
+        print("명령: p(붓펜 낙하) e(오류) f(실패) s(무응답) h(로봇 노드 멈춤) i(정상화) a(관리자 명령 실패) n(노드 없음) x(정지 서비스 없음) q(종료) + Enter")
         asyncio.create_task(heartbeat_loop())
         await keyboard()
 
