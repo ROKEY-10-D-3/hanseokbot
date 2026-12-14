@@ -298,6 +298,8 @@ class Settings:
     temporal: float = 0.45      # 선 출력 프레임 평균(깜빡임 감소), 0=끔
     remove_bg: bool = True
     classes: bool = False       # 채색 없이도 머리·피부·옷 분할(cls)을 계산(구조선용)
+    no_art: bool = False        # 완성 그림(art)을 만들지 않음(선만 쓰는 brushpen용, 프레임당 약 7 ms 절약)
+    seg_every: int = 1          # 영상에서 다중 분할을 몇 프레임마다 돌릴지(1=매 프레임)
 
 
 class Engine:
@@ -365,8 +367,16 @@ class Engine:
             pm = cv2.GaussianBlur(np.clip((pm - 0.3) / 0.4, 0, 1), (0, 0), 1.5)
             cls = None
         elif st.remove_bg:
-            r = self.seg.segment_for_video(img, ts) if self.video else self.seg.segment(img)
-            cm = [m.numpy_view().astype(np.float32).squeeze() for m in r.confidence_masks]
+            # 다중 분할은 느려서(라이브에서 가장 큰 비용) 영상에서는 seg_every 프레임마다 한 번만 돌리고
+            # 그 사이 프레임은 축소 영상 좌표의 마지막 결과를 현재 크롭 변환으로 다시 펴서 쓴다
+            self._seg_n = getattr(self, "_seg_n", 0) + 1
+            cache = getattr(self, "_seg_cache", None)
+            if (not self.video or still or cache is None or cache[0] != small.shape
+                    or self._seg_n % max(1, st.seg_every) == 0):
+                r = self.seg.segment_for_video(img, ts) if self.video else self.seg.segment(img)
+                self._seg_cache = (small.shape, [m.numpy_view().astype(np.float32).squeeze()
+                                                 for m in r.confidence_masks])
+            cm = self._seg_cache[1]
             # 0 배경 1 머리 2 몸 피부 3 얼굴 피부 4 옷 5 기타(안경 등)
             parts = [cm[1], cm[2] + cm[3], cm[4], cm[5]]
             cls = np.stack([cv2.warpAffine(m, Ms, (N, N), flags=cv2.INTER_LINEAR, borderValue=0) for m in parts], -1)
@@ -409,6 +419,6 @@ class Engine:
             line = (1 - st.temporal) * line + st.temporal * self.prev
         self.prev = line
         line = 1 - (1 - line) * np.clip(pm + 0.15, 0, 1)        # 배경 쪽 잔선 약하게
-        art = finish(line, crop, pm, self._paper_for(N), wash=st.wash, cls=cls, lm=lmc)
+        art = None if st.no_art else finish(line, crop, pm, self._paper_for(N), wash=st.wash, cls=cls, lm=lmc)
         return {"art": art, "crop": cv2.cvtColor(crop, cv2.COLOR_RGB2BGR), "line": line,
                 "src": cv2.cvtColor(src, cv2.COLOR_RGB2BGR), "pm": pm, "cls": cls, "lm": lmc}

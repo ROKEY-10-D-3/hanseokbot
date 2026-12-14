@@ -4,7 +4,7 @@
 ```
 .venv\Scripts\python brushpen.py --commercial      # 기본 카메라 1
 ```
-- 라이브: 우리 코드(XDoG 선 + 구조선 + 굵기 3단계 + 코 밑 정리). `models/own_brush/netG.pth`가 있으면 우리 증류 모델.
+- 라이브: 우리 증류 모델(`models/own_brush/netG.pth`, 없으면 XDoG) + 구조선 + 굵기 3단계 + 코 밑·옷 무늬 정리. 약 85 ms/프레임.
 - `space` 저장: SD1.5 + ControlNet lineart + LCM로 다시 그려 1024px. 화면 위 `HQ ready`일 때. 그림만 저장(원본은 `--keep-camera`).
 - 무엇을 왜 학습하는지: [docs/BRUSHPEN_MODEL.md](docs/BRUSHPEN_MODEL.md) · 라이선스: [LICENSES.md](LICENSES.md)
 

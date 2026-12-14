@@ -229,7 +229,7 @@ class BrushPen:
         # engine은 얼굴 크롭·배경 제거·조명 보정만 쓴다(선화 신경망은 건너뜀)
         self.eng = Engine(video=video, net=lambda src, style: np.ones(src.shape[:2], np.float32))
         self.st = Settings(size=size, style="contour_style", wash=0.0, caricature=0.0, zoom=2.0, temporal=0.0,
-                           classes=True)
+                           classes=True, seg_every=3 if video else 1, no_art=True)
         self.structure = True
         self.weighted = True    # 선 굵기 위계(윤곽 굵게, 안쪽 잔선 얇게)
         self.paper = paper_texture(size, size)
