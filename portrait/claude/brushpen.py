@@ -133,6 +133,22 @@ def clean_philtrum(line: np.ndarray, lm) -> np.ndarray:
     return np.minimum(out, nose.astype(np.float32) / 255)
 
 
+def clean_clothes(line: np.ndarray, r: dict, min_area: int = 160) -> np.ndarray:
+    """옷 안쪽의 무늬(니트·체크 등) 잔선 지우기: 옷 영역 안의 작은 먹 조각만 없애고 긴 주름·윤곽은 남긴다."""
+    cls = r.get("cls")
+    if cls is None:
+        return line
+    cloth = cv2.erode((cv2.GaussianBlur(cls[..., 2], (0, 0), 2) > 0.5).astype(np.uint8), np.ones((9, 9), np.uint8))
+    ink = (line < 0.5).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
+    inside = np.bincount(lab.ravel(), weights=cloth.ravel(), minlength=n) / np.maximum(st[:, cv2.CC_STAT_AREA], 1)
+    drop = (st[:, cv2.CC_STAT_AREA] < min_area) & (inside > 0.6)
+    drop[0] = False
+    out = line.copy()
+    out[drop[lab]] = 1.0
+    return out
+
+
 # MediaPipe Face Mesh 얼굴 외곽 순서(이마 꼭대기 10에서 시계 방향). 454~234 구간이 귀 아래~턱~반대쪽 귀
 FACE_OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152,
              148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109]
@@ -231,6 +247,7 @@ class BrushPen:
             line = (1 - smooth) * line + smooth * self.prev   # 프레임 사이 깜빡임 줄이기
         self.prev = line
         line = clean_philtrum(line, r.get("lm"))
+        line = clean_clothes(line, r)
         if self.structure:
             line = structure_lines(line, r)
         line = weighted_lines(line, r, thick=max(self.brush, 3) + 1, thin=3) if self.weighted \
