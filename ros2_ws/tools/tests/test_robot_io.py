@@ -73,6 +73,10 @@ class FakeD:
     def get_robot_state(self):
         return self.state
 
+    def get_current_solution_space(self):
+        self.calls.append('sol')
+        return 2
+
 
 class FakeRobot:
     ori = (0, 180, 0)
@@ -96,7 +100,16 @@ def real_io(D, writer):
     io.r, io.writer = FakeRobot(D), writer
     io._srv = {}
     io.stop_motion = lambda: D.calls.append('stop')
+    io._sol_home = True
     return io
+
+
+class FakeSt:
+    def __init__(self, D):
+        self.D = D
+
+    def home(self):
+        self.D.calls.append('home')
 
 
 def test_spline_polls_until_idle(writer):
@@ -141,6 +154,25 @@ def test_write_stroke_order(writer):
     io.write_stroke(((0, 0, 1), [(0, 0, 0), (1, 0, 0)], (2, 0, 1)), lambda: None)
     r = io.r
     assert r.lines[0][0] == 'travel' and r.lines[1] == (0, 0, 1) and r.lines[-1][:2] == (2, 0)
+
+
+def test_first_stroke_after_connect_goes_home_and_reads_arm_config(writer):
+    # PR #20 가상 QA 2-5: pen_station 홈이 sol을 안 고쳐서 접속 때 자세로 movejx → 팔 뒤집힘·특이점
+    D = FakeD([2, 0])
+    io = real_io(D, writer)
+    io._sol_home, io.st, io.r.sol = False, FakeSt(D), 0
+    io.lift_if_touching = lambda: None
+    io.write_stroke(((0, 0, 1), [(0, 0, 0), (1, 0, 0)], (2, 0, 1)), lambda: None)
+    assert D.calls[:2] == ['home', 'sol'] and io.r.sol == 2 and io._sol_home
+    assert io.r.lines[0][0] == 'travel'
+
+
+def test_station_home_step_refreshes_arm_config(writer):
+    D = FakeD([])
+    io = real_io(D, writer)
+    io._sol_home, io.st, io.r.sol, io.ps = False, FakeSt(D), 0, {'move_speed': 1, 'pick_speed': 1}
+    io._move_steps([('home', None, '홈')], lambda: None)
+    assert D.calls == ['home', 'sol'] and io.r.sol == 2 and io._sol_home
 
 
 class W:

@@ -7,7 +7,7 @@
 
 띄우는 것과 순서 (7-1)
   1 두산 드라이버 + RG2   mode real·virtual만. 죽으면 전체 종료 (로봇과 끊긴 채 나머지만 돌면 위험)
-  2 rosbridge             죽으면 2초 뒤 다시 (화면이 알아서 다시 연결). rosapi 포함(화면의 노드·정지 서비스 표시)
+  2 rosbridge + rosapi    각각 죽으면 2초 뒤 다시 (화면이 알아서 다시 연결). rosapi는 화면의 노드·정지 서비스 표시
   3 HMI 서버 server.py    죽으면 2초 뒤 다시 (DB는 그대로)
   4 로봇 노드             real·virtual: hanseokbot_node robot:=real (드라이버가 뜰 시간 node_delay초 뒤)
                           fake: hanseokbot_node robot:=sim (fake_robot:=true면 예전 fake_robot.py)
@@ -24,6 +24,7 @@ from launch.actions import (DeclareLaunchArgument, EmitEvent, ExecuteProcess, Lo
                             SetEnvironmentVariable, TimerAction)
 from launch.events import Shutdown
 from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
 
 ROOT = Path(__file__).resolve().parents[2]           # 저장소 루트 (ros2_ws/launch/ → ../..)
 HMI = ROOT / 'hmi'
@@ -50,10 +51,14 @@ def _setup(context):
             name='dsr_driver', output='screen',
             on_exit=[LogInfo(msg='두산 드라이버가 꺼짐 → 전체 종료'), EmitEvent(event=Shutdown(reason='driver exited'))]))
 
-    # 2 rosbridge
-    out.append(ExecuteProcess(
-        cmd=['ros2', 'launch', 'rosbridge_server', 'rosbridge_websocket_launch.xml', f"port:={a['rosbridge_port']}"],
-        name='rosbridge', output='screen', respawn=True, respawn_delay=2.0))
+    # 2 rosbridge + rosapi: 실행 파일을 직접 띄운다. 예전처럼 rosbridge_websocket_launch.xml을 ExecuteProcess로
+    #   감싸면 respawn이 바깥 ros2 launch만 지켜서, 안쪽 rosbridge_websocket이 죽어도 다시 안 뜨고(rosapi가 살아
+    #   있어 바깥이 안 끝남) 바깥을 죽이면 안쪽이 고아로 9090을 잡았음 (PR #20 ROS PC QA 1-7)
+    out.append(Node(package='rosbridge_server', executable='rosbridge_websocket', name='rosbridge_websocket',
+                    parameters=[{'port': int(a['rosbridge_port'])}], output='screen',
+                    respawn=True, respawn_delay=2.0))
+    out.append(Node(package='rosapi', executable='rosapi_node', name='rosapi', output='screen',
+                    respawn=True, respawn_delay=2.0))
     if a['rosbridge_port'] != '9090':
         out.append(LogInfo(msg=f"rosbridge 포트 {a['rosbridge_port']}: hmi/static/js/config.js ROSBRIDGE_URL도 바꿔야 함"))
 

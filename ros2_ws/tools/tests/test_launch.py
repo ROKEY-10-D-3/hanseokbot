@@ -36,8 +36,11 @@ def load(monkeypatch):
         setattr(actions, n, type(n, (Rec,), {}))
     events.Shutdown = type('Shutdown', (Rec,), {})
     subs.LaunchConfiguration = Conf
+    lros = types.ModuleType('launch_ros')
+    lros_actions = types.ModuleType('launch_ros.actions')
+    lros_actions.Node = type('Node', (Rec,), {})
     for k, m in {'launch': launch, 'launch.actions': actions, 'launch.events': events,
-                 'launch.substitutions': subs}.items():
+                 'launch.substitutions': subs, 'launch_ros': lros, 'launch_ros.actions': lros_actions}.items():
         monkeypatch.setitem(sys.modules, k, m)
     spec = importlib.util.spec_from_file_location('bringup_all', LAUNCH)
     mod = importlib.util.module_from_spec(spec)
@@ -54,24 +57,26 @@ def run(mod, **over):
     for x in out:
         if type(x).__name__ == 'TimerAction':
             procs += [(p, x.kw['period']) for p in x.kw['actions']]
-        elif type(x).__name__ == 'ExecuteProcess':
+        elif type(x).__name__ in ('ExecuteProcess', 'Node'):
             procs.append((x, 0))
     return {p.kw['name']: (p, d) for p, d in procs}
 
 
 def test_fake_mode(monkeypatch):
     p = run(load(monkeypatch))
-    assert set(p) == {'rosbridge', 'hmi_server', 'hanseokbot_node'}
+    assert set(p) == {'rosbridge_websocket', 'rosapi', 'hmi_server', 'hanseokbot_node'}
     node = p['hanseokbot_node'][0]
     assert 'robot:=sim' in node.kw['cmd'] and node.kw['respawn'] is False
-    assert p['rosbridge'][0].kw['respawn'] and p['hmi_server'][0].kw['respawn']
+    rb = p['rosbridge_websocket'][0]
+    assert rb.kw['executable'] == 'rosbridge_websocket' and rb.kw['parameters'] == [{'port': 9090}]
+    assert rb.kw['respawn'] and p['rosapi'][0].kw['respawn'] and p['hmi_server'][0].kw['respawn']
     assert Path(node.kw['cmd'][1]).exists()                            # 노드 경로가 맞는지
     assert (Path(p['hmi_server'][0].kw['cwd']) / 'server.py').exists()
 
 
 def test_real_mode_driver_shutdown_and_delay(monkeypatch):
     p = run(load(monkeypatch), mode='real', kiosk='true')
-    assert set(p) == {'dsr_driver', 'rosbridge', 'hmi_server', 'hanseokbot_node', 'kiosk'}
+    assert set(p) == {'dsr_driver', 'rosbridge_websocket', 'rosapi', 'hmi_server', 'hanseokbot_node', 'kiosk'}
     drv = p['dsr_driver'][0]
     assert 'host:=192.168.1.100' in drv.kw['cmd'] and 'mode:=real' in drv.kw['cmd']
     assert any(type(e).__name__ == 'EmitEvent' for e in drv.kw['on_exit'])

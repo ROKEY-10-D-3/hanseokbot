@@ -33,7 +33,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 | 7 | 보내는 글자 형식 확인 | `static/js/screens/writing.js:113` | String에 한글 그대로 | 로봇 노드 담당 |
 | 8 | (선택) 관리자 비밀번호 | `static/js/config.js:60` | `admin` | 운영 전 |
 | 9 | (선택) 작성 타임아웃 | `static/js/config.js:78` | 5분 | 가장 긴 문구(18칸) 작성 시간 + 여유 |
-| 10 | (선택) 로봇 응답 없음 잠금 | `static/js/config.js:75` `ROBOT_STATUS_STALE_MS` | `null` (**꺼짐**) | 켜려면 `5000` 등. 로봇 노드가 `robot_status`를 1초마다 보낼 때만 켜기 |
+| 10 | 로봇 응답 없음 잠금 | `static/js/config.js` `ROBOT_STATUS_STALE_MS` | `5000` (12/14 켬) | 로봇 노드가 `robot_status`를 1초마다 보냄(hanseokbot_node). 화면을 켠 뒤 상태를 한 번 받은 다음부터 잼. 끄려면 `null` |
 
 > 토픽명을 바꾸면 **1번과 2번을 같이** 바꿔야 가짜 로봇 도구도 계속 쓸 수 있습니다.
 
@@ -363,3 +363,4 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | 막을 글자 (2026-12-14) | main의 `available_chars.json`(672자)을 가져오고, 검사기 오류 글자를 `blocked_chars.json`으로 막음(v12 14자 → v13 1자, 채택안 바뀔 때 다시 만듦). 검토 글자는 막지 않고 파일에만 | 로봇 노드도 없는 글자·오류 글자는 `write_done(false)`로 거절 권장. 채택안 교체 때 두 스크립트 실행 |
 | 관리자 앱 (2026-12-14) | PyQt 데스크톱 앱 `admin_qt/`는 쓰지 않기로 하고 지움(코드는 `archive/hmi-admin-pyqt` 브랜치). 앱에만 있던 기능(명령 받는 노드 수·정지 서비스 표시, 노드 없으면 버튼 막기, Esc 정지, 정지 실패 경고, 기록 파일)을 웹 `로봇 조작`으로 옮김 | rosbridge에 rosapi가 있어야 노드·서비스 표시가 됨(기본 launch에 포함) |
 | 로봇 조작 (2026-12-14) | 관리자 `로봇 조작` 페이지: `/hanseokbot/admin_cmd`·`/hanseokbot/admin_result` 토픽, 정지 버튼 = `/dsr01/dsr_controller2/motion/move_stop` 서비스 직접 호출 | 로봇 노드가 §2-1 명령을 구현해야 버튼이 동작. 정지 서비스 이름·필드는 확인 필요 |
+| PR #20 QA (2026-12-14) | 로봇 응답 없음 잠금 `ROBOT_STATUS_STALE_MS`를 `5000`으로 켬(첫 상태를 받은 뒤부터 잼). launch의 rosbridge·rosapi를 실행 파일로 직접 띄워 각각 다시 뜨게 함 | 로봇 노드가 죽으면 5초 안에 `로봇 응답 없음` 잠금. 노드는 1초 발행을 지켜야 함 |

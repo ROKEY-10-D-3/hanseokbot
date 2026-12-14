@@ -139,6 +139,7 @@ class RealIO:
         self.no_pen_gap_mm = no_pen_gap_mm          # 닫은 뒤 고무 사이 폭이 이보다 작으면 펜 없음 (빈손으로 닫으면 2.7 mm, 2026-12-12) [기준 확인 필요]
         self.r = self.st = self.writer = None
         self._srv = {}
+        self._sol_home = False                      # 홈에서 팔 자세를 읽었는지 (movejx sol)
 
     # ------------------------------------------------ 연결 (INIT, FSM 스레드)
     def connect(self):
@@ -232,6 +233,7 @@ class RealIO:
             try:
                 if act == 'home':
                     self.st.home()
+                    self._home_sol()
                 elif act == 'open':
                     self.st.gripper(close=False)
                 elif act == 'close':
@@ -249,6 +251,15 @@ class RealIO:
                 if act == 'insert':
                     raise f or F.PlaceFailed(str(e))
                 raise f or _fault(e)
+
+    def _home_sol(self):
+        """홈에서 팔 자세(solution space)를 다시 읽는다. 공중 이동 movejx가 이 자세로 간다.
+        dsr_robot.Robot.home()은 하지만 pen_station 홈(movej)은 안 해서, 접속할 때 자세(가상은 관절 0, 실기는
+        놓아둔 곳)로 movejx가 돌아 팔이 뒤집힌 채 쓰다가 특이점·J1 속도 알람이 났음 (PR #20 가상 QA 2-5)."""
+        sol = self.r.D.get_current_solution_space()
+        if sol == -1:
+            raise F.RobotFault('E9', 'get_current_solution_space 실패')
+        self.r.sol, self._sol_home = sol, True
 
     def _after_close(self):
         time.sleep(0.3)                                    # 폭 토픽이 따라올 시간 [확인 필요]
@@ -283,6 +294,9 @@ class RealIO:
         r, w = self.r, self.writer
         av, aa = w.APPROACH
         check()
+        if not self._sol_home:                             # 접속 뒤 아직 홈에 안 갔음 → 팔 자세를 모름: 먼저 홈
+            self.log('- 팔 자세 확인을 위해 먼저 홈')
+            self.home(check)
         try:
             r.travel(entry[0], entry[1], entry[2] + w.safe)
             check()
@@ -341,6 +355,7 @@ class RealIO:
             self.lift_if_touching()
             check()
             self.st.home()
+            self._home_sol()
         except F.RobotFault:
             raise
         except BaseException as e:  # noqa: BLE001

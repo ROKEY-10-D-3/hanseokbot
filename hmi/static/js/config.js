@@ -74,10 +74,10 @@ HS.CONFIG = {
   // 원하는 글자 입력창은 최대 칸에서 더 입력되지 않고, 이름·K-스타는 넘으면 확인 버튼이 막힌다.
   MAX_CHARS: null,
 
-  // TODO(통합): 로봇 응답 없음 잠금 (기본: 끔 = null). 켜려면 밀리초를 넣는다(예: 5000).
-  // 켜면 rosbridge는 살아 있는데 /robot_status가 이 시간 동안 안 올 때 '로봇 응답 없음'으로 잠근다.
-  // 로봇 노드가 /robot_status를 1초마다 보내야 쓸 수 있다(INTEGRATION.md §2 약속 6). 끄면 노드가 죽어도 작성 타임아웃(5분)으로만 알 수 있다.
-  ROBOT_STATUS_STALE_MS: null,
+  // 로봇 응답 없음 잠금 [ms]. null이면 끔. 로봇 노드(hanseokbot_node)가 /hanseokbot/robot_status를 1초마다 보내므로
+  // 12/14 PR #20 QA(노드가 죽어도 60초 넘게 안 잠김) 뒤 5000으로 켬. 화면을 켠 뒤 상태를 한 번이라도 받은 다음부터 잰다
+  // (launch에서 노드가 드라이버보다 8초 늦게 뜨므로). 끄면 노드가 죽어도 작성 타임아웃(5분)으로만 알 수 있다.
+  ROBOT_STATUS_STALE_MS: 5000,
 
   // 작성 타임아웃: 보낸 뒤 이 시간 안에 완료 신호가 없으면 잠금 (요청서: 5분)
   WRITE_TIMEOUT_MS: 5 * 60 * 1000,
