@@ -4,7 +4,7 @@
 이름만 쓸 때도 이름을 문구로 넘기면 된다(서명을 문구 아래 따로 쓰는 기능은 두지 않음, 2026-12-14 사용자 결정).
 화면(관람객 미리보기·관리자 앱)과 로봇(write_text.py)은 이 결과를 그대로 가져다 쓴다.
 
-  python3 ros2_ws/tools/paper_layout.py "사랑해 대한민국"                # 추천 배치(center), JSON
+  python3 ros2_ws/tools/paper_layout.py "사랑해 대한민국"                # 기본 배치(center), JSON
   python3 ros2_ws/tools/paper_layout.py "사랑해 대한민국" --mode top_left
   python3 ros2_ws/tools/paper_layout.py 한석봇                          # 이름만 쓸 때도 같은 방식
   python3 ros2_ws/tools/paper_layout.py 동해물과 --robot-yaml ros2_ws/config/robot.yaml   # 칸 설정을 robot.yaml에서
@@ -16,7 +16,7 @@
 정렬 방식(mode)
   top_left  지금 방식. 왼쪽 위 칸부터 6칸씩 채우고 줄을 넘김(띄어쓰기도 한 칸, 줄 처음의 띄어쓰기도 칸 차지).
             칸 좌표가 write_text.layout()과 똑같다.
-  center    [추천] 어절(띄어쓰기) 단위로 줄을 나누고 줄마다 가로 가운데, 줄 덩어리를 세로 가운데.
+  center    [기본, 2026-12-14 채택] 어절(띄어쓰기) 단위로 줄을 나누고 줄마다 가로 가운데, 줄 덩어리를 세로 가운데.
   block     center처럼 줄을 나누되 줄은 왼쪽 맞춤, 덩어리 전체를 가로·세로 가운데.
 
 줄 나누기(center·block): 한 줄 폭이 쓰기 영역 가로(170 mm)를 넘지 않게 어절 단위로 나누되, 줄 수가 가장 적고

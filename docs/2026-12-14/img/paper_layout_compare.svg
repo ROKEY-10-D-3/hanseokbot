@@ -5,7 +5,7 @@
 </style>
 <rect class="bg" width="718" height="994"/>
 <text x="151" y="14" class="ttl">① 왼쪽 위 시작 (지금 방식)</text>
-<text x="375" y="14" class="ttl">② 가운데 정렬 (추천)</text>
+<text x="375" y="14" class="ttl">② 가운데 정렬 (기본)</text>
 <text x="599" y="14" class="ttl">③ 덩어리 가운데 + 줄 왼쪽 맞춤</text>
 <text x="23" y="96" class="lbl">1자</text>
 <g transform="translate(46,22)">
