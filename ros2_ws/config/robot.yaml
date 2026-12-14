@@ -78,6 +78,12 @@ poses:                             # calibrate.py pose NAME 으로 가르칠 위
   paper_pick: "판 밖으로 내민 종이 끝을 집는 자세"
   handover: "관람객에게 종이를 건네는 자세"
 
+tilt_grip:                         # 기울여 깊게 집기 (pen_station_tilt.py·write_text_tilt.py 기본값, 2026-12-14)
+  tilt_deg: 30                     # 그리퍼 기울기: 자세 A 90, B 180 − tilt, C 90 (손가락이 닫히는 축 둘레, 비틀림 0)
+                                   #   붓펜을 쥔 동안 이 자세 유지 → 붓펜은 수직(쓸 때 기울기 φ = 0). sodvir 시험용 값
+  grip_z_mm: 105.87                # 잡는 손끝(TCP) z. 12/14 펜던트에서 31.7°로 잡은 높이 → 손끝 아래 붓펜 약 37 mm
+                                   #   (원래 수직으로 잡던 높이 poses.pen_holder z 158.37 − 붓펜 길이 = 거치대 붓 끝 약 68.7)
+
 pen_station:                       # 붓펜 거치대에서 집기·꽂기 (tools/pen_station.py). 기준 = poses.pen_holder (잡은 자세)
                                    # 팀 실기 패턴(rokey/block_sort.py): movel만(홈은 movej), 반환값 검사, 힘은 스텝 하강으로
                                    # TCP는 robot.tcp(GripperDA_v1) → pen_holder = 펜던트(TCP GripperDA_v1) BASE 숫자 그대로
