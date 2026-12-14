@@ -33,6 +33,7 @@ PAPER = {
     "CELL_MM": 25,
     "LINE_RATIO": 1.15,       # 줄 간격 = 칸 × 1.15
     "INK_BOTTOM": 1.02,       # write_text.py INK_BOTTOM (줄 수 계산용)
+    "SPACE_RATIO": 0.5,       # 가운데 정렬 줄 안 띄어쓰기 폭 = 칸 × 0.5 (paper_layout.py space_ratio)
 }
 
 # 버튼 이름 (웹 robot.js LABEL과 같음)

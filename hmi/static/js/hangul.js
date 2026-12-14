@@ -95,6 +95,10 @@ HS.hangul = (function () {
     if (max && [...t].length > max) {
       return { ok: false, bad: [], msg: `띄어쓰기 포함 최대 ${max}칸까지 쓸 수 있어요`, msgEn: `Up to ${max} characters including spaces` };
     }
+    // 종이 배치 검사 (paper.js arrange = 로봇 paper_layout.arrange). 18칸 이하면 늘 통과하지만 칸 설정이 바뀔 때를 대비
+    if (HS.paper && !HS.paper.arrange(t).ok) {
+      return { ok: false, bad: [], msg: '종이 한 장에 들어가지 않아요. 글자를 줄여 주세요', msgEn: 'Too long for one sheet' };
+    }
     return { ok: true, bad: [], msg: '', msgEn: '' };
   }
 

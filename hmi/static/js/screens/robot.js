@@ -118,10 +118,13 @@ HS.screens.robotCtl = (function () {
     HS.ui.setPaper($('#rcPaper'), t, { guides: 'full' });
     const L = HS.paper.layout();
     const n = HS.paper.countCells(t);
-    const last = n ? HS.paper.cells(t)[n - 1] : null;
+    const r = HS.paper.arrange(t);              // 로봇 paper_layout.arrange()와 같은 배치 (가운데 정렬)
+    const lines = r.lines.map((s, i) => `${i + 1}줄 「${s}」`).join(' · ');
+    const err = n > L.max ? `넘침: 최대 ${L.max}칸` : (!r.ok ? r.errors.join(', ') : '');
     $('#rcInfo').innerHTML = n
-      ? `${n}칸 / 최대 ${L.max}칸 · 마지막 글자 ${last.row}줄 ${last.col}칸${n > L.max ? ' · <b class="err-inline">넘침: 로봇이 거절합니다</b>' : ''}`
-      : `칸 ${L.cell} mm · ${L.cols}칸 × ${L.rows}줄 = 최대 ${L.max}칸 (띄어쓰기 포함). 왼쪽 위부터 채우고 오른쪽 남는 폭은 비워 둡니다.`;
+      ? `${n}칸 / 최대 ${L.max}칸 · ${lines}${r.wrap === 'char' ? ' (어절로는 3줄을 넘어 글자 단위로 나눔)' : ''}`
+        + (err ? ` · <b class="err-inline">${err} → 로봇이 거절합니다</b>` : '')
+      : `칸 ${L.cell} mm · 최대 ${L.rows}줄 · 띄어쓰기 포함 최대 ${L.max}칸. 띄어쓰기 기준으로 줄을 나누고 가운데 정렬합니다 (로봇 write_text.py --align center와 같음).`;
   }
 
   return {

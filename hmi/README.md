@@ -47,7 +47,8 @@ python3 server.py                         # → http://localhost:8000  (Chrome�
 | 관리자 | 대시보드(붓펜 n/X·ROS 연결·오늘 작성), 작업 기록(작성·오류, CSV), 문구 관리(DB 편집), 로봇 조작(정지·홈·펜 들기/꽂기·그리퍼·A5 배치 미리보기), 사용자 모드 복귀 |
 
 - 종이는 **A5 가로(210×148 mm), 여백 2 cm, 글자 칸 25 mm**(`config.js`의 `PAPER`, 로봇 `robot.yaml`과 같은 값)입니다. 한 장에 **6칸 × 3줄 = 최대 18칸(띄어쓰기 포함)**까지 씁니다.
-- 화선지 미리보기(입력·작성 중·완성)는 `js/paper.js`가 종이를 mm 단위 SVG로 그려, **로봇이 실제로 쓸 칸 위치와 크기 그대로** 보여 줍니다(여백·칸 안내선). 관리자 `로봇 조작`에서는 칸 번호·치수까지 보입니다.
+- 화선지 미리보기(입력·작성 중·완성·관리자 로봇 조작, PyQt 관리자 앱)는 **가운데 정렬**입니다. 띄어쓰기(어절) 단위로 줄을 나누고 줄마다 가로 가운데, 줄 덩어리 전체를 세로 가운데에 놓습니다(줄 안 띄어쓰기는 반 칸, 긴 어절은 고르게 자름, 어절로 3줄을 넘으면 6칸씩 글자 단위). 규칙은 로봇 쪽 `ros2_ws/tools/paper_layout.py`이고, `js/paper.js`는 그걸 그대로 옮긴 것입니다(`tests/test_paper_js_matches_python.py`가 같은 문구로 좌표를 비교). 관리자 `로봇 조작`에서는 줄 띠·가운데선·칸 번호·치수까지 보입니다.
+- ⚠ 로봇은 `write_text.py --align center`로 써야 미리보기와 같은 자리에 씁니다. `--align` 없이 쓰면 기본값 `grid`(예전 왼쪽 위부터 6칸씩)라 미리보기와 다릅니다. 예전 배치로 미리보려면 `config.js` `PAPER.ALIGN: 'top_left'`.
 - 화면은 1600×900 기준으로 만들고 창 크기에 맞춰 비율 그대로 확대·축소합니다(1366×768, 1920×1080, F11 모두 스크롤 없음).
 - 입력 화면(내 이름·원하는 글자·K-스타) 오른쪽 위 `← 뒤로 · Back`, Enter = 확인, Esc = 처음으로. 모든 화면 오른쪽 위 연한 ⚙ = 관리자(뒤로가기·30초 자동 닫힘).
 - 붓펜 낙하·통신 끊김·타임아웃·로봇 오류·DB 서버 꺼짐(로봇 응답 없음 잠금은 기본 꺼짐, `config.js`에서 켤 수 있음) → 점검 잠금(비밀번호로만 통과, 새로고침해도 유지).
@@ -68,6 +69,7 @@ hmi/
 ├─ admin_qt/            관리자 로봇 조작 데스크톱 앱 (PyQt5 + rclpy) — admin_qt/README.md
 │  ├─ app.py            창 (상태 줄·정지·조작 버튼·기록), links.py (rclpy 연결 / --sim), paper.py (A5 배치)
 │  └─ tests/            pytest (ROS 없이, QT_QPA_PLATFORM=offscreen)
+├─ tests/               pytest: 웹 paper.js 배치 = 로봇 paper_layout.py 배치 (node 필요)
 ├─ tools/
 │  ├─ fake_robot.py     가짜 로봇 노드 (rclpy) — 실제 ROS2 + rosbridge로 확인. 관리자 명령·busy·가짜 정지 서비스(-p stop_service:=true)
 │  └─ mock_rosbridge.py 가짜 rosbridge + 가짜 로봇 — ROS2 없이 확인 (관리자 명령·정지 서비스 응답 포함)
