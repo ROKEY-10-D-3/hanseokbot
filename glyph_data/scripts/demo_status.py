@@ -97,6 +97,11 @@ def main():
         if not g.exists():
             sys.exit(f'{g} 없음: 채택안 glyphData를 먼저 생성 (README "실행" 참고)')
         todo = ''.join(by['오류'] + by['검토'])
+        png = ROOT / 'docs/demo_errors.png'
+        if not todo:            # 고칠 글자가 없으면 그릴 것도 없음 — 이전 채택안의 그림은 지움
+            png.unlink(missing_ok=True)
+            print('수정·검토할 시연 글자 없음:', png.name, '지움')
+            return
         subprocess.run([sys.executable, str(ROOT / 'scripts/plot_glyphs.py'), str(ROOT / 'docs/demo_errors.png'),
                         todo, f"{adopted['name']}={g}"], check=True)
 

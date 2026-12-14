@@ -19,12 +19,13 @@ def glyph(*strokes):
 def test_decompose_and_standard_counts():
     assert decompose('각') == ('ㄱ', 'ㅏ', 'ㄱ')
     assert decompose('가') == ('ㄱ', 'ㅏ', '')
-    # Tegaki template convention: ㅈ 2, ㅊ 3, ㅇ 1
+    # Tegaki template counts, except team convention ㅈ 3, ㅊ 4 (ㅇ 1)
     assert standard_strokes('가') == 3
     assert standard_strokes('각') == 4
     assert standard_strokes('갈') == 6
-    assert standard_strokes('자') == 4
-    assert standard_strokes('차') == 5
+    assert standard_strokes('자') == 5
+    assert standard_strokes('차') == 6
+    assert standard_strokes('짜') == 8
     assert standard_strokes('왜') == 1 + 2 + 3
     with pytest.raises(ValueError):
         decompose('A')
@@ -87,3 +88,121 @@ def test_postprocess_cuts_short_retrace_only():
     assert len(p) < len(out + back + cont)
     xs = [q[0] for q in p]
     assert max(xs) < 500 + 1e-6
+
+
+def _ji(dx=0):
+    # ㅈ: bar, 삐침 from the bar's middle down-left, 파임 from the 삐침's middle down-right
+    bar = line(120 + dx, -650, 420 + dx, -660)
+    ppi = line(300 + dx, -655, 90 + dx, -330)
+    pa = line(220 + dx, -500, 420 + dx, -340)
+    return bar, ppi, pa
+
+
+def test_reversed_ppi_is_x1_error():
+    bar, ppi, pa = _ji()
+    g = glyph(bar, ppi[::-1], pa, line(640, -820, 660, 100))
+    status, err, rev, _ = check_glyph('지', g, standard_strokes('지'), None)
+    assert any(e.startswith('X1') for e in err), err
+
+
+def test_pa_before_ppi_is_x2_error_and_right_order_passes():
+    bar, ppi, pa = _ji()
+    stem = line(640, -820, 660, 100)
+    status, err, _, _ = check_glyph('지', glyph(bar, pa, ppi, stem), standard_strokes('지'), None)
+    assert any(e.startswith('X2') for e in err), err
+    status, err, rev, _ = check_glyph('지', glyph(bar, ppi, pa, stem), standard_strokes('지'), None)
+    assert err == [], (err, rev)
+
+
+def test_double_consonant_second_letter_may_start_higher():
+    # 짜: left ㅈ complete, then the right ㅈ starts at the top again (R4 skips ㄲㄸㅃㅆㅉ and clusters)
+    l = _ji(); r = _ji(260)
+    g = glyph(*l, *r, line(700, -820, 700, 100), line(700, -320, 860, -330))
+    status, err, rev, _ = check_glyph('짜', g, standard_strokes('짜'), None)
+    assert not any(e.startswith('R4') for e in err), err
+
+
+def test_x3_pillar_crossing_and_fix():
+    import importlib.util
+    from pathlib import Path
+    from gungseo_strokes.checker import pillar_crossings
+    pillar = {'p': [[690, -800, 90], [690, -500, 90], [690, -200, 90], [690, 100, 60]], 'd': 0, 'a': 0}
+    l_shape = {'p': [[150, -580, 70], [220, -400, 70], [240, -280, 70], [400, -300, 70]], 'd': 0, 'a': 0}
+    carried = {'p': [[400, -300, 70], [600, -320, 70], [780, -320, 60], [850, -330, 80]], 'd': 0, 'a': 0}
+    g = {'w': 910, 't': 1, 's': [l_shape, pillar, carried]}          # '나' as Tegaki made it
+    assert pillar_crossings([s['p'] for s in g['s']]) == [(2, 1)]
+    spec = importlib.util.spec_from_file_location('fx', Path(__file__).resolve().parents[1] / 'scripts/fix_pillar_crossing.py')
+    fx = importlib.util.module_from_spec(spec); spec.loader.exec_module(fx)
+    ng = fx.fix_glyph('나', g)
+    S = [s['p'] for s in ng['s']]
+    assert len(S) == 3 and pillar_crossings(S) == []
+    assert S[0][-1][0] < 690 and S[0][0] == [150, -580, 70]            # ㄴ ends at the pillar
+    assert S[1] == pillar['p']                                          # then the pillar
+    assert S[2][0][0] == 690 and S[2][-1] == [850, -330, 80]            # tick starts at the pillar
+    assert fx.fix_glyph('누', g) is None                                # no pillar vowel: untouched
+
+
+def test_x4_hook_reversal_and_fix():
+    import importlib.util
+    from pathlib import Path
+    from gungseo_strokes.checker import hook_reversals
+    top = {'p': [[250, -660, 70], [450, -655, 70], [650, -690, 60]], 'd': 0, 'a': 0}
+    hook = {'p': [[650, -530, 60], [450, -500, 70], [260, -500, 70], [250, -400, 70], [260, -300, 70], [460, -300, 70]], 'd': 0, 'a': 0}
+    bottom = {'p': [[50, -100, 70], [450, -90, 70], [810, -110, 60]], 'd': 0, 'a': 0}
+    g = {'w': 900, 't': 1, 's': [top, hook, bottom]}                    # '트' as Tegaki made it
+    assert hook_reversals([s['p'] for s in g['s']]) == [(1, 2)]
+    ring = [[500, -700, 60], [300, -690, 60], [250, -500, 60], [400, -350, 60], [600, -450, 60], [560, -680, 60]]
+    assert hook_reversals([ring]) == []                                  # ㅇ loop: not counted
+    spec = importlib.util.spec_from_file_location('fh', Path(__file__).resolve().parents[1] / 'scripts/fix_hook_stroke.py')
+    fh = importlib.util.module_from_spec(spec); spec.loader.exec_module(fh)
+    ng = fh.fix_glyph('트', g)
+    S = [s['p'] for s in ng['s']]
+    assert len(S) == 4 and hook_reversals(S) == []
+    assert S[1] == [[260, -500, 70], [450, -500, 70], [650, -530, 60]]  # bar left -> right
+    assert S[2][0] == [260, -500, 70] and S[2][-1] == [460, -300, 70]   # then ㄴ from its left end
+    assert fh.fix_glyph('나', g) is None                                 # no ㄷㄸㅌㄹ: untouched
+
+
+def test_r1_fewer_strokes_is_error():
+    # 2026-12-13: 이어 쓴 획(획 수 부족)도 오류. '으' = ㅇ + ㅡ 2획인데 ㅡ만 1획.
+    bar = [[150, -300, 60], [450, -300, 60], [750, -300, 60]]
+    g = {'s': [{'p': bar}]}
+    status, err, rev, _ = check_glyph('으', g, standard_strokes('으'), None)
+    assert status == '오류' and any(e.startswith('R1 획 수 1<2') for e in err), (status, err, rev)
+
+
+def _won():
+    # 원: ㅇ, ㅡ, ㅜ 세로(받침 높이까지 내려옴), ㅓ 곁획, 기둥, 받침 ㄴ
+    o = [[350 + 120 * np.cos(t), -700 + 100 * np.sin(t), 50] for t in np.linspace(-np.pi / 2, 1.5 * np.pi, 30)]
+    bar = line(100, -450, 600, -460)
+    leg = line(350, -455, 330, -100)
+    tick = line(560, -350, 700, -350)
+    stem = line(750, -850, 750, -150)
+    nieun = line(300, -200, 300, 50) + line(300, 50, 700, 50)[1:]
+    return o, bar, leg, tick, stem, nieun
+
+
+def test_r3_low_vowel_leg_is_not_final():
+    # 12/14: ㅝ의 ㅜ 세로가 받침 높이까지 내려와도 받침 획이 아님 (원 윈 R3 오탐)
+    _, err, _, _ = check_glyph('원', glyph(*_won()), 6, None)
+    assert not any(e.startswith('R3') for e in err)
+
+
+def _mich(dot_first):
+    # 및: ㅁ(왼 세로, ㄱ, 아래 가로), 기둥, 받침 ㅊ(점, 가로, 삐침, 파임)
+    m = [line(100, -700, 110, -400), line(100, -700, 400, -700) + line(400, -700, 390, -420)[1:], line(110, -410, 390, -410)]
+    stem = line(800, -850, 800, -330)
+    dot = line(580, -330, 610, -290, n=6)
+    cbar = line(430, -250, 760, -260)
+    ppi = line(600, -255, 420, 50)
+    pa = line(560, -150, 760, 40)
+    seq = m + ([dot, stem] if dot_first else [stem, dot]) + [cbar, ppi, pa]
+    return glyph(*seq)
+
+
+def test_r3_final_chieut_dot_is_final():
+    # 12/14: 받침 ㅊ 점은 받침 — 기둥 뒤에 와야 맞음(및 빛 많), 기둥보다 먼저 오면 오류
+    _, ok, _, _ = check_glyph('및', _mich(dot_first=False), 8, None)
+    _, bad, _, _ = check_glyph('및', _mich(dot_first=True), 8, None)
+    assert not any(e.startswith('R3') for e in ok)
+    assert any(e.startswith('R3') for e in bad)

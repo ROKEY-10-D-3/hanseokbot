@@ -27,7 +27,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 | 2 | 토픽명 (테스트 도구에도 같은 값) | `tools/fake_robot.py:36-42`, `tools/mock_rosbridge.py:40-46` | 위와 같음 | 1번과 같이 |
 | 3 | rosbridge 주소 | `static/js/config.js:14` | `ws://localhost:9090` | 화면과 로봇 PC가 다르면 로봇 PC IP |
 | 4 | 붓펜 교체 기준 횟수 X [각주 2] | `static/js/config.js:63` | `null` (미정) | 붓펜 실험 후 |
-| 5 | 종이·글자 칸 [각주 4] | `static/js/config.js:49` `PAPER` | **A5 210×148, 여백 20, 칸 25 mm → 최대 18칸(띄어쓰기 포함)**. `MAX_CHARS`(:70)는 더 줄일 때만 | 로봇 `robot.yaml` `writing.cell_mm`·`paper`와 같게 |
+| 5 | 종이·글자 칸 [각주 4] | `static/js/config.js:49` `PAPER` | **A5 210×148, 여백 20, 칸 25 mm → 최대 18칸(띄어쓰기 포함)**. `static/layout.json`(`ros2_ws/tools/export_layout.py`가 robot.yaml로 만듦)이 있으면 그 값 우선. `MAX_CHARS`(:70)는 더 줄일 때만 | 로봇 `robot.yaml` `writing.cell_mm`·`paper`와 같게 |
 | 5-1 | 정지 서비스 | `static/js/config.js:41` `STOP_SERVICE` | `/dsr01/motion/move_stop`, `stop_mode: 1` | 로봇 PC에서 `ros2 interface show`로 확인 |
 | 6 | 쓸 수 없는 글자 [각주 1] | `static/available_chars.json`·`static/blocked_chars.json`(생성 파일, `glyph_data/scripts/export_available_chars.py`·`export_blocked_chars.py`) + 관리자 `문구 관리 > 예외 글자`(DB) | 672자 중 검사기 오류 14자 막음 | 채택안이 바뀌면 두 스크립트 다시 실행 (README '쓸 수 없는 글자 막기') |
 | 7 | 보내는 글자 형식 확인 | `static/js/screens/writing.js:113` | String에 한글 그대로 | 로봇 노드 담당 |
@@ -52,10 +52,10 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 ### 로봇 노드와의 약속 (꼭 지켜 주세요)
 1. **진행률은 공백을 뺀 글자 수**입니다. `"사랑해요 여러분"`은 7글자 → `1, 2, … 7`을 보낸 뒤 `write_done(true)`.
    (웹은 받은 숫자 n만큼 앞에서부터 채웁니다. 숫자를 건너뛰어도 괜찮지만 줄어들면 안 됩니다.)
-2. 받은 문자열은 **완성형 한글(가~힣)과 공백(' ')만**, **띄어쓰기 포함 18칸 이하**(A5·여백 20 mm·칸 25 mm → 6칸 × 3줄)로 들어옵니다. 웹은 앞뒤 공백 제거·연속 공백은 하나로 줄여서 보냅니다. 웹 미리보기는 `ros2_ws/tools/paper_layout.py arrange(mode='center')`와 같은 **가운데 정렬**(어절 단위 줄 나눔, 줄마다 가로 가운데, 덩어리 세로 가운데)로 그립니다. 그래서 로봇은 **`write_text.py --align center`**로 써야 합니다(`--align` 없이 쓰면 기본 `grid` = 예전 왼쪽 위부터 배치라 미리보기와 어긋남). 배치 규칙을 바꾸면 `static/js/paper.js`도 같이 바꾸고 `hmi/tests/test_paper_js_matches_python.py`를 돌려 주세요.
+2. 받은 문자열은 **완성형 한글(가~힣)과 공백(' ')만**, **띄어쓰기 포함 18칸 이하**(A5·여백 20 mm·칸 25 mm → 6칸 × 3줄)로 들어옵니다. 웹은 앞뒤 공백 제거·연속 공백은 하나로 줄여서 보냅니다. 웹 미리보기는 `ros2_ws/tools/paper_layout.py arrange(mode='center')`와 같은 **가운데 정렬**(어절 단위 줄 나눔, 줄마다 가로 가운데, 덩어리 세로 가운데)로 그립니다. 로봇 `write_text.py`도 기본이 가운데 정렬이라 옵션 없이 쓰면 같은 자리입니다(예전 방식 `--align top_left`로 돌리면 `config.js` `PAPER.ALIGN`도 `'top_left'`로). 배치 규칙을 바꾸면 `static/js/paper.js`도 같이 바꾸고 `hmi/tests/test_paper_js_matches_python.py`를 돌려 주세요.
 3. 한 번에 **작업 하나**입니다. 웹은 `write_done`을 받기 전에는 다음 글자를 보내지 않습니다.
 4. 쓰다가 멈추게 되면 `write_done(false)`나 `robot_status("error")`를 보내 주세요. 아무것도 안 보내면 **5분 뒤 타임아웃 잠금**이 걸립니다.
-5. glyph_db에 없는 글자를 받으면 `write_done(false)`를 보내고, 그 글자를 관리자 화면 **예외 글자**에 추가하면 다음부터 웹이 미리 막습니다.
+5. glyph_db에 없는 글자를 받으면 `write_done(false)`를 보내 주세요(웹이 `available_chars.json`으로 미리 막지만 목록과 glyph_db가 어긋날 수 있으니 로봇 쪽 검사도 유지). 목록에 있는데 못 쓰는 글자는 그 글자를 관리자 화면 **예외 글자**에 추가하면 다음부터 웹이 미리 막습니다.
 6. `robot_status`는 **1초마다 다시 보내기**를 권장합니다(화면을 새로 켠 직후에도 상태가 바로 보임). `tools/fake_robot.py`와 `tools/mock_rosbridge.py`가 그렇게 합니다. 1초 발행을 하면 `config.js`의 `ROBOT_STATUS_STALE_MS`(기본 `null` = 꺼짐)를 `5000` 등으로 켜서, 로봇 노드가 죽었을 때 5분 타임아웃을 기다리지 않고 바로 `로봇 응답 없음`으로 잠글 수 있습니다.
 7. **붓펜 낙하는 한 번만 보내면 놓칠 수 있습니다**(그 순간 rosbridge가 재연결 중이면 사라짐). 붓펜을 다시 꽂을 때까지 `pen_dropped(true)`를 1초마다 보내고, 같이 `robot_status("error")`도 보내 주세요. 웹은 둘 중 하나만 받아도 잠급니다.
 8. 웹은 새로고침되어도 **보낸 작업을 다시 보내지 않고** 이어서 `write_done`을 기다립니다. 새로고침 뒤 처음 받은 `robot_status`가 `idle`이면 그사이 끝난 것으로 보고 `완료`로 정리합니다. 또 `robot_status`가 `writing`·`busy`인 동안은 새 글자를 보내지 않으니, 쓰는 동안 `writing`을 꼭 유지해 주세요(`busy`는 §2-1 관리자 동작 중).
@@ -265,8 +265,9 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 - [ ] `server.py` 끄기 → 10초 안에 잠금(DB 서버 끊김) → 켜면 오류 기록에 남음
 - [ ] 쓰는 중 `server.py` 끄기 → 로봇이 다 쓴 뒤 서버 켜기 → 작성 기록 `완료`, 붓펜 +1 (다음 작성 뒤에도 `실패`로 안 바뀜)
 - [ ] `문구 관리`에서 문구·K-스타 추가·수정·삭제 → 사용자 화면에 바로 반영 (apt 설치 = pydantic 1에서도)
-- [ ] `원하는 글자`에 `가`를 18자 넘게 입력 → 18칸(띄어쓰기 포함)에서 더 안 들어감 / 18칸 작성 → 작성 중·완성 화면에 6칸 × 3줄로 다 보임 / 이름 19칸 → '띄어쓰기 포함 최대 18칸' 안내
-- [ ] 예외 글자에 `복` 추가 → `행복` 입력 시 '로봇이 아직 쓸 수 없는 글자예요: 복', 확인 버튼 비활성
+- [ ] `원하는 글자`에 `가`를 18자 넘게 입력 → 18칸(띄어쓰기 포함)에서 더 안 들어감 / 18칸 작성 → 작성 중·완성 화면에 3줄 가운데 정렬로 다 보임 / 이름 19칸 → '띄어쓰기 포함 최대 18칸' 안내
+- [ ] 예외 글자에 `복` 추가 → `행복` 입력 시 '아직 쓸 수 없는 글자예요: 복', 확인 버튼 비활성
+- [ ] 목록에 없는 글자: `원하는 글자`에 `꿀`, `내 이름`에 `펭수`·`Felix`(→ 펠릭스) → 그 글자만 빨간색, '아직 쓸 수 없는 글자예요 · Not available yet', 확인 버튼 비활성
 - [ ] 붓펜 X를 정한 뒤: 80%에서 `교체 준비`, X에서 `붓펜을 교체하세요`, 톱니바퀴 옆 점 색 변화, `리셋` 두 번 클릭 → 0
 - [ ] CSV 다운로드에 작성·오류 기록 둘 다 있음 (엑셀에서 한글 정상)
 - [ ] 1366×768, 1920×1080, F11 전체 화면에서 스크롤 없이 비율 유지 (띄어쓰기 없는 긴 글자도 화선지가 화면 밖으로 안 나감)

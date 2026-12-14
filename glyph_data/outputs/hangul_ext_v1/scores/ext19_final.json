@@ -1,0 +1,15 @@
+{
+ "name": "ext19_final",
+ "glyphs": "outputs/hangul_ext_v1/glyphData.ext.json",
+ "n": 19,
+ "통과": 18,
+ "검토": 1,
+ "오류": 0,
+ "count_eq": 19,
+ "rule_hits": {
+  "R7": 1
+ },
+ "iou": 0.9585184090897608,
+ "excess": 0.0039480508507825545,
+ "missing": 0.037703077180983854
+}

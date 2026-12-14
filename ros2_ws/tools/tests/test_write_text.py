@@ -1,0 +1,225 @@
+import math
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import workspace_lib as W  # noqa: E402
+import write_text as T  # noqa: E402
+
+
+def ws():
+    f = W.frame_from_anchor((420.0, 108.0), [210, 148], 20, '+x', '-y')
+    return {'workspace': {**f, 'plane': {'a': 0.0, 'b': 0.0, 'c': 30.0}}, 'pen': {'length_mm': 95.0}}
+
+
+GLYPHS = {'ㅡ': {'s': [{'p': [[0, -880, 0], [500, -880, 55], [1000, -880, 110]]}]}}
+
+
+def test_layout_top_left_and_press_mapping():
+    st = T.plan_text(ws(), GLYPHS, 'ㅡㅡ', 40, 2.0, 3.6)
+    assert len(st) == 2
+    (x0, y0, z0, p0), _, (x2, y2, z2, p2) = st[0]
+    assert (x0, y0) == pytest.approx((420.0, 108.0))          # em top-left = writing-area top-left (anchor)
+    assert x2 - x0 == pytest.approx(40.0)
+    assert (p0, p2) == (2.0, 3.6) and z0 == pytest.approx(28.0 + 95) and z2 == pytest.approx(26.4 + 95)   # TCP = fingertips, pen 95 mm below
+    assert st[1][0][0] == pytest.approx(460.0)                # second cell
+
+
+def test_row_col_wrap_and_space():
+    cells = T.layout(ws(), 6, 40, row=1, col=3)              # 170 mm wide → 4 columns, line 46 mm
+    assert [(r, c) for r, c, _, _ in cells] == [(1, 3), (1, 4), (2, 1), (2, 2), (2, 3), (2, 4)]
+    assert cells[2][2:] == pytest.approx((20.0, 128.0 - 46.0))
+    st = T.plan_text(ws(), GLYPHS, 'ㅡ ㅡ', 40, 2.0, 3.6, row=2, col=2)
+    assert len(st) == 2                                         # the space leaves its cell empty
+    assert st[0][0][:2] == pytest.approx((460.0, 108.0 - 46.0))
+    assert st[1][0][0] == pytest.approx(540.0)
+
+
+def test_too_wide_or_unknown_char_is_rejected():
+    with pytest.raises(ValueError):
+        T.plan_text(ws(), GLYPHS, 'ㅡ' * 9, 40, 2.0, 3.6)        # 2 rows × 4 columns fit in 108 mm
+    with pytest.raises(ValueError):
+        T.layout(ws(), 1, 40, col=5)
+    with pytest.raises(KeyError):
+        T.plan_text(ws(), GLYPHS, '가', 40, 2.0, 3.6)
+
+
+def test_stroke_path_enters_and_leaves_in_the_air():
+    st = [(100.0, 50.0, 20.0, 2.4), (100.2, 50.0, 19.8, 2.6), (110.0, 50.0, 19.5, 3.0), (110.0, 60.0, 19.6, 2.8)]
+    entry, pts, exit_ = T.stroke_path(st, lead=3.0, lift=2.0)
+    assert entry == pytest.approx((97.0, 50.0, 22.0))          # behind the start (first direction +x), above it
+    assert exit_ == pytest.approx((110.0, 63.0, 21.6))         # past the end (last direction +y), above it
+    assert pts == [p[:3] for p in st]
+
+
+def test_resample_even_spacing_keeps_corners_and_ends():
+    # an L (ㄱ-like): 10 mm right in 2 uneven gaps, then 6 mm down; z and press vary linearly
+    st = [(0.0, 0.0, 10.0, 0.0), (0.3, 0.0, 9.97, 0.03), (10.0, 0.0, 9.0, 1.0), (10.0, -6.0, 9.0, 1.0)]
+    out = T.resample(st, 2.0)
+    assert out[0] == st[0] and out[-1] == pytest.approx(st[-1])
+    assert any(p[:2] == pytest.approx((10.0, 0.0)) for p in out)          # corner kept
+    g = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(out, out[1:])]
+    assert g == pytest.approx([2.0] * 8)                                   # 10 + 6 mm in equal 2 mm steps
+    mid = out[2]                                                           # 4 mm along the first leg
+    assert mid == pytest.approx((4.0, 0.0, 9.6, 0.4))
+    assert T.resample(st, 0) == st
+
+
+def test_resample_straight_line_drops_dense_head():
+    st = [(0.0, 0.0, 0, 0), (0.1, 0.0, 0, 0), (0.2, 0.0, 0, 0), (15.0, 0.0, 0, 0)]
+    out = T.resample(st, 1.5)
+    assert len(out) == 11 and T.gaps([out]) == pytest.approx((1.5, 1.5, 1.5))
+
+
+def test_resample_never_below_one_mm():
+    # movesx refuses constant speed for a segment < 1 mm (real robot 12/13): 1.0 step, wiggly curve, short corner leg
+    st = [(0.0, 0.0, 0, 0), (9.7, 0.0, 0, 0), (9.7, -0.6, 0, 0), (12.0, -0.6, 0, 0)]
+    for step in (0.5, 1.0, 1.5):
+        out = T.resample(st, step)
+        g = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(out, out[1:])]
+        assert min(g) >= T.MIN_SEG_MM - 1e-9 and out[-1] == pytest.approx(st[-1])
+
+
+def test_speed_summary_constant_and_jump():
+    samples = [(0.01 * i, 0.4 * i, 0.0, 0.0) for i in range(101)]           # 40 mm/s for 1 s
+    m = T.speed_summary(samples, 40.0)
+    assert m['mean'] == pytest.approx(40.0) and m['p90'] == pytest.approx(40.0) and m['off20'] == 0
+    fast = samples + [(1.0 + 0.01 * i, 40.0 + 1.2 * i, 0.0, 0.0) for i in range(1, 51)]   # then 120 mm/s
+    m = T.speed_summary(fast, 40.0)
+    assert m['max'] == pytest.approx(120.0) and 0.2 < m['off20'] < 0.5
+
+
+def test_write_log_csv(tmp_path):
+    p = tmp_path / 'logs' / 'w.csv'
+    T.write_log(p, {'text': '가'}, [[(5.0, 1.0, 2.0, 3.0), (5.1, 1.5, 2.0, 3.0)]])
+    lines = p.read_text(encoding='utf-8').splitlines()
+    assert lines[0] == '# text: 가' and lines[1] == 'stroke,t_s,x,y,z' and lines[3].startswith('1,0.1000,1.500')
+
+
+def test_grid_capacity_30mm_a5():
+    assert T.grid([210, 148], 20, 30) == (5, 3)          # 15 cells: HMI limit (export_layout.py)
+    assert T.grid([210, 148], 20, 25) == (6, 3)
+    assert T.grid([210, 148], 20, 40) == (4, 2)
+
+
+def test_export_layout_reads_robot_yaml(tmp_path):
+    import yaml
+    import export_layout as E
+    cfg = yaml.safe_load((T.CONFIG / 'robot.yaml').read_text(encoding='utf-8'))
+    info = E.layout_info(cfg)
+    assert info['cell_mm'] == cfg['writing']['cell_mm']
+    assert info['max_cells'] == info['cols'] * info['rows']
+    assert E.layout_info(cfg, 40)['max_cells'] == 8
+
+
+def test_drag_comp_circle_grows_to_trailing_radius():
+    r, lag = 4.0, 2.0                                              # depth 1 mm, k 2 → lag 2 mm
+    ring = [(r * math.cos(t), r * math.sin(t), 0.0, 1.0) for t in [k * 2 * math.pi / 40 for k in range(41)]]
+    out = T.drag_comp(ring, 2.0, 0.0, ramp_mm=0.0, tan_mm=0.3)
+    radii = [math.hypot(p[0], p[1]) for p in out[3:-3]]
+    assert min(radii) > r and abs(sum(radii) / len(radii) - math.hypot(r, lag)) < 0.15
+    g = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(out, out[1:])]
+    assert min(g) >= T.MIN_SEG_MM - 1e-9
+    assert T.drag_comp(ring, 0, 0.0) == ring
+
+
+def test_stroke_path_land_above_first_ink():
+    st = [(100.0, 50.0, 20.0, 2.4), (110.0, 50.0, 19.5, 3.0)]
+    ink = lambda x, y: 21.0 + 0.01 * x                        # TCP z with the tip at first-ink height
+    entry, pts, exit_ = T.stroke_path(st, lead=2.0, lift=0.3, ink_z=ink)
+    assert entry == pytest.approx((98.0, 50.0, 21.0 + 0.98 + 0.3))   # 0.3 mm above first ink, not above the pressed point
+    assert exit_ == pytest.approx((112.0, 50.0, 21.0 + 1.12 + 0.3))
+    assert pts == [p[:3] for p in st]
+
+
+def test_warmup_strokes_in_top_margin_centre():
+    w = ws()
+    import workspace_lib as W
+    (st,) = T.warmup_strokes(w, 3.0, length=20.0, top_mm=15.0)
+    assert st[0][:2] == pytest.approx(W.paper_to_base(w, 95.0, 148 - 15.0))     # paper 210 wide → centred
+    assert st[-1][:2] == pytest.approx(W.paper_to_base(w, 115.0, 148 - 15.0))
+    assert all(p[3] == 3.0 for p in st)
+    three = T.warmup_strokes(w, 3.0, length=20.0, top_mm=15.0, n=3, gap=5.0)
+    assert len(three) == 3
+    assert three[0][0][:2] == pytest.approx(W.paper_to_base(w, 105.0 - 35.0, 133.0))   # 3×20 + 2×5 = 70 wide
+    assert three[2][-1][:2] == pytest.approx(W.paper_to_base(w, 105.0 + 35.0, 133.0))
+
+
+def test_reverse_entry_lands_ahead_and_turns_back():
+    w = {**ws(), 'pen_zero': None}
+    import workspace_lib as W
+    st = [(420.0 + x, 100.0, W.pen_z(w, 420.0 + x, 100.0, 3.0), 3.0) for x in range(0, 11)]
+    out = T.reverse_entry(st, w, 2.0, dist=1.5, side=0.4, ratio=0.5)
+    assert len(out) == len(st) + 1 and out[1:] == st
+    ax, ay, az, ap_ = out[0]
+    assert (ax, ay) == pytest.approx((421.5, 100.6))          # 1.5 ahead (+x), 0.4·1.5 to the left (+y)
+    assert ap_ == pytest.approx(2.5) and az == pytest.approx(W.pen_z(w, ax, ay, 2.5))   # half the start depth
+    short = st[:3]                                             # 2 mm < 2 × 1.5 → unchanged
+    assert T.reverse_entry(short, w, 2.0, dist=1.5) == short
+    assert T.reverse_entry(st, w, 2.0, dist=0) == st
+
+
+def test_start_slope_caps_depth_near_the_start():
+    w = {**ws(), 'pen_zero': None}
+    import workspace_lib as W
+    st = [(420.0 + x, 100.0, W.pen_z(w, 420.0 + x, 100.0, 4.0), 4.0) for x in range(0, 6)]   # depth 2 below ink 2.0
+    out = T.start_slope(st, 2.0, 0.5)
+    assert [p[3] - 2.0 for p in out] == pytest.approx([0.0, 0.5, 1.0, 1.5, 2.0, 2.0])
+    for p in out:                                              # z still matches the new press on the plane
+        assert p[2] == pytest.approx(W.pen_z(w, p[0], p[1], p[3]))
+    assert [p[:2] for p in out] == [p[:2] for p in st]
+    assert T.start_slope(st, 2.0, 0) == st
+
+
+def test_stroke_path_entry_never_closer_than_min_segment():
+    st = [(100.0, 50.0, 20.0, 2.4), (110.0, 50.0, 20.0, 2.4)]
+    ink = lambda x, y: 20.0                                    # first point at first-ink height (start depth 0)
+    entry, _, exit_ = T.stroke_path(st, lead=0.5, lift=0.5, ink_z=ink)
+    assert math.dist(entry, st[0][:3]) >= T.MIN_SEG_MM - 1e-9 and entry[2] == pytest.approx(20.5)
+    assert entry[1] == pytest.approx(50.0) and entry[0] < 100.0     # pushed back along −x, same height
+    assert math.dist(exit_, st[-1][:3]) >= T.MIN_SEG_MM - 1e-9 and exit_[0] > 110.0
+
+
+def test_stroke_path_exit_lead_zero_lifts_straight_up():
+    st = [(100.0, 50.0, 20.0, 2.4), (110.0, 50.0, 18.5, 3.9)]          # end 1.5 mm below first ink
+    ink = lambda x, y: 20.0
+    entry, _, exit_ = T.stroke_path(st, lead=0.5, lift=0.5, ink_z=ink, exit_lead=0.0)
+    assert exit_ == pytest.approx((110.0, 50.0, 20.5))                    # straight above the end, 0.5 above first ink
+    assert entry[0] < 100.0                                               # entry unchanged (still lead behind)
+    shallow = [(100.0, 50.0, 20.0, 2.4), (110.0, 50.0, 19.8, 2.6)]        # end only 0.2 deep → leg 0.7 < 1.05
+    _, _, ex2 = T.stroke_path(shallow, lead=0.5, lift=0.5, ink_z=ink, exit_lead=0.0)
+    assert ex2[:2] == pytest.approx((110.0, 50.0))                        # not pushed forward
+    assert math.dist(ex2, shallow[-1][:3]) == pytest.approx(T.MIN_SEG_MM)  # raised instead
+
+
+def test_stroke_path_exit_lead_default_is_lead():
+    st = [(100.0, 50.0, 20.0, 2.4), (110.0, 50.0, 18.5, 3.9)]
+    ink = lambda x, y: 20.0
+    assert T.stroke_path(st, 0.5, 0.5, ink_z=ink) == T.stroke_path(st, 0.5, 0.5, ink_z=ink, exit_lead=None)
+    _, _, ex = T.stroke_path(st, 0.5, 0.5, ink_z=ink, exit_lead=0.2)
+    assert ex[:2] == pytest.approx((110.2, 50.0))
+
+
+def test_mark_strokes_inward_L_at_writing_area_corners():
+    w = ws()
+    import workspace_lib as W
+    marks, corners = T.mark_strokes(w, 3.0, arm=4.0)
+    assert corners == [(20, 128.0), (190.0, 128.0), (190.0, 20), (20, 20)]
+    for st in marks:
+        assert all(p[3] == 3.0 for p in st)
+        segs = [math.dist(a[:2], b[:2]) for a, b in zip(st, st[1:])]
+        assert min(segs) >= T.MIN_SEG_MM and sum(segs) == pytest.approx(8.0)
+    want = {0: [(20, 124.0), (20, 128.0), (24, 128.0)], 1: [(190.0, 124.0), (190.0, 128.0), (186.0, 128.0)],
+            2: [(190.0, 24.0), (190.0, 20.0), (186.0, 20.0)], 3: [(20, 24.0), (20, 20.0), (24.0, 20.0)]}
+    for k, (start, corner, end) in want.items():                 # arms point inward: never into the 20 mm margin
+        st = marks[k]
+        assert st[0][:2] == pytest.approx(W.paper_to_base(w, *start))
+        assert st[2][:2] == pytest.approx(W.paper_to_base(w, *corner))
+        assert st[-1][:2] == pytest.approx(W.paper_to_base(w, *end))
+
+
+def test_clearance_distance_to_mark_segments():
+    mark = [[(0.0, 0.0, 0, 0), (4.0, 0.0, 0, 0)]]
+    assert T.clearance([[(2.0, 3.0, 0, 0), (9.0, 0.0, 0, 0)]], mark) == pytest.approx(3.0)

@@ -1,0 +1,5 @@
+실행: order_std_v11 (2026-12-14 11:35, 커밋 a0e364c)
+입력: outputs/smooth_v11/glyphData_best.json sha256 78807d2f3e189cda…
+명령: python3 scripts/fix_order_by_standard.py outputs/smooth_v11/glyphData_best.json outputs/order_std_v11 --only 끝많며명및바반배베벤본빛속손송숙순술숭슈슨승욕용원윈졌준쳐혈환
+설정: 표준 hangul-writer-650.strokes.json 짝짓기(시작·끝·가운데, 헝가리안), ㅅ 머리+∧ 나누기, 순서 다시 놓기, 120° 넘게 다르면 뒤집기. 고친 뒤 표준과 같을 때만 씀
+출력: glyphData_best.json sha256 116d54fd37258483… 고친 글자 31: 끝많며명및바반배베벤본빛속손송숙순술숭슈슨승욕용원윈졌준쳐혈환

@@ -1,22 +1,36 @@
 """Work-area calibration → ros2_ws/config/workspace.json (previous versions kept in config/history/).
 
-Measure only what changed (see `show`):
-  show                       현재 값, 측정 시각, 다시 잴 조건
-  tcp --name N --length L    티치펜던트에 등록한 붓펜 TCP 이름·길이 기록 (로봇 불필요)
-  workspace                  종이 네 모서리 A→B→C→D에 붓 끝을 맞추고 Enter → 평면·종이 좌표계
-      --manual               로봇 연결 없이 티치펜던트에 보이는 x y z를 직접 입력
-      --points FILE.json     {"A":[x,y,z],...} 파일에서 읽기 (재계산·시험용)
-  check                      네 모서리·가운데를 평면 위 2 mm에 띄워 지나감 → 간격이 고른지 눈으로 확인
-  zero                       평면 기준 offset별 짧은 선 → 처음 먹이 묻은 offset 입력
-  --plan                     check/zero에서 로봇을 움직이지 않고 동작만 출력
+xy once, heights by the robot: hold the gripper vertically over the TL margin point (15 mm right of and
+below the paper's top-left corner), lower it to 5-10 mm above the paper, press Enter. With the paper size the
+robot computes the other margin corners + the centre, travels there and finds the surface with force/compliance
+control. The five points are saved in workspace.json (`workspace.points`) for other scripts.
 
-Run from anywhere; after `sod` and a bringup (`sodvir` first, then `sodreal`).
-  python3 ros2_ws/tools/calibrate.py workspace
+  show                         현재 값, 측정 시각, 다시 잴 조건
+  pen --length L               붓펜 길이 기록: 그리퍼 손끝(TCP) → 붓 끝 mm (로봇 불필요, 붓펜 교체 때)
+  pen --touch [--at BR]        붓펜을 쥔 채 로봇이 조금씩 내려감 → 붓 끝이 닿는 순간 q → 길이 계산·저장
+  anchor [X Y Z A B C]         기준점 TL 자세를 한 번 저장 (인자 없으면 현재 로봇 자세)
+  workspace                    저장된 기준점으로 5점 높이 자동 측정 (기준점 없으면 손으로 잡기)
+      --heights N              저장된 xy 그대로 높이만 다시: N=1(가운데, 기울기 유지) / 3 / 4 / 5
+      --anchor X Y Z A B C     손으로 잡는 대신 기준점 TL 자세 직접 입력 (티치펜던트 값, Z는 시작 높이)
+      --plan                   로봇 없이 찍을 점만 출력
+      --ask                    확인마다 Enter 대기 (기본은 연속 진행)
+  check                        기준점 5곳을 평면 위 2 mm에 띄워 지나감 → 간격이 고른지 눈으로 확인
+  zero                         붓펜을 집은 뒤: 평면 위(zero.start_mm)부터 누름 한계까지 zero.step_mm 간격으로 짧은 선을
+                               묻지 않고 쭉 긋기 (q = 지금 줄 마치고 멈춤) → 먹이 처음 묻은 offset 입력
+      --range A B / --step S / --col N / --set V   구간·간격 바꾸기 / N번째 칸부터 이어 긋기 / 읽은 값만 저장
+  pose NAME                    로봇을 그 자세로 옮겨 놓고 Enter → 자세 저장 (pen_holder, paper_pick, handover)
+  pose NAME X Y Z A B C        펜던트 값을 직접 넣어 저장 (A B C는 0 180 0으로 바뀜). 펜던트 TCP가 robot.tcp(GripperDA_v1)여야 함.
+                               로봇에서 읽는 쪽을 권장
+
+One TCP for everything: robot.yaml robot.tcp (gripper fingertips, GripperDA_v1). Heights are measured with the fingertips
+at a fixed width (probe_grip_width_mm) before the pen is picked up; the pen tip is `pen.length_mm` below the fingertips
+(the tool always points straight down), and the error in that length plus the pen's grip position are absorbed by `zero`.
+Run after `sod` and a bringup (`sodvir` first, then `sodreal`):  python3 ros2_ws/tools/calibrate.py workspace
 """
 from __future__ import annotations
 
 import argparse
-import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -28,84 +42,231 @@ sys.path.insert(0, str(HERE))
 import workspace_lib as W  # noqa: E402
 
 CONFIG = HERE.parent / 'config'
+FRAME_KEYS = ('origin', 'x_axis', 'rotation_deg', 'size_mm', 'top_left_xy', 'right_axis', 'down_axis',
+              'anchor_xy', 'margin_mm')
 
 
-def robot_or_none(cfg, plan):
-    if plan:
-        return None
+def connect(cfg):
     from dsr_robot import Robot
-    return Robot(cfg['robot'], 'hanseokbot_calibrate')
+    return Robot(cfg['robot'], 'hanseokbot_calibrate', tcps=cfg.get('tcps'))
 
 
 def cmd_show(ws, cfg):
     print(f"workspace.json v{ws.get('version')} (갱신 {ws.get('updated')})")
-    t = ws.get('tcp') or {}
-    print(f"- tcp: {t.get('name')} 길이 {t.get('length_mm')} mm (측정 {t.get('measured')})")
+    t = ws.get('pen') or {}
+    print(f"- 붓펜 길이(TCP {cfg['robot']['tcp']} → 붓 끝): {t.get('length_mm')} mm (측정 {t.get('measured')})"
+          + ('' if t.get('length_mm') is not None else ' → calibrate.py pen --length L'))
     w = ws.get('workspace')
     if w:
         p = w['plane']
-        print(f"- workspace: 원점 {w['origin']}, 회전 {w['rotation_deg']:.2f}°, 크기 {w['measured_size_mm']} mm, "
-              f"평면 RMS {p['rms_mm']:.3f} mm (측정 {w['measured']})")
+        tilt = math.degrees(math.atan(math.hypot(p['a'], p['b'])))
+        print(f"- workspace: 기준점 TL {w['anchor_xy']} (여백 {w['margin_mm']:g} mm), 종이 {w['size_mm']} mm (오른쪽 {w['right_axis']}, "
+              f"아래 {w['down_axis']}), xy 측정 {w.get('xy_measured')}")
+        print(f"  높이: 기울기 {tilt:.2f}°, 가운데 편차 {w.get('center_dev_mm')} mm, "
+              f"{len(w['probes'])}점 ({w.get('tcp') or w.get('probe_tcp')}, 그리퍼 폭 {w.get('probe_grip_width_mm')} mm), 측정 {w['heights_measured']}")
     else:
         print('- workspace: 미측정 → calibrate.py workspace')
     z = ws.get('pen_zero')
-    print(f"- pen_zero: {z['offset_mm']} mm (측정 {z['measured']})" if z else '- pen_zero: 미측정 → calibrate.py zero')
+    if z:
+        print(f"- pen_zero: {z['offset_mm']} mm (측정 {z['measured']}){' ← 다시 재야 함' if z.get('stale') else ''}")
+    else:
+        print('- pen_zero: 미측정 → 붓펜을 집고 calibrate.py zero')
+    for n, v in (ws.get('poses') or {}).items():
+        print(f"- pose {n}: {[round(x, 1) for x in v['posx']]} (측정 {v['measured']})")
+    missing = [n for n in cfg.get('poses', {}) if n not in (ws.get('poses') or {})]
+    if missing:
+        print(f"- 아직 안 가르친 pose: {', '.join(missing)} → calibrate.py pose NAME")
     print('다시 잴 조건:')
     for k, v in ws['remeasure'].items():
         print(f'  {k}: {v}')
 
 
-def cmd_tcp(ws, a):
-    ws['tcp'].update({'name': a.name, 'length_mm': a.length, 'measured': time.strftime('%Y-%m-%d %H:%M')})
+def cmd_pen(ws, cfg, a):
+    if a.touch:
+        return cmd_pen_touch(ws, cfg, a)
+    if not 0 < a.length < 300:
+        raise SystemExit('pen --length 는 그리퍼 손끝 → 붓 끝 길이 (0~300 mm)')
+    return save_pen(ws, a.length, '직접 입력')
+
+
+def save_pen(ws, length, source):
+    ws.pop('tcp', None)                                 # old two-TCP record (BrushPen), replaced by this
+    ws['pen'] = {'length_mm': round(float(length), 2), 'measured': time.strftime('%Y-%m-%d %H:%M'), 'source': source}
+    print(f'붓펜 길이 {length:.2f} mm 저장 ({source})')
     if ws.get('pen_zero'):
-        print('주의: TCP가 바뀌면 붓 끝 높이도 바뀜 → zero를 다시 재세요')
         ws['pen_zero']['stale'] = True
+        print('주의: 붓펜 길이가 바뀌었으니 zero를 다시 재세요')
     return True
 
 
-def read_corners(a, robot):
-    if a.points:
-        pts = json.loads(Path(a.points).read_text())
-        return {k: [float(v) for v in pts[k]] for k in W.CORNERS}
-    pts = {}
-    print('종이를 글씨 쓰는 방향으로 봤을 때 A 왼쪽 아래 → B 오른쪽 아래 → C 오른쪽 위 → D 왼쪽 위 순서.')
-    print('각 모서리에서 붓 끝이 종이에 "막 닿게"(먹이 묻기 직전) 맞춥니다. 모서리에서 5 mm 안쪽을 권장.')
-    for k in W.CORNERS:
-        if robot is None:
-            raw = input(f'{k} {W.CORNER_NAMES[k]}: 티치펜던트의 x y z 입력 (공백 구분): ')
-            pts[k] = [float(v) for v in raw.replace(',', ' ').split()[:3]]
-        else:
-            input(f'{k} {W.CORNER_NAMES[k]}에 맞추고 Enter: ')
-            pts[k] = robot.current()
-        print('   ', [round(v, 2) for v in pts[k]])
-    return pts
+def cmd_pen_touch(ws, cfg, a):
+    """Measure the pen length by touch: holding the pen, the robot goes above a named point and steps down
+    pen_touch.step_mm at a time; press q the moment the tip touches the paper. length = fingertip z − paper z.
+    Starts start_above_mm above where the current length puts the tip, gives up max_below_mm below it."""
+    need_workspace(ws)
+    t, safe = cfg['pen_touch'], cfg['robot']['safe_height']
+    guess = a.length or (ws.get('pen') or {}).get('length_mm') or t['default_length_mm']
+    name = a.at or t['at']
+    x, y, _ = W.point(ws, name)
+    surf = W.surface_z(ws, x, y)
+    step = a.line_step or t['step_mm']
+    z_start, z_stop = surf + guess + t['start_above_mm'], surf + guess - t['max_below_mm']
+    print(f"{name} {W.PROBE_NAMES[name]} ({x:.1f}, {y:.1f}), 종이 z {surf:.2f}. 지금 길이 {guess:g} mm 기준으로 "
+          f"붓 끝 평면 위 +{t['start_above_mm']:g} → −{t['max_below_mm']:g} mm (손끝 z {z_start:.2f} → {z_stop:.2f}), "
+          f"{step:g} mm씩")
+    if a.plan:
+        return False
+    robot = connect(cfg)
+    touched = None
+    try:
+        robot.home()
+        input('붓펜을 쥐었는지, 붓 끝 아래가 비었는지 확인 후 Enter. 내려가는 중 붓 끝이 종이에 닿는 순간 q: ')
+        robot.travel(x, y, z_start + safe)
+        robot.line(x, y, z_start)
+        f0 = robot.force()[2]
+        z = z_start
+        with StopKey() as key:
+            while z - step >= z_stop - 1e-9:
+                z -= step
+                robot.line(x, y, z)
+                time.sleep(t['pause_s'])
+                dfz = abs(robot.force()[2] - f0)
+                print(f'\r  손끝 z {z:8.2f} → 길이라면 {z - surf:6.2f} mm   ΔFz {dfz:4.1f} N ', end='', flush=True)
+                if key.pressed():
+                    touched = robot.current()[2]
+                    print('\n    q → 멈춤')
+                    break
+                if dfz >= cfg['zero']['max_force_n']:
+                    touched = robot.current()[2]
+                    print(f"\n    힘 {dfz:.1f} N ≥ {cfg['zero']['max_force_n']} N → 멈춤 (이미 눌림: 길이가 조금 짧게 나옴)")
+                    break
+            else:
+                print(f"\n    붓 끝 추정 위치보다 {t['max_below_mm']:g} mm 더 내려가도 q 없음 → 멈춤. "
+                      f'붓펜을 쥐었는지, 길이(--length)를 확인하세요')
+        robot.line(x, y, (touched or z) + safe + 10)
+    finally:
+        robot.end()
+    if touched is None:
+        return False
+    length = touched - surf
+    print(f'붓펜 길이 = 손끝 z {touched:.2f} − 종이 z {surf:.2f} = {length:.2f} mm '
+          f'(반응이 늦은 만큼 약간 짧게 나옴, 남는 차이는 zero가 보정)')
+    if input('저장할까요? [Y/n] ').strip().lower() in ('', 'y'):
+        return save_pen(ws, length, f'터치 측정 ({name}, {step:g} mm 스텝)')
+    return False
 
 
 def cmd_workspace(ws, cfg, a):
-    robot = None if (a.manual or a.points) else robot_or_none(cfg, False)
+    pc, rc = cfg['paper'], cfg['robot']
+    tcp, safe = rc['tcp'], rc['safe_height']
+    n = a.heights or 5
+    if n not in W.PROBE_SETS:
+        raise SystemExit(f'--heights 는 {sorted(W.PROBE_SETS)} 중 하나')
+    if a.anchor and len(a.anchor) not in (2, 6):
+        raise SystemExit('--anchor 는 X Y 또는 X Y Z A B C')
+    old = ws.get('workspace')
+    anchor_pose = None
+    if a.heights:                                   # reuse the stored xy frame
+        if not old:
+            raise SystemExit('저장된 workspace가 없음: 먼저 calibrate.py workspace (처음 측정)')
+        frame = {k: old[k] for k in FRAME_KEYS}
+        anchor_pose = old.get('anchor_pose')
+    elif a.anchor or ws.get('anchor'):
+        if not a.anchor:
+            st = ws['anchor']
+            if st['margin_mm'] != pc['margin_mm']:
+                raise SystemExit(f"저장된 기준점은 여백 {st['margin_mm']} mm 기준, 지금 설정은 {pc['margin_mm']} mm: anchor 다시 저장")
+            a.anchor = st['pose']
+        anchor_pose = list(a.anchor) if len(a.anchor) == 6 else None
+        frame = W.frame_from_anchor(a.anchor[:2], pc['size_mm'], pc['margin_mm'], pc['right_axis'], pc['down_axis'])
+    elif a.plan:
+        raise SystemExit('--plan 은 --anchor X Y (또는 --heights) 가 필요')
+    else:
+        frame = None
+    robot = None if a.plan else connect(cfg)
+    if robot:
+        robot.home()                                    # every test run starts and ends at home
+    probes, log = {}, {}
     try:
-        corners = read_corners(a, robot)
+        if robot:
+            print(f'TCP {tcp} (그리퍼 손끝). 붓펜은 아직 집지 않습니다.')
+            gw = rc['probe_grip_width_mm']
+            ask(a, f"그리퍼가 {'완전히 닫혔는지' if gw == 0 else f'폭 {gw} mm인지'} 확인 후 Enter (폭에 따라 손끝 높이가 달라짐): ")
+        if frame is None:
+            print(f"기준점 TL: 종이 왼쪽 위 모서리에서 오른쪽·아래로 각 {pc['margin_mm']:g} mm인 곳.")
+            input('그리퍼를 수직으로 세워 TL 위로 옮기고, 종이 위 5~10 mm까지 내린 뒤 Enter: ')
+            anchor_pose = fix_orientation(robot.pose(), cfg)
+            print('    기준점 자세 (x y z rx ry rz):', [round(v, 2) for v in anchor_pose])
+            frame = W.frame_from_anchor(anchor_pose[:2], pc['size_mm'], pc['margin_mm'], pc['right_axis'],
+                                        pc['down_axis'])
+        elif robot and not old:
+            ask(a, f'로봇이 기준점 {[round(v, 1) for v in frame["anchor_xy"]]} 위로 움직입니다. 경로가 비었는지 보고 Enter: ')
+        tmp = {'workspace': frame}
+        for name, u, v in W.probe_uv(frame['size_mm'], pc['margin_mm'], W.PROBE_SETS[n]):
+            x, y = W.paper_to_base(tmp, u, v)
+            print(f'{name} {W.PROBE_NAMES[name]}: 종이 ({u:g}, {v:g}) mm → 로봇 ({x:.1f}, {y:.1f})')
+            if robot is None:
+                continue
+            app = cfg['touch']['approach_mm']
+            if probes:                                                 # floor known from the previous point
+                start_z = list(probes.values())[-1][2] + app
+            elif old and a.heights:                                    # known plane from the last measurement
+                start_z = W.surface_z({'workspace': old}, x, y) + app
+            elif anchor_pose and len(anchor_pose) == 6:
+                start_z = anchor_pose[2]                               # first point: the height set by hand at TL
+            else:
+                raise SystemExit('시작 높이를 모름: --anchor 에 Z까지(6개) 주거나 손으로 기준점을 잡으세요')
+            cur = robot.current()
+            if math.hypot(cur[0] - x, cur[1] - y) > 1.0:              # not already above this point
+                air = start_z if probes else start_z + app            # first point: hand height + approach
+                if cur[2] < air:
+                    robot.line(cur[0], cur[1], air)                    # straight up first
+                robot.travel(x, y, air)                                # movejx in the air
+            robot.line(x, y, start_z)                                  # movel to the start height
+            contact, info = robot.touch_down(cfg['touch'])             # force/compliance descent
+            if not contact:
+                raise SystemExit(f"중단: 접촉 못 찾음 ({info['reason']}) — 시작 높이·옆 장애물 확인 후 다시 실행")
+            print(f"    z {contact[2]:.3f} (ΔFz {info['contact_dfz_n']:.2f} N)")
+            probes[name], log[name] = contact, info
+            robot.line(x, y, contact[2] + cfg['touch']['approach_mm'])
     finally:
         if robot is not None:
-            robot.close()
-    sec = W.frame_from_corners(corners)
-    sec['plane'] = W.fit_plane([corners[k] for k in W.CORNERS])
-    sec['corners'] = corners
-    sec['measured'] = time.strftime('%Y-%m-%d %H:%M')
-    sec['tcp_at_measure'] = (ws.get('tcp') or {}).get('name')
-    p = sec['plane']
-    print(f"원점 {sec['origin']}, 회전 {sec['rotation_deg']:.2f}°, 잰 크기 {sec['measured_size_mm']} mm, "
-          f"직각 오차 {sec['skew_deg']}°, 평면 RMS {p['rms_mm']:.3f} mm (최대 {p['max_resid_mm']:.3f})")
-    warns = W.check_workspace(sec, cfg['paper']['size_mm'])
+            robot.end()
+    if a.plan:
+        return False
+    plane = W.heights_to_plane(probes, old['plane'] if (old and n == 1) else None)
+    now = time.strftime('%Y-%m-%d %H:%M')
+    sec = {**frame, 'plane': plane, 'anchor_pose': anchor_pose, 'probes': probes, 'margin_mm': pc['margin_mm'],
+           'center_dev_mm': W.center_deviation(plane, probes), 'tcp': tcp,
+           'probe_grip_width_mm': rc['probe_grip_width_mm'],
+           'heights_measured': now, 'xy_measured': old.get('xy_measured') if a.heights else now,
+           'touch': {'settings': cfg['touch'], 'log': log}}
+    sec['points'] = W.named_points({'workspace': sec})
+    p = plane
+    print(f"평면 z = {p['a']:.5f}x + {p['b']:.5f}y + {p['c']:.3f}"
+          + (f", 잔차 RMS {p['rms_mm']:.3f} mm" if n > 3 else '')
+          + (f", 가운데 편차 {sec['center_dev_mm']:+.3f} mm" if sec['center_dev_mm'] is not None else '')
+          + (f", 높이 변화 {p['shift_mm']:+.3f} mm" if 'shift_mm' in p else ''))
+    for k, v in sec['points'].items():
+        print(f"  {k} {W.PROBE_NAMES[k]}: {v['xyz']}")
+    warns = W.check_workspace(sec)
     for w in warns:
         print('경고:', w)
-    if warns and input('경고가 있습니다. 그래도 저장할까요? [y/N] ').strip().lower() != 'y':
+    if warns and a.ask and input('경고가 있습니다. 그래도 저장할까요? [y/N] ').strip().lower() != 'y':
         return False
     ws['workspace'] = sec
     if ws.get('pen_zero'):
         ws['pen_zero']['stale'] = True
-        print('참고: 작업면이 바뀌었으니 zero도 다시 재는 것을 권장')
+        print('참고: 높이를 다시 쟀으니 붓펜을 집은 뒤 zero도 다시 재세요')
     return True
+
+
+def ask(a, msg):
+    """Confirmation prompt; only with --ask (otherwise the message is printed and the run continues)."""
+    if a.ask:
+        input(msg)
+    else:
+        print(msg + '(건너뜀, --ask면 Enter 대기)')
 
 
 def need_workspace(ws):
@@ -115,61 +276,204 @@ def need_workspace(ws):
 
 def cmd_check(ws, cfg, a):
     need_workspace(ws)
-    robot = robot_or_none(cfg, a.plan)
-    (wu, wv), m = cfg['paper']['size_mm'], cfg['paper']['margin_mm']
-    pts = [('A', m, m), ('B', wu - m, m), ('C', wu - m, wv - m), ('D', m, wv - m), ('가운데', wu / 2, wv / 2)]
+    w = ws['workspace']
+    robot = None if a.plan else connect(cfg)
+    if robot:
+        robot.home()                                    # every test run starts and ends at home
+        input('check는 그리퍼 손끝을 종이 위 2 mm로 내립니다. 붓펜을 쥐고 있지 않은지 확인 후 Enter: ')
     safe = cfg['robot']['safe_height']
     try:
-        for name, u, v in pts:
-            x, y = W.paper_to_base(ws, u, v)
-            z = W.surface_z(ws, x, y) + 2.0
-            print(f'{name}: x {x:.1f} y {y:.1f} → 종이 위 2 mm (z {z:.2f})')
+        for name, pt in w['points'].items():
+            x, y, z = pt['xyz']
+            z += 2.0
+            print(f'{name} {W.PROBE_NAMES[name]}: ({x:.1f}, {y:.1f}) → 종이 위 2 mm (z {z:.2f})')
             if robot:
-                robot.move(x, y, z + safe)
-                robot.move(x, y, z, vel=10, acc=20)
-                input('  붓 끝과 종이 간격이 약 2 mm인지 보고 Enter: ')
-                robot.move(x, y, z + safe)
+                robot.travel(x, y, z + safe)
+                robot.line(x, y, z)
+                input('  손끝과 종이 간격이 약 2 mm인지 보고 Enter: ')
+                robot.line(x, y, z + safe)
     finally:
         if robot:
-            robot.close()
+            robot.end()
     return False
 
 
 def cmd_zero(ws, cfg, a):
+    """Find where the pen starts to ink, relative to the probed plane.
+    One pass, no questions: short lines from zero.start_mm down to zero.end_mm, zero.step_mm apart (thin → thick),
+    left to right from the top-left, wrapping to the next row. Press q to stop after the current line (e.g. once ink
+    shows). Then read the first inked line off the paper and type its offset (or later: zero --set V).
+    Force guard stops early."""
     need_workspace(ws)
-    robot = robot_or_none(cfg, a.plan)
-    z, m, safe = cfg['zero'], cfg['paper']['margin_mm'], cfg['robot']['safe_height']
-    tmp = {**ws, 'pen_zero': None}  # search around the touch plane
+    w = ws['workspace']
+    z, m, safe = cfg['zero'], w['margin_mm'], cfg['robot']['safe_height']
+    length = W.pen_length(ws)                          # stops here if calibrate.py pen was never run
+    if a.set is not None:                              # record the value read from the paper, no motion
+        return save_zero(ws, cfg, a.set, length)
+    lo, hi = a.range or (z['start_mm'], z['end_mm'])
+    step = a.line_step or z['step_mm']
+    if hi > z['end_mm'] + 1e-9:
+        raise SystemExit(f"끝 {hi} mm > 0점 찾기 한계 {z['end_mm']} mm (robot.yaml zero.end_mm)")
+    offs = W.zero_offsets(lo, hi, step)
     try:
-        for k, off in enumerate(z['offsets_mm']):
-            u = m + k * 12
-            (x0, y0), (x1, y1) = W.paper_to_base(ws, u, m + z['line_mm']), W.paper_to_base(ws, u, m)
-            z0, z1 = W.pen_z(tmp, x0, y0, off), W.pen_z(tmp, x1, y1, off)
-            print(f'{k + 1:2d}번 offset {off:+.1f} mm: ({x0:.1f},{y0:.1f},{z0:.2f}) → ({x1:.1f},{y1:.1f},{z1:.2f})')
-            if robot:
-                robot.move(x0, y0, z0 + safe)
-                robot.move(x0, y0, z0, vel=5, acc=20)
-                robot.move(x1, y1, z1, vel=z['speed'], acc=50)
-                robot.move(x1, y1, z1 + safe, vel=10, acc=20)
+        slots = W.zero_slots(w['size_mm'], m, z['pitch_mm'], z['line_mm'], len(offs), start=a.col)
+    except ValueError as e:
+        raise SystemExit(str(e))
+    tmp = {**ws, 'pen_zero': None}                     # offsets relative to the touch plane
+    print(f'{lo:+.1f} → {hi:+.1f} mm, {step:g} mm 간격 {len(offs)}줄 (왼쪽 위부터 오른쪽으로, 끝에서 아래 줄로)'
+          + (f', {a.col}번째 칸부터' if a.col else ''))
+    robot = None if a.plan else connect(cfg)            # same fingertip TCP; pen_z adds the pen length
+    drawn = []
+    try:
+        if robot:
+            robot.home()                                # every test run starts and ends at home
+            ask(a, f'붓펜을 집었는지 확인 후 Enter (TCP {robot.tcp}, 붓펜 길이 {length:g} mm): ')
+            print('긋는 중에 q를 누르면 지금 줄을 마치고 멈춥니다.')
+        with StopKey() as key:
+            for off, (row, col, u, v_top) in zip(offs, slots):
+                (x0, y0), (x1, y1) = W.paper_to_base(ws, u, v_top), W.paper_to_base(ws, u, v_top - z['line_mm'])
+                z0, z1 = W.pen_z(tmp, x0, y0, off), W.pen_z(tmp, x1, y1, off)
+                print(f'  {row + 1}줄 {col + 1}번 offset {off:+.1f} mm (z {z0:.2f})')
+                if robot is None:
+                    continue
+                robot.travel(x0, y0, z0 + safe)
+                f0 = robot.force()[2]
+                robot.line(x0, y0, z0)
+                dfz = abs(robot.force()[2] - f0)
+                if dfz >= z['max_force_n']:             # stiff pen pressed too hard: stop here
+                    robot.line(x0, y0, z0 + safe)
+                    print(f'    힘 {dfz:.1f} N ≥ {z["max_force_n"]} N → 여기서 멈춤 (이미 닿은 것으로 봄)')
+                    break
+                robot.line(x1, y1, z1, vel=z['speed'], acc=50)
+                robot.line(x1, y1, z1 + safe)
+                drawn.append(off)
+                if key.pressed():
+                    print('    q → 멈춤')
+                    break
     finally:
         if robot:
-            robot.close()
-    if a.plan:
+            robot.end()
+    if robot is None:
         return False
-    v = input('먹이 처음 묻은 선의 offset(mm)을 입력 (예: 0.4): ').strip()
-    ws['pen_zero'] = {'offset_mm': float(v), 'measured': time.strftime('%Y-%m-%d %H:%M'),
-                      'tcp_at_measure': (ws.get('tcp') or {}).get('name')}
+    if drawn:
+        print(f'{len(drawn)}줄 그음 ({drawn[0]:+.1f} ~ {drawn[-1]:+.1f} mm). 같은 종이에 이어 그으려면 --col {a.col + len(drawn)}')
+    v = input('먹이 처음 묻은 줄의 offset(mm) 입력 (Enter = 저장 안 함, 나중에 zero --set V): ').strip()
+    return save_zero(ws, cfg, float(v), length) if v else False
+
+
+def save_zero(ws, cfg, v, length):
+    z = cfg['zero']
+    if v > z['end_mm']:
+        raise SystemExit(f"0점 {v} mm가 0점 찾기 한계 {z['end_mm']} mm보다 깊음")
+    d = z['max_depth_mm']
+    ws['pen_zero'] = {'offset_mm': v, 'max_depth_mm': d, 'max_press_mm': round(v + d, 3),
+                      'measured': time.strftime('%Y-%m-%d %H:%M'),
+                      'tcp_at_measure': cfg['robot']['tcp'], 'pen_length_mm': length}
+    print(f'pen_zero {v:+.2f} mm 저장 (가장 깊은 누름 = 0점 + {d:g} = 평면 기준 {v + d:+.2f} mm)')
+    return True
+
+
+class StopKey:
+    """Non-blocking 'q' check between lines (terminal in cbreak mode, no Enter needed). Not a terminal → never stops."""
+    def __enter__(self):
+        self.old = None
+        if sys.stdin.isatty():
+            import termios
+            import tty
+            self.old = termios.tcgetattr(sys.stdin)
+            tty.setcbreak(sys.stdin.fileno())
+        return self
+
+    def pressed(self):
+        if self.old is None:
+            return False
+        import select
+        hit = False
+        while select.select([sys.stdin], [], [], 0)[0]:
+            hit |= sys.stdin.read(1).lower() == 'q'
+        return hit
+
+    def __exit__(self, *exc):
+        if self.old is not None:
+            import termios
+            termios.tcsetattr(sys.stdin, termios.TCSADRAIN, self.old)
+
+
+def fix_orientation(pose, cfg, limit_deg=1.0):
+    """Keep x y z of a taught pose and replace A B C with robot.yaml orientation (fixed end effector).
+    Warns when the taught pose was tilted or twisted more than limit_deg: then x y was read with a tilted tool,
+    so re-teach it with the tool straight down (pendant A B C = orientation)."""
+    ori = [float(v) for v in cfg['robot']['orientation']]
+    tilt, twist = W.tool_tilt(pose[3:6])
+    ref_tilt, ref_twist = W.tool_tilt(ori)
+    if abs(tilt - ref_tilt) > limit_deg or abs(twist - ref_twist) > limit_deg:
+        print(f'    경고: 가르친 자세가 고정 자세 {ori}에서 기울기 {tilt - ref_tilt:.1f}°, 비틀림 {twist - ref_twist:.1f}° 다름 '
+              f'→ 펜던트에서 A B C를 {ori}로 맞춘 뒤 x y만 조그로 다시 가르치세요')
+    return [float(v) for v in pose[:3]] + ori
+
+
+def cmd_anchor(ws, cfg, a):
+    """Store the TL anchor pose once (x y z rx ry rz); workspace then uses it without arguments."""
+    if a.extra:
+        if len(a.extra) != 6:
+            raise SystemExit('anchor X Y Z A B C (6개) 또는 인자 없이(현재 로봇 자세)')
+        pose = [float(v) for v in a.extra]
+    else:
+        robot = connect(cfg)
+        try:
+            input('그리퍼를 수직으로 세워 기준점 TL 위 5~10 mm에 두고 Enter: ')
+            pose = robot.pose()
+        finally:
+            robot.close()
+    pose = fix_orientation(pose, cfg)
+    ws['anchor'] = {'pose': pose, 'margin_mm': cfg['paper']['margin_mm'], 'tcp': cfg['robot']['tcp'],
+                    'measured': time.strftime('%Y-%m-%d %H:%M')}
+    print('기준점 저장:', [round(v, 2) for v in pose])
+    return True
+
+
+def cmd_pose(ws, cfg, a):
+    names = cfg.get('poses', {})
+    if a.name not in names:
+        raise SystemExit(f"pose 이름은 {list(names)} 중 하나 (robot.yaml poses에 추가 가능)")
+    tcp = cfg['robot']['tcp']
+    nums = a.extra[1:] if a.extra and a.extra[0] == a.name else a.extra
+    if nums:                                    # pendant values typed in: pose NAME X Y Z A B C
+        if len(nums) != 6:
+            raise SystemExit('pose NAME X Y Z A B C (6개) 또는 NAME만(현재 로봇 자세)')
+        p = fix_orientation([float(v) for v in nums], cfg)
+        source = f'펜던트 값 입력 (TCP 확인 필요: 펜던트 TCP가 {tcp}여야 함)'
+    else:
+        robot = connect(cfg)
+        try:
+            input(f"{a.name}: {names[a.name]} — 로봇을 그 자세로 옮기고 Enter: ")
+            p = fix_orientation(robot.pose(), cfg)
+        finally:
+            robot.close()
+        source = f"로봇에서 읽음 (TCP {tcp})"
+    print('   ', [round(v, 2) for v in p], '—', source)
+    ws.setdefault('poses', {})[a.name] = {'posx': p, 'measured': time.strftime('%Y-%m-%d %H:%M'),
+                                          'note': names[a.name], 'tcp_at_measure': tcp, 'source': source}
     return True
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('step', choices=['show', 'tcp', 'workspace', 'check', 'zero'])
+    ap.add_argument('step', choices=['show', 'pen', 'anchor', 'workspace', 'check', 'zero', 'pose'])
+    ap.add_argument('extra', nargs='*', help='pose 이름 (pose 단계) / X Y Z A B C (anchor 단계)')
     ap.add_argument('--name')
-    ap.add_argument('--length', type=float)
-    ap.add_argument('--manual', action='store_true')
-    ap.add_argument('--points')
+    ap.add_argument('--length', type=float, help='pen: 그리퍼 손끝(TCP) → 붓 끝 [mm] (--touch와 같이 주면 시작 높이 기준)')
+    ap.add_argument('--touch', action='store_true', help='pen: 로봇으로 대서 재기 (닿는 순간 q)')
+    ap.add_argument('--at', choices=list(W.PROBE_NAMES), help='pen --touch: 잴 위치 (기본 robot.yaml pen_touch.at)')
+    ap.add_argument('--heights', type=int)
+    ap.add_argument('--anchor', type=float, nargs='+', metavar='V')
     ap.add_argument('--plan', action='store_true')
+    ap.add_argument('--range', type=float, nargs=2, metavar=('FROM', 'TO'),
+                    help='zero: FROM~TO mm만 긋기 (기본 zero.start_mm ~ end_mm)')
+    ap.add_argument('--step', dest='line_step', type=float, help='zero: 선 간격 / pen --touch: 내려가는 스텝 [mm]')
+    ap.add_argument('--col', type=int, default=0, help='zero: 이 칸부터 긋기 (같은 종이에 이어 그을 때, 앞 선과 겹치지 않게)')
+    ap.add_argument('--set', type=float, help='zero: 종이에서 읽은 0점 offset 저장 (로봇 안 움직임)')
+    ap.add_argument('--ask', action='store_true', help='확인마다 Enter 대기 (기본은 바로 진행, 경고가 있어도 저장하고 이전 값은 history에)')
     ap.add_argument('--file', default=str(CONFIG / 'workspace.json'))
     ap.add_argument('--config', default=str(CONFIG / 'robot.yaml'))
     a = ap.parse_args()
@@ -177,10 +481,13 @@ def main():
     ws = W.load(a.file)
     if a.step == 'show':
         return cmd_show(ws, cfg)
-    if a.step == 'tcp' and (a.name is None or a.length is None):
-        raise SystemExit('tcp: --name 과 --length 가 필요')
-    changed = {'tcp': lambda: cmd_tcp(ws, a), 'workspace': lambda: cmd_workspace(ws, cfg, a),
-               'check': lambda: cmd_check(ws, cfg, a), 'zero': lambda: cmd_zero(ws, cfg, a)}[a.step]()
+    if a.step == 'pen' and a.length is None and not a.touch:
+        raise SystemExit('pen: --length L (직접 입력) 또는 --touch (로봇으로 대서 재기)')
+    if a.step == 'pose':
+        a.name = a.name or (a.extra[0] if a.extra else None)
+    changed = {'pen': lambda: cmd_pen(ws, cfg, a), 'workspace': lambda: cmd_workspace(ws, cfg, a),
+               'check': lambda: cmd_check(ws, cfg, a), 'zero': lambda: cmd_zero(ws, cfg, a),
+               'pose': lambda: cmd_pose(ws, cfg, a), 'anchor': lambda: cmd_anchor(ws, cfg, a)}[a.step]()
     if changed:
         out = W.save(a.file, ws, Path(a.file).parent / 'history')
         print(f"저장 {out} (v{ws['version']})")

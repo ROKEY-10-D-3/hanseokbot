@@ -47,7 +47,7 @@ python3 -m admin_qt --sim                # ROS 없이 화면만 (앱 안의 가�
 - **상태 줄**: 로봇 상태(3초 넘게 안 오면 `수신 없음`), 붓펜 낙하, 명령 받는 노드 수, 정지 서비스 보임 여부, 관람객 작업 진행.
   - `명령 받는 노드`는 `/TEMP_admin_cmd`를 구독하는 **모든** 노드 수입니다. `ros2 topic echo /TEMP_admin_cmd`를 켜 두면 로봇 노드가 죽어도 `1개`로 보이고 버튼이 켜지니, 운영 중에는 echo를 끄세요.
   - 로봇 상태가 `수신 없음`이어도 버튼 판단은 마지막으로 받은 상태로 합니다(노드가 죽으면 위 노드 수가 0이 되어 막힘).
-- **A5 배치 미리보기**: 210×148, 여백 20, 칸 25 mm, 최대 3줄·18칸(띄어쓰기 포함). 가운데 정렬로, 배치는 저장소의 `ros2_ws/tools/paper_layout.py`를 그대로 불러 씀(웹 `paper.js`와 같은 결과). 완성형 한글·띄어쓰기만 입력됨, 넘치면 빨간 경고. 로봇은 `write_text.py --align center`로 써야 같은 자리.
+- **A5 배치 미리보기**: 210×148, 여백 20, 칸 25 mm, 최대 3줄·18칸(띄어쓰기 포함). 가운데 정렬로, 배치는 저장소의 `ros2_ws/tools/paper_layout.py`를 그대로 불러 씀(웹 `paper.js`와 같은 결과). 완성형 한글·띄어쓰기만 입력됨, 넘치면 빨간 경고. 로봇 `write_text.py` 기본 배치(가운데 정렬)와 같은 자리.
 - **기록**: 화면 아래 표(최근 50줄) + 파일 `~/.hanseokbot/admin_qt.log`(1 MB × 4개 순환). `HANSEOKBOT_LOG_DIR`로 위치 변경.
 
 ## 토픽 (웹 `static/js/config.js`, `tools/fake_robot.py`, `tools/mock_rosbridge.py`와 같아야 함 → 바꾸면 네 곳 모두)

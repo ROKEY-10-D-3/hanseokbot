@@ -124,7 +124,7 @@ HS.screens.robotCtl = (function () {
     $('#rcInfo').innerHTML = n
       ? `${n}칸 / 최대 ${L.max}칸 · ${lines}${r.wrap === 'char' ? ' (어절로는 3줄을 넘어 글자 단위로 나눔)' : ''}`
         + (err ? ` · <b class="err-inline">${err} → 로봇이 거절합니다</b>` : '')
-      : `칸 ${L.cell} mm · 최대 ${L.rows}줄 · 띄어쓰기 포함 최대 ${L.max}칸. 띄어쓰기 기준으로 줄을 나누고 가운데 정렬합니다 (로봇 write_text.py --align center와 같음).`;
+      : `칸 ${L.cell} mm · 최대 ${L.rows}줄 · 띄어쓰기 포함 최대 ${L.max}칸. 띄어쓰기 기준으로 줄을 나누고 가운데 정렬합니다 (로봇 write_text.py 기본 배치와 같음).`;
   }
 
   return {

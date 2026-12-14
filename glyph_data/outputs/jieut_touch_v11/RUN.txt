@@ -1,0 +1,5 @@
+실행: jieut_touch_v11 (2026-12-14 11:39, 커밋 a0e364c)
+입력: outputs/order_std_v11/glyphData_best.json sha256 116d54fd37258483…
+명령: python3 scripts/unify_jieut_touch.py outputs/order_std_v11/glyphData_best.json outputs/jieut_touch_v11
+설정: 초성 ㅈ·ㅊ 삐침이 가로에 닿게 (TOUCH 30 fu, JOIN 30 fu), (A) 조각 옮김 (B) 먹 안일 때 점 1개 추가
+출력: glyphData_best.json sha256 0447364faffa5fa6… 고친 글자 19: 졸종좋주죽준줄중즉촉촌총추축춘충취측층

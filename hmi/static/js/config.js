@@ -53,7 +53,7 @@ HS.CONFIG = {
     LINE_RATIO: 1.15,       // 줄 간격 = 칸 × 이 값 (28.75 mm)
     INK_BOTTOM: 1.02,       // 글자 먹이 칸 아래로 내려오는 정도 (write_text.py INK_BOTTOM, 줄 수 계산용)
     SPACE_RATIO: 0.5,       // 가운데 정렬에서 줄 안 띄어쓰기 폭 = 칸 × 이 값 (paper_layout.py space_ratio)
-    ALIGN: 'center',        // 'center'(기본, 로봇 write_text.py --align center) | 'top_left'(예전 왼쪽 위부터)
+    ALIGN: 'center',        // 'center'(기본 = 로봇 write_text.py 기본) | 'top_left'(예전 왼쪽 위부터 = write_text.py --align top_left)
   },
 
   /* ───────── 운영 값 ───────── */

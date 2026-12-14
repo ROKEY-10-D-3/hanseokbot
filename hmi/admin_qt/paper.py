@@ -3,7 +3,7 @@
 배치 규칙은 로봇 쪽 ros2_ws/tools/paper_layout.py arrange()를 그대로 불러 쓴다 (웹 static/js/paper.js는 그걸 옮긴 것).
   - 가운데 정렬(center, 2026-12-14 채택): 띄어쓰기(어절) 단위로 줄을 나누고, 줄마다 가로 가운데, 줄 덩어리 전체를 세로 가운데.
     줄 안 띄어쓰기는 반 칸. 한 줄(6칸)보다 긴 어절은 고르게 자르고, 어절로 3줄을 넘으면 글자 단위(6칸씩)로 나눈다.
-  - 로봇은 write_text.py --align center로 써야 이 미리보기와 같은 자리에 쓴다 (--align 없이 쓰면 예전 왼쪽 위부터 배치).
+  - 로봇 write_text.py 기본 배치도 가운데 정렬이라 옵션 없이 쓰면 이 미리보기와 같은 자리 (예전 방식은 --align top_left).
 A5 210×148, 여백 20, 칸 25 → 6칸 × 3줄 = 최대 18칸 (띄어쓰기 포함, 입력 제한 기준).
 """
 import re
@@ -53,7 +53,7 @@ def info_text(text, L=None):
     n = len(text)
     if not n:
         return (f"칸 {L['cell']:g} mm · 최대 {L['rows']}줄 · 띄어쓰기 포함 최대 {L['max']}칸. "
-                "띄어쓰기 기준으로 줄을 나누고 가운데 정렬합니다 (로봇 write_text.py --align center와 같음).")
+                "띄어쓰기 기준으로 줄을 나누고 가운데 정렬합니다 (로봇 write_text.py 기본 배치와 같음).")
     r = arrange(text)
     lines = " · ".join(f"{i + 1}줄 「{s}」" for i, s in enumerate(r["lines"]))
     s = f"{n}칸 / 최대 {L['max']}칸 · {lines}"

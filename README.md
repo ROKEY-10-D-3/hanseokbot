@@ -10,6 +10,8 @@
 사용자가 입력한 한글 문구를 **조선궁서체 모양 그대로, 올바른 획순으로, 굵기가 변하는 붓펜 글씨로** 종이에 쓰는 협동로봇 시스템입니다.
 DOOSAN ROKEY 협동로봇 프로젝트(1주, 팀 D-3)의 결과물입니다.
 
+**문서 사이트:** https://rokey-10-d-3.github.io/hanseokbot/docs/ (프로젝트 허브 · 아키텍처 · 개발 기록 · 트러블슈팅. main에 push하면 1~2분 뒤 반영)
+
 - 로봇: 두산 M0609, OnRobot RG2 그리퍼, 카트리지식 붓펜 (스프링 홀더, 수직 고정)
 - 소프트웨어: ROS 2 (doosan-robot2 / dsr_control2), Python, Tegaki(폰트 → 획 데이터)
 
@@ -24,7 +26,7 @@ DOOSAN ROKEY 협동로봇 프로젝트(1주, 팀 D-3)의 결과물입니다.
 붓 기울임·비틀기·속도 리듬처럼 서예가의 붓놀림은 재현하지 않습니다(붓펜 수직 고정 구조).
 
 ```
-[오프라인]  조선궁서체 TTF ─► Tegaki + 획순 레퍼런스 ─► 검사·후처리 ─► glyph_db      (glyph_data/)
+[오프라인]  조선궁서체 TTF ─► Tegaki + 획순 레퍼런스 ─► 검사·후처리 ─► 채택 glyphData (glyph_db, glyph_data/)
             붓펜 직선 실험 ─► 깊이↔굵기 LUT                                          (brush_lut/)
 [온라인]    문구 입력(hmi/) ─► 배치·mm 변환 ─► 3D 궤적(x, y, z) ─► M0609 필기       (ros2_ws/)
 ```
@@ -41,17 +43,17 @@ docs/         팀 제출물 원본: 아키텍처, 순서도, 인터페이스 정
 ```
 각 폴더의 README에 무엇을 넣는지 적어 두었습니다. 로봇 브링업 단축 명령(`sod`, `sodvir`, `sodreal`)은 [ros2_ws/README.md](ros2_ws/README.md#실행-단축-명령-sod--sodvir--sodreal). 세부 구조는 작업하면서 그 폴더 안에서 정합니다.
 
-현재 상태: 오프라인 획 데이터는 650자 생성·검증까지 진행(자동 검사 오류 291자, 원본 대비 IoU 0.963). 자세한 내용은 [glyph_data/README.md](glyph_data/README.md).
+현재 상태: **[docs/STATUS.md](docs/STATUS.md)** (진행 상황, 열린 트러블슈팅, 다음 작업). 2026-12-13 기준: 실제 로봇이 종이에 한글 문장을 씀(글자 데이터 672자), 깊이↔굵기 측정표·속도 6 mm/s·시작 깊이 경사 0.5 채택. 글자 데이터 후보 smooth_v11은 실기 확인 전. 프로젝트 전체를 한 장에서 보려면 **[docs/index.html](docs/index.html)**.
 
 ## 역할 분담 (2026-12-11 기준, 잠정)
 | 역할 | 담당 | 구역 | 주요 일 |
 |---|---|---|---|
-| A. 글자 데이터 | 정제경 | `glyph_data/` | 시연 글자 확정([상태](glyph_data/docs/DEMO_GLYPHS.md)), glyph_db 형식·내보내기 |
+| A. 글자 데이터 | 정제경 | `glyph_data/` | 시연 글자 확정([상태](glyph_data/docs/DEMO_GLYPHS.md)), 채택 glyphData(= glyph_db, `glyph_data/data/adopted.json`) 관리 |
 | B. 보정·측정 | 정성윤 | `brush_lut/`, `ros2_ws`(보정) | 작업 영역·붓 끝 0점·TCP 측정, 깊이↔굵기 측정표 |
 | C. 로봇 실행 | 박수형 | `ros2_ws/` | 인터페이스, 궤적 생성, FSM·재개, 예외 4종 |
 | D. HMI·발표 | 손병현 | `hmi/`, `docs/` | 관람객·관리자 웹앱, rosbridge 연결, 발표 자료 |
 
-주고받는 것: A→C glyph_db, B→C `workspace.json`·LUT, C→D 상태·명령 토픽.
+주고받는 것: A→C 채택 glyphData(= glyph_db), B→C `workspace.json`·LUT, C→D 상태·명령 토픽.
 
 ## 개발 규칙
 - **원본 보존**: `glyph_data/data/`와 `.archive/`의 입력은 수정하지 않습니다. 새 레퍼런스·입력은 새 파일로 추가하고 출처·해시를 기록합니다.
@@ -61,10 +63,11 @@ docs/         팀 제출물 원본: 아키텍처, 순서도, 인터페이스 정
 - **시연 글자 상태**: [glyph_data/docs/DEMO_GLYPHS.md](glyph_data/docs/DEMO_GLYPHS.md)는 채택안이 바뀔 때마다 `scripts/demo_status.py`로 다시 만듭니다(채택안 지정: `glyph_data/data/adopted.json`).
 - **가장 좋은 버전 쓰기**: 팀원 누구의 결과든 같은 기준으로 채점해 가장 좋은 것을 채택합니다. 교체할 때 PERF_LOG에 '채택' 줄을 추가하고, 이전 버전 파일은 지우지 않고 남깁니다. 예: 팀원 수동 수정본(sujung)에 규칙 보정을 더한 버전이 이전 채택안보다 좋아 교체(오류 299→291).
 - **기준 변경은 함께**: 평가 규칙을 바꾸면 문서(`glyph_data/docs/EVALUATION.md`)와 코드를 같은 커밋에서 고치고 테스트를 추가합니다.
+- **로봇 함수는 공식 문서로 확인**: 두산 로봇 함수(movel, movesx, 힘·순응 제어, 좌표계 등)를 쓰거나 바꿀 때는 [Doosan 프로그래밍 매뉴얼 V2.12.1](https://v2-manual.scroll.site/ko/v2-programming-manual/2.12.1/publish)에서 인자·단위·제약을 확인하고, 코드 주석에 해당 함수명을 남깁니다. **반환값은 설치된 ROS 래퍼(`ws_dsr/src/doosan-robot2/dsr_common2/imp/DSR_ROBOT2.py`)가 기준**입니다. 매뉴얼(DRL)과 다를 수 있습니다. 예: `check_force_condition`은 ROS 래퍼에서 조건을 만족하면 0을 돌려줍니다.
 - **확인한 것만 완료로**: 실기·측정으로 확인하지 않은 개선이나 로봇 동작은 완료로 적지 않습니다.
 - **테스트**: 코드를 바꾸면 해당 부분 테스트가 통과해야 합니다 (`cd glyph_data && python3 -m pytest -q`, `cd brush_lut && python3 -m pytest -q tests`, `cd ros2_ws/tools && python3 -m pytest -q tests`).
-- **커밋 금지 파일**: 폰트(`*.ttf`, `*.otf`), 원본 ZIP, 대용량 생성물, ROS 2 `build/ install/ log/`, HMI DB(`*.db`).
-- **브랜치·PR**: 작업은 `feat/…`, `fix/…`, `exp/…` 브랜치에서 하고 PR로 합칩니다. 일정상 리뷰 없이 바로 병합해도 됩니다(PR 본문에 무엇을 바꿨는지만 적기).
+- **커밋 금지 파일**: 폰트(`*.ttf`, `*.otf`; 단 조선궁서체 원본 `glyph_data/data/chosun_gs/chosun.ttf`는 예외, 수정 금지), 원본 ZIP, 대용량 생성물, ROS 2 `build/ install/ log/`, HMI DB(`*.db`).
+- **브랜치·PR**: 작업은 `feat/…`, `fix/…`, `exp/…` 브랜치에서 하고 PR로 합칩니다. 브랜치는 기능·트러블슈팅 사례·이슈 하나 단위로만 파고, 합친 뒤 지웁니다(`docs/TEAM_WORKFLOW.md` 2절). 일정상 리뷰 없이 바로 병합해도 됩니다(PR 본문에 무엇을 바꿨는지만 적기).
 - **롤백**: 병합 후 문제가 생기면 `git revert -m 1 <병합 커밋>`(일반 커밋은 `git revert <커밋>`)으로 되돌리는 커밋을 만들어 올립니다. 이력을 지우는 `reset`·force push는 쓰지 않습니다.
 
 ## 충돌이 났을 때
@@ -87,7 +90,14 @@ type(scope): 한국어 요약 (50자 이내, 마침표 없음)
 본문 (선택): 무엇을 왜 바꿨는지. exp·data는 아래 항목 필수
 - 명령: scripts/run_tegaki.sh … / evaluate.py …
 - 결과: 오류 429→299, 통과 184→326, IoU 0.9651→0.9633
+
+문제를 해결한 커밋(fix 등)은 본문에 트러블슈팅 기록을 남깁니다 (발표·보고서의 문제 해결 사례로 씀):
+- 문제: 보인 증상 (오류 메시지·수치 그대로)
+- 원인: 확인된 원인 (추정이면 "추정"이라고 씀)
+- 해결: 바꾼 것
+- 확인: 어떻게 확인했는지 (실기/가상/테스트)
 ```
+모아 보기: `git log --grep='원인:'`
 | type | 쓰는 경우 |
 |---|---|
 | `feat` | 새 기능 (검사 규칙, 노드, 출력 형식, 스크립트) |
@@ -104,5 +114,5 @@ scope 예: `glyph`, `checker`, `reference`, `tegaki`, `eval`, `ros2`, `planner`,
 한 커밋에는 한 가지 목적만 담고, 기준 변경과 그 기준으로 낸 결과는 나눠서 커밋합니다.
 
 ## 라이선스·자료
-- 조선궁서체(조선일보사): 무료·상업 사용 가능, 수정본 판매 금지·배포 형태 유지. 폰트 파일은 저장소에 넣지 않습니다. 폰트에서 뽑은 경로 데이터의 공개·상업 사용 가능 여부는 확인 필요.
+- 조선궁서체(조선일보사): 무료·상업 사용 가능, 무료 재배포 가능(대가 요구·수정 판매 금지, 배포 형태 그대로). 원본 TTF를 `glyph_data/data/chosun_gs/chosun.ttf`에 수정 없이 넣었습니다. 조건과 출처: [LICENSE.md](glyph_data/data/chosun_gs/LICENSE.md). 폰트에서 뽑은 경로 데이터의 공개·상업 사용 가능 여부는 확인 필요.
 - Tegaki: MIT. 이 저장소는 Tegaki 코드를 포함하지 않고 저장소 옆 폴더에서 실행합니다.

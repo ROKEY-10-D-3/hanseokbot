@@ -1,0 +1,13 @@
+실행: stroke_order_v2 (2026-12-12, 브랜치 main 작업 중)
+목적: X4 ㄷㄸㅌㄹ 가로획을 오른→왼으로 긋고 꺾어 ㄴ까지 간 획(실기 '트'에서 발견)을 실제 순서로 나눔
+입력: outputs/stroke_order_v1/glyphData_best.json sha256 75df1563e3f442fb…
+명령:
+  python3 scripts/fix_hook_stroke.py outputs/stroke_order_v1/glyphData_best.json outputs/stroke_order_v2/glyphData_best.json
+  (한글만) outputs/stroke_order_v2/glyphData_best_hangul.json
+  python3 scripts/evaluate.py adopted_x4 outputs/hangul_ext_v1/glyphData_best_hangul.json --iou --out outputs/stroke_order_v2/scores
+  python3 scripts/evaluate.py before_x4 outputs/stroke_order_v1/glyphData_best_hangul.json --iou --out outputs/stroke_order_v2/scores
+  python3 scripts/evaluate.py after_x4 outputs/stroke_order_v2/glyphData_best_hangul.json --iou --out outputs/stroke_order_v2/scores
+  python3 scripts/score_all.py --dir outputs/ref_eval_v1/scores --dir outputs/stroke_order_v2/scores default adopted_x4 before_x4 after_x4
+  PLOT_DPI=70 python3 scripts/plot_glyphs.py outputs/stroke_order_v2/before_after_x4.png 돌두둘따러태템퇴투트 before=outputs/stroke_order_v1/glyphData_best.json after=outputs/stroke_order_v2/glyphData_best.json
+출력: glyphData_best.json sha256 425b7d3e78c1d811…
+설정: X4 = 왼쪽 이동 150fu 초과(높이 변화 80fu 안), 꺾인 뒤 100fu 넘게 내려가고 끝이 꺾인 점보다 100fu 넘게 오른쪽, 바닥 뒤 절반 넘게 다시 올라가면 제외(ㅇ), ㄷㄸㅌㄹ 글자만

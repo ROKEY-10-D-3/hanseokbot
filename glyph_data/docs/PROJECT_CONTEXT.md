@@ -1,24 +1,39 @@
 # 프로젝트 맥락 (진행 상태·결정·수치)
 
-LLM과 팀이 함께 보는 현재 상태 요약. 방식·단계는 `DEVELOPMENT_PLAN.md`, 평가 기준은 `EVALUATION.md`.
+glyph_data(글자 데이터)의 현재 상태 요약. LLM은 glyph_data 작업 때만 필요한 절을 읽는다. 방식·단계는 `DEVELOPMENT_PLAN.md`, 평가 기준은 `EVALUATION.md`.
 경로는 `glyph_data/` 기준. 저장소: https://github.com/ROKEY-10-D-3/hanseokbot (공개, 프로젝트명 한석봇/HANSEOKBOT)
-마지막 갱신: 2026-12-11.
+마지막 갱신: 2026-12-14 (채택안 smooth_v12로 교체, 실기 전). 저장소 전체 상태는 `docs/STATUS.md`.
 
 ## 범위
 - 상위 프로젝트: 한석봇(HANSEOKBOT). 두산 M0609 + RG2 + 카트리지 붓펜으로 조선궁서체 한글 쓰기 (ROS 2, 1주, Notion 제출).
 - `glyph_data/`: **오프라인 획 데이터 생성·검증**까지. 로봇 실행·mm 변환은 `ros2_ws/`, 누름 깊이 LUT는 `brush_lut/`(둘 다 범위 밖).
 - 측정하지 않은 Z·힘·자세를 만들지 않는다. width는 잉크 폭이지 압력이 아니다.
 
-## 현재 채택안 (2026-12-11)
-1. Tegaki(gkurt/tegaki `bf18556`, generator 1.1.0) Geometry 파이프라인, 기본 파라미터.
-2. `--reference-datasets punctuation --reference-file data/references/gungseo-sujung-fix2.strokes.json` (한글 내장 참조 끔).
-3. `scripts/postprocess.py --no-drop` (짧은 되짚기만 자름).
-- 결과: 오류 291 / 검토 25 / 통과 334, IoU 0.9633, 넘침 0.46%, 부족 3.23% (650자, docs/EVALUATION.md 기준).
-- 비교 대상: 이전 채택 gungseo-fix2 299/25/326(같은 IoU, 이번 교체로 나빠진 글자 0), Tegaki 기본 429/37/184 IoU 0.9651.
-- 레퍼런스 계보: rokey(팀) → sujung(팀 수동 수정, ㅜ·ㅠ 계열 39자) → 규칙 보정 2회 = gungseo-sujung-fix2.
+## 현재 채택안 (2026-12-14 교체)
+- **`smooth_v12`** (2026-12-14, 사용자 결정, `data/adopted.json`): smooth_v11 + 표준 획순(hangul-writer) 31자 + 초성 ㅈ·ㅊ 삐침을 가로에서 시작 19자 + ㅇ 한 획·손 편집 14자 → 로봇 입력 `outputs/smooth_v12/glyphData_best.json`(802항목, 한글 672).
+  - 12/14 검사기: 오류 14 / 검토 4 / 통과 654, IoU 0.95985(형상 기준 0.96008에 0.00023 미달 — 사용자 결정: 획 순서·방향 우선), 표준 획순 일치 641/653, 자모 정답 645/672. 시연 45자 전부 자동 통과(육안 확인 기록 전). 실기 전. `outputs/smooth_v12/RESULTS.md`, 정리 `../docs/2026-12-14/V12_SUMMARY.html`.
+
+## 이전 채택안 (2026-12-12 ~ 12-14)
+- **`stroke_order_v2`** (2026-12-12, `data/adopted.json`): 아래 hangul_ext_v1에 X3(기둥 가로지르기, 22자: 자음 → 기둥 → 곁획)·X4(ㄷㅌㄹ 가로획 거꾸로 꺾기, 10자) 고침 → 로봇 입력 `outputs/stroke_order_v2/glyphData_best.json`(802항목, 한글 672), 레퍼런스 그대로.
+  - 현재 검사기 다시 채점(`outputs/adopt_stroke_order_v2/`): 오류 203→183, 통과 429→449, IoU 0.967555→0.967556, 나빠진 글자 0, 좋아진 20자. 시연 45자 오류 0 / 검토 3.
+  - 2026-12-13 검사기 R1(획 수 부족 = 오류) 뒤: 오류 207 / 검토 16 / 통과 449 (`outputs/checker_r1_v1/RESULTS.md`). 시연 45자 오류 0.
+  - 교체 이유: 채택안이 X3 전 데이터라 `write_text.py` 기본(--glyphs 없이)으로 쓰면 '나'·'다'의 ㅏ가 '+'처럼 나옴(사용자 실기, 12/12). X4는 자모 통일(jamo_v1) 전까지의 임시 수정, 태·투·퇴·러·따 실기 미확인(사례 ⑤).
+
+## 그 전 채택안 (2026-12-11)
+- **`stroke_fix_v1 best + hangul_ext_v1`** (2026-12-11, `data/adopted.json`): 아래 653자에 HMI 이름·자유 입력용 19자(곽샘톰잭셉븐첼슐꽃봄웃쁨믿팽솜엽흠싶녕) 추가 → 로봇 입력 `outputs/hangul_ext_v1/glyphData_best.json`(802항목, 한글 672), 레퍼런스 `data/references/hanseokbot-best-ext.strokes.json`.
+  - 19자: 자동 오류 0(통과 18, 검토 1 웃 R7), 전부 그림 확인(수동 수정 8자). 전체 오류 191 / 검토 41 / 통과 440, IoU 0.9676 (X3·X4 추가 후 검사기로는 오류 203 / 통과 429). 방법: 채택 레퍼런스에서 초성+중성·받침을 가져와 조합한 레퍼런스가 hangul-writer보다 나음(오류 11→6자, 자동·수동 수정 전). `outputs/hangul_ext_v1/RESULTS.md`.
+  - HMI는 `hmi/static/available_chars.json`(= `scripts/export_available_chars.py`, 채택안 바꿀 때마다 다시 실행)에 없는 글자를 막는다.
+- 기반: **`stroke_fix_v1 best`**: 로봇 입력 `outputs/stroke_fix_v1/glyphData_best.json`(783항목, 한글 653 = 650 + 꿈뷔홉), 채점용 한글만 `glyphData_best_hangul.json`.
+  - 글자별로 Tegaki 원본·Studio·작업 후보·수정본 중 오류 최소 → IoU 최고, 그림으로 확인한 수정 137자(시연 45, ㅈ·ㅊ 55, 세로모음·ㄹ받침 46)는 고정.
+  - 결과(현재 검사기: ㅈ3·ㅊ4, R4 예외, X1·X2): 오류 191 / 검토 40 / 통과 422, IoU 0.9678, 넘침 0.45%, 부족 2.78%. 시연 45자 오류 0.
+  - 이전 채택 대비 IoU +0.0045(나빠진 글자 34, 0.01 넘게 7). 이전 검사기로는 오류 300 vs 291(best 중 85자는 ㅈ·ㅊ 3·4획 R1만). `outputs/stroke_fix_v1/RESULTS.md`.
+  - 짝 레퍼런스(Tegaki 재생성용): `data/references/hanseokbot-best.strokes.json`. Tegaki로 다시 만들면 수정 137자를 `tools/apply_patch.py`로 덮는다.
+  - 과정: `docs/STROKE_FIX_NOTES.md`, 수치·파일: `outputs/stroke_fix_v1/RESULTS.md`.
+- 이전 채택 `fixsujung2+cut`(gungseo-sujung-fix2 + `postprocess.py --no-drop`): 이전 검사기로 오류 291 / 통과 334, IoU 0.9633. **glyph 파일이 저장소에 없어 현재 검사기로 다시 채점하지 못한 채 사용자 결정으로 교체**(2026-12-11). 채택안 비교가 필요하면 그 파일에 수정본을 덮어 같은 기준으로 채점.
+- 레퍼런스 계보: rokey(팀) → sujung(팀 수동 수정) → gungseo-sujung-fix2 → (이번) 글자별 선택 + 수정 137자 = hanseokbot-best.
 
 ## 입력 (검증 완료)
-- `data/chosun_gs/chosun.ttf`: 조선궁서체/ChosunGs, unitsPerEm 1000, sha256 `4e191bc3…7bea`. **git 제외**(라이선스: 배포 형태 유지).
+- `data/chosun_gs/chosun.ttf`: 조선궁서체/ChosunGs, unitsPerEm 1000, sha256 `4e191bc3…7bea`. 2026-12-13부터 저장소에 포함(원본 그대로, 무료 재배포 허용, `data/chosun_gs/LICENSE.md`).
 - `data/chosun_gs/glyphData.json`: 팀이 처음 받은 Tegaki Raster 출력 650자(3,577경로/29,534점). 기준선 비교용.
 - 원본 ZIP: `.archive/originals/tegaki_hangeul.zip`(git 제외). 해시·통계 `data/chosun_gs/manifest.json`.
 - 레퍼런스: `data/references/` (README에 출처·해시). 후보 `sujung.strokes.json`(팀 수동 수정본 변환, 평가 전).
@@ -29,12 +44,12 @@ LLM과 팀이 함께 보는 현재 상태 요약. 방식·단계는 `DEVELOPMENT
 - `outputs/check_review_v1`: 같은 TTF·2 fu에서 Raster 0.888103 vs Geometry 0.965080(nib 포함 0.974466). 넘침 5.17%→0.69%.
 - `outputs/tegaki_regen_v1`: 기본 설정 재생성 = 받은 Geometry 데이터 바이트 동일. Studio 캡처 값(spur 0.45/junction 0.7)은 IoU +0.0015로 미미.
 - `outputs/sujung_eval_v1`: sujung 평가, 현재 채택안 결정(RESULTS.md, 개선 8자 그림 improved.png).
-- `outputs/ref_eval_v1`: 후보 11개 순위, 이전 채택안 결정(RESULTS.md). 비교 페이지 https://claude.ai/artifact/5XwEVD1Cx1zFGazJXumT2z
+- `outputs/ref_eval_v1`: 후보 11개 순위, 이전 채택안 결정(RESULTS.md). 비교 페이지는 삭제(12/13), 획 레퍼런스 뷰어(`scripts/make_viewer.py`로 만듦, 지금 페이지 https://claude.ai/artifact/YQAX5ZEAUkcZt7BqTNwooQ)로 대체
 - 검사기 신뢰도: 각·갈·수 검출. 통과 표본 8자 중 2자(숭·대) 미검출 → 시연 글자는 육안 확인.
 
 ## 팀 결정 대기
-- 궁서체 이어 쓴 획(ㄹ·ㅁ)을 한 획으로 인정할지 (현재: 적으면 '검토')
-- ㅈ·ㅊ 획수 관례 (현재: Tegaki 2·3획)
+- ~~궁서체 이어 쓴 획 인정 여부~~ → 결정(2026-12-13): 인정 안 함, 획 수 부족도 오류(R1). 기준 = 교과서 획순 + 궁서체 모양, 자모별 확정은 `JAMO_UNIFY_DESIGN.md` §3.2.
+- ㅈ·ㅊ 획수 관례: 3·4획으로 결정(2026-12-11), R4 예외 2개·X1·X2와 함께 검사기 반영(`docs/STROKE_FIX_NOTES.md` §2).
 - 시연 글자: HMI 3모드(내 이름 / 원하는 글자 / K-스타 이름). 고정 목록은 추천 문구 8개 + K-스타 이름(Notion "UI 초기 디자인"). 이름·자유 입력은 임의 글자.
 - 결정됨(2026-12-11): 영어 이름 음역은 HMI에 포함, 낙관 날인은 기본 기능 완료 후.
 
@@ -46,8 +61,19 @@ LLM과 팀이 함께 보는 현재 상태 요약. 방식·단계는 `DEVELOPMENT
 1. 팀 결정 반영 후 기준·검사기 갱신, 재채점.
 2. 시연 글자 확정(자동 오류 0 + 육안). 필요하면 Studio에서 그려 레퍼런스에 추가.
    - 현재 상태는 `docs/DEMO_GLYPHS.md`(자동 생성, `scripts/demo_status.py`). 2026-12-11: 45자 중 650자 밖 3(꿈뷔홉), 오류 14, 검토 1. 오류 중 장·정·조·진은 ㅈ을 3획으로 쓴 것(그림 확인) → ㅈ·ㅊ 관례 결정으로 해소 가능.
-   - 이름·자유 입력 대응: 650자 밖 글자 생성 범위와 경고 표시 방식 결정 필요.
-3. glyph_db 출력 형식 정의·구현(글자/획/순서/XY/폭/펜 들기/단위/출처·수동 표시).
+   - 이름·자유 입력 대응(2026-12-11): HMI가 채택 glyphData에 없는 글자를 빨간색·확인 비활성으로 막음(`hmi/static/available_chars.json`). 19자 추가(hangul_ext_v1). 더 넣을 글자는 같은 절차(`outputs/hangul_ext_v1/RESULTS.md`)로.
+   - 2026-12-11 `outputs/stroke_fix_v1`: 수정 137자(시연 45 오류 0, 꿈뷔홉 외곽선 추적 추가, ㅈ·ㅊ 55, 세로모음·ㄹ받침 46) + 글자별 선택 → **로봇용 `glyphData_best.json`**(653자, 새 검사기 오류 191, IoU 0.9678). 채택안과 같은 기준 비교·Tegaki 재생성 확인은 남음. 과정 `docs/STROKE_FIX_NOTES.md`.
+3. 획 순서를 실제 쓰는 순서로(2026-12-11, `outputs/stroke_order_v1`, 채택 전 후보): 실기에서 '나'의 ㄴ이 끊기고 ㅏ가 '+'로 써져 검사기 X3(기둥 가로지르기) 추가, `scripts/fix_pillar_crossing.py`로 23자 중 22자 고침 → 오류 203→191, 통과 429→441, IoU 동일. 남은 것: 탈(손), 획 안 되돌아가는 가시 278자, 실기 재확인 후 채택 교체.
+   - 2026-12-12 `outputs/stroke_order_v2`(v1 위, **12/12 채택**): 실기 '트'에서 검사기 X4(ㄷㅌㄹ 가로획 거꾸로 꺾기) 추가, `scripts/fix_hook_stroke.py`로 13자 중 10자 → 오류 191→183, 통과 441→449, IoU 동일. 륙·통·특은 손. 자모 표준 획순(hangul-writer) 전체 대조는 오탐 78%라 보류 — 자모 단위 방향 규칙 표가 다음 후보.
+   - 2026-12-13 후보 smooth_v7 (`scripts/smooth_strokes.py --slope 1.0`, 채택 전): 채택안을 획 수 그대로 다듬고 기둥→받침 ㄱ(각 악 식 …) 10자를 나눔 → 통과 449→542, 오류 207→125, 자모 정답 일치 437→493, IoU 0.9676→0.9604, 되돌아가는 획 203→41. 남은 ㄷㄹㅌ 불일치(ㄹ 흘림·↑ 갈고리 등)는 RESULTS.md. 실기 전후 비교 후 채택 결정. `outputs/smooth_v7/RESULTS.md`.
+   - 2026-12-13 후보 smooth_v8 (`scripts/fix_jamo_bars.py`, smooth_v7 + ㄷㄹㅌ 다시 자름 43자): 통과 561, 오류 107, 자모 정답 일치 521, ㄷ 38/39·ㄹ 137/142·ㅌ 34/37, IoU 0.9602. 남은 8자(됐 룡 롭 륙 릉 탈 티 퇴)는 RESULTS.md. 채택 판단은 smooth_v7 실기와 같이.
+   - 2026-12-13 후보 smooth_v9 (smooth_v8 + 남은 ㄷㄹㅌ 8자: 폰트 먹 밖 점 빼기, 모음 곁획·기둥 떼기): 통과 566, 오류 103, 자모 정답 일치 526, ㄷ 39/39·ㄹ 141/142·ㅌ 37/37, IoU 0.9602. 실기 시험 후보는 smooth_v9(v8은 실기 안 함).
+   - 2026-12-13 후보 smooth_v10 (smooth_v9 + ㅂ 다시 자르기 28자 + 됐 수동 편집): 통과 585, 오류 84, 자모 정답 일치 543, ㅂ 52/72, ㄹ 142/142, IoU 0.96006(형상 기준 0.96008에 0.00002 미달, 사용자 결정: 획 순서·방향·개수 우선). 실기 시험 후보는 smooth_v10.
+   - 2026-12-13 후보 smooth_v11 (smooth_v10 + 자모 단위 자르기·뒤집기·다시 놓기 108자: ㅂ ㅁ ㅎ ㅅㅈㅊ 쌍자음·겹받침, 모음 단계, 후처리 — 자모가 맞아질 때만): 새 검사기 기준 통과 581→653, 오류 88→15, 자모 정답 548→635, 둘 다 맞음 535→632, IoU 0.95983(형상 기준 0.00025 미달). 검사기 오판 4종(R3 ㅂ 세로, R4 ㅂ·ㅛ, R2b 누운 삐침, ㅋ 기둥)과 자모 대조의 짧은 사선 점 오판을 고침(outputs/smooth_v11/RESULTS.md). 검사기·정답 대조가 갈리는 글자는 그림으로 판단: 획순·방향·개수는 정답표가 기준, 검사기는 보조. 다음: 남은 오류 15·자모만 틀린 21자, 이전 데이터와 규칙 전면 재점검(사용자 의견), 실기 확인
+   - 2026-12-14 후보 smooth_v12 (smooth_v11 → order_std_v11 → jieut_touch_v11 → fix_manual_v11.py): 표준 획순(hangul-writer, MIT) 대조로 순서·방향 31자(그림 확인), 초성 ㅈ·ㅊ 삐침이 가로에서 시작하게 19자(사용자 결정: 준처럼 파임이 가로에 닿던 것을 삐침이 닿게 통일), ㅇ을 한 획으로(엔 웠 헬 혈 홉) 등 손 편집 14자. 검사기 R3 받침 영역 보정(원 윈 환 오탐 제거, 받침 ㅊ·ㅎ 점 순서 새로 잡음). 12/14 검사기 기준 오류 17→14, 통과 651→654, 표준 일치 603→641, 자모 정답 635→645, IoU 0.95985. 남은 것: 벤 X1(폰트 ㅂ 가운데 가로 −32°), 먹(표준 대조 오탐, 그림상 맞음), 획 수 다름 11자. `outputs/smooth_v12/RESULTS.md`
+   - 2026-12-13 자모 획순 정답표 `data/jamo/answer_table.json`(문서 `docs/JAMO_ANSWER.md`) + 대조 `scripts/jamo_answer.py` → 채택안 모든 자모 일치 437/672, 검사기 통과 449자 중 404. 낮은 자모: ㅂ 33%, ㅌ 35%, ㄹ 51%, ㄷ 56% (가시 ←→·흘림·ㅂ 순서). `outputs/jamo_answer_v1/RESULTS.md`.
+   - 결정(2026-12-12): 다음 버전은 자모 분리 후 자모 단위 통일(같은 자모·위치 = 같은 획 순서·방향), 궁서체 고유 획형(ㅌ 등)은 따로 정의. 글자별 패치는 멈춤. ㄹ 오류 비율 초성 35/52, 받침 39/90.
+4. ~~glyph_db 출력 형식 정의·구현~~ → 2026-12-12 결정: 채택 glyphData(`data/adopted.json` `robot_glyphs`)를 그대로 glyph_db로 씀. 따로 형식을 만들지 않음.
 
 ## 주의
 - 이전에 본 다른 Geometry 자료는 조선100년체였다. 다른 폰트 결과로 방식을 비교하지 않는다.
