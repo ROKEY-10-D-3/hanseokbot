@@ -73,6 +73,8 @@ hmi/
 │  └─ mock_rosbridge.py 가짜 rosbridge + 가짜 로봇 — ROS2 없이 확인 (관리자 명령·정지 서비스 응답 포함)
 └─ static/              브라우저가 받는 파일
    ├─ index.html        화면 틀 (모든 화면·모달)
+   ├─ available_chars.json  로봇이 쓸 수 있는 글자 (생성 파일, 위 '쓸 수 없는 글자 막기')
+   ├─ blocked_chars.json    검사기 오류라 막는 글자 + 검토 글자 (생성 파일)
    ├─ css/  base.css (공통·색·글꼴) / user.css (관람객) / admin.css (관리자)
    ├─ vendor/roslib.min.js   roslibjs 1.4.1 사본 (CDN이 안 될 때 자동 사용, BSD-2)
    └─ js/
@@ -81,13 +83,28 @@ hmi/
       ├─ paper.js       A5 종이 미리보기 (mm 단위 SVG, 로봇 write_text.py와 같은 칸 배치·최대 칸 수)
       ├─ api.js         서버 REST 호출, 서버 꺼짐 감지
       ├─ ros.js         rosbridge 연결·5초 재연결·토픽 송수신·관리자 명령·정지 서비스 호출
-      ├─ hangul.js      영→한 변환, 로마자 발음, 입력 검사
+      ├─ hangul.js      영→한 변환, 로마자 발음, 입력 검사 (쓸 수 있는 글자·막을 글자·최대 칸)
       ├─ name_dict.js   영어 이름 예외 사전 (Stephen → 스티븐 …)
       ├─ lock.js        점검 잠금 + 관리자 비밀번호 창
       ├─ app.js         시작·화면 전환·단축키·잠금 조건 연결
       └─ screens/       home, name, word, star, writing(쓰기 흐름), done, admin, manage, robot(관리자 로봇 조작)
 ```
 통합 때 손볼 곳은 `TODO(통합)`으로 표시했습니다: `grep -rn "TODO(통합)" hmi`
+
+## 쓸 수 없는 글자 막기 (세 겹)
+
+입력 화면은 아래 세 가지를 모두 "아직 쓸 수 없는 글자예요"로 막고, 미리보기에서 그 글자를 빨간색으로 보여 줍니다.
+
+| 무엇 | 파일 / 위치 | 만드는 법 | 지금 |
+|---|---|---|---|
+| ① 글자 데이터가 **없는** 글자 | `static/available_chars.json` (쓸 수 있는 글자 목록) | `cd glyph_data && python3 scripts/export_available_chars.py` | 채택안 smooth_v12, 672자 |
+| ② 데이터는 있지만 **자동 검사기 오류**(획 수·방향 틀림) | `static/blocked_chars.json` | `cd glyph_data && python3 scripts/export_blocked_chars.py` (채택안의 검사 결과 CSV에서 `오류`만) | 14자: 값 또 료 룹 면 밖 벤 보 않 없 웹 쪽 캠 홈 |
+| ③ 현장에서 관리자가 손으로 막는 글자 | DB (관리자 `문구 관리 > 예외 글자`) | 관리자 화면에서 추가·삭제 | 비어 있음 |
+
+- ①②는 **채택안이 바뀔 때마다 두 스크립트를 같이 다시 실행**합니다(손으로 고치지 않음). 글자 데이터가 고쳐져 검사기 오류가 없어지면 ②에서 자동으로 빠집니다.
+- ②의 파일에는 막지 않는 **검토 4자**(욕 용 웃 탑, 사람이 그림으로 봐야 하는 글자)도 `review`에 이유와 함께 적혀 있습니다. 육안 확인 뒤 문제가 있으면 ③으로 막으세요.
+- 관리자 `예외 글자` 표에는 ③만 보입니다. ①②로 막힌 글자는 표에 없고 거기서 지울 수도 없습니다.
+- 파일을 못 읽으면(없음·깨짐) 그 검사만 건너뜁니다. 이때는 로봇 노드가 `write_done(false)`로 거절해야 합니다.
 
 ## 데이터·백업
 - 서버도 입력을 검사합니다: 문구·K-스타 한글 이름·예외 글자는 완성형 한글과 띄어쓰기만, 작성 기록 `mode`는 name/word/star만(아니면 400).

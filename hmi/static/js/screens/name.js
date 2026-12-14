@@ -31,7 +31,7 @@ HS.screens.name = (function () {
     }
     let ok = false, badChars = [];
     if (!err && kind !== 'empty') {
-      const v = H.validate(text, HS.data.exceptions);
+      const v = H.validate(text, HS.data.exceptions, HS.data.available);
       ok = v.ok;
       badChars = v.bad;                          // 예외 글자는 미리보기에서 빨간색
       if (!v.ok && text) err = `${v.msg} · ${v.msgEn}`;

@@ -12,7 +12,10 @@
  */
 window.HS = window.HS || {};
 HS.screens = HS.screens || {};
-HS.data = { phrases: [], stars: [], exceptions: [] };   // DB에서 받아 둔 목록 (문구 관리 저장 시 새로 받음)
+HS.data = { phrases: [], stars: [], exceptions: [], available: null, blocked: [] };   // DB에서 받아 둔 목록 (문구 관리 저장 시 새로 받음)
+// available: 로봇이 쓸 수 있는 글자 Set (static/available_chars.json, glyph_data/scripts/export_available_chars.py가 만듦)
+// blocked:   글자 데이터는 있지만 검사기 오류인 글자 (static/blocked_chars.json, glyph_data/scripts/export_blocked_chars.py가 만듦)
+// exceptions = 관리자가 DB에 넣은 예외 글자 + blocked (입력 검사에서 같은 '아직 쓸 수 없는 글자'로 막음)
 
 HS.app = (function () {
   const { $, $$ } = HS.ui;
@@ -48,8 +51,42 @@ HS.app = (function () {
       const [phrases, stars, ex] = await Promise.all([HS.api.phrases(), HS.api.stars(), HS.api.exceptions()]);
       HS.data.phrases = phrases;
       HS.data.stars = stars;
-      HS.data.exceptions = ex.map((e) => e.ch);
+      HS.data.dbExceptions = ex.map((e) => e.ch);
     } catch (e) { console.warn('[app] 데이터 불러오기 실패', e); }
+    await loadAvailable();
+    await loadBlocked();
+    // 입력 검사는 HS.data.exceptions 하나만 보므로 관리자 예외(DB)와 검사기 오류 글자(파일)를 합쳐 둔다.
+    // 관리자 '문구 관리 > 예외 글자' 표는 DB만 보여 주므로, 파일에서 온 글자는 거기 안 보인다(지울 수도 없음).
+    HS.data.exceptions = [...new Set([...(HS.data.dbExceptions || []), ...HS.data.blocked])];
+  }
+
+  /**
+   * 로봇이 쓸 수 있는 글자 목록(채택 glyphData의 한글)을 받는다.
+   * 못 받으면 이전 목록을 그대로 쓰고, 처음부터 없으면 검사를 건너뛴다(로봇이 write_done(false)로 거절).
+   */
+  async function loadAvailable() {
+    try {
+      const res = await fetch('available_chars.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error(res.status);
+      const d = await res.json();
+      HS.data.available = new Set([...d.chars]);
+    } catch (e) {
+      console.warn('[app] available_chars.json을 불러오지 못했습니다. 쓸 수 있는 글자 검사를 건너뜁니다.', e);
+    }
+  }
+
+  /**
+   * 글자 데이터는 있지만 자동 검사기가 '오류'로 본 글자(획 수·방향이 틀림)를 받는다 → 입력에서 막음.
+   * '검토' 글자(파일의 review)는 막지 않는다. 못 받으면 막지 않고 넘어간다(관리자 예외만 적용).
+   */
+  async function loadBlocked() {
+    try {
+      const res = await fetch('blocked_chars.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error(res.status);
+      HS.data.blocked = [...(await res.json()).chars];
+    } catch (e) {
+      console.warn('[app] blocked_chars.json을 불러오지 못했습니다. 검사기 오류 글자는 막지 않습니다.', e);
+    }
   }
 
   /** 관리자 화면 열기 (비밀번호 통과 후 lock.js가 부름) */

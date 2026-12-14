@@ -2,7 +2,7 @@
  * hangul.js — 한글 관련 계산 (화면과 무관한 순수 함수만)
  *
  *  HS.hangul.romanize(text)       한글 → 글자별 로마자 발음 (국어의 로마자 표기법 기준, 글자 단위)
- *  HS.hangul.validate(text, ex)   로봇에 보내도 되는 글자인지 검사 (완성형 한글·공백·예외 글자·최대 글자 수)
+ *  HS.hangul.validate(text, ex, av)  로봇에 보내도 되는 글자인지 검사 (완성형 한글·공백·쓸 수 있는 글자·예외 글자·최대 칸 수)
  *  HS.hangul.detectName(text)     이름 입력이 한글인지 영어인지 판별
  *  HS.hangul.englishToHangul(s)   영어 이름 → 한글 (예외 사전 먼저, 없으면 외래어 표기법 규칙)
  *  HS.hangul.countChars(text)     공백을 뺀 글자 수 (= 로봇이 쓰는 글자 수, 진행률 기준)
@@ -65,10 +65,11 @@ HS.hangul = (function () {
   /**
    * 로봇에 보내도 되는지 검사한다.
    * @param {string} text
-   * @param {string[]} exceptionChars  DB의 예외 글자 목록
-   * @returns {{ok:boolean, bad:string[], msg:string, msgEn:string}}
+   * @param {string[]} exceptionChars  막을 글자 (관리자 DB 예외 + 검사기 오류 글자 blocked_chars.json, app.js가 합침)
+   * @param {Set<string>|null} available  로봇이 쓸 수 있는 글자 (static/available_chars.json). null이면 검사 안 함
+   * @returns {{ok:boolean, bad:string[], msg:string, msgEn:string}}  bad = 미리보기에서 빨갛게 표시할 글자
    */
-  function validate(text, exceptionChars = []) {
+  function validate(text, exceptionChars = [], available = null) {
     const t = String(text || '');
     if (!t.trim()) return { ok: false, bad: [], msg: '글자를 입력해 주세요', msgEn: 'Please type something' };
 
@@ -80,13 +81,14 @@ HS.hangul = (function () {
         msgEn: 'Only complete Korean letters and spaces are allowed',
       };
     }
+    // 획 데이터(glyphData)에 없는 글자 + 막을 글자(관리자 예외·검사기 오류) → 같은 안내
     const ex = new Set(exceptionChars);
-    const blocked = [...new Set([...t].filter((ch) => ex.has(ch)))];
+    const blocked = [...new Set([...t].filter((ch) => ch !== ' ' && (ex.has(ch) || (available && !available.has(ch)))))];
     if (blocked.length) {
       return {
         ok: false, bad: blocked,
-        msg: `로봇이 아직 쓸 수 없는 글자예요: ${blocked.join(' ')}`,
-        msgEn: 'The robot cannot write some of these letters yet',
+        msg: `아직 쓸 수 없는 글자예요: ${blocked.join(' ')}`,
+        msgEn: `Not available yet: ${blocked.join(' ')}`,
       };
     }
     const max = maxCells();   // 띄어쓰기도 한 칸 (로봇이 그 칸을 비워 둠)
