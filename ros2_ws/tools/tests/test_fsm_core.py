@@ -350,3 +350,22 @@ def test_run_forever_thread():
         time.sleep(0.01)
     stop.set(); t.join(2)
     assert r.of('done') == [True]
+
+
+class UnknownIO(FakeIO):
+    def pen_in_hand(self):
+        self.calls.append('pen_in_hand')
+        return None
+
+
+def test_unknown_pen_without_width_does_not_pick():           # 폭을 못 읽으면 함부로 집지 않음
+    io, r = UnknownIO(), Rec()
+    fsm = F.HanseokFSM(io, r.out(), F.Config())
+    fsm.init()
+    assert fsm.pen_at == F.PenAt.UNKNOWN and fsm.state == F.State.IDLE
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert 'pick' not in io.calls and fsm.state == F.State.ERROR and fsm.error_msg.startswith('E14')
+    fsm.submit_admin(1, 'pen_pick'); fsm.run_once(0)          # 관리자가 집으면 위치를 앎
+    fsm.submit_admin(2, 'home'); fsm.run_once(0)
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert r.of('done')[-1] is True and io.calls.count('pick') == 1

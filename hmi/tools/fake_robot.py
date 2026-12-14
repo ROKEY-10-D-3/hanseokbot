@@ -40,6 +40,7 @@ T_PEN = "/hanseokbot/pen_dropped"
 T_STATUS = "/hanseokbot/robot_status"
 T_ADMIN_CMD = "/hanseokbot/admin_cmd"
 T_ADMIN_RESULT = "/hanseokbot/admin_result"
+T_REJECTED = "/hanseokbot/write_rejected"   # 움직이기 전 거절 (화면은 잠그지 않음)
 SRV_STOP = "/dsr01/dsr_controller2/motion/move_stop"       # 두산 드라이버 정지 서비스 (config.js STOP_SERVICE)
 ADMIN_SEC = {"home": 3.0, "lift": 1.5, "pen_pick": 6.0, "pen_place": 6.0, "grip_open": 1.0, "grip_close": 1.0}
 
@@ -54,6 +55,7 @@ class FakeRobot(Node):
         self.pub_done = self.create_publisher(Bool, T_DONE, 10)
         self.pub_pen = self.create_publisher(Bool, T_PEN, 10)
         self.pub_status = self.create_publisher(String, T_STATUS, 10)
+        self.pub_rejected = self.create_publisher(String, T_REJECTED, 10)
         self.create_subscription(String, T_WRITE_TEXT, self.on_text, 10)
         self.pub_admin = self.create_publisher(String, T_ADMIN_RESULT, 10)
         self.create_subscription(String, T_ADMIN_CMD, self.on_admin, 10)
@@ -89,8 +91,8 @@ class FakeRobot(Node):
         text = msg.data
         self.get_logger().info(f"[수신] '{text}'")
         if self.admin_timer is not None:                    # 관리자 동작 중에는 쓰기 거절 (실제 노드도 이렇게)
-            self.get_logger().warn("  관리자 동작 중이라 쓰기 거절 → write_done(false)")
-            self.pub_done.publish(Bool(data=False))
+            self.get_logger().warn("  관리자 동작 중이라 쓰기 거절 → write_rejected")
+            self.pub_rejected.publish(String(data="관리자 동작 중"))
             return
         self.stop_job()
         self.chars = [c for c in text if not c.isspace()]   # 진행률은 공백을 뺀 글자 수

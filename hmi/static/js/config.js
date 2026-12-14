@@ -29,6 +29,7 @@ HS.CONFIG = {
     WRITE_DONE:     { name: '/hanseokbot/write_done',     type: 'std_msgs/Bool'   }, // 로봇 → 웹: 쓰기 끝(성공 여부)
     PEN_DROPPED:    { name: '/hanseokbot/pen_dropped',    type: 'std_msgs/Bool'   }, // 로봇 → 웹: 붓펜 낙하
     ROBOT_STATUS:   { name: '/hanseokbot/robot_status',   type: 'std_msgs/String' }, // 로봇 → 웹: idle / writing / busy / error
+    WRITE_REJECTED: { name: '/hanseokbot/write_rejected', type: 'std_msgs/String' }, // 로봇 → 웹: 쓰지 않고 거절(이유). 잠그지 않고 안내 후 첫 화면 (2026-12-14)
     // 관리자 '로봇 조작' (INTEGRATION.md §2-1). data는 JSON 문자열
     ADMIN_CMD:      { name: '/hanseokbot/admin_cmd',      type: 'std_msgs/String' }, // 웹 → 로봇: {"id":1,"cmd":"home"}
     ADMIN_RESULT:   { name: '/hanseokbot/admin_result',   type: 'std_msgs/String' }, // 로봇 → 웹: {"id":1,"cmd":"home","ok":true,"msg":"..."}

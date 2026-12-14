@@ -14,7 +14,7 @@
 
 sim 터미널 명령 (입력 후 Enter, fake_robot과 같은 뜻)
   p 붓펜 낙하(E6) / e 로봇 오류(E4 보호정지 흉내) / c 다음 획 통신 끊김(E3) / n 다음 펜 집기 '펜 없음'(E2)
-  g 다음 펜 집기 '파지 실패'(E1, 한 번 다시 함) / s 상태 출력 / q 종료
+  g 다음 펜 집기 '파지 실패'(E1, 한 번 다시 함) / r 다음 주문 거절(write_rejected) / s 상태 출력 / q 종료
 
 종료: Ctrl+C 한 번. 하던 동작이 있으면 정지(move_stop)를 부르고, 쓰는 중이었으면 write_done(false).
   [확인 필요] 실제 로봇에서 Ctrl+C 뒤 정지 서비스 호출이 되는지 (rclpy 신호 처리를 끄고 init해서 되도록 했음).
@@ -51,6 +51,7 @@ class Bridge:
             admin_result=lambda cid, cmd, ok, msg: p('admin_result', json.dumps(
                 {'id': cid, 'cmd': cmd, 'ok': bool(ok), 'msg': msg}, ensure_ascii=False)),
             log=self.log,
+            detail=lambda d: p('robot_detail', json.dumps(d, ensure_ascii=False)),
         )
         if reject_topic:
             o.reject = lambda why: p('write_rejected', why)
@@ -85,6 +86,8 @@ def sim_command(fsm: F.HanseokFSM, io, key: str, log=print):
         io.fail_next('pick', F.NoPen())
     elif key == 'g':
         io.fail_next('pick', F.GraspFailed())
+    elif key == 'r':
+        io.fail_next('plan', F.Reject('거절 흉내'))
     elif key == 's':
         log(f'상태 {fsm.state.value}, 펜 {fsm.pen_at.value}, 오류 {fsm.error_msg or "-"}')
     else:
@@ -120,17 +123,17 @@ def main(argv=None):
     node.declare_parameter('robot', 'sim')               # sim / real
     node.declare_parameter('char_sec', 1.5)              # sim: 글자당 초 (fake_robot과 같음)
     node.declare_parameter('place_after_job', False)     # 꽂기 (FSM_DESIGN 결정: 지금은 끔)
-    node.declare_parameter('reject_topic', False)        # 거절 전용 토픽 /hanseokbot/write_rejected [결정 대기]
+    node.declare_parameter('reject_topic', True)         # 거절 전용 토픽 /hanseokbot/write_rejected (2026-12-14 결정). false면 write_done(false)
     robot = node.get_parameter('robot').value
     log = node.get_logger().info
 
-    pubs = {k: node.create_publisher(MSG[t], n, 10) for k, (n, t) in T.TOPICS.items()
-            if k in ('write_progress', 'write_done', 'pen_dropped', 'robot_status', 'admin_result')}
+    outs = ['write_progress', 'write_done', 'pen_dropped', 'robot_status', 'admin_result', 'robot_detail']
     if node.get_parameter('reject_topic').value:
-        pubs['write_rejected'] = node.create_publisher(String, f'{T.NS}/write_rejected', 10)
+        outs.append('write_rejected')
+    pubs = {k: node.create_publisher(MSG[T.TOPICS[k][1]], T.name(k), 10) for k in outs}
 
     def publish(key, value):
-        pubs[key].publish(MSG[T.TOPICS[key][1]](data=value) if key in T.TOPICS else String(data=value))
+        pubs[key].publish(MSG[T.TOPICS[key][1]](data=value))
 
     bridge = Bridge(publish, log=log)
     out = bridge.outputs(reject_topic='write_rejected' in pubs)
@@ -138,8 +141,8 @@ def main(argv=None):
 
     if robot == 'real':
         import robot_io                                   # 3단계: 실제 로봇 동작 (DSR 노드는 따로 만든다)
-        io = robot_io.RealIO(log=log)
-        watch = robot_io.Watcher(node)                    # 드라이버 상태 토픽 → 깃발
+        watch = robot_io.Watcher(node)                    # 그리퍼 폭·드라이버 끊김 토픽 → 깃발 (받는 일꾼 스레드에서 콜백)
+        io = robot_io.RealIO(log=log, watcher=watch)
     elif robot == 'sim':
         import sim_io
         io = sim_io.SimIO(char_sec=float(node.get_parameter('char_sec').value), log=log)
@@ -162,14 +165,14 @@ def main(argv=None):
 
     if robot == 'sim' and sys.stdin.isatty():
         def keys():
-            print('sim 명령: p(낙하) e(보호정지) c(통신 끊김) n(펜 없음) g(파지 실패) s(상태) q(종료) + Enter')
+            print('sim 명령: p(낙하) e(보호정지) c(통신 끊김) n(펜 없음) g(파지 실패) r(거절) s(상태) q(종료) + Enter')
             for line in sys.stdin:
                 k = line.strip().lower()
                 if k == 'q':
                     stop.set()
                     return
                 if k and not sim_command(fsm, io, k, log):
-                    print('명령: p e c n g s q')
+                    print('명령: p e c n g r s q')
         threading.Thread(target=keys, daemon=True).start()
 
     ex = SingleThreadedExecutor()

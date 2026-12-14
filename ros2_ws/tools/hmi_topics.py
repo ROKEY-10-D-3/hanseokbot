@@ -14,6 +14,8 @@ TOPICS = {
     'robot_status': (f'{NS}/robot_status', 'std_msgs/String'),     # 로봇 → 화면, idle/writing/busy/error, 1초마다
     'admin_cmd': (f'{NS}/admin_cmd', 'std_msgs/String'),           # 화면 → 로봇, JSON {"id","cmd"}
     'admin_result': (f'{NS}/admin_result', 'std_msgs/String'),     # 로봇 → 화면, JSON {"id","cmd","ok","msg"}
+    'write_rejected': (f'{NS}/write_rejected', 'std_msgs/String'), # 로봇 → 화면, 움직이기 전 거절 이유 (화면은 잠그지 않음)
+    'robot_detail': (f'{NS}/robot_detail', 'std_msgs/String'),     # 로봇 → (관리자), JSON 상세 상태. 화면 표시는 나중
 }
 
 # 두산 드라이버 서비스는 <이름공간>/dsr_controller2/… 아래 (가상 드라이버에서 확인, 2026-12-14 QA, PR #18).

@@ -22,7 +22,8 @@ mock_rosbridge.py — ROS2 없이 화면 흐름을 확인하는 '가짜 rosbridg
   python tools/mock_rosbridge.py --char-sec 0.5
   python tools/mock_rosbridge.py --fsm        # 가짜 로봇 대신 진짜 로봇 노드의 두뇌(ros2_ws/tools/fsm_core.py)를
                                               # 가짜 로봇 동작(sim_io.py)으로 돌림. ROS 없이 노드 규칙(거절·busy·정지 등)을 화면으로 확인
-                                              # --fsm에서 p·e는 감시 깃발(E6·E4), c 통신 끊김, g 파지 실패, k 펜 없음
+                                              # --fsm에서 p·e는 감시 깃발(E6·E4), c 통신 끊김, g 파지 실패, k 펜 없음,
+                                              # r 다음 주문 거절(/write_rejected → 화면은 잠그지 않고 안내)
 
 명령 (입력 후 Enter)
   p  붓펜 낙하   (/pen_dropped = true, 쓰던 작업 중단)
@@ -51,6 +52,8 @@ T_PEN = "/hanseokbot/pen_dropped"
 T_STATUS = "/hanseokbot/robot_status"
 T_ADMIN_CMD = "/hanseokbot/admin_cmd"
 T_ADMIN_RESULT = "/hanseokbot/admin_result"
+T_REJECTED = "/hanseokbot/write_rejected"   # 움직이기 전 거절 (화면은 잠그지 않음)
+T_DETAIL = "/hanseokbot/robot_detail"       # 상세 상태 JSON (--fsm에서만)
 SRV_STOP = "/dsr01/dsr_controller2/motion/move_stop"      # 두산 드라이버 정지 서비스 (config.js STOP_SERVICE)
 ADMIN_SEC = {"home": 3, "lift": 1.5, "pen_pick": 6, "pen_place": 6, "grip_open": 1, "grip_close": 1}
 MOVING = set(ADMIN_SEC)
@@ -79,12 +82,13 @@ def start_fsm(loop):
     import hanseokbot_node as N
     import sim_io
     topic = {"robot_status": T_STATUS, "write_progress": T_PROGRESS, "write_done": T_DONE,
-             "pen_dropped": T_PEN, "admin_result": T_ADMIN_RESULT}
+             "pen_dropped": T_PEN, "admin_result": T_ADMIN_RESULT, "write_rejected": T_REJECTED,
+             "robot_detail": T_DETAIL}
 
     def pub(key, value):
-        asyncio.run_coroutine_threadsafe(publish(topic[key], value, log=key != "robot_status"), loop)
+        asyncio.run_coroutine_threadsafe(publish(topic[key], value, log=key not in ("robot_status", "robot_detail")), loop)
     sim = sim_io.SimIO(char_sec=args.char_sec, log=lambda m: print(f"  {m}"))
-    fsm = F.HanseokFSM(sim, N.Bridge(pub, log=lambda m: print(f"  [FSM] {m}")).outputs(), F.Config())
+    fsm = F.HanseokFSM(sim, N.Bridge(pub, log=lambda m: print(f"  [FSM] {m}")).outputs(reject_topic=True), F.Config())
     threading.Thread(target=fsm.run_forever, args=(threading.Event(),), daemon=True).start()
 
 
@@ -190,8 +194,8 @@ async def handler(ws):
                     fsm.submit_text(text)
                     continue
                 if admin_job and not admin_job.done():   # 관리자 동작 중에는 쓰기 거절 (실제 노드도 이렇게)
-                    print("  관리자 동작 중이라 쓰기 거절 → write_done(false)")
-                    await publish(T_DONE, False)
+                    print("  관리자 동작 중이라 쓰기 거절 → write_rejected")
+                    await publish(T_REJECTED, "관리자 동작 중")
                     continue
                 cancel_job()
                 job = asyncio.create_task(write(text))
@@ -240,7 +244,7 @@ async def keyboard():
         if not line:            # 입력이 닫히면(백그라운드 실행 등) 명령 받기만 멈춘다
             await asyncio.Future()
         cmd = line.strip().lower()
-        if fsm is not None and cmd in ("p", "e", "c", "g", "k"):
+        if fsm is not None and cmd in ("p", "e", "c", "g", "k", "r"):
             import hanseokbot_node as N
             N.sim_command(fsm, sim, {"k": "n"}.get(cmd, cmd))
             continue

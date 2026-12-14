@@ -5,6 +5,7 @@
  *   1) 잠금·연결 확인 → 2) DB에 작성 기록 생성(result=writing) → 3) /write_text 발행
  *   4) 작성 중 화면: 흐린 밑글씨 위에 /write_progress(완료 글자 수)만큼 먹색으로 채움
  *   5) /write_done 수신 → 붓펜 횟수 +1, 기록 결과 저장 → 성공이면 완성 화면, 실패면 잠금
+ *      /write_rejected 수신(움직이기 전 거절) → 잠그지 않고 안내 후 첫 화면, 붓펜 횟수 그대로
  *   ※ 쓰는 동안 busy=true → 새 전송 막음(중복 전송 방지)
  *   ※ WRITE_TIMEOUT_MS 안에 완료 신호가 없으면 'timeout' 잠금
  *
@@ -115,7 +116,7 @@ HS.writing = (function () {
     }
     if (!busy) return;                                   // 기록을 만드는 사이에 잠금이 걸린 경우
 
-    // TODO(통합): 로봇 노드가 받는 형식 확인 — 지금은 std_msgs/String에 한글 문자열을 그대로(공백 포함) 넣는다.
+    // 로봇 노드는 std_msgs/String에 한글 문자열을 그대로(공백 포함) 받는다 (hanseokbot_node, 2026-12-14 확정).
     if (!HS.ros.sendWriteText(j.text)) {
       busy = false;
       finishLog('failed', '전송 실패');
@@ -218,6 +219,21 @@ HS.writing = (function () {
     }
   }
 
+  /**
+   * /write_rejected 수신: 로봇이 움직이기 전에 거절함 (글자 데이터 없음, 칸 초과, 관리자 동작 중 등).
+   * 붓펜을 쓰지 않았으므로 횟수는 세지 않고, 잠그지 않는다. 기록은 '실패'(이유 포함), 안내 후 첫 화면.
+   */
+  function onRejected(why) {
+    if (!busy) return;
+    busy = false;
+    resumed = false;
+    clearTimeout(timeoutTimer);
+    clearJob();
+    finishLog('failed', `로봇이 거절: ${why}`);
+    HS.ui.toast('이 문구는 지금 쓸 수 없어요. 다른 문구로 해 주세요 · This text can\'t be written now, please try another', 'warn');
+    HS.app.go('home');
+  }
+
   /** 잠금이 걸리면 진행 중이던 작업을 실패(또는 타임아웃)로 끝낸다. */
   function abort(lockState) {
     if (!busy) return;
@@ -259,6 +275,7 @@ HS.writing = (function () {
   // ROS 이벤트 연결
   HS.ros.on('progress', onProgress);
   HS.ros.on('done', onDone);
+  HS.ros.on('rejected', onRejected);
   HS.ros.on('robot', onRobotStatus);
   HS.lock.onLock(abort);
 

@@ -9,6 +9,7 @@
  *   'status'   (state)  연결 상태: 'connected' | 'disconnected' | 'reconnecting'
  *   'progress' (n)      /write_progress — 완료한 글자 수 (공백 제외)
  *   'done'     (ok)     /write_done     — 쓰기 끝 (true 성공 / false 실패)
+ *   'rejected' (why)    /write_rejected — 움직이기 전에 거절 (잠그지 않음)
  *   'pen'      (bool)   /pen_dropped    — true면 붓펜 낙하
  *   'robot'    (str)    /robot_status   — 'idle' | 'writing' | 'busy'(관리자 동작 중) | 'error'
  *   'admin'    (obj)    /admin_result   — 관리자 명령 결과 {id, cmd, ok, msg}
@@ -83,6 +84,11 @@ HS.ros = (function () {
 
     topics.done = mk(T.WRITE_DONE);
     topics.done.subscribe((m) => emit('done', !!m.data));
+
+    if (T.WRITE_REJECTED) {                              // 로봇이 움직이기 전에 거절 (글자 데이터 없음, 관리자 동작 중 등)
+      topics.rejected = mk(T.WRITE_REJECTED);
+      topics.rejected.subscribe((m) => emit('rejected', String(m.data)));
+    }
 
     topics.pen = mk(T.PEN_DROPPED);
     topics.pen.subscribe((m) => emit('pen', !!m.data));

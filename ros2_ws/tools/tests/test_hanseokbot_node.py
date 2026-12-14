@@ -17,11 +17,15 @@ ROOT = Path(__file__).resolve().parents[3]
 def test_topic_names_match_hmi_config():
     js = (ROOT / 'hmi/static/js/config.js').read_text()
     for key, (name, typ) in T.TOPICS.items():
+        if key == 'robot_detail':                          # 화면 표시는 나중 (노드만 발행)
+            continue
         assert f"name: '{name}'" in js and f"type: '{typ}'" in js.split(f"name: '{name}'")[1][:60], key
     assert f"name: '{T.SRV_STOP}'" in js
     for tool in ('hmi/tools/fake_robot.py', 'hmi/tools/mock_rosbridge.py'):
         src = (ROOT / tool).read_text()
-        for name, _ in T.TOPICS.values():
+        for key, (name, _) in T.TOPICS.items():
+            if key == 'robot_detail' and tool.endswith('fake_robot.py'):
+                continue
             assert f'"{name}"' in src, (tool, name)
         assert f'"{T.SRV_STOP}"' in src
     assert 'TEMP_' not in js
@@ -122,3 +126,18 @@ def test_sim_comm_lost_resumes():
         time.sleep(0.02)
     stop.set(); t.join(2)
     assert of(sent, 'write_done') == [True] and 'wait_reconnect' in io.calls
+
+
+def test_detail_and_reject_published():
+    sent = []
+    br = N.Bridge(lambda k, v: sent.append((k, v)), log=lambda m: None)
+    io = sim_io.SimIO(char_sec=0.01, admin_sec={k: 0.01 for k in sim_io.ADMIN_SEC}, warmup_sec=0.0, tick=0.002,
+                      pen_in_hand=True, log=lambda m: None)
+    fsm = F.HanseokFSM(io, br.outputs(reject_topic=True), F.Config(glyphs=set('봇')))
+    fsm.init()
+    fsm.submit_text('없음'); fsm.run_once(0)
+    assert of(sent, 'write_rejected') and not of(sent, 'write_done')
+    fsm.submit_text('봇'); fsm.run_once(0)
+    d = [json.loads(x) for x in of(sent, 'robot_detail')]
+    assert any(x['state'] == 'WRITE' and x['strokes'] == 3 for x in d)
+    assert d[-1]['state'] == 'IDLE' and d[-1]['pen'] == 'hand'

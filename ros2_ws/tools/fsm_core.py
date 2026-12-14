@@ -159,7 +159,8 @@ class Outputs:
     done: Callable[[bool], None] = lambda ok: None
     pen_dropped: Callable[[bool], None] = lambda v: None
     admin_result: Callable[[Any, str, bool, str], None] = lambda cid, cmd, ok, msg: None
-    reject: Optional[Callable[[str], None]] = None      # 거절 전용 신호(미정). 없으면 done(False)
+    reject: Optional[Callable[[str], None]] = None      # 거절 전용 신호 /write_rejected (2026-12-14). 없으면 done(False)
+    detail: Optional[Callable[[dict], None]] = None     # 상세 상태 /robot_detail (상태 이름·획 k/N·예외 번호)
     log: Callable[[str], None] = lambda m: None
 
 
@@ -261,11 +262,25 @@ class HanseokFSM:
             self.out.log(f'{old.value} → {s.value}' + (f' ({why})' if why else ''))
         if hmi_status(s):
             self.out.status(hmi_status(s))
+        self._detail()
+
+    def detail(self) -> dict:
+        r = self.record
+        running = r is not None and r.status == 'running'
+        return {'state': self._state.value, 'status': hmi_status(self._state), 'pen': self.pen_at.value,
+                'error': self.error_msg, 'text': r.text if running else '',
+                'stroke': r.done_strokes if running else 0, 'strokes': r.n_strokes if running else 0,
+                'chars': r.done_chars if running else 0, 'paused': self._pause.is_set()}
+
+    def _detail(self):
+        if self.out.detail is not None:
+            self.out.detail(self.detail())
 
     def heartbeat(self):
         """1초마다 (실행기 스레드). 상태를 다시 보내고, 붓펜 낙하 중이면 낙하도 계속 보낸다 (INTEGRATION 약속 6·7)."""
         if hmi_status(self._state):
             self.out.status(hmi_status(self._state))
+        self._detail()
         if self.pen_dropped:
             self.out.pen_dropped(True)
 
@@ -447,6 +462,7 @@ class HanseokFSM:
                 self.io.warmup(self.check)
                 self._last_ink = self.clock()
             self._write(plan, rec)
+            self.io.home(self.check)            # 펜을 쥔 채 홈에서 기다림 (FSM_DESIGN 결정 2026-12-13; 꽂기도 홈에서 시작)
             if self.cfg.place_after_job:
                 self._set(State.PLACE)
                 self._retry_once(lambda: self.io.place(self.check), PlaceFailed)
@@ -469,6 +485,9 @@ class HanseokFSM:
         if hand:
             self.pen_at = PenAt.HAND
             return
+        if hand is None and self.pen_at == PenAt.UNKNOWN:
+            # 그리퍼 폭을 못 읽고 펜 위치도 모르면 집으러 가지 않는다 (쥔 채 거치대에서 열면 펜이 떨어짐)
+            raise RobotFault('E14', '펜 위치 모름: 관리자 화면에서 펜 들기(거치대에 있을 때) 또는 그리퍼 닫기 후 확인')
         self._set(State.PICK)
         self._retry_once(lambda: self.io.pick(self.check), GraspFailed)   # E1은 1번 다시, E2는 바로 ERROR
         self.pen_at = PenAt.HAND
@@ -504,6 +523,7 @@ class HanseokFSM:
                 rec.done_chars = ends[i]
                 self.out.progress(rec.done_chars)    # 공백 뺀 글자 수, 줄어들지 않음
             self.on_record(rec)
+            self._detail()
         # 획이 없는 글자는 없지만, 혹시 있으면 진행률을 끝까지 채운다
         if rec.done_chars < len(plan.chars):
             rec.done_chars = len(plan.chars)
