@@ -46,14 +46,47 @@ def test_insert_state_bottom_force_rule():
     assert PS.insert_state(passing, 4.0, seat, ps, 0.4) == 'moving'
     still = lambda z: [(0.0, z + 0.04), (0.2, z + 0.02), (0.4, z)]          # noqa: E731
     assert PS.insert_state(still(149.2), 15.0, seat, ps, 0.4) == 'seated'    # bottomed a bit below: pen sits lower
+    # 12/14 real robot: fully seated 2.07 mm below the grip z (pen pressed up in the gripper while writing),
+    # force +12.1 N → was too_deep with ±2.0; bottom force is judged first and the window below is wider
+    assert PS.insert_state(still(seat - 2.07), 12.1, seat, ps, 0.4) == 'seated'
     assert PS.insert_state(still(155.0), 15.0, seat, ps, 0.4) == 'blocked'   # force up 5 mm above: cap rim
-    assert PS.insert_state([(0.0, 148.5), (0.1, 147.5)], 3.0, seat, ps, 0.1) == 'too_deep'
+    assert PS.insert_state(still(seat + 1.9), 15.0, seat, ps, 0.4) == 'seated'
+    # 12/14 2nd try: force up (18.2 N) but z still sliding down (pen slipping in the fingers) → seated at once,
+    # without waiting for "stopped", so it opens before slipping past the window
+    sliding = [(0.0, seat - 0.5), (0.2, seat - 1.5), (0.4, seat - 2.5)]
+    assert PS.insert_state(sliding, 18.2, seat, ps, 0.4) == 'seated'
+    # force up while still moving ABOVE the window (friction on the way in) → keep pushing, not blocked yet
+    assert PS.insert_state([(0.0, 160.0), (0.2, 158.0), (0.4, 156.0)], 15.0, seat, ps, 0.4) == 'moving'
+    below = seat - ps['seat_below_mm']
+    assert PS.insert_state([(0.0, below + 0.5), (0.1, below - 0.5)], 3.0, seat, ps, 0.1) == 'too_deep'   # no force
+    assert PS.insert_state(still(below - 1.0), 15.0, seat, ps, 0.4) == 'too_deep'   # bottom far below: big slip
     slow = [(0.0, 160.05), (0.6, 160.02), (1.2, 160.0)]
     assert PS.insert_state(slow, 1.0, seat, ps, 1.2) == 'stalled'
 
 
+def test_place_log_csv(tmp_path):
+    rows = [(0.0, 176.2, 17.83, 0.1, -0.2, -1.0, 0.5, 'moving'), (0.5, 156.0, -2.37, 0.3, 0.1, -14.0, 13.5, 'seated')]
+    p = PS.write_place_log(rows, 158.37, PS_CFG, False, logdir=tmp_path)
+    text = p.read_text().splitlines()
+    assert p.name.startswith('place_') and '# grip_z: 158.37' in text and text[-1].endswith(',seated')
+    assert PS.write_place_log([], 158.37, PS_CFG, True, logdir=tmp_path) is None
+
+
+def test_insert_state_old_rule_reproduces_the_12_14_failure():
+    """place --old (before/after videos) keeps the 12/13 rule: ±2 mm, too_deep checked before the bottom force."""
+    ps, seat = PS_CFG, 150.0
+    still = lambda z: [(0.0, z + 0.04), (0.2, z + 0.02), (0.4, z)]          # noqa: E731
+    assert PS.insert_state(still(seat - 2.07), 12.1, seat, ps, 0.4, old=True) == 'too_deep'
+    assert PS.insert_state(still(seat - 2.07), 12.1, seat, ps, 0.4) == 'seated'
+    assert PS.insert_state(still(seat - 1.5), 15.0, seat, ps, 0.4, old=True) == 'seated'
+    assert PS.insert_state(still(seat + 2.5), 15.0, seat, ps, 0.4, old=True) == 'blocked'
+    assert '이전 방식' in PS.plan('place', G, ps, old=True)[3][2]
+
+
 def test_settings_are_sane():
-    assert PS_CFG['approach_mm'] > PS_CFG['lift_mm'] > PS.place_start(PS_CFG) > PS_CFG['seat_window_mm'] > 0
+    assert PS_CFG['approach_mm'] > PS_CFG['lift_mm'] > PS.place_start(PS_CFG) > PS_CFG['seat_below_mm'] > 0
+    assert 0 < PS_CFG['seat_above_mm'] <= PS_CFG['seat_below_mm'] < PS_CFG['cap_depth_mm']
+    assert 0 < PS_CFG['release_force_s'] <= 1.0 and PS_CFG['place_open_wait_s'] > 0   # wrapper clamps time to 1 s
     assert PS_CFG['place_clear_mm'] > 0 and PS_CFG['seat_force_n'] < PS_CFG['place_force_n']
     assert 0 < PS_CFG['place_force_n'] < PS_CFG['force_limit_n']
 

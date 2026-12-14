@@ -3,6 +3,8 @@
   python3 ros2_ws/tools/pen_station.py pick --plan    # print the moves only, robot does not move
   python3 ros2_ws/tools/pen_station.py pick           # home → above holder → straight down → grip → pull up (uncap) → home
   python3 ros2_ws/tools/pen_station.py up --mm 100    # from where it is now, straight up 100 mm (movel, BASE +Z)
+  python3 ros2_ws/tools/pen_station.py home           # movej to robot.yaml home_posj (gripper unchanged)
+  python3 ros2_ws/tools/pen_station.py home --mm 50   # first straight up 50 mm, then home (near paper / holder)
   python3 ros2_ws/tools/pen_station.py place          # home → above holder → fast down to cap mouth + clear → force-push into cap → open → up → home
 
 Written in the team's real-robot pattern (ws_dsr/src/rokey/rokey/block_sort.py, verified on the robot):
@@ -14,7 +16,9 @@ Written in the team's real-robot pattern (ws_dsr/src/rokey/rokey/block_sort.py, 
   the same calls and found all 5 points on the real robot (2026-12-11), so it is used here. The earlier 0.5 mm movel
   steps were slow and jerky (60 stops) and judged "seated" by the commanded z, so the pen was released in the air.
   Seated = BOTTOM FORCE: the measured z stops and the push force rises (the pen is all the way in), and that z is
-  within seat_window_mm of the grip z (a check, not the rule: the pen may sit a little differently in the gripper).
+  within seat_below_mm below / seat_above_mm above the grip z (a check, not the rule: writing presses the pen up
+  in the gripper, so it bottoms out lower — 2026-12-14). The gripper opens while the pen is still pressed, then the
+  force is released (releasing first sprang the arm up and pulled the pen out of the cap, 2026-12-14).
   The earlier rule "measured z <= grip z + 0.3" released before the force rose (peak 5 N with 20 N commanded).
 - TCP / tool set in MANUAL mode, then back to AUTONOMOUS
 
@@ -57,9 +61,9 @@ def check_tcp(taught, now):
                          f'calibrate.py pose pen_holder로 다시 가르치세요')
 
 
-def plan(step, g, ps):
+def plan(step, g, ps, old=False):
     """→ list of (action, arg, note). action: home | open | close | move (arg = (x, y, z), speed name)
-    | insert (arg = target z). Pure: used for --plan and tests."""
+    | insert (arg = target z). Pure: used for --plan and tests. old: place --old (only the insert note differs)."""
     x, y, z = g
     up = lambda d: (x, y, z + d)                                   # noqa: E731
     if step == 'pick':
@@ -76,8 +80,11 @@ def plan(step, g, ps):
                 ('move', (up(ps['approach_mm']), 'move_speed'), f"거치대 위 {ps['approach_mm']:g} mm (movel)"),
                 ('move', (up(place_start(ps)), 'pick_speed'),
                  f"펜 끝이 뚜껑 입구 {ps['place_clear_mm']:g} mm 위 = 잡는 높이 +{place_start(ps):g} mm (movel)"),
-                ('insert', z, f"순응 + 힘 제어로 한 번에 꽂기 (아래로 {ps['place_force_n']:g} N), 더 안 내려가고 힘이 "
-                              f"+{ps['seat_force_n']:g} N 오르면 바닥 → 잡는 높이 ±{ps['seat_window_mm']:g} mm 안이면 그리퍼 열기"),
+                ('insert', z, f"순응 + 힘 제어로 한 번에 꽂기 (아래로 {ps['place_force_n']:g} N) → "
+                              + (f"[이전 방식] 더 안 내려가고 힘이 +{ps['seat_force_n']:g} N 오르면 바닥, 잡는 높이 "
+                                 f"±{OLD_SEAT_WINDOW_MM:g} mm 안이면 힘 해제 → 그리퍼 열기" if old else
+                                 f"잡는 높이 −{ps['seat_below_mm']:g}~+{ps['seat_above_mm']:g} mm 안에서 힘이 "
+                                 f"+{ps['seat_force_n']:g} N 오르면 바로 바닥 → 누른 채 그리퍼 열기 → 힘 해제")),
                 ('move', (up(ps['approach_mm']), 'move_speed'), '대기 높이로'),
                 ('home', None, '홈 (movej)')]
     raise ValueError(step)
@@ -94,19 +101,40 @@ def _still(hist, now, window_s, mm):
     return bool(old) and old[-1] - hist[-1][1] < mm
 
 
-def insert_state(hist, dfz, z_seat, ps, now):
-    """Judge one sample of the force push (bottom-force rule, 2026-12-13).
+OLD_SEAT_WINDOW_MM = 2.0   # place --old: the 12/13 rule (seat_window_mm 2.0, ± the same both ways)
+
+
+def insert_state(hist, dfz, z_seat, ps, now, old=False):
+    """Judge one sample of the force push (bottom-force rule, 2026-12-13; window split 2026-12-14).
     hist = [(t, measured z), ...] so far; dfz = downward force rise since the push started [N].
-    → 'seated'   : stopped (seat_still_mm in seat_still_s) with dfz ≥ seat_force_n, z within z_seat ± seat_window_mm
-      'blocked'  : stopped with force but more than seat_window_mm ABOVE the seat (pen on the cap rim / stuck)
-      'too_deep' : z more than seat_window_mm BELOW the seat (pen slipped up in the gripper / no cap)
+    The window is asymmetric: writing presses the pen up inside the gripper, so a fully seated pen bottoms out
+    BELOW the taught grip z (12/14: seated pen judged too_deep at −2.07 mm with ±2.0, force +12.1 N). Bottom force
+    is checked first, so a pen that reached the cap bottom is not failed for sitting low.
+    Seated does NOT wait for "stopped" inside the window (12/14 2nd try: force rose to 18.2 N but z kept going
+    down to −4.01 mm — the pen slid up between the fingers once the cap bottom pushed back, so "stopped" never
+    came). Inside the window the force rise alone means the bottom: open at once before it slips further.
+    → 'seated'   : dfz ≥ seat_force_n with z within z_seat − seat_below_mm … z_seat + seat_above_mm
+      'blocked'  : stopped with force but more than seat_above_mm ABOVE the seat (pen on the cap rim / stuck)
+      'too_deep' : more than seat_below_mm BELOW the seat (pen slipped a lot in the gripper / no cap)
       'stalled'  : stopped without the force rise for stall_s
-      'moving'"""
+      'moving'
+    old=True: the 12/13 rule kept for before/after videos (place --old): ± OLD_SEAT_WINDOW_MM and too_deep
+    checked BEFORE the bottom force."""
     z = hist[-1][1]
-    if z < z_seat - ps['seat_window_mm']:
+    if old:
+        if z < z_seat - OLD_SEAT_WINDOW_MM:
+            return 'too_deep'
+        if dfz >= ps['seat_force_n'] and _still(hist, now, ps['seat_still_s'], ps['seat_still_mm']):
+            return 'seated' if z <= z_seat + OLD_SEAT_WINDOW_MM else 'blocked'
+        return 'stalled' if _still(hist, now, ps['stall_s'], ps['stall_mm']) else 'moving'
+    lo, hi = z_seat - ps['seat_below_mm'], z_seat + ps['seat_above_mm']
+    if dfz >= ps['seat_force_n']:
+        if lo <= z <= hi:
+            return 'seated'
+        if z > hi and _still(hist, now, ps['seat_still_s'], ps['seat_still_mm']):
+            return 'blocked'
+    if z < lo:
         return 'too_deep'
-    if dfz >= ps['seat_force_n'] and _still(hist, now, ps['seat_still_s'], ps['seat_still_mm']):
-        return 'seated' if z <= z_seat + ps['seat_window_mm'] else 'blocked'
     if _still(hist, now, ps['stall_s'], ps['stall_mm']):
         return 'stalled'
     return 'moving'
@@ -185,13 +213,16 @@ class Station:
         rclpy.shutdown()
 
 
-def insert(st, z_seat, ps):
+def insert(st, z_seat, ps, old=False):
     """Compliance (z soft) + desired force straight down, watching the MEASURED z (calibrate touch_down order:
-    compliance → force → watch → release force). → (ok, reason, z_measured, peak_n). Compliance stays on."""
+    compliance → force → watch). → (ok, reason, z_measured, peak_n). Compliance AND the desired force stay on when
+    it returns: the caller opens the gripper while the pen is still pressed, then releases the force
+    (place_insert). On an exception the force is released here."""
     D = st.D
     st._ok(D.set_ref_coord(D.DR_BASE), 'set_ref_coord(DR_BASE)')
     st._ok(D.task_compliance_ctrl(stx=ps['place_stiffness'], time=0.3), 'task_compliance_ctrl')
     force_on, peak, z = False, 0.0, st.z()
+    rows = []                                            # every sample → ros2_ws/logs/place_<time>.csv
     try:
         D.wait(0.3)
         f0 = st.force()
@@ -204,13 +235,15 @@ def insert(st, z_seat, ps):
             now, z, f = time.monotonic(), st.z(), st.force()
             hist.append((now, z))
             peak = max(peak, *(abs(v) for v in f[:3]))
+            dfz = abs(f[2] - f0[2])                                        # sign as calibrate touch_down (abs)
+            state = insert_state(hist, dfz, z_seat, ps, now, old)
+            rows.append((now - t0, z, z - z_seat, f[0], f[1], f[2], dfz, state))
             if max(abs(v) for v in f[:3]) >= ps['force_limit_n']:
                 return False, f'힘 한계 {ps["force_limit_n"]} N', z, peak
             if abs(f[0] - f0[0]) >= ps['lateral_limit_n'] or abs(f[1] - f0[1]) >= ps['lateral_limit_n']:
                 return False, '옆 힘 (뚜껑 구멍과 xy 어긋남?)', z, peak
-            state = insert_state(hist, abs(f[2] - f0[2]), z_seat, ps, now)   # sign as calibrate touch_down (abs)
             if state == 'seated':
-                return True, f'바닥에 닿음 (힘 +{abs(f[2] - f0[2]):.1f} N)', z, peak
+                return True, f'바닥에 닿음 (힘 +{dfz:.1f} N)', z, peak
             if state == 'blocked':
                 return False, f"잡는 높이보다 {z - z_seat:.1f} mm 위에서 막힘 (뚜껑 가장자리에 걸림?)", z, peak
             if state == 'too_deep':
@@ -220,12 +253,35 @@ def insert(st, z_seat, ps):
             if now - t0 > ps['timeout_s']:
                 return False, f"시간 초과 {ps['timeout_s']:g}초", z, peak
             time.sleep(ps['interval_s'])
-    finally:
+    except BaseException:
         if force_on:
-            st._ok(D.release_force(time=0.0), 'release_force')
+            D.release_force(time=ps['release_force_s'])
+        raise
+    finally:
+        write_place_log(rows, z_seat, ps, old)
 
 
-def run(st, steps, g, ps):
+def write_place_log(rows, z_seat, ps, old, logdir=None):
+    """Push samples → CSV (t_s, z, z − grip z, fx, fy, fz, fz rise, state). Shows whether the pen slid in the
+    gripper: force up but z still going down. → path, or None when there are no samples."""
+    if not rows:
+        return None
+    logdir = Path(logdir) if logdir else HERE.parent / 'logs'
+    logdir.mkdir(parents=True, exist_ok=True)
+    path = logdir / f"place_{time.strftime('%Y%m%d_%H%M%S')}{'_old' if old else ''}.csv"
+    with open(path, 'w', encoding='utf-8') as fh:
+        fh.write(f"# grip_z: {z_seat:.2f}\n# mode: {'old' if old else 'new'}\n"
+                 f"# place_force_n: {ps['place_force_n']}\n# seat_force_n: {ps['seat_force_n']}\n"
+                 f"# window_mm: {'±%g' % OLD_SEAT_WINDOW_MM if old else '-%g/+%g' % (ps['seat_below_mm'], ps['seat_above_mm'])}\n"
+                 f"# stiffness: {ps['place_stiffness']}\n")
+        fh.write('t_s,z,dz,fx,fy,fz,dfz,state\n')
+        for r in rows:
+            fh.write(f'{r[0]:.3f},{r[1]:.3f},{r[2]:+.3f},{r[3]:.2f},{r[4]:.2f},{r[5]:.2f},{r[6]:.2f},{r[7]}\n')
+    print(f'  꽂기 기록 {path} ({len(rows)}개 샘플)')
+    return path
+
+
+def run(st, steps, g, ps, old=False):
     x, y, z = g
     speeds = {'move_speed': ps['move_speed'], 'pick_speed': ps['pick_speed']}
     for act, arg, note in steps:
@@ -240,22 +296,45 @@ def run(st, steps, g, ps):
             xyz, sp = arg
             st.move(xyz, *speeds[sp])
         elif act == 'insert':
-            place_insert(st, arg, ps)
+            place_insert(st, arg, ps, old)
         print(f'  지금 {st.where()}')
 
 
-def place_insert(st, z_seat, ps):
-    """insert → (seated) open, pen stays / (failed) keep holding → back off 3 mm → release compliance
-    (block_sort order: releasing while pressed makes the arm snap to the commanded pose)."""
-    ok, why, zr, peak = False, '중단', None, 0.0
+def place_insert(st, z_seat, ps, old=False):
+    """insert (force still on) → (seated) open the gripper WHILE PRESSED, then release the force / (failed) keep
+    holding, release the force slowly → back off 3 mm → release compliance.
+    old=True (place --old, for before/after videos): the 12/13 code — ±2 mm rule, release the force at once
+    (time 0) BEFORE opening the gripper, open with the default 0.5 s wait.
+    Why open first (2026-12-14): during the push the commanded pose stays at the cap mouth (+18 mm) and the arm is
+    held down by the force against the compliance spring (z 500 N/m × ~18 mm ≈ 9 N). Releasing the force springs
+    the arm back up toward the commanded pose (block_sort note), and with the fingers still closed that pulled the
+    pen out of the cap again (cap left open). With the fingers open the spring-back leaves the pen in the cap."""
+    D = st.D
+    ok, why, zr, peak, force_on = False, '중단', None, 0.0, False
     try:
-        ok, why, zr, peak = insert(st, z_seat, ps)
+        ok, why, zr, peak = insert(st, z_seat, ps, old)
+        force_on = True
+        if old:
+            st._ok(D.release_force(time=0.0), 'release_force')         # old order: force off while still gripping
+            force_on = False
         print(f'  {why}: 실제 z {zr:.2f} (잡는 높이 {z_seat:.2f}, 차이 {zr - z_seat:+.2f} mm), 최대 힘 {peak:.1f} N')
-        if ok:
-            st.gripper(close=False)
-        st.D.movel(st.posx(0, 0, 3.0, 0, 0, 0), vel=30, acc=60, ref=st.D.DR_BASE, mod=st.D.DR_MV_MOD_REL)
+        if old:
+            if ok:
+                st.gripper(close=False)
+        else:
+            if ok:
+                st.gripper(close=False, wait_s=ps['place_open_wait_s'])      # still pressed: the pen stays seated
+                print(f"  누른 채 그리퍼 열고 {ps['place_open_wait_s']:g}초 대기 → 힘 해제")
+            st._ok(D.release_force(time=ps['release_force_s']), 'release_force')   # time ≤ 1 s (installed wrapper)
+            force_on = False
+            D.wait(ps['release_force_s'])
+        zu = st.z()
+        print(f'  힘 해제 뒤 z {zu:.2f} (꽂힌 z에서 {zu - zr:+.2f} mm — 순응 스프링으로 튀어 오른 양)')
+        D.movel(st.posx(0, 0, 3.0, 0, 0, 0), vel=30, acc=60, ref=D.DR_BASE, mod=D.DR_MV_MOD_REL)
     finally:
-        st.D.release_compliance_ctrl()
+        if force_on:
+            D.release_force(time=ps['release_force_s'])
+        D.release_compliance_ctrl()
     if not ok:
         raise SystemExit(f'꽂기 실패({why}): 붓펜을 쥔 채 멈춤 → 펜 밀림·뚜껑 위치 확인')
 
@@ -275,24 +354,60 @@ def move_up(cfg, ps, mm):
         st.close()
 
 
+def go_home(cfg, ps, lift_mm=None, plan_only=False):
+    """Joint move to robot.yaml home_posj (movej, pen_station.home_speed). With lift_mm, first straight up that
+    much (relative movel, BASE +Z) so the joint path does not start next to the paper or the holder.
+    The gripper is not touched: a held pen stays held."""
+    if lift_mm is not None and not 0 < lift_mm <= 300:
+        raise SystemExit('--mm 는 0~300')
+    v, acc = ps['home_speed']
+    steps = ([f'위로 {lift_mm:g} mm (movel)'] if lift_mm else []) + \
+            [f"홈 {cfg['robot']['home_posj']} (movej {v:g}°/s, 그리퍼는 그대로)"]
+    if plan_only:
+        for s in steps:
+            print(f'- {s}')
+        return
+    st = Station(cfg, cfg['robot']['tcp'], ps['home_speed'])
+    try:
+        print(f'지금 {st.where()}')
+        if lift_mm:
+            print(f'- {steps[0]}')
+            pv, pa = ps['pick_speed']
+            st._ok(st.D.movel(st.posx(0, 0, lift_mm, 0, 0, 0), vel=pv, acc=pa, ref=st.D.DR_BASE,
+                              mod=st.D.DR_MV_MOD_REL), f'movel(+{lift_mm:g} mm)')
+        print(f'- {steps[-1]}')
+        st.home()
+        print(f'완료: 지금 {st.where()}')
+    finally:
+        st.close()
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('step', choices=['pick', 'place', 'up'])
-    ap.add_argument('--mm', type=float, default=100.0, help='up: 위로 올릴 거리 [mm]')
+    ap.add_argument('step', choices=['pick', 'place', 'up', 'home'])
+    ap.add_argument('--mm', type=float, default=None,
+                    help='up: 위로 올릴 거리 [mm] (기본 100) / home: 홈 가기 전에 먼저 위로 올릴 거리 (기본 안 올림)')
     ap.add_argument('--plan', action='store_true', help='로봇을 움직이지 않고 순서·좌표만 출력')
+    ap.add_argument('--old', action='store_true',
+                    help='place: 12/13 이전 방식으로 꽂기 (전/후 비교 영상용) — 판정 ±2 mm(깊음 먼저 검사), '
+                         '힘을 먼저 풀고 그리퍼 열기. 붓펜이 들려 뚜껑에서 빠질 수 있음')
     a = ap.parse_args()
+    if a.old and a.step != 'place':
+        raise SystemExit('--old 는 place에만 씁니다')
     cfg = yaml.safe_load((CONFIG / 'robot.yaml').read_text())
     ps = cfg['pen_station']
     if a.step == 'up':
-        return move_up(cfg, ps, a.mm)
+        return move_up(cfg, ps, 100.0 if a.mm is None else a.mm)
+    if a.step == 'home':
+        return go_home(cfg, ps, a.mm, a.plan)
     ws = W.load(CONFIG / 'workspace.json')
     tcp = cfg['robot']['tcp']
     hp = holder_pose(ws)
     g, taught_tcp = grip_xyz(ws), hp.get('tcp_at_measure')
     check_tcp(taught_tcp, tcp)
-    steps = plan(a.step, g, ps)
-    print(f"{a.step}: BASE 좌표, TCP {tcp}, 잡는 자세 ({g[0]:.1f}, {g[1]:.1f}, {g[2]:.1f}), "
-          f"자세 A B C = {cfg['robot']['orientation']}")
+    steps = plan(a.step, g, ps, a.old)
+    print(f"{a.step}{' (--old: 12/13 이전 방식)' if a.old else ''}: BASE 좌표, TCP {tcp}, "
+          f"잡는 자세 ({g[0]:.1f}, {g[1]:.1f}, {g[2]:.1f}), 자세 A B C = {cfg['robot']['orientation']}")
     if a.plan:
         for act, arg, note in steps:
             where = f" → ({arg[0][0]:.1f}, {arg[0][1]:.1f}, {arg[0][2]:.1f})" if act == 'move' else ''
@@ -301,7 +416,7 @@ def main():
     st = Station(cfg, tcp, ps['home_speed'])
     try:
         print(f'지금 {st.where()}')
-        run(st, steps, g, ps)
+        run(st, steps, g, ps, a.old)
         print('완료')
     finally:
         st.close()                                       # no auto-home: after a failure, look first
