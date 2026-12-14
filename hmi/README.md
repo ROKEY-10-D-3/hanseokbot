@@ -100,12 +100,12 @@ hmi/
 
 | 무엇 | 파일 / 위치 | 만드는 법 | 지금 |
 |---|---|---|---|
-| ① 글자 데이터가 **없는** 글자 | `static/available_chars.json` (쓸 수 있는 글자 목록) | `cd glyph_data && python3 scripts/export_available_chars.py` | 채택안 smooth_v12, 672자 |
-| ② 데이터는 있지만 **자동 검사기 오류**(획 수·방향 틀림) | `static/blocked_chars.json` | `cd glyph_data && python3 scripts/export_blocked_chars.py` (채택안의 검사 결과 CSV에서 `오류`만) | 14자: 값 또 료 룹 면 밖 벤 보 않 없 웹 쪽 캠 홈 |
+| ① 글자 데이터가 **없는** 글자 | `static/available_chars.json` (쓸 수 있는 글자 목록) | `cd glyph_data && python3 scripts/export_available_chars.py` | 채택안 smooth_v13, 672자 |
+| ② 데이터는 있지만 **자동 검사기 오류**(획 수·방향 틀림) | `static/blocked_chars.json` | `cd glyph_data && python3 scripts/export_blocked_chars.py` (채택안의 검사 결과 CSV에서 `오류`만) | 1자: 벤 (smooth_v13 기준. v12 때는 14자) |
 | ③ 현장에서 관리자가 손으로 막는 글자 | DB (관리자 `문구 관리 > 예외 글자`) | 관리자 화면에서 추가·삭제 | 비어 있음 |
 
 - ①②는 **채택안이 바뀔 때마다 두 스크립트를 같이 다시 실행**합니다(손으로 고치지 않음). 글자 데이터가 고쳐져 검사기 오류가 없어지면 ②에서 자동으로 빠집니다.
-- ②의 파일에는 막지 않는 **검토 4자**(욕 용 웃 탑, 사람이 그림으로 봐야 하는 글자)도 `review`에 이유와 함께 적혀 있습니다. 육안 확인 뒤 문제가 있으면 ③으로 막으세요.
+- ②의 파일에는 막지 않는 **검토 글자**(지금 웃 1자, 사람이 그림으로 봐야 하는 글자)도 `review`에 이유와 함께 적혀 있습니다. 육안 확인 뒤 문제가 있으면 ③으로 막으세요.
 - 관리자 `예외 글자` 표에는 ③만 보입니다. ①②로 막힌 글자는 표에 없고 거기서 지울 수도 없습니다.
 - 파일을 못 읽으면(없음·깨짐) 그 검사만 건너뜁니다. 이때는 로봇 노드가 `write_done(false)`로 거절해야 합니다.
 - 관리자 `문구 관리`에서 쓸 수 없는 글자가 든 문구·K-스타를 저장하면 저장은 되고 경고가 뜹니다.

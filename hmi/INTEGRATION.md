@@ -29,7 +29,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 | 4 | 붓펜 교체 기준 횟수 X [각주 2] | `static/js/config.js:63` | `null` (미정) | 붓펜 실험 후 |
 | 5 | 종이·글자 칸 [각주 4] | `static/js/config.js:49` `PAPER` | **A5 210×148, 여백 20, 칸 25 mm → 최대 18칸(띄어쓰기 포함)**. `static/layout.json`(`ros2_ws/tools/export_layout.py`가 robot.yaml로 만듦)이 있으면 그 값 우선. `MAX_CHARS`(:70)는 더 줄일 때만 | 로봇 `robot.yaml` `writing.cell_mm`·`paper`와 같게 |
 | 5-1 | 정지 서비스 | `static/js/config.js:41` `STOP_SERVICE` | `/dsr01/motion/move_stop`, `stop_mode: 1` | 로봇 PC에서 `ros2 interface show`로 확인 |
-| 6 | 쓸 수 없는 글자 [각주 1] | `static/available_chars.json`·`static/blocked_chars.json`(생성 파일, `glyph_data/scripts/export_available_chars.py`·`export_blocked_chars.py`) + 관리자 `문구 관리 > 예외 글자`(DB) | 672자 중 검사기 오류 14자 막음 | 채택안이 바뀌면 두 스크립트 다시 실행 (README '쓸 수 없는 글자 막기') |
+| 6 | 쓸 수 없는 글자 [각주 1] | `static/available_chars.json`·`static/blocked_chars.json`(생성 파일, `glyph_data/scripts/export_available_chars.py`·`export_blocked_chars.py`) + 관리자 `문구 관리 > 예외 글자`(DB) | 672자 중 검사기 오류 1자(벤) 막음 (smooth_v13) | 채택안이 바뀌면 두 스크립트 다시 실행 (README '쓸 수 없는 글자 막기') |
 | 7 | 보내는 글자 형식 확인 | `static/js/screens/writing.js:113` | String에 한글 그대로 | 로봇 노드 담당 |
 | 8 | (선택) 관리자 비밀번호 | `static/js/config.js:60` | `admin` | 운영 전 |
 | 9 | (선택) 작성 타임아웃 | `static/js/config.js:78` | 5분 | 가장 긴 문구(18칸) 작성 시간 + 여유 |
@@ -356,6 +356,6 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | 속담 정리 | 추천 문구에 `kind`(속담/사자성어) 칸, 건강 = 밥이 보약이다 | 없음 (기존 DB는 서버를 켤 때 자동 갱신) |
 | 글자 25 mm·A5 미리보기 (2026-12-14) | 최대 글자를 `MAX_CHARS 20(공백 제외)` → **종이 칸 수 18칸(띄어쓰기 포함)**으로. `MAX_CHARS`는 더 줄일 때만(`null`). 화선지를 A5 mm SVG(`paper.js`)로 다시 그림, `static/layout.json`이 있으면 그 값 사용 | 로봇 `robot.yaml` `writing.cell_mm`·`paper`와 `config.js` `PAPER`가 같아야 함 (main의 `export_layout.py` → `layout.json`이 있으면 자동) |
 | QA 반영 (2026-12-14) | P1 관리자 동작 중 `사용자 모드 복귀`·관람객 전송 막음, 로봇 상태 `busy` 추가 · P2 rosbridge는 ws_dsr source 후 실행 · 예외 글자 미리보기 빨간색 | 로봇 노드: 관리자 동작 중 `busy` 발행, 그동안 `write_text` 거절 (§2-1 약속 1-1) |
-| 막을 글자 (2026-12-14) | main의 `available_chars.json`(672자)을 가져오고, 검사기 오류 14자를 `blocked_chars.json`으로 막음. 검토 4자는 막지 않고 파일에만 | 로봇 노드도 없는 글자·오류 글자는 `write_done(false)`로 거절 권장. 채택안 교체 때 두 스크립트 실행 |
+| 막을 글자 (2026-12-14) | main의 `available_chars.json`(672자)을 가져오고, 검사기 오류 글자를 `blocked_chars.json`으로 막음(v12 14자 → v13 1자, 채택안 바뀔 때 다시 만듦). 검토 글자는 막지 않고 파일에만 | 로봇 노드도 없는 글자·오류 글자는 `write_done(false)`로 거절 권장. 채택안 교체 때 두 스크립트 실행 |
 | 관리자 앱 (2026-12-14) | 관리자 로봇 조작 데스크톱 앱 `admin_qt/`(PyQt5 + rclpy) 추가. 웹 `로봇 조작`과 같은 토픽·약속, rosbridge 없이 ROS 2와 직접 통신(명령 받는 노드 수·정지 서비스 보임 여부 표시) | 토픽명을 바꾸면 `admin_qt/config.py`도 같이. 앱은 ws_dsr를 source한 터미널에서 실행 |
 | 로봇 조작 (2026-12-14) | 관리자 `로봇 조작` 페이지: `/TEMP_admin_cmd`·`/TEMP_admin_result` 토픽, 정지 버튼 = `/dsr01/motion/move_stop` 서비스 직접 호출 | 로봇 노드가 §2-1 명령을 구현해야 버튼이 동작. 정지 서비스 이름·필드는 확인 필요 |
