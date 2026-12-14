@@ -88,6 +88,10 @@ class FakeRobot(Node):
         """화면에서 글자를 받음 → 작업 시작"""
         text = msg.data
         self.get_logger().info(f"[수신] '{text}'")
+        if self.admin_timer is not None:                    # 관리자 동작 중에는 쓰기 거절 (실제 노드도 이렇게)
+            self.get_logger().warn("  관리자 동작 중이라 쓰기 거절 → write_done(false)")
+            self.pub_done.publish(Bool(data=False))
+            return
         self.stop_job()
         self.chars = [c for c in text if not c.isspace()]   # 진행률은 공백을 뺀 글자 수
         self.done_n = 0
@@ -133,12 +137,14 @@ class FakeRobot(Node):
             return self.admin_result(cid, cmd, True, "일시정지" if cmd == "pause" else "재개")
         if cmd not in ADMIN_SEC:
             return self.admin_result(cid, cmd, False, f"모르는 명령 {cmd}")
-        if self.state == "writing" or self.admin_timer is not None:
+        if self.state in ("writing", "busy") or self.admin_timer is not None:
             return self.admin_result(cid, cmd, False, "작업 중이라 거절")
 
         def finish():
             self.cancel_admin()
+            self.status("idle")
             self.admin_result(cid, cmd, True, "완료")
+        self.status("busy")                      # 관리자 동작 중: 화면은 복귀·관람객 전송을 막는다
         self.admin_timer = self.create_timer(ADMIN_SEC[cmd], finish)
 
     def on_stop_srv(self, req, res):

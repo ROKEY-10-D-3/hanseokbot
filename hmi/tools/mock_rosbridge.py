@@ -115,12 +115,17 @@ async def admin(data):
         return await res(True, "일시정지" if cmd == "pause" else "재개")
     if cmd not in MOVING:
         return await res(False, f"모르는 명령 {cmd}")
-    if last.get(T_STATUS) == "writing" or (admin_job and not admin_job.done()):
+    if last.get(T_STATUS) in ("writing", "busy") or (admin_job and not admin_job.done()):
         return await res(False, "작업 중이라 거절")
 
     async def run():
-        await asyncio.sleep(ADMIN_SEC[cmd])
-        await res(not admin_fail, "가짜 실패 (a 모드)" if admin_fail else "완료")
+        await publish(T_STATUS, "busy")           # 관리자 동작 중: 화면은 복귀·관람객 전송을 막는다
+        try:
+            await asyncio.sleep(ADMIN_SEC[cmd])
+            await res(not admin_fail, "가짜 실패 (a 모드)" if admin_fail else "완료")
+        finally:
+            if last.get(T_STATUS) == "busy":
+                await publish(T_STATUS, "idle")
     admin_job = asyncio.create_task(run())
 
 
@@ -149,6 +154,10 @@ async def handler(ws):
             elif op == "publish" and m.get("topic") == T_WRITE_TEXT:
                 text = m["msg"]["data"]
                 print(f"[수신] {T_WRITE_TEXT} = '{text}'")
+                if admin_job and not admin_job.done():   # 관리자 동작 중에는 쓰기 거절 (실제 노드도 이렇게)
+                    print("  관리자 동작 중이라 쓰기 거절 → write_done(false)")
+                    await publish(T_DONE, False)
+                    continue
                 cancel_job()
                 job = asyncio.create_task(write(text))
             elif op == "publish" and m.get("topic") == T_ADMIN_CMD:

@@ -10,7 +10,7 @@
  *   'progress' (n)      /write_progress — 완료한 글자 수 (공백 제외)
  *   'done'     (ok)     /write_done     — 쓰기 끝 (true 성공 / false 실패)
  *   'pen'      (bool)   /pen_dropped    — true면 붓펜 낙하
- *   'robot'    (str)    /robot_status   — 'idle' | 'writing' | 'error'
+ *   'robot'    (str)    /robot_status   — 'idle' | 'writing' | 'busy'(관리자 동작 중) | 'error'
  *   'admin'    (obj)    /admin_result   — 관리자 명령 결과 {id, cmd, ok, msg}
  *
  * 관리자 '로봇 조작'

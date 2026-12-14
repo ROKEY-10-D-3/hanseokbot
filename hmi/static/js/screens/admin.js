@@ -79,7 +79,8 @@ HS.screens.admin = (function () {
     const [txt, color] = ROS_KO[st] || ['-', 'gray'];
     $('#rosValue').textContent = txt;
     $('#rosDot').className = 'dot ' + color;
-    $('#robotValue').textContent = HS.ros.robotStatus() === '-' ? '수신 전' : HS.ros.robotStatus();
+    const rs = HS.ros.robotStatus();
+    $('#robotValue').textContent = rs === '-' ? '수신 전' : rs === 'busy' ? 'busy (관리자 동작 중)' : rs;
     if (HS.screens.robotCtl) HS.screens.robotCtl.onRosStatus();
   }
 

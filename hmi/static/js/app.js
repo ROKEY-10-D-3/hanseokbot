@@ -79,6 +79,11 @@ HS.app = (function () {
       HS.ui.toast('로봇이 쓰는 중입니다. 끝난 뒤에 돌아가 주세요.', 'warn');
       return;
     }
+    // 관리자 '로봇 조작' 동작이 끝나기 전에는 관람객 화면으로 돌아가지 않는다 (펜 집는 중 쓰기 시작 방지, QA P1)
+    if (HS.screens.robotCtl.busy() || HS.ros.robotStatus() === 'busy') {
+      HS.ui.toast('로봇 조작 동작이 아직 끝나지 않았습니다. "명령 기록"에서 완료를 확인한 뒤 돌아가 주세요.', 'warn');
+      return;
+    }
     const stale = C().ROBOT_STATUS_STALE_MS;
     if (stale && C().REQUIRE_ROS && Date.now() - lastRobotAt > stale) {
       HS.ui.toast('로봇 노드에서 상태(/robot_status)가 오지 않아 사용자 모드로 돌아갈 수 없습니다. 로봇 노드를 확인해 주세요.', 'warn');

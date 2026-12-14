@@ -60,7 +60,7 @@ HS.screens.word = (function () {
     const v = H.validate(t, HS.data.exceptions);
     $('#wordErr').textContent = !v.ok && t ? `${v.msg} · ${v.msgEn}` : '';
     $('#wordOk').disabled = !v.ok;
-    HS.ui.setPaper($('#wordPaper'), t);
+    HS.ui.setPaper($('#wordPaper'), t, { bad: v.bad });   // 예외 글자는 빨간색
     // 추천 문구면 DB의 발음(예: haeng-bok → haeng · bok), 아니면 자동 변환
     $('#wordPron').textContent = !t ? '' : p && p.roman ? p.roman.split('-').join(' · ') : (v.ok ? H.romanize(t) : '');
     $('#wordMeaning').textContent = p ? p.meaning : '';

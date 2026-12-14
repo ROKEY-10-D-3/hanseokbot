@@ -36,8 +36,8 @@ HS.CONFIG = {
 
   // 정지 버튼: 우리 로봇 노드를 거치지 않고 두산 드라이버 서비스를 바로 부른다 (노드가 멈춰 있어도 정지가 가도록).
   // ※ 소프트웨어 정지일 뿐, 안전 등급 비상정지가 아니다. 사람이 위험하면 펜던트·비상정지 버튼을 누른다.
-  // TODO(통합): 서비스 이름·필드·stop_mode 값은 로봇 PC에서 `ros2 interface show dsr_msgs2/srv/MoveStop`로 확인 필요.
-  //   DR_QSTOP_STO 0(서보 끔) / DR_QSTOP 1(급정지, 서보 유지) / DR_SSTOP 2(감속 정지) / DR_HOLD 3 — 확인 필요
+  // 필드 `int32 stop_mode`, 1 = DR_QSTOP (급정지, 서보 유지) — ws_dsr에서 확인, 실제 호출 성공 (2026-12-14 QA)
+  // ⚠️ rosbridge를 ws_dsr를 source한 터미널에서 띄워야 한다 (안 하면 No module named 'dsr_msgs2' → 정지 안 됨)
   STOP_SERVICE: { name: '/dsr01/motion/move_stop', type: 'dsr_msgs2/srv/MoveStop', request: { stop_mode: 1 } },
 
   // 관리자 명령을 보낸 뒤 이 시간 안에 결과(ADMIN_RESULT)가 없으면 '응답 없음'으로 표시 (펜 집기·꽂기가 가장 오래 걸림)

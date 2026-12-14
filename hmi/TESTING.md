@@ -62,8 +62,10 @@ python3 tools/mock_rosbridge.py --char-sec 0.5     # 터미널 2 → ws://localh
 # 모든 터미널에서 같은 ROS 환경 (팀 설정: 도메인 70 + Discovery Server 변수도 같게)
 source /opt/ros/jazzy/setup.bash
 export ROS_DOMAIN_ID=70
+source ~/ws_dsr/install/setup.bash        # 두산 메시지(dsr_msgs2). rosbridge 터미널은 필수: 없으면 관리자 '정지'가 안 됨
 
 ros2 launch rosbridge_server rosbridge_websocket_launch.xml     # 터미널 1
+#   가짜 정지 서비스까지 보려면 터미널 2를: python3 tools/fake_robot.py --ros-args -p stop_service:=true
 python3 tools/fake_robot.py --ros-args -p char_sec:=0.5         # 터미널 2 (명령 p/e/f/s/i/q, A와 같음)
 cd hmi && python3 server.py                                     # 터미널 3
 ros2 topic echo /TEMP_write_text                                # 터미널 4: 확인 한 번에 1건만 오는지
@@ -146,6 +148,8 @@ while (await page.evaluate(() => HS.app.current()) !== 'done') await page.waitFo
 - [ ] 관리자 `로봇 조작`: 글자를 넣으면 A5 미리보기에 칸 번호·치수·`빈 20`(오른쪽 남는 폭)과 `n칸 / 최대 18칸 · 마지막 글자 r줄 c칸`
 - [ ] 관리자 `로봇 조작`: `홈 이동` → 확인 창 → 버튼이 주황(기다림) → 몇 초 뒤 `완료`. 그동안 다른 움직이는 버튼은 막힘
 - [ ] 쓰는 중에는 움직이는 버튼이 막히고 정지·일시정지·재개만 눌림. `a` 명령(mock) 뒤 명령 → `실패` 표시
+- [ ] `펜 들기`를 누르고 바로 `사용자 모드 복귀` → 막힘(안내). 완료 뒤에는 복귀됨. 관리자 동작 중 관람객 확인 → '로봇이 준비 중' 안내, 로봇에 안 감
+- [ ] 예외 글자(예: `복`)를 넣으면 미리보기에서 그 글자가 빨간색
 - [ ] `정지` → 명령 기록에 정지 서비스 `완료`. 정지 서비스가 없으면(fake_robot만 켬) `실패` + '펜던트·비상정지 버튼을 누르세요' 안내
 
 ---

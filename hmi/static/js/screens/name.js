@@ -29,17 +29,18 @@ HS.screens.name = (function () {
       const bad = [...new Set([...$('#nameInput').value].filter((ch) => !/[가-힣A-Za-z ]/.test(ch)))];
       err = `영어 또는 한글만 입력해 주세요: ${bad.join(' ')} · Letters only (English or Korean)`;
     }
-    let ok = false;
+    let ok = false, badChars = [];
     if (!err && kind !== 'empty') {
       const v = H.validate(text, HS.data.exceptions);
       ok = v.ok;
+      badChars = v.bad;                          // 예외 글자는 미리보기에서 빨간색
       if (!v.ok && text) err = `${v.msg} · ${v.msgEn}`;
     }
     $('#nameErr').textContent = err;
     $('#nameOk').disabled = !ok;
 
     const showKo = (kind === 'english') ? text : (kind === 'korean' ? text : '');
-    HS.ui.setPaper($('#namePaper'), showKo);
+    HS.ui.setPaper($('#namePaper'), showKo, { bad: badChars });
     // 발음은 영어 이름일 때만 (요청서 1-2)
     const pron = kind === 'english' && text ? H.romanize(text) : '';
     $('#namePron').textContent = pron;

@@ -90,6 +90,11 @@ HS.writing = (function () {
       HS.ui.toast('로봇이 아직 이전 글자를 쓰고 있어요 · The robot is still writing', 'warn');
       return;
     }
+    // 관리자 '로봇 조작' 동작(펜 집기 등)이 끝나지 않았으면 보내지 않는다 (겹쳐 실행 방지, QA P1)
+    if (HS.ros.robotStatus() === 'busy' || (HS.screens.robotCtl && HS.screens.robotCtl.busy())) {
+      HS.ui.toast('로봇이 준비 중이에요. 잠시 후 다시 눌러 주세요 · The robot is getting ready, please try again shortly', 'warn');
+      return;
+    }
     busy = true;
     job = j;
     total = HS.hangul.countChars(j.text);

@@ -37,10 +37,10 @@ HS.screens.star = (function () {
 
   function renderPreview() {
     const text = picked ? picked.name_ko : '';
-    HS.ui.setPaper($('#starPaper'), text);
+    const v = HS.hangul.validate(text, HS.data.exceptions);
+    HS.ui.setPaper($('#starPaper'), text, { bad: v.bad });   // 예외 글자는 빨간색
     $('#starPron').textContent = text ? HS.hangul.romanize(text) : '';
     $('#starInfo').textContent = picked ? [picked.name_en, picked.grp].filter(Boolean).join(' · ') : '';
-    const v = HS.hangul.validate(text, HS.data.exceptions);
     $('#starErr').textContent = picked && !v.ok ? `${v.msg} · ${v.msgEn}` : '';
     $('#starOk').disabled = !picked || !v.ok;
   }

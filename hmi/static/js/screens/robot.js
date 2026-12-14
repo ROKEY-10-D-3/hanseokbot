@@ -10,7 +10,8 @@
  * 막는 조건 (화면 쪽. 로봇 노드도 같은 검사를 해야 한다)
  *   - rosbridge 연결 없음 → 모든 버튼
  *   - 관람객 작업을 쓰는 중(writing) → 움직이는 버튼. 정지·일시정지·재개만 가능
- *   - 앞 명령의 결과를 기다리는 중 → 움직이는 버튼 (정지는 언제나 가능)
+ *   - 앞 명령의 결과를 기다리는 중, 또는 /robot_status = busy → 움직이는 버튼 (정지는 언제나 가능)
+ *   - 결과를 기다리는 동안·busy 동안은 '사용자 모드 복귀'와 관람객 전송도 막는다 (app.js, writing.js)
  * 그리퍼 열기·펜 꽂기·홈은 확인 창을 한 번 더 띄운다.
  */
 window.HS = window.HS || {};
@@ -29,10 +30,12 @@ HS.screens.robotCtl = (function () {
     home: ['홈 자세로 이동할까요?', '붓이 종이에 닿아 있으면 먼저 "위로 올리기"를 하세요. 주변에 사람이 없는지 확인하세요.', '이동'],
   };
   let pending = null;                           // {id, cmd, timer}
+  const timedOut = new Set();                   // 응답 없음으로 끝낸 명령 id (늦게 온 결과를 '늦은 결과'로 표시)
   const log = [];                               // 최근 기록 [{at, cmd, state, msg}]
 
   const now = () => new Date().toTimeString().slice(0, 8);
-  const writing = () => (HS.writing && HS.writing.busy()) || HS.ros.robotStatus() === 'writing';
+  // 관람객 작업을 쓰는 중이거나 로봇 노드가 다른 관리자 동작 중(busy)
+  const writing = () => (HS.writing && HS.writing.busy()) || ['writing', 'busy'].includes(HS.ros.robotStatus());
 
   function addLog(cmd, state, msg = '') {
     log.unshift({ at: now(), cmd, state, msg });
@@ -55,7 +58,7 @@ HS.screens.robotCtl = (function () {
     const conn = st === 'connected';
     if (!$('#rcRos')) return;
     $('#rcRos').textContent = conn ? '연결됨' : '끊김';
-    $('#rcState').textContent = HS.ros.robotStatus() === '-' ? '수신 전' : HS.ros.robotStatus();
+    $('#rcState').textContent = HS.ros.robotStatus() === '-' ? '수신 전' : HS.ros.robotStatus() === 'busy' ? 'busy (관리자 동작 중)' : HS.ros.robotStatus();
     $('#rcStop').disabled = !conn;
     $$('#apage-robot .rc-btn').forEach((b) => {
       const c = b.dataset.cmd;
@@ -73,6 +76,7 @@ HS.screens.robotCtl = (function () {
     if (!ALWAYS.includes(cmd)) {
       pending = { id, cmd, timer: setTimeout(() => {
         addLog(cmd, 'timeout', `${HS.CONFIG.ADMIN_CMD_TIMEOUT_MS / 1000}초 안에 결과 없음 — 로봇 노드·펜던트 확인`);
+        timedOut.add(id);
         pending = null; onRosStatus();
       }, HS.CONFIG.ADMIN_CMD_TIMEOUT_MS) };
     }
@@ -93,14 +97,19 @@ HS.screens.robotCtl = (function () {
   function onResult(r) {
     if (!r) return;
     const mine = pending && (r.id === pending.id || (r.id == null && r.cmd === pending.cmd));
-    addLog(r.cmd || (pending && pending.cmd) || '?', r.ok === false ? 'fail' : 'ok', (r.cmd === 'stop' ? '로봇 노드: ' : '') + (r.msg || ''));
+    const late = r.id != null && timedOut.delete(r.id);    // 응답 없음으로 끝낸 뒤에 온 결과
+    const pre = (late ? '늦은 결과 (응답 없음 처리 뒤 도착): ' : '') + (r.cmd === 'stop' ? '로봇 노드: ' : '');
+    addLog(r.cmd || (pending && pending.cmd) || '?', r.ok === false ? 'fail' : 'ok', pre + (r.msg || ''));
     if (r.ok === false) HS.ui.toast(`${LABEL[r.cmd] || r.cmd} 실패: ${r.msg || ''}`, 'warn');
     if (mine) { clearTimeout(pending.timer); pending = null; }
     onRosStatus();
   }
 
   function renderPreview() {
-    const t = $('#rcText').value.trim().replace(/\s+/g, ' ');
+    const el = $('#rcText');
+    const clean = el.value.replace(/[^가-힣 ]/g, '');      // 로봇이 쓸 수 있는 글자(완성형 한글·띄어쓰기)만
+    if (clean !== el.value) el.value = clean;
+    const t = clean.trim().replace(/\s+/g, ' ');
     HS.ui.setPaper($('#rcPaper'), t, { guides: 'full' });
     const L = HS.paper.layout();
     const n = HS.paper.countCells(t);
@@ -114,7 +123,8 @@ HS.screens.robotCtl = (function () {
     init() {
       $$('#apage-robot .rc-btn').forEach((b) => b.addEventListener('click', () => send(b.dataset.cmd)));
       $('#rcStop').addEventListener('click', stop);
-      $('#rcText').addEventListener('input', renderPreview);
+      $('#rcText').addEventListener('input', (e) => { if (!e.isComposing) renderPreview(); });
+      $('#rcText').addEventListener('compositionend', renderPreview);
       HS.ros.on('admin', onResult);
       HS.ros.on('robot', onRosStatus);
       renderLog();
@@ -122,5 +132,7 @@ HS.screens.robotCtl = (function () {
     enter() { onRosStatus(); renderPreview(); },
     onRosStatus,
     renderPreview,
+    /** 결과를 기다리는 관리자 명령이 있음 (사용자 모드 복귀·관람객 전송을 막는 데 씀) */
+    busy: () => !!pending,
   };
 })();
