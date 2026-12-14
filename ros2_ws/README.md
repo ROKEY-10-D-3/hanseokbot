@@ -16,7 +16,9 @@ tools/dsr_robot.py       DSR_ROBOT2 래퍼 (교육 예제와 같은 방식)
 tools/gripper.py         RG2 open / close(디지털 출력 → 펜던트 그리퍼 프로그램 50·5 mm), mm(OnRobot 드라이버), width. 소유권 이전 없이 PC에서
 tools/pen_station.py     붓펜 거치대에서 집기·꽂기 (pick / place / up)
 tools/export_layout.py   글자 크기(robot.yaml writing.cell_mm) → HMI 최대 칸 수 hmi/static/layout.json (25 mm = 6 × 3 = 18칸)
-tools/write_text.py      시험용: 쓰기 영역에 글자 쓰기 (--cell-mm 크기, --row/--col 시작 칸, 자동 줄바꿈, --plan 미리 보기, --resample 1 점 재분할, 속도 기록 → logs/)
+tools/write_text.py      시험용: 쓰기 영역에 글자 쓰기 (기본 가운데 정렬·어절 줄바꿈, --align top_left 예전 왼쪽 위 방식(--row/--col), --cell-mm 크기, --hover-mm 허공 시험, --plan 미리 보기, --resample 1 점 재분할, 속도 기록 → logs/)
+tools/paper_layout.py    A5 글자 배치 계산 (문구 → 글자별 칸 좌표 mm, 가운데 정렬). 설명: docs/2026-12-14/PAPER_LAYOUT.md
+tools/plot_paper_layout.py  배치 방식 비교 그림(SVG)
 tools/compare_log.py     속도 기록(실제 손끝) ↔ 명령 경로 비교: 명령보다 깊이 눌린 양, 닿을 때 하강 속도, xy 이탈, 획별 깊이 프로필 (로봇 없이)
 tools/score_photo.py     사진 ↔ 조선궁서체 채점(오프라인, 로봇은 카메라 안 씀): 기준 표식(--marks)이나 기준점으로 종이를 펴고 글자마다 위치 어긋남·IoU·넘친 먹·빠진 먹·굵기 비(먹/폰트) + overlay.png
 src/                     ROS 2 패키지 (작성 예정)

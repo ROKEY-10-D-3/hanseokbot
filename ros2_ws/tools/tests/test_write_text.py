@@ -223,3 +223,39 @@ def test_mark_strokes_inward_L_at_writing_area_corners():
 def test_clearance_distance_to_mark_segments():
     mark = [[(0.0, 0.0, 0, 0), (4.0, 0.0, 0, 0)]]
     assert T.clearance([[(2.0, 3.0, 0, 0), (9.0, 0.0, 0, 0)]], mark) == pytest.approx(3.0)
+
+
+def test_align_center_places_one_char_in_the_middle():
+    places, lines = T.center_places(ws(), 'ㅡ', 25.0, 28.75)
+    assert lines == ['ㅡ']
+    (ch, u, v, size), = places
+    assert (ch, size) == ('ㅡ', 25.0)
+    assert u + 12.5 == pytest.approx(105.0)                       # 가로 가운데
+    assert v - 1.02 * 25 / 2 == pytest.approx(74.0)               # 먹 범위 세로 가운데 (v 위 방향)
+    st = T.plan_text(ws(), GLYPHS, 'ㅡ', 25.0, 2.0, 3.6, places=places)
+    assert st[0][0][:2] == pytest.approx((420.0 + u - 20.0, 108.0 - (128.0 - v)))   # anchor = 영역 좌상단 (20, 128)
+
+
+def test_align_center_refuses_overflow():
+    with pytest.raises(ValueError):
+        T.center_places(ws(), 'ㅡ' * 19, 25.0, 28.75)
+
+
+def test_plan_reports_missing_glyph_in_one_line():
+    import subprocess
+    r = subprocess.run([sys.executable, str(Path(T.__file__)), '가닳 나', '--align', 'center', '--plan'],
+                       capture_output=True, text=True)
+    assert r.returncode != 0 and 'Traceback' not in r.stderr
+    assert '글자 데이터에 없음: 닳' in r.stderr
+
+
+def test_cli_default_is_center_and_top_left_keeps_old_grid():
+    import subprocess
+    def plan(*args):
+        r = subprocess.run([sys.executable, str(Path(T.__file__)), '봇', '--plan', *args], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        return [l for l in r.stdout.splitlines() if l.startswith("  '봇'")][0]
+    assert '오른쪽 92.5 mm' in plan()                              # 가운데: (210 − 25) / 2
+    assert '오른쪽 20.0 mm, 아래 20.0 mm' in plan('--align', 'top_left')   # 예전: 왼쪽 위 칸
+    r = subprocess.run([sys.executable, str(Path(T.__file__)), '봇', '--plan', '--row', '2'], capture_output=True, text=True)
+    assert r.returncode != 0 and 'top_left' in r.stderr
