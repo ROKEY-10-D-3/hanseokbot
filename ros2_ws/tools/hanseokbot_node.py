@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import sys
 import threading
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -107,6 +108,32 @@ def load_glyph_set():
 
 # ---------------------------------------------------------------- rclpy 노드
 
+class StatusBeat:
+    """1초 상태 발행 지킴이 (실행기 타이머 콜백). FSM 스레드와 상관없이 돈다.
+    - fsm.heartbeat()가 예외를 내도 삼킨다: 타이머 콜백에서 예외가 나면 실행기(spin)가 멈춰 발행이 끊긴다.
+    - 실제 간격이 STATUS_GAP_WARN_S보다 길면 경고: 실행기가 다른 콜백에 막혔다는 뜻 (화면 잠금 5초 전에 알기).
+    ⚠ 이 발행을 없애거나 주기를 늘리면 화면이 '로봇 응답 없음'으로 계속 잠긴다 → hmi/static/js/config.js
+      ROBOT_STATUS_STALE_MS도 같이 볼 것 (hmi/INTEGRATION.md §2 약속 6)."""
+
+    def __init__(self, fsm, warn=print, clock=time.monotonic, gap_warn_s=None):
+        self.fsm, self.warn, self.clock = fsm, warn, clock
+        self.gap_warn_s = T.STATUS_GAP_WARN_S if gap_warn_s is None else gap_warn_s
+        self.last = None
+        self.count = 0
+
+    def __call__(self):
+        now = self.clock()
+        if self.last is not None and now - self.last > self.gap_warn_s:
+            self.warn(f'상태 발행 간격 {now - self.last:.1f}초 (기준 {T.STATUS_PERIOD_S:g}초): 실행기가 막혔음. '
+                      '5초 넘으면 화면이 로봇 응답 없음으로 잠김')
+        self.last = now
+        try:
+            self.fsm.heartbeat()
+            self.count += 1
+        except Exception as e:  # noqa: BLE001
+            self.warn(f'상태 발행 실패: {e!r}')
+
+
 def main(argv=None):
     import rclpy
     from rclpy.executors import SingleThreadedExecutor
@@ -156,7 +183,8 @@ def main(argv=None):
 
     node.create_subscription(String, T.name('write_text'), lambda m: Bridge.on_write_text(fsm, m.data), 10)
     node.create_subscription(String, T.name('admin_cmd'), lambda m: Bridge.on_admin_cmd(fsm, m.data), 10)
-    node.create_timer(1.0, fsm.heartbeat)                 # 1초마다 상태 (INTEGRATION 약속 6)
+    # ⚠ 1초 상태 발행: 화면은 5초 안 오면 잠근다 (config.js ROBOT_STATUS_STALE_MS). 지우거나 주기를 늘리지 말 것
+    node.create_timer(T.STATUS_PERIOD_S, StatusBeat(fsm, warn=node.get_logger().warning))
 
     stop = threading.Event()
     worker = threading.Thread(target=fsm.run_forever, args=(stop,), name='fsm', daemon=True)

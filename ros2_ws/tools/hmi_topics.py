@@ -18,6 +18,12 @@ TOPICS = {
     'robot_detail': (f'{NS}/robot_detail', 'std_msgs/String'),     # 로봇 → (관리자), JSON 상세 상태. 화면 표시는 나중
 }
 
+# ⚠ 1초 상태 발행 (robot_status). 화면은 이 상태가 ROBOT_STATUS_STALE_MS(hmi/static/js/config.js, 5000 ms,
+#   2026-12-14 사용자 결정) 동안 안 오면 '로봇 응답 없음'으로 잠근다. 이 주기를 늘리거나 발행을 없애면 화면이
+#   계속 잠긴다 → 그때는 config.js 값도 같이 바꿀 것. 시험: tests/test_hanseokbot_node.py test_status_period_*
+STATUS_PERIOD_S = 1.0
+STATUS_GAP_WARN_S = 2.5          # 실제 발행 간격이 이보다 길면 노드 로그에 경고 (잠금 5초의 절반)
+
 # 두산 드라이버 서비스는 <이름공간>/dsr_controller2/… 아래 (가상 드라이버에서 확인, 2026-12-14 QA, PR #18).
 DSR_NS = '/dsr01'
 DSR_SRV = f'{DSR_NS}/dsr_controller2'

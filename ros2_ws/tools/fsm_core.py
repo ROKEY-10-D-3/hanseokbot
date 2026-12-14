@@ -277,10 +277,21 @@ class HanseokFSM:
             self.out.detail(self.detail())
 
     def heartbeat(self):
-        """1초마다 (실행기 스레드). 상태를 다시 보내고, 붓펜 낙하 중이면 낙하도 계속 보낸다 (INTEGRATION 약속 6·7)."""
-        if hmi_status(self._state):
-            self.out.status(hmi_status(self._state))
-        self._detail()
+        """1초마다 (실행기 스레드). 상태를 다시 보내고, 붓펜 낙하 중이면 낙하도 계속 보낸다 (INTEGRATION 약속 6·7).
+        ⚠ 화면은 상태가 5초 안 오면 잠근다(config.js ROBOT_STATUS_STALE_MS). 그래서 여기서는
+          - 잠금(_lock)을 잡지 않는다: FSM 스레드가 로봇 동작으로 오래 막혀 있어도 바로 끝나야 함
+          - 상태를 맨 먼저 보내고, 상세·낙하가 실패해도 예외를 밖으로 내지 않는다 (실행기가 죽으면 발행이 멈춤)
+        시험: tests/test_hanseokbot_node.py test_status_period_*, test_heartbeat_*"""
+        st = hmi_status(self._state)
+        if st:
+            self.out.status(st)
+        for part in (self._detail, self._pen_beat):
+            try:
+                part()
+            except Exception as e:  # noqa: BLE001
+                self.out.log(f'heartbeat 일부 실패 (상태는 보냄): {e!r}')
+
+    def _pen_beat(self):
         if self.pen_dropped:
             self.out.pen_dropped(True)
 

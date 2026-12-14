@@ -141,3 +141,97 @@ def test_detail_and_reject_published():
     d = [json.loads(x) for x in of(sent, 'robot_detail')]
     assert any(x['state'] == 'WRITE' and x['strokes'] == 3 for x in d)
     assert d[-1]['state'] == 'IDLE' and d[-1]['pen'] == 'hand'
+
+
+# ---- 1초 상태 발행 지키기 (화면 잠금 ROBOT_STATUS_STALE_MS 5000, 사용자 결정 2026-12-14)
+
+def _stale_ms():
+    import re
+    js = (ROOT / 'hmi/static/js/config.js').read_text()
+    m = re.search(r'ROBOT_STATUS_STALE_MS:\s*([^,\n]+)', js)
+    v = m.group(1).strip()
+    return None if v == 'null' else float(eval(v))   # noqa: S307 - 숫자식만 (예: 5000, 5 * 1000)
+
+
+def test_status_period_fits_hmi_lock():
+    stale = _stale_ms()
+    assert stale is not None, '화면 잠금이 꺼짐: 켜기로 정했음 (12/14)'
+    assert T.STATUS_PERIOD_S * 1000 * 3 <= stale        # 두 번 놓쳐도 안 잠김
+    assert T.STATUS_GAP_WARN_S * 1000 < stale
+
+
+def test_status_period_timer_in_node_source():
+    src = (Path(N.__file__)).read_text()
+    assert 'create_timer(T.STATUS_PERIOD_S, StatusBeat(' in src
+
+
+def test_status_period_heartbeat_in_mock_fsm():
+    src = (ROOT / 'hmi/tools/mock_rosbridge.py').read_text()
+    assert 'fsm.heartbeat' in src
+
+
+def test_heartbeat_not_blocked_by_busy_fsm():
+    # FSM 스레드가 잠금을 쥔 채 오래 막혀 있어도 상태는 바로 나가야 함
+    fsm, io, sent = make()
+    stop, t = run(fsm, lambda: fsm.state == F.State.IDLE)
+    held = threading.Event()
+    release = threading.Event()
+
+    def hog():
+        with fsm._lock:
+            held.set()
+            release.wait(5)
+    threading.Thread(target=hog, daemon=True).start()
+    held.wait(1)
+    t0 = time.monotonic()
+    done = threading.Event()
+    threading.Thread(target=lambda: (fsm.heartbeat(), done.set()), daemon=True).start()
+    assert done.wait(0.5) and time.monotonic() - t0 < 0.5
+    assert of(sent, 'robot_status')[-1] == 'idle'
+    release.set()
+    stop.set()
+    t.join(2)
+
+
+def test_heartbeat_during_long_write_keeps_writing_status():
+    fsm, io, sent = make(char_sec=0.3)
+    stop, t = run(fsm, lambda: fsm.state == F.State.IDLE)
+    N.Bridge.on_write_text(fsm, '사랑해')
+    end = time.monotonic() + 3
+    while time.monotonic() < end and fsm.state != F.State.WRITE:
+        time.sleep(0.01)
+    n0 = len(of(sent, 'robot_status'))
+    for _ in range(3):
+        fsm.heartbeat()
+    assert of(sent, 'robot_status')[n0:] == ['writing'] * 3
+    stop.set()
+    fsm.submit_admin(None, 'stop')
+    t.join(3)
+
+
+def test_heartbeat_sends_status_even_if_detail_fails():
+    st, logs = [], []
+    out = F.Outputs(status=st.append, progress=lambda n: None, done=lambda ok: None, pen_dropped=lambda b: None,
+                    admin_result=lambda *a: None, log=logs.append,
+                    detail=lambda d: (_ for _ in ()).throw(RuntimeError('boom')))
+    fsm = F.HanseokFSM(sim_io.SimIO(log=lambda m: None), out, F.Config())
+    fsm._state = F.State.IDLE
+    fsm.heartbeat()
+    assert st == ['idle'] and any('heartbeat 일부 실패' in m for m in logs)
+
+
+def test_status_beat_warns_on_gap_and_swallows_errors():
+    now = [0.0]
+    warns = []
+
+    class Bad:
+        def heartbeat(self):
+            raise RuntimeError('x')
+    b = N.StatusBeat(Bad(), warn=warns.append, clock=lambda: now[0])
+    b()
+    now[0] = 1.0
+    b()
+    assert len(warns) == 2 and all('상태 발행 실패' in w for w in warns)
+    now[0] = 4.0                                            # 3초 간격 → 경고
+    b()
+    assert any('간격 3.0초' in w for w in warns)

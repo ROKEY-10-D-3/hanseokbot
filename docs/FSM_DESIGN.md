@@ -165,6 +165,7 @@ HMI에 보내는 `robot_status`는 계약(`hmi/INTEGRATION.md`)대로 네 값을
 ```
 hanseokbot_node (프로세스 1개)
  ├─ 실행기 스레드 : HMI 토픽 구독(write_text) · 상태 1초마다 발행 · 드라이버 오류·끊김 토픽 구독
+ │                  ⚠ 1초 상태 발행은 필수: 화면이 5초 안 오면 잠금(config.js ROBOT_STATUS_STALE_MS). FSM 잠금을 잡지 않고, 예외를 밖으로 내지 않음 (StatusBeat)
  ├─ FSM 스레드    : 주문 하나를 위 상태표대로 실행 (로봇 서비스 호출은 이 스레드에서만)
  └─ 감시 스레드   : 그리퍼 틈 · 외력 · 로봇 상태 토픽만 읽고 "멈춰야 함" 깃발만 세움 (SR-03)
 ```
