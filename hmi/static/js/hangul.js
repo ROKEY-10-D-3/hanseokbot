@@ -2,11 +2,11 @@
  * hangul.js — 한글 관련 계산 (화면과 무관한 순수 함수만)
  *
  *  HS.hangul.romanize(text)       한글 → 글자별 로마자 발음 (국어의 로마자 표기법 기준, 글자 단위)
- *  HS.hangul.validate(text, ex, av)  로봇에 보내도 되는 글자인지 검사 (완성형 한글·공백·쓸 수 있는 글자·예외 글자·최대 글자 수)
+ *  HS.hangul.validate(text, ex, av)  로봇에 보내도 되는 글자인지 검사 (완성형 한글·공백·쓸 수 있는 글자·예외 글자·최대 칸 수)
  *  HS.hangul.detectName(text)     이름 입력이 한글인지 영어인지 판별
  *  HS.hangul.englishToHangul(s)   영어 이름 → 한글 (예외 사전 먼저, 없으면 외래어 표기법 규칙)
  *  HS.hangul.countChars(text)     공백을 뺀 글자 수 (= 로봇이 쓰는 글자 수, 진행률 기준)
- *  HS.hangul.countCells(text)     앞뒤 공백을 뺀 칸 수 (띄어쓰기도 한 칸, 한 장 최대 칸 수 검사 기준)
+ *  HS.hangul.maxCells()           한 장에 쓸 수 있는 최대 칸 수 (띄어쓰기 포함, paper.js 칸 수와 MAX_CHARS 중 작은 값)
  *
  * 영→한 변환은 철자만 보고 발음을 추정하는 규칙 기반이라 틀릴 수 있다.
  * 그래서 화면은 결과를 '수정 가능한 입력창'으로 보여준다. 자주 틀리는 이름은 name_dict.js에 추가한다.
@@ -55,14 +55,19 @@ HS.hangul = (function () {
 
   /** 공백을 뺀 글자 수 */
   const countChars = (text) => String(text || '').replace(/\s/g, '').length;
-  const countCells = (text) => String(text || '').trim().length;
+
+  /** 한 장 최대 칸 수: 종이·칸 크기로 계산한 값(paper.js)과 config.js MAX_CHARS 중 작은 값. 없으면 null */
+  function maxCells() {
+    const limits = [HS.paper && HS.paper.layout().max, HS.CONFIG.MAX_CHARS].filter((v) => v);
+    return limits.length ? Math.min(...limits) : null;
+  }
 
   /**
    * 로봇에 보내도 되는지 검사한다.
    * @param {string} text
-   * @param {string[]} exceptionChars  DB의 예외 글자 목록 (관리자가 막은 글자)
+   * @param {string[]} exceptionChars  막을 글자 (관리자 DB 예외 + 검사기 오류 글자 blocked_chars.json, app.js가 합침)
    * @param {Set<string>|null} available  로봇이 쓸 수 있는 글자 (static/available_chars.json). null이면 검사 안 함
-   * @returns {{ok:boolean, bad:string[], msg:string, msgEn:string}}  bad = 빨갛게 표시할 글자
+   * @returns {{ok:boolean, bad:string[], msg:string, msgEn:string}}  bad = 미리보기에서 빨갛게 표시할 글자
    */
   function validate(text, exceptionChars = [], available = null) {
     const t = String(text || '');
@@ -76,7 +81,7 @@ HS.hangul = (function () {
         msgEn: 'Only complete Korean letters and spaces are allowed',
       };
     }
-    // 획 데이터(glyphData)에 없는 글자 + 관리자 예외 글자 → 같은 안내
+    // 획 데이터(glyphData)에 없는 글자 + 막을 글자(관리자 예외·검사기 오류) → 같은 안내
     const ex = new Set(exceptionChars);
     const blocked = [...new Set([...t].filter((ch) => ch !== ' ' && (ex.has(ch) || (available && !available.has(ch)))))];
     if (blocked.length) {
@@ -86,11 +91,13 @@ HS.hangul = (function () {
         msgEn: `Not available yet: ${blocked.join(' ')}`,
       };
     }
-    // 한 장 최대 칸 수: 글자 크기로 계산한 layout.json(HS.data.maxCells)과 config.js MAX_CHARS 중 작은 값. 띄어쓰기도 한 칸.
-    const limits = [HS.data && HS.data.maxCells, HS.CONFIG.MAX_CHARS].filter((v) => v);
-    const max = limits.length ? Math.min(...limits) : null;
-    if (max && countCells(t) > max) {
+    const max = maxCells();   // 띄어쓰기도 한 칸 (로봇이 그 칸을 비워 둠)
+    if (max && [...t].length > max) {
       return { ok: false, bad: [], msg: `띄어쓰기 포함 최대 ${max}칸까지 쓸 수 있어요`, msgEn: `Up to ${max} characters including spaces` };
+    }
+    // 종이 배치 검사 (paper.js arrange = 로봇 paper_layout.arrange). 18칸 이하면 늘 통과하지만 칸 설정이 바뀔 때를 대비
+    if (HS.paper && !HS.paper.arrange(t).ok) {
+      return { ok: false, bad: [], msg: '종이 한 장에 들어가지 않아요. 글자를 줄여 주세요', msgEn: 'Too long for one sheet' };
     }
     return { ok: true, bad: [], msg: '', msgEn: '' };
   }
@@ -302,5 +309,5 @@ HS.hangul = (function () {
     }).join(' ');
   }
 
-  return { isSyllable, romanize, validate, detectName, englishToHangul, countChars, countCells, _spell2tokens: spell2tokens };
+  return { isSyllable, romanize, validate, detectName, englishToHangul, countChars, maxCells, _spell2tokens: spell2tokens };
 })();

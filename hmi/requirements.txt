@@ -2,4 +2,4 @@
 fastapi>=0.100
 uvicorn>=0.23
 # 아래는 로봇·ROS2 없이 화면 흐름을 확인할 때만 필요 (tools/mock_rosbridge.py)
-websockets>=11
+websockets>=10   # Ubuntu 24.04 apt python3-websockets 10.4로도 동작

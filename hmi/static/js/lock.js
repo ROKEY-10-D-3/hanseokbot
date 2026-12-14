@@ -23,6 +23,7 @@ HS.lock = (function () {
     network:      { ko: '로봇 통신 끊김 (rosbridge)', en: 'Robot connection lost' },
     timeout:      { ko: '작성 시간 초과',         en: 'Writing timed out' },
     robot_error:  { ko: '로봇 오류',             en: 'Robot error' },
+    robot_silent: { ko: '로봇 응답 없음',         en: 'Robot not responding' },
     write_failed: { ko: '작성 실패',             en: 'Writing failed' },
     server:       { ko: 'DB 서버 연결 끊김',      en: 'Server connection lost' },
   };
@@ -105,6 +106,30 @@ HS.lock = (function () {
     if (show) setTimeout(() => $('#lockPw').focus(), 50);
   }
 
+  /* ───────── 한글 자판으로 친 비밀번호 되돌리기 ─────────
+   * 비밀번호 칸은 Chrome 비밀번호 관리자를 피하려고 type="text"라서 한글 입력기가 켜질 수 있다.
+   * 한/영 상태로 'admin'을 치면 'ㅁ으ㅑㅜ'처럼 들어오므로, 두벌식 자판 위치대로 영문으로 되돌려 비교한다.
+   */
+  const KEY = {
+    ㄱ: 'r', ㄲ: 'R', ㄴ: 's', ㄷ: 'e', ㄸ: 'E', ㄹ: 'f', ㅁ: 'a', ㅂ: 'q', ㅃ: 'Q', ㅅ: 't', ㅆ: 'T', ㅇ: 'd', ㅈ: 'w', ㅉ: 'W',
+    ㅊ: 'c', ㅋ: 'z', ㅌ: 'x', ㅍ: 'v', ㅎ: 'g', ㅏ: 'k', ㅐ: 'o', ㅑ: 'i', ㅒ: 'O', ㅓ: 'j', ㅔ: 'p', ㅕ: 'u', ㅖ: 'P',
+    ㅗ: 'h', ㅘ: 'hk', ㅙ: 'ho', ㅚ: 'hl', ㅛ: 'y', ㅜ: 'n', ㅝ: 'nj', ㅞ: 'np', ㅟ: 'nl', ㅠ: 'b', ㅡ: 'm', ㅢ: 'ml', ㅣ: 'l',
+    ㄳ: 'rt', ㄵ: 'sw', ㄶ: 'sg', ㄺ: 'fr', ㄻ: 'fa', ㄼ: 'fq', ㄽ: 'ft', ㄾ: 'fx', ㄿ: 'fv', ㅀ: 'fg', ㅄ: 'qt',
+  };
+  const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  const JUNG = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
+  const JONG = ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+  const hasHangul = (s) => /[ㄱ-ㅣ가-힣]/.test(s);
+  function hangulToKeys(s) {
+    return [...s].map((ch) => {
+      const c = ch.charCodeAt(0) - 0xac00;
+      if (c >= 0 && c <= 11171) {
+        return KEY[CHO[Math.floor(c / 588)]] + KEY[JUNG[Math.floor((c % 588) / 28)]] + (KEY[JONG[c % 28]] || '');
+      }
+      return KEY[ch] || ch;
+    }).join('');
+  }
+
   /* ───────── 관리자 비밀번호 창 (톱니바퀴) ───────── */
   function openPin() {
     if (state.locked) return;                // 잠금 중에는 잠금 창이 대신 뜸
@@ -128,7 +153,7 @@ HS.lock = (function () {
   /** 비밀번호 확인. 맞으면 관리자 화면으로. */
   function tryPassword(inputSel, msgSel, cardSel) {
     const pw = $(inputSel).value;
-    if (pw === HS.CONFIG.ADMIN_PASSWORD) {
+    if (pw === HS.CONFIG.ADMIN_PASSWORD || hangulToKeys(pw) === HS.CONFIG.ADMIN_PASSWORD) {
       closePin();
       $('#lockModal').hidden = true;
       HS.app.enterAdmin();
@@ -146,6 +171,12 @@ HS.lock = (function () {
     $('#pinBack').addEventListener('click', closePin);
     $('#pinOk').addEventListener('click', () => tryPassword('#pinPw', '#pinMsg', '#pinCard'));
     $('#pinPw').addEventListener('input', restartPinTimer);
+    // 한글이 들어오면 안내 (비밀번호는 가려져 있어서 입력기가 한글인지 모르기 쉬움)
+    [['#pinPw', '#pinMsg'], ['#lockPw', '#lockMsg']].forEach(([inp, msg]) => {
+      $(inp).addEventListener('input', () => {
+        $(msg).textContent = hasHangul($(inp).value) ? '한글로 입력되고 있어요. 한/영 키를 눌러 주세요 · Switch to English input' : '';
+      });
+    });
     $('#pinPw').addEventListener('keydown', (e) => {
       restartPinTimer();
       if (e.key === 'Enter') tryPassword('#pinPw', '#pinMsg', '#pinCard');

@@ -24,7 +24,8 @@ HS.screens.word = (function () {
   function filterInput(e) {
     if (e && e.isComposing) return;                     // 한글 조합 중에는 건드리지 않음
     const el = $('#wordInput');
-    const clean = el.value.replace(/[^가-힣ㄱ-ㅎㅏ-ㅣ ]/g, '');
+    let clean = el.value.replace(/[^가-힣ㄱ-ㅎㅏ-ㅣ ]/g, '');
+    clean = cutToMax(clean);
     if (clean !== el.value) {
       const pos = el.selectionStart - (el.value.length - clean.length);
       el.value = clean;
@@ -32,6 +33,13 @@ HS.screens.word = (function () {
       const hint = $('#wordHint');
       hint.classList.remove('flash'); void hint.offsetWidth; hint.classList.add('flash');
     }
+  }
+
+  /** 띄어쓰기 포함 칸 수가 최대 칸(종이 6칸 × 3줄)을 넘으면 넘는 글자를 뒤에서 자른다. */
+  function cutToMax(v) {
+    const max = H.maxCells();
+    const chars = [...v];
+    return !max || chars.length <= max ? v : chars.slice(0, max).join('');
   }
 
   const text = () => $('#wordInput').value.trim().replace(/\s+/g, ' ');
@@ -52,7 +60,7 @@ HS.screens.word = (function () {
     const v = H.validate(t, HS.data.exceptions, HS.data.available);
     $('#wordErr').textContent = !v.ok && t ? `${v.msg} · ${v.msgEn}` : '';
     $('#wordOk').disabled = !v.ok;
-    HS.ui.setPaper($('#wordPaper'), t, 240, v.bad.filter(H.isSyllable));   // 조합 중인 자모는 빨갛게 하지 않음
+    HS.ui.setPaper($('#wordPaper'), t, { bad: v.bad.filter(H.isSyllable) });   // 쓸 수 없는 글자는 빨간색 (조합 중인 자모는 제외)
     // 추천 문구면 DB의 발음(예: haeng-bok → haeng · bok), 아니면 자동 변환
     $('#wordPron').textContent = !t ? '' : p && p.roman ? p.roman.split('-').join(' · ') : (v.ok ? H.romanize(t) : '');
     $('#wordMeaning').textContent = p ? p.meaning : '';
@@ -70,18 +78,21 @@ HS.screens.word = (function () {
       meaning: p ? p.meaning : '',
       proverb: p ? p.proverb : '',          // 추천 문구일 때만 작성 중 화면에 속담 표시
       proverbEn: p ? p.proverb_en : '',
+      proverbKind: p ? (p.kind || '속담') : '',   // 속담 / 사자성어 (속담 아래 출처 줄)
     });
   }
 
   return {
     init() {
+      const max = H.maxCells();
+      if (max) $('#wordHint').textContent = `한글만, 띄어쓰기 포함 최대 ${max}칸 · Korean letters only, up to ${max}`;
       $('#wordInput').addEventListener('input', (e) => { filterInput(e); render(); });
       $('#wordInput').addEventListener('compositionend', () => { filterInput(); render(); });
       $('#wordOk').addEventListener('click', confirm);
       $('#wordSuggest').addEventListener('click', (e) => {
         const b = e.target.closest('.sug');
         if (!b) return;
-        $('#wordInput').value = HS.data.phrases[b.dataset.i].text;
+        $('#wordInput').value = cutToMax(HS.data.phrases[b.dataset.i].text);
         render();
       });
     },

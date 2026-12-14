@@ -10,6 +10,8 @@ mock_rosbridge.py — ROS2 없이 화면 흐름을 확인하는 '가짜 rosbridg
   - ws://localhost:9090 에서 rosbridge v2 프로토콜의 일부(advertise/subscribe/publish)를 흉내 낸다.
   - 화면이 /TEMP_write_text 를 보내면, 글자마다 CHAR_SEC초 간격으로 /TEMP_write_progress(1,2,3…)를 보내고
     마지막에 /TEMP_write_done(true)를 보낸다. /TEMP_robot_status 는 writing → idle.
+  - 관리자 '로봇 조작': /TEMP_admin_cmd {"id","cmd"}를 받으면 ADMIN_SEC초 뒤 /TEMP_admin_result {"id","cmd","ok","msg"}.
+    쓰는 중이면 움직이는 명령은 ok=false(거절). 정지 서비스(/dsr01/motion/move_stop) 호출은 success=true로 응답.
   - 터미널에 명령을 입력하고 Enter를 누르면 이상 상황을 흉내 낸다 (아래 표).
 
 실행
@@ -23,6 +25,8 @@ mock_rosbridge.py — ROS2 없이 화면 흐름을 확인하는 '가짜 rosbridg
   f  쓰기 실패   (/write_done = false)
   s  무응답 모드 켜기/끄기 (켜면 진행률·완료를 안 보냄 → 화면 타임아웃 확인용)
   i  상태 idle로 되돌리기 (/robot_status = idle, /pen_dropped = false)
+  h  로봇 노드 멈춤 켜기/끄기 (켜면 /robot_status 1초 주기 발행을 멈춤 → '로봇 응답 없음' 잠금 확인용)
+  a  관리자 명령 실패 모드 켜기/끄기 (켜면 /admin_result ok=false)
   q  종료         ※ Ctrl+C로 끄면 화면에서는 '통신 끊김' 잠금이 걸린다(정상 동작).
 """
 import argparse
@@ -38,15 +42,23 @@ T_PROGRESS = "/TEMP_write_progress"
 T_DONE = "/TEMP_write_done"
 T_PEN = "/TEMP_pen_dropped"
 T_STATUS = "/TEMP_robot_status"
+T_ADMIN_CMD = "/TEMP_admin_cmd"
+T_ADMIN_RESULT = "/TEMP_admin_result"
+SRV_STOP = "/dsr01/motion/move_stop"      # 두산 드라이버 정지 서비스 (config.js STOP_SERVICE)
+ADMIN_SEC = {"home": 3, "lift": 1.5, "pen_pick": 6, "pen_place": 6, "grip_open": 1, "grip_close": 1}
+MOVING = set(ADMIN_SEC)
 
 clients = {}          # websocket → 구독 중인 토픽 set
 job = None            # 지금 쓰는 작업 (asyncio.Task)
 silent = False
+heartbeat = True      # /robot_status를 1초마다 다시 보냄 (실제 로봇 노드 권장 동작, INTEGRATION.md §2 약속 6)
 args = None
+admin_fail = False
+admin_job = None      # 지금 하는 관리자 동작 (asyncio.Task)
 last = {}            # 토픽별 마지막 값 (새 화면이 구독하면 상태를 바로 보내 줌)
 
 
-async def publish(topic, data):
+async def publish(topic, data, log=True):
     """구독한 모든 화면에 토픽 메시지를 보낸다 (rosbridge 'publish' op)."""
     if topic == T_STATUS:
         last[topic] = data
@@ -57,7 +69,16 @@ async def publish(topic, data):
                 await ws.send(msg)
             except Exception:
                 pass
-    print(f"  → {topic} = {data}")
+    if log:
+        print(f"  → {topic} = {data}")
+
+
+async def heartbeat_loop():
+    """/robot_status를 1초마다 다시 보낸다. 'h'로 멈추면 화면이 '로봇 응답 없음'으로 잠가야 한다."""
+    while True:
+        await asyncio.sleep(1.0)
+        if heartbeat:
+            await publish(T_STATUS, last.get(T_STATUS, "idle"), log=False)
 
 
 async def write(text):
@@ -73,6 +94,39 @@ async def write(text):
     await asyncio.sleep(0.3)
     await publish(T_DONE, True)
     await publish(T_STATUS, "idle")
+
+
+async def admin(data):
+    """가짜 로봇: 관리자 명령 처리 (실제 노드가 해야 할 동작의 예시)"""
+    global admin_job
+    try:
+        m = json.loads(data)
+    except ValueError:
+        m = {"cmd": data}
+    cid, cmd = m.get("id"), m.get("cmd")
+    res = lambda ok, msg: publish(T_ADMIN_RESULT, json.dumps({"id": cid, "cmd": cmd, "ok": ok, "msg": msg}, ensure_ascii=False))
+    if cmd == "stop":
+        cancel_job()
+        if admin_job and not admin_job.done():
+            admin_job.cancel()
+        await publish(T_STATUS, "idle")
+        return await res(True, "남은 동작 취소")
+    if cmd in ("pause", "resume"):
+        return await res(True, "일시정지" if cmd == "pause" else "재개")
+    if cmd not in MOVING:
+        return await res(False, f"모르는 명령 {cmd}")
+    if last.get(T_STATUS) in ("writing", "busy") or (admin_job and not admin_job.done()):
+        return await res(False, "작업 중이라 거절")
+
+    async def run():
+        await publish(T_STATUS, "busy")           # 관리자 동작 중: 화면은 복귀·관람객 전송을 막는다
+        try:
+            await asyncio.sleep(ADMIN_SEC[cmd])
+            await res(not admin_fail, "가짜 실패 (a 모드)" if admin_fail else "완료")
+        finally:
+            if last.get(T_STATUS) == "busy":
+                await publish(T_STATUS, "idle")
+    admin_job = asyncio.create_task(run())
 
 
 def cancel_job():
@@ -100,8 +154,21 @@ async def handler(ws):
             elif op == "publish" and m.get("topic") == T_WRITE_TEXT:
                 text = m["msg"]["data"]
                 print(f"[수신] {T_WRITE_TEXT} = '{text}'")
+                if admin_job and not admin_job.done():   # 관리자 동작 중에는 쓰기 거절 (실제 노드도 이렇게)
+                    print("  관리자 동작 중이라 쓰기 거절 → write_done(false)")
+                    await publish(T_DONE, False)
+                    continue
                 cancel_job()
                 job = asyncio.create_task(write(text))
+            elif op == "publish" and m.get("topic") == T_ADMIN_CMD:
+                print(f"[수신] {T_ADMIN_CMD} = {m['msg']['data']}")
+                await admin(m["msg"]["data"])
+            elif op == "call_service" and m.get("service") == SRV_STOP:
+                print(f"[수신] {SRV_STOP} {m.get('args')}")
+                cancel_job()
+                if admin_job and not admin_job.done():
+                    admin_job.cancel()
+                await ws.send(json.dumps({"op": "service_response", "id": m.get("id"), "service": SRV_STOP, "result": True, "values": {"success": True}}))
             elif op == "call_service":
                 await ws.send(json.dumps({"op": "service_response", "id": m.get("id"), "service": m.get("service"), "result": False, "values": {}}))
     except websockets.ConnectionClosed:
@@ -113,7 +180,7 @@ async def handler(ws):
 
 async def keyboard():
     """터미널 명령 처리 (한 줄씩)"""
-    global silent
+    global silent, heartbeat, admin_fail
     loop = asyncio.get_running_loop()
     while True:
         line = await loop.run_in_executor(None, sys.stdin.readline)
@@ -128,12 +195,16 @@ async def keyboard():
             cancel_job(); await publish(T_DONE, False); await publish(T_STATUS, "idle")
         elif cmd == "s":
             silent = not silent; print(f"  무응답 모드: {'켬' if silent else '끔'}")
+        elif cmd == "h":
+            heartbeat = not heartbeat; print(f"  로봇 노드 멈춤(상태 발행 중단): {'켬' if not heartbeat else '끔'}")
         elif cmd == "i":
             await publish(T_PEN, False); await publish(T_STATUS, "idle")
+        elif cmd == "a":
+            admin_fail = not admin_fail; print(f"  관리자 명령 실패 모드: {'켬' if admin_fail else '끔'}")
         elif cmd == "q":
             raise SystemExit
         elif cmd:
-            print("  명령: p(붓펜 낙하) e(오류) f(실패) s(무응답) i(정상화) q(종료)")
+            print("  명령: p(붓펜 낙하) e(오류) f(실패) s(무응답) h(로봇 노드 멈춤) i(정상화) a(관리자 명령 실패) q(종료)")
 
 
 async def main():
@@ -144,7 +215,8 @@ async def main():
     args = ap.parse_args()
     async with websockets.serve(handler, "127.0.0.1", args.port):
         print(f"가짜 rosbridge → ws://localhost:{args.port}  (글자당 {args.char_sec}초)")
-        print("명령: p(붓펜 낙하) e(오류) f(실패) s(무응답) i(정상화) q(종료) + Enter")
+        print("명령: p(붓펜 낙하) e(오류) f(실패) s(무응답) h(로봇 노드 멈춤) i(정상화) a(관리자 명령 실패) q(종료) + Enter")
+        asyncio.create_task(heartbeat_loop())
         await keyboard()
 
 

@@ -12,6 +12,7 @@
 
 :root {
   --paper-bg: #f5efe0;      /* 한지 미색 */
+  --a5: 210 / 148;          /* 종이 비율: A5 가로 */
   --ink: #2b2622;           /* 먹색 */
   --ink-deep: #1d1a17;
   --red: #b8312f;           /* 단청 붉은색 */
@@ -78,19 +79,34 @@ button { font-family: inherit; font-size: inherit; color: inherit; cursor: point
 .pw::placeholder { -webkit-text-security: none; }
 .err { color: var(--red); font-size: 17px; font-weight: 500; min-height: 24px; margin-top: 8px; }
 
-/* 화선지 미리보기 */
+/* 화선지 미리보기 — 실제 종이 A5 가로(210×148mm) 비율 (--a5). 안은 paper.js가 mm 단위 SVG로 그림 */
 .paper {
+  position: relative;
   background: #fbf7ec;
   background-image: radial-gradient(rgba(120, 100, 70, .05) 1px, transparent 1px), radial-gradient(rgba(120, 100, 70, .04) 1px, transparent 1px);
   background-size: 7px 7px, 13px 13px; background-position: 0 0, 3px 5px;
   border: 1px solid var(--line);
   box-shadow: 0 6px 20px rgba(0, 0, 0, .08);
   display: flex; align-items: center; justify-content: center;
-  font-family: var(--gs); color: var(--ink-deep); white-space: nowrap; overflow: hidden;
-  line-height: 1;
+  overflow: hidden;
 }
-.paper .bad { color: var(--red); }   /* 로봇이 아직 못 쓰는 글자 */
-.paper.empty::after { content: '미리보기 · Preview'; font-family: var(--sans); font-size: 22px; color: #cfc4b2; }
+.paper.empty::after { content: '미리보기 · Preview'; position: relative; font-family: var(--sans); font-size: 22px; color: #cfc4b2; }
+.paper-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.paper-svg .ch { font-family: var(--gs); fill: var(--ink-deep); }
+.paper-svg .ch.bad { fill: var(--red); }
+.paper-svg.fade .ch { fill: rgba(29, 26, 23, .09); transition: fill .9s ease; }   /* 작성 중: 흐린 밑글씨 */
+.paper-svg.fade .ch.inked { fill: var(--ink-deep); }                             /* 먹으로 채워짐 */
+/* 안내선: 쓰기 영역(여백 2 cm 안쪽)과 글자 칸. 관람객 화면은 연하게, 관리자 화면(full)은 진하게 + 칸 번호·치수 */
+.paper-svg .guides rect { fill: none; vector-effect: non-scaling-stroke; }
+.paper-svg .guides .area { stroke: #d9cbb2; stroke-width: 1; stroke-dasharray: 5 4; }
+.paper-svg .guides .cell { stroke: #ebe0cc; stroke-width: 1; }
+.paper-svg.g-full .guides .area { stroke: var(--teal); stroke-width: 1.5; }
+.paper-svg.g-full .guides .cell { stroke: #c9b895; stroke-dasharray: 3 3; }
+.paper-svg .guides .band { fill: rgba(180, 160, 120, .08); stroke: none; }   /* 관리자: 줄 높이 띠 */
+.paper-svg .guides .mid { stroke: #c9b895; stroke-width: .5; stroke-dasharray: 2 3; }   /* 관리자: 가운데 세로선 */
+.paper-svg .guides .num { font-family: var(--sans); font-size: 2.6px; fill: #b0a38c; }
+.paper-svg .guides .dim { font-family: var(--sans); font-size: 3.6px; fill: var(--muted); }
+.paper.over { border-color: var(--red); }
 .below { text-align: center; margin-top: 14px; min-height: 64px; }
 .pron { font-size: 26px; letter-spacing: 2px; min-height: 34px; }
 

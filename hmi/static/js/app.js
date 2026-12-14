@@ -12,8 +12,10 @@
  */
 window.HS = window.HS || {};
 HS.screens = HS.screens || {};
-HS.data = { phrases: [], stars: [], exceptions: [], available: null, maxCells: null };   // DB에서 받아 둔 목록 (문구 관리 저장 시 새로 받음)
+HS.data = { phrases: [], stars: [], exceptions: [], available: null, blocked: [] };   // DB에서 받아 둔 목록 (문구 관리 저장 시 새로 받음)
 // available: 로봇이 쓸 수 있는 글자 Set (static/available_chars.json, glyph_data/scripts/export_available_chars.py가 만듦)
+// blocked:   글자 데이터는 있지만 검사기 오류인 글자 (static/blocked_chars.json, glyph_data/scripts/export_blocked_chars.py가 만듦)
+// exceptions = 관리자가 DB에 넣은 예외 글자 + blocked (입력 검사에서 같은 '아직 쓸 수 없는 글자'로 막음)
 
 HS.app = (function () {
   const { $, $$ } = HS.ui;
@@ -21,6 +23,7 @@ HS.app = (function () {
   let mode = 'user';
   let current = null;
   let idleTimer = null;
+  let lastRobotAt = Date.now();      // 마지막 /robot_status 수신 시각 (로봇 응답 없음 판단)
   const IDLE_SCREENS = ['name', 'word', 'star'];
 
   /** 화면 전환. 먹이 번지듯 페이드(CSS .screen.active 전환). */
@@ -48,24 +51,13 @@ HS.app = (function () {
       const [phrases, stars, ex] = await Promise.all([HS.api.phrases(), HS.api.stars(), HS.api.exceptions()]);
       HS.data.phrases = phrases;
       HS.data.stars = stars;
-      HS.data.exceptions = ex.map((e) => e.ch);
+      HS.data.dbExceptions = ex.map((e) => e.ch);
     } catch (e) { console.warn('[app] 데이터 불러오기 실패', e); }
     await loadAvailable();
-    await loadLayout();
-  }
-
-  /**
-   * 한 장에 쓸 수 있는 칸 수(static/layout.json, ros2_ws/tools/export_layout.py가 글자 크기로 계산).
-   * 못 받으면 config.js MAX_CHARS만 쓴다(로봇이 넘치는 문장을 거절).
-   */
-  async function loadLayout() {
-    try {
-      const res = await fetch('layout.json', { cache: 'no-store' });
-      if (!res.ok) throw new Error(res.status);
-      HS.data.maxCells = (await res.json()).max_cells || null;
-    } catch (e) {
-      console.warn('[app] layout.json을 불러오지 못했습니다. 최대 칸 수 검사는 config.js MAX_CHARS만 씁니다.', e);
-    }
+    await loadBlocked();
+    // 입력 검사는 HS.data.exceptions 하나만 보므로 관리자 예외(DB)와 검사기 오류 글자(파일)를 합쳐 둔다.
+    // 관리자 '문구 관리 > 예외 글자' 표는 DB만 보여 주므로, 파일에서 온 글자는 거기 안 보인다(지울 수도 없음).
+    HS.data.exceptions = [...new Set([...(HS.data.dbExceptions || []), ...HS.data.blocked])];
   }
 
   /**
@@ -80,6 +72,20 @@ HS.app = (function () {
       HS.data.available = new Set([...d.chars]);
     } catch (e) {
       console.warn('[app] available_chars.json을 불러오지 못했습니다. 쓸 수 있는 글자 검사를 건너뜁니다.', e);
+    }
+  }
+
+  /**
+   * 글자 데이터는 있지만 자동 검사기가 '오류'로 본 글자(획 수·방향이 틀림)를 받는다 → 입력에서 막음.
+   * '검토' 글자(파일의 review)는 막지 않는다. 못 받으면 막지 않고 넘어간다(관리자 예외만 적용).
+   */
+  async function loadBlocked() {
+    try {
+      const res = await fetch('blocked_chars.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error(res.status);
+      HS.data.blocked = [...(await res.json()).chars];
+    } catch (e) {
+      console.warn('[app] blocked_chars.json을 불러오지 못했습니다. 검사기 오류 글자는 막지 않습니다.', e);
     }
   }
 
@@ -110,6 +116,16 @@ HS.app = (function () {
       HS.ui.toast('로봇이 쓰는 중입니다. 끝난 뒤에 돌아가 주세요.', 'warn');
       return;
     }
+    // 관리자 '로봇 조작' 동작이 끝나기 전에는 관람객 화면으로 돌아가지 않는다 (펜 집는 중 쓰기 시작 방지, QA P1)
+    if (HS.screens.robotCtl.busy() || HS.ros.robotStatus() === 'busy') {
+      HS.ui.toast('로봇 조작 동작이 아직 끝나지 않았습니다. "명령 기록"에서 완료를 확인한 뒤 돌아가 주세요.', 'warn');
+      return;
+    }
+    const stale = C().ROBOT_STATUS_STALE_MS;
+    if (stale && C().REQUIRE_ROS && Date.now() - lastRobotAt > stale) {
+      HS.ui.toast('로봇 노드에서 상태(/robot_status)가 오지 않아 사용자 모드로 돌아갈 수 없습니다. 로봇 노드를 확인해 주세요.', 'warn');
+      return;
+    }
     if (!(await HS.lock.release())) {
       HS.ui.toast('잠금 해제를 DB에 저장하지 못했습니다. 다시 눌러 주세요.', 'warn');
       return;
@@ -119,7 +135,10 @@ HS.app = (function () {
     $('#adminView').hidden = true;
     $('#userView').hidden = false;
     await reloadData();
-    go('home');
+    // 관리자 화면에 있는 동안 작성이 끝났으면(완성 화면 시간 안) 관람객이 볼 수 있게 완성 화면으로
+    const d = HS.writing.recentDone();
+    if (d && Date.now() - d.at < C().DONE_HOME_MS) go('done', d.job);
+    else go('home');
     HS.lock.refreshOverlay();
   }
 
@@ -138,6 +157,7 @@ HS.app = (function () {
     resetIdle();
     if (mode !== 'user' || HS.lock.isLockShown() || HS.lock.isPinOpen()) return;
     const scr = HS.screens[current];
+    if (e.key === 'Enter' && e.target.closest && e.target.closest('button')) return;   // 포커스된 버튼(← 뒤로 등)은 그 버튼이 처리
     if (e.key === 'Enter' && scr.onEnter) { e.preventDefault(); scr.onEnter(); }
     if (e.key === 'Escape' && scr.onEsc) { e.preventDefault(); scr.onEsc(); }
   }
@@ -150,9 +170,19 @@ HS.app = (function () {
     });
     HS.ros.on('pen', (dropped) => { if (dropped) HS.lock.lock('pen_drop', '/pen_dropped 수신'); });
     HS.ros.on('robot', (st) => {
+      lastRobotAt = Date.now();
       if (st === 'error') HS.lock.lock('robot_error', '/robot_status = error');
       if (HS.screens.admin.onRosStatus) HS.screens.admin.onRosStatus();
     });
+    // 로봇 응답 없음: rosbridge는 연결됐는데 /robot_status가 ROBOT_STATUS_STALE_MS 동안 안 오면 잠금 (로봇 노드가 죽은 경우)
+    HS.ros.on('status', (s) => { if (s === 'connected') lastRobotAt = Date.now(); });   // 연결된 순간부터 잰다
+    setInterval(() => {
+      const stale = C().ROBOT_STATUS_STALE_MS;
+      if (!stale || HS.ros.state() !== 'connected' || HS.lock.isLocked()) return;
+      if (Date.now() - lastRobotAt > stale) {
+        HS.lock.lock('robot_silent', `/robot_status ${Math.round(stale / 1000)}초 이상 수신 없음`);
+      }
+    }, 1000);
   }
 
   /** 시작 */
@@ -166,15 +196,17 @@ HS.app = (function () {
 
     // DB 서버 꺼짐 → 잠금, 다시 켜짐 → 밀린 잠금 기록 올리기
     HS.api.onServerDown = () => HS.lock.lock('server', 'server.py 응답 없음');
-    HS.api.onServerUp = () => { HS.lock.syncToServer(); reloadData(); };
+    HS.api.onServerUp = () => { HS.writing.flushPending(); HS.lock.syncToServer(); reloadData(); };
 
     await HS.lock.init();
+    await HS.paper.load();   // static/layout.json이 있으면 종이·칸 값을 그걸로 (없으면 config.js PAPER)
     await reloadData();
     try { updatePenIndicator((await HS.api.penCount()).count); } catch (_) {}
     HS.api.startHealthCheck();
 
     Object.values(HS.screens).forEach((s) => s.init && s.init());
     go('home');
+    HS.writing.flushPending();   // 서버가 꺼진 사이 밀린 작업 기록·붓펜 횟수 보내기
     HS.writing.resume();     // 새로고침 전에 보낸 작업이 있으면 다시 보내지 않고 이어서 기다림
     HS.lock.refreshOverlay();
 

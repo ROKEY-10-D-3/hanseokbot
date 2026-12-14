@@ -10,7 +10,12 @@
  *   'progress' (n)      /write_progress — 완료한 글자 수 (공백 제외)
  *   'done'     (ok)     /write_done     — 쓰기 끝 (true 성공 / false 실패)
  *   'pen'      (bool)   /pen_dropped    — true면 붓펜 낙하
- *   'robot'    (str)    /robot_status   — 'idle' | 'writing' | 'error'
+ *   'robot'    (str)    /robot_status   — 'idle' | 'writing' | 'busy'(관리자 동작 중) | 'error'
+ *   'admin'    (obj)    /admin_result   — 관리자 명령 결과 {id, cmd, ok, msg}
+ *
+ * 관리자 '로봇 조작'
+ *   HS.ros.sendAdminCmd(cmd)  /admin_cmd 로 {"id":n,"cmd":cmd} 발행 → id (연결 안 됐으면 null)
+ *   HS.ros.callStop()         두산 드라이버 정지 서비스(config STOP_SERVICE) 호출 → Promise<{ok, msg}>
  */
 window.HS = window.HS || {};
 
@@ -82,6 +87,46 @@ HS.ros = (function () {
 
     topics.status = mk(T.ROBOT_STATUS);
     topics.status.subscribe((m) => { robotStatus = String(m.data); emit('robot', robotStatus); });
+
+    topics.adminCmd = mk(T.ADMIN_CMD);
+    topics.adminCmd.advertise();
+
+    topics.adminResult = mk(T.ADMIN_RESULT);
+    topics.adminResult.subscribe((m) => {
+      let r;
+      try { r = JSON.parse(m.data); } catch (_) { r = { ok: null, msg: String(m.data) }; }   // JSON이 아니면 글자 그대로 표시
+      emit('admin', r);
+    });
+  }
+
+  let cmdSeq = 0;
+  /**
+   * 관리자 명령 발행: data = JSON {"id", "cmd"}. 로봇 노드는 같은 id로 ADMIN_RESULT를 보낸다.
+   * id로 짝을 맞추므로 결과가 늦게 와도(응답 없음 뒤) 어느 명령의 결과인지 알 수 있다.
+   */
+  function sendAdminCmd(cmd) {
+    if (state !== 'connected' || !topics.adminCmd) return null;
+    const id = Date.now() * 10 + (cmdSeq++ % 10);   // 새로고침해도 겹치지 않게
+    topics.adminCmd.publish(new ROSLIB.Message({ data: JSON.stringify({ id, cmd }) }));
+    return id;
+  }
+
+  /**
+   * 정지 서비스 호출. 우리 로봇 노드를 거치지 않고 두산 드라이버 서비스를 바로 부른다
+   * → 로봇 노드가 멈췄거나 바쁜 상태여도 정지는 간다.
+   * rosbridge가 서비스 타입(dsr_msgs2)을 알아야 하므로 rosbridge는 ws_dsr를 source한 터미널에서 띄운다.
+   * 5초 안에 응답이 없으면 실패로 본다 (화면이 '펜던트·비상정지 버튼' 경고를 띄움).
+   */
+  function callStop() {
+    return new Promise((resolve) => {
+      if (state !== 'connected' || !ros) return resolve({ ok: false, msg: 'rosbridge 연결 없음' });
+      const S = HS.CONFIG.STOP_SERVICE;
+      const srv = new ROSLIB.Service({ ros, name: S.name, serviceType: S.type });
+      const t = setTimeout(() => resolve({ ok: false, msg: `${S.name} 응답 없음 (5초)` }), 5000);
+      srv.callService(new ROSLIB.ServiceRequest(S.request),
+        (res) => { clearTimeout(t); resolve({ ok: res.success !== false, msg: JSON.stringify(res) }); },
+        (err) => { clearTimeout(t); resolve({ ok: false, msg: String(err) }); });
+    });
   }
 
   /**
@@ -95,7 +140,7 @@ HS.ros = (function () {
   }
 
   return {
-    connect, on, sendWriteText,
+    connect, on, sendWriteText, sendAdminCmd, callStop,
     state: () => state,
     everConnected: () => everConnected,
     robotStatus: () => robotStatus,

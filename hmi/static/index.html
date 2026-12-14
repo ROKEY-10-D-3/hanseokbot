@@ -5,7 +5,7 @@
   구조
     #stage            1600×900 무대. 창 크기에 맞춰 비율 그대로 확대·축소 (ui.js fitStage)
       #userView       관람객 화면: 헤더 + 화면 6개 (home/name/word/star/writing/done)
-      #adminView      관리자 화면: 왼쪽 메뉴 + 대시보드/작업 기록/문구 관리
+      #adminView      관리자 화면: 왼쪽 메뉴 + 대시보드/작업 기록/문구 관리/로봇 조작
       #pinModal       톱니바퀴 → 관리자 비밀번호 창 (뒤로가기 있음, 30초 자동 닫힘)
       #lockModal      점검 잠금 창 (뒤로가기 없음)
   동작은 js/screens/*.js, 공통 동작은 js/app.js에 있다.
@@ -142,7 +142,7 @@
       <div class="screen" id="scr-writing">
         <div class="ink-glow"></div>
         <div class="writing-stage">
-          <div id="writePaper" class="paper write-paper"><div id="writeText" class="write-text"></div></div>
+          <div id="writePaper" class="paper write-paper"></div>
           <!-- 먹선 로봇팔 라인아트 (M0609 + 그리퍼 + 붓펜) -->
           <svg id="robotArm" class="robot-arm" width="760" height="440" viewBox="0 0 760 440" fill="none" stroke="#2b2622" stroke-linecap="round" stroke-linejoin="round">
             <g stroke-width="3">
@@ -169,6 +169,7 @@
           <div id="writeProverb" class="proverb" hidden>
             <div id="writeProverbKo" class="gs proverb-ko"></div>
             <div id="writeProverbEn" class="sub proverb-en"></div>
+            <div id="writeProverbKind" class="sub proverb-kind"></div>
           </div>
         </div>
       </div>
@@ -181,6 +182,10 @@
         <div class="below">
           <div id="donePron" class="pron"></div>
           <div id="doneMeaning" class="sub done-meaning"></div>
+          <div id="doneProverb" class="done-proverb" hidden>
+            <span id="doneProverbKo" class="gs"></span>
+            <span id="doneProverbKind" class="sub proverb-kind"></span>
+          </div>
           <div id="doneCount" class="sub done-count"></div>
           <button id="doneHome" class="btn done-home">처음으로 · Home</button>
         </div>
@@ -199,6 +204,7 @@
         <button class="nav" data-page="dash">대시보드</button>
         <button class="nav" data-page="logs">작업 기록</button>
         <button class="nav" data-page="manage">문구 관리</button>
+        <button class="nav" data-page="robot">로봇 조작</button>
       </nav>
       <button id="exitAdmin" class="side-exit">사용자 모드 복귀</button>
     </aside>
@@ -271,6 +277,39 @@
         </div>
         <div class="sub small">저장하면 DB(hanseokbot.db)에 바로 저장되고, 사용자 화면에 바로 반영됩니다.</div>
       </div>
+
+      <!-- 로봇 조작 (screens/robot.js) -->
+      <div class="apage" id="apage-robot">
+        <div class="apage-head">
+          <div class="apage-title">로봇 조작</div>
+          <span class="sub small">ROS <b id="rcRos">-</b> · 로봇 상태 <b id="rcState">-</b></span>
+        </div>
+        <div class="rc-wrap">
+          <div class="rc-left">
+            <button id="rcStop" class="rc-stop">■ 정지 · STOP</button>
+            <div class="rc-note">화면 정지는 <b>소프트웨어 정지</b>입니다. 사람이 위험하면 <b>펜던트·비상정지 버튼</b>을 누르세요.
+              비상정지 해제·전원은 로봇에서 직접 합니다.</div>
+            <div class="rc-grid">
+              <button class="rc-btn" data-cmd="home">홈 이동<small>home</small></button>
+              <button class="rc-btn" data-cmd="lift">위로 올리기<small>lift · 10 cm</small></button>
+              <button class="rc-btn" data-cmd="pen_pick">펜 들기<small>거치대에서 집기 · pen_pick</small></button>
+              <button class="rc-btn" data-cmd="pen_place">펜 꽂기<small>거치대에 넣기 · pen_place</small></button>
+              <button class="rc-btn" data-cmd="grip_open">그리퍼 열기<small>grip_open</small></button>
+              <button class="rc-btn" data-cmd="grip_close">그리퍼 닫기<small>grip_close</small></button>
+              <button class="rc-btn ghost" data-cmd="pause">일시정지<small>pause</small></button>
+              <button class="rc-btn ghost" data-cmd="resume">재개<small>resume</small></button>
+            </div>
+            <div class="rc-log-head">명령 기록 <span class="sub small">(이 화면에서 보낸 것만, 새로고침하면 지워짐)</span></div>
+            <div id="rcLog" class="rc-log"></div>
+          </div>
+          <div class="rc-right">
+            <div class="rc-sub">A5 배치 미리보기 <span class="sub small">로봇이 쓸 위치·칸·줄</span></div>
+            <input id="rcText" class="input rc-input" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="한글을 넣어 배치 확인 (예: 가화만사성)" lang="ko">
+            <div id="rcPaper" class="paper rc-paper"></div>
+            <div id="rcInfo" class="sub small rc-info"></div>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -324,6 +363,7 @@
 <!-- 불러오는 순서가 중요: 설정 → 도우미 → 통신 → 화면 → app(시작) -->
 <script src="js/config.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/paper.js"></script>
 <script src="js/api.js"></script>
 <script src="js/ros.js"></script>
 <script src="js/name_dict.js"></script>
@@ -337,6 +377,7 @@
 <script src="js/screens/done.js"></script>
 <script src="js/screens/admin.js"></script>
 <script src="js/screens/manage.js"></script>
+<script src="js/screens/robot.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
