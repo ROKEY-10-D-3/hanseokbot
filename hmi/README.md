@@ -7,8 +7,11 @@
 | 무엇 | 어디 | 누가 쓰나 |
 |---|---|---|
 | 관람객 화면 + 관리자 페이지 (웹) | `static/` + `server.py` | 관람객, 부스 담당 |
+| 관리자 로봇 조작 앱 (PyQt5 + rclpy) | `admin_qt/` ([README](admin_qt/README.md)) | 부스 담당 (관리자 페이지에 있는 동안만 자동으로 켜짐) |
 
-관리자 로봇 조작은 웹 관리자 페이지의 `로봇 조작` 하나로 합니다. PyQt 데스크톱 앱(`admin_qt`)은 쓰지 않기로 해서(2026-12-14) 지웠고, 코드는 **`archive/hmi-admin-pyqt` 브랜치**에 보관했습니다(머지하지 않는 보관용).
+**PyQt 관리자 앱은 웹 관리자 페이지와 같이 켜지고 꺼집니다.** 비밀번호를 넣고 관리자 페이지에 들어가면 `server.py`가 `python3 -m admin_qt --managed`를 띄우고,
+`사용자 모드 복귀`를 누르거나 탭을 닫으면 끕니다. 탭이 죽어 신호(5초마다 ping)가 15초 끊겨도 서버가 끄고, 서버를 끄면 같이 꺼집니다(`admin_qt_launcher.py`).
+웹 `로봇 조작` 페이지도 그대로 있습니다(같은 토픽·같은 약속). 2026-12-14 한때 PyQt를 지웠다가(보관: `archive/hmi-admin-pyqt`) 과제 요구사항이라 다시 넣었습니다.
 
 설계 원본: Notion "UI 초기 디자인". 조선궁서체 TTF는 저장소에 없으므로 직접 넣어야 합니다.
 
@@ -23,7 +26,11 @@ pip install -r requirements.txt          # 처음 한 번 (fastapi, uvicorn, web
                                           # (apt의 pydantic 1.10·websockets 10.4에서도 동작)
 cp <어딘가>/ChosunGs.TTF fonts/           # 처음 한 번 (조선궁서체, 커밋 금지)
 python3 server.py                         # → http://localhost:8000  (Chrome에서 열고 F11)
+                                          # PyQt 앱이 ROS와 통신하려면 이 터미널에서 먼저 ROS·ws_dsr를 source (아래)
+python3 server.py --admin-qt sim          # ROS 없이: PyQt 앱을 가짜 로봇으로 (화면 시험)
+python3 server.py --admin-qt off          # PyQt 앱을 켜지 않음 (웹 로봇 조작만)
 ```
+- `--admin-qt ros`(기본)는 `server.py`를 띄운 파이썬으로 `python3 -m admin_qt --managed`를 실행합니다. 그래서 **server.py를 `source /opt/ros/jazzy/setup.bash && source ~/ws_dsr/install/setup.bash && export ROS_DOMAIN_ID=70` 한 터미널에서** 띄워야 합니다. 안 하면 관리자 페이지에 "PyQt 관리자 앱이 켜져 있지 않습니다… rclpy를 불러오지 못함" 알림이 뜹니다. 다른 파이썬(예: venv의 서버 + 시스템 ROS)이면 `--admin-qt-python /usr/bin/python3`. 앱 출력은 `logs/admin_qt_proc.log`.
 - 처음 실행하면 `hanseokbot.db`가 자동으로 생기고 `seed_data.json`의 초기 데이터(추천 문구 8개, K-스타 20명)가 들어갑니다.
 - 실행 환경은 **ROS 2 Jazzy**(Ubuntu 24.04)입니다. 로봇 통신을 위해 rosbridge가 켜져 있어야 합니다:
   `sudo apt install ros-jazzy-rosbridge-suite` (처음 한 번) → `source /opt/ros/jazzy/setup.bash && source ~/ws_dsr/install/setup.bash && export ROS_DOMAIN_ID=70` → `ros2 launch rosbridge_server rosbridge_websocket_launch.xml`

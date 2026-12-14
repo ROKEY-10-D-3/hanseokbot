@@ -132,6 +132,20 @@ python3 tools/mock_rosbridge.py --no-stop   # 정지 서비스 '안 보임', 정
 진짜 두산 드라이버로 볼 때: 가상 드라이버(`mode:=virtual`, 도메인 99 권장)와 rosbridge(ws_dsr source)를 띄우면 `정지 서비스 있음`, Esc → `정지 서비스 응답`. 정지 서비스 이름은 `/dsr01/dsr_controller2/motion/move_stop`입니다.
 실행 중에는 `n`(노드 없음)·`x`(정지 서비스 없음) + Enter로 켜고 끕니다. 진짜 rosbridge에서는 rosapi(`rosbridge_websocket_launch.xml`이 같이 띄움)로 조회합니다.
 
+### C-3. PyQt 관리자 앱이 관리자 페이지와 같이 켜지고 꺼지는지
+
+```bash
+cd hmi && python3 -m pytest tests/test_admin_qt_launcher.py -q            # 켜기·ping·끄기·15초 끊김·죽었을 때 알림 (PyQt 없이)
+QT_QPA_PLATFORM=offscreen python3 -m pytest admin_qt/tests -q              # PyQt 앱 화면 (가짜 로봇)
+python3 server.py --admin-qt sim                                          # 손으로: 아래 순서
+```
+1. 첫 화면에서는 `curl localhost:8000/api/admin-qt` → `"running": false`
+2. 관리자 페이지에 들어가면 PyQt 창(제목 끝에 "웹 관리자 페이지를 나가면 닫힘")이 뜨고 `"running": true`
+3. `사용자 모드 복귀` → 창이 닫힘. 다시 들어가면 다시 뜸
+4. 관리자 페이지에서 새로고침·탭 닫기 → 바로(또는 늦어도 15초 안에) 닫힘
+5. `--admin-qt ros`인데 ROS를 source하지 않은 터미널이면 → 관리자 페이지에 "rclpy를 불러오지 못함" 알림
+6. 서버를 Ctrl+C로 끄면 창도 닫힘
+
 ## D. 손으로 꼭 볼 것 (체크리스트)
 
 - [ ] 첫 실행: 추천 문구 8개, K-스타 20명

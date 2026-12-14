@@ -41,6 +41,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import db
+from admin_qt_launcher import AdminQtLauncher
 
 HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
@@ -49,6 +50,10 @@ FONTS_DIR = HERE / "fonts"
 LOG_DIR = Path(os.environ.get("HANSEOKBOT_LOG_DIR") or HERE / "logs")
 
 app = FastAPI(title="한석봇 HMI", docs_url="/api/docs", redoc_url=None)
+
+# PyQt 관리자 앱(admin_qt): 웹 관리자 페이지에 들어가면 켜고 나가면 끈다. main()에서 --admin-qt로 모드를 정함
+# (ros: rclpy로 ROS 직접 통신 · sim: 가짜 로봇 · off: 안 켬). 환경변수 HANSEOKBOT_ADMIN_QT로도 지정 가능
+admin_qt = AdminQtLauncher(mode=os.environ.get("HANSEOKBOT_ADMIN_QT", "ros"), log_dir=LOG_DIR)
 
 
 # ───────────────────────── 요청 형식 (입력 검사) ─────────────────────────
@@ -292,6 +297,31 @@ def post_robot_log(r: RobotLogIn):
     return {"ok": True}
 
 
+# ───────────────────────── PyQt 관리자 앱 켜기·끄기 ─────────────────────────
+@app.get("/api/admin-qt")
+def admin_qt_status():
+    return admin_qt.status()
+
+
+@app.post("/api/admin-qt/start")
+def admin_qt_start():
+    """웹 관리자 페이지에 들어감 → PyQt 앱이 꺼져 있으면 켠다 (켜져 있으면 그대로)."""
+    return admin_qt.start()
+
+
+@app.post("/api/admin-qt/ping")
+def admin_qt_ping():
+    """관리자 페이지에 있는 동안 5초마다. 15초 동안 안 오면(탭이 죽음 등) 서버가 앱을 끈다."""
+    return admin_qt.ping()
+
+
+@app.post("/api/admin-qt/stop")
+def admin_qt_stop():
+    """'사용자 모드 복귀' 또는 탭 닫기(sendBeacon) → 앱을 끈다."""
+    admin_qt.stop()
+    return admin_qt.status()
+
+
 @app.get("/api/logs.csv")
 def logs_csv():
     """작성 기록과 오류 기록을 한 CSV 파일로 내려준다. 엑셀에서 한글이 깨지지 않게 BOM을 붙인다."""
@@ -356,12 +386,21 @@ def main():
     parser.add_argument("--host", default="127.0.0.1",
                         help="기본 127.0.0.1 (이 노트북에서만 접속). API에 인증이 없으므로 0.0.0.0 등으로 외부에 열지 말 것")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--admin-qt", choices=["ros", "sim", "off"], default=admin_qt.mode,
+                        help="관리자 페이지에서 켤 PyQt 앱. ros(기본, ROS·ws_dsr를 source한 터미널에서 서버를 띄울 것) / "
+                             "sim(ROS 없이 가짜 로봇) / off(안 켬)")
+    parser.add_argument("--admin-qt-python", default=None,
+                        help="PyQt 앱을 띄울 파이썬 (기본: 서버와 같은 파이썬). ROS가 시스템 python3에만 있으면 /usr/bin/python3")
     args = parser.parse_args()
+    admin_qt.mode = args.admin_qt
+    if args.admin_qt_python:
+        admin_qt.python = args.admin_qt_python
 
     db.init_db()
     if not (FONTS_DIR / "ChosunGs.TTF").exists() and not (FONTS_DIR / "ChosunGs.ttf").exists():
         print("⚠ hmi/fonts/ChosunGs.TTF 가 없습니다. 조선궁서체 대신 대체 글꼴로 보입니다. (fonts/README.md 참고)")
     print(f"한석봇 HMI → http://localhost:{args.port}  (종료: Ctrl+C)")
+    print(f"PyQt 관리자 앱: {args.admin_qt} (관리자 페이지에 들어가면 켜지고 나가면 꺼짐)")
 
     import uvicorn
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
