@@ -134,18 +134,17 @@ footer{padding:24px 0 40px;color:var(--sub);font-size:13px;border-top:1px solid 
 
 <section id="topics"><div class="wrap">
 <h2>로봇 ↔ 화면 토픽 7개 + 정지 서비스</h2>
-<p class="lead">화면 쪽은 구현되어 있습니다. 이름이 아직 임시(<code>TEMP_</code>)라서 로봇 노드를 만들 때 확정합니다. 원본: <code>hmi/INTEGRATION.md</code>.</p>
-<table class="stack"><thead><tr><th>내용</th><th>토픽 (임시)</th><th>타입</th><th>방향</th><th>언제</th></tr></thead><tbody>
-<tr><td>쓸 글자</td><td><code>/TEMP_write_text</code></td><td>std_msgs/String</td><td>웹 → 로봇</td><td>관람객이 확인을 누를 때</td></tr>
-<tr><td>진행률</td><td><code>/TEMP_write_progress</code></td><td>std_msgs/Int32</td><td>로봇 → 웹</td><td>글자 하나를 다 쓸 때마다</td></tr>
-<tr><td>쓰기 완료</td><td><code>/TEMP_write_done</code></td><td>std_msgs/Bool</td><td>로봇 → 웹</td><td>작업이 끝날 때 (성공·실패)</td></tr>
-<tr><td>붓펜 낙하</td><td><code>/TEMP_pen_dropped</code></td><td>std_msgs/Bool</td><td>로봇 → 웹</td><td>감지 순간부터 다시 꽂을 때까지 1초마다</td></tr>
-<tr><td>로봇 상태</td><td><code>/TEMP_robot_status</code></td><td>std_msgs/String</td><td>로봇 → 웹</td><td>바뀔 때 + 1초마다 (idle·writing·busy·error)</td></tr>
-<tr><td>관리자 명령</td><td><code>/TEMP_admin_cmd</code></td><td>std_msgs/String (JSON)</td><td>웹 → 로봇</td><td>관리자 버튼: home·lift·pen_pick·pen_place·grip_open·grip_close·pause·resume·stop</td></tr>
-<tr><td>관리자 결과</td><td><code>/TEMP_admin_result</code></td><td>std_msgs/String (JSON)</td><td>로봇 → 웹</td><td>명령이 끝날 때 같은 id로 1번 (ok·msg)</td></tr>
+<p class="lead">이름은 <code>/hanseokbot/</code> 아래로 확정했습니다(2026-12-14). 로봇 노드는 <code>ros2_ws/tools/hmi_topics.py</code>, 화면은 <code>hmi/static/js/config.js</code>에 같은 값이 있습니다. 원본: <code>hmi/INTEGRATION.md</code>.</p>
+<table class="stack"><thead><tr><th>내용</th><th>토픽</th><th>타입</th><th>방향</th><th>언제</th></tr></thead><tbody>
+<tr><td>쓸 글자</td><td><code>/hanseokbot/write_text</code></td><td>std_msgs/String</td><td>웹 → 로봇</td><td>관람객이 확인을 누를 때</td></tr>
+<tr><td>진행률</td><td><code>/hanseokbot/write_progress</code></td><td>std_msgs/Int32</td><td>로봇 → 웹</td><td>글자 하나를 다 쓸 때마다</td></tr>
+<tr><td>쓰기 완료</td><td><code>/hanseokbot/write_done</code></td><td>std_msgs/Bool</td><td>로봇 → 웹</td><td>작업이 끝날 때 (성공·실패)</td></tr>
+<tr><td>붓펜 낙하</td><td><code>/hanseokbot/pen_dropped</code></td><td>std_msgs/Bool</td><td>로봇 → 웹</td><td>감지 순간부터 다시 꽂을 때까지 1초마다</td></tr>
+<tr><td>로봇 상태</td><td><code>/hanseokbot/robot_status</code></td><td>std_msgs/String</td><td>로봇 → 웹</td><td>바뀔 때 + 1초마다 (idle·writing·busy·error)</td></tr>
+<tr><td>관리자 명령</td><td><code>/hanseokbot/admin_cmd</code></td><td>std_msgs/String (JSON)</td><td>웹 → 로봇</td><td>관리자 버튼: home·lift·pen_pick·pen_place·grip_open·grip_close·pause·resume·stop</td></tr>
+<tr><td>관리자 결과</td><td><code>/hanseokbot/admin_result</code></td><td>std_msgs/String (JSON)</td><td>로봇 → 웹</td><td>명령이 끝날 때 같은 id로 1번 (ok·msg)</td></tr>
 <tr><td>정지</td><td><code>/dsr01/dsr_controller2/motion/move_stop</code></td><td>dsr_msgs2/srv/MoveStop</td><td>웹 → 두산 드라이버</td><td>정지 버튼, stop_mode 1 (DR_QSTOP)</td></tr>
 </tbody></table>
-<p class="small"><code>TEMP_</code> 토픽 이름은 아직 확정 전입니다. main에 합친 뒤 로봇 노드를 만들 때 확정하고, 바꿀 곳은 <code>docs/2026-12-14/MERGE_PLAN.md</code> 4절에 모아 두었습니다.</p>
 </div></section>
 
 <section id="node"><div class="wrap">
@@ -169,7 +168,7 @@ footer{padding:24px 0 40px;color:var(--sub);font-size:13px;border-top:1px solid 
 <h2>남은 일과 확인 필요</h2>
 <table class="stack"><thead><tr><th>항목</th><th>상태</th><th>내용</th></tr></thead><tbody>
 <tr><td>통합 노드</td><td><span class="st none">없음</span></td><td>설계만 있음. 동결(12/16) 전에 1~2단계까지 할지 12/14 브리핑 D7에서 결정</td></tr>
-<tr><td>토픽 이름</td><td><span class="st weak">임시</span></td><td><code>TEMP_</code> 5개 확정, 관리자 명령 토픽 추가</td></tr>
+<tr><td>토픽 이름</td><td><span class="st ok">확정</span></td><td><code>/hanseokbot/</code> 아래 7개 (2026-12-14)</td></tr>
 <tr><td>정지 명령</td><td><span class="st none">버그</span></td><td>시간이 초과되면 <code>D.stop</code>을 부르려 하지만 설치된 래퍼에 <code>stop</code>이 없어 실제로는 멈춤 요청이 가지 않음 (FSM_DESIGN 6절)</td></tr>
 <tr><td>여러 스레드에서 로봇 호출</td><td><span class="st draft">확인 필요</span></td><td><code>DSR_ROBOT2</code>는 전역 노드 하나로 서비스를 부름. 동시에 불러도 안전한지 모름 → 로봇 호출은 FSM 스레드 하나로 제한</td></tr>
 <tr><td>로봇 PC 환경</td><td><span class="st draft">확인 필요</span></td><td>ROS 버전·rosbridge 설치 여부 (개발 PC는 Jazzy)</td></tr>

@@ -68,10 +68,10 @@ ros2 launch rosbridge_server rosbridge_websocket_launch.xml     # 터미널 1
 #   가짜 정지 서비스까지 보려면 터미널 2를: python3 tools/fake_robot.py --ros-args -p stop_service:=true
 python3 tools/fake_robot.py --ros-args -p char_sec:=0.5         # 터미널 2 (명령 p/e/f/s/i/q, A와 같음)
 cd hmi && python3 server.py                                     # 터미널 3
-ros2 topic echo /TEMP_write_text                                # 터미널 4: 확인 한 번에 1건만 오는지
+ros2 topic echo /hanseokbot/write_text                                # 터미널 4: 확인 한 번에 1건만 오는지
 ```
 - 로봇 노드가 죽은 상황은 rosbridge는 켜 둔 채 `fake_robot.py`만 Ctrl+C로 끕니다.
-- 토픽을 손으로 보낼 때는 `--once`만 쓰면 상대를 찾기 전에 끝나 안 갈 수 있습니다: `ros2 topic pub --keep-alive 3 --once /TEMP_pen_dropped std_msgs/msg/Bool "{data: true}"`
+- 토픽을 손으로 보낼 때는 `--once`만 쓰면 상대를 찾기 전에 끝나 안 갈 수 있습니다: `ros2 topic pub --keep-alive 3 --once /hanseokbot/pen_dropped std_msgs/msg/Bool "{data: true}"`
 - 화면은 연결됨인데 토픽이 안 보이면 터미널마다 `env | grep ROS`가 같은지 확인하세요.
 
 ---

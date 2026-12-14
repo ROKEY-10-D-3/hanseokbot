@@ -22,7 +22,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 
 | # | 바꿀 것 | 위치 | 지금 값 | 정하는 사람 |
 |---|---|---|---|---|
-| 1 | ⚠️ **토픽명 7개** (전부 임시 `TEMP_`, 관리자 명령 2개 포함 §2-1) | `static/js/config.js:27-34` | `/TEMP_write_text` 등 | 로봇 노드 담당 |
+| 1 | 토픽명 7개 (관리자 명령 2개 포함 §2-1) — **확정**: `/hanseokbot/` 아래 (2026-12-14) | `static/js/config.js:27-34` | `/hanseokbot/write_text` 등 | 로봇 쪽 같은 값 `ros2_ws/tools/hmi_topics.py` |
 | 2 | 토픽명 (테스트 도구에도 같은 값) | `tools/fake_robot.py:36-42`, `tools/mock_rosbridge.py:40-46` | 위와 같음 | 1번과 같이 |
 | 3 | rosbridge 주소 | `static/js/config.js:14` | `ws://localhost:9090` | 화면과 로봇 PC가 다르면 로봇 PC IP |
 | 4 | 붓펜 교체 기준 횟수 X [각주 2] | `static/js/config.js:63` | `null` (미정) | 붓펜 실험 후 |
@@ -40,13 +40,13 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 
 ## 2. 토픽 표 (로봇 노드가 맞춰야 할 것)
 
-| 용도 | 임시 토픽명 | 메시지 타입 | 방향 | 언제 보내나 | 예시 | 웹이 하는 일 |
+| 용도 | 토픽명 | 메시지 타입 | 방향 | 언제 보내나 | 예시 | 웹이 하는 일 |
 |---|---|---|---|---|---|---|
-| 쓸 글자 | `/TEMP_write_text` | `std_msgs/String` | 웹 → 로봇 | 관람객이 확인을 누를 때 1번 | `data: "사랑해요 여러분"` | 보낸 뒤 '작성 중' 화면, 새 입력 막음 |
-| 진행률 | `/TEMP_write_progress` | `std_msgs/Int32` | 로봇 → 웹 | **글자 하나를 다 쓸 때마다** | `data: 1`, `2`, `3` … | n번째 글자까지 먹색으로 채움, 진행 바 |
-| 쓰기 완료 | `/TEMP_write_done` | `std_msgs/Bool` | 로봇 → 웹 | 작업이 끝날 때 1번 | `data: true` (성공) / `false` (실패) | 붓펜 횟수 +1, 기록 저장 → true: 완성 화면 / false: 잠금 |
-| 붓펜 낙하 | `/TEMP_pen_dropped` | `std_msgs/Bool` | 로봇 → 웹 | 낙하 감지 순간 + **다시 꽂을 때까지 1초마다 `true`** | `data: true` | 즉시 잠금 (`false`는 무시, 여러 번 와도 잠금 1번) |
-| 로봇 상태 | `/TEMP_robot_status` | `std_msgs/String` | 로봇 → 웹 | 상태가 바뀔 때 + **1초마다 권장** | `"idle"` / `"writing"` / `"busy"`(관리자 동작 중, §2-1) / `"error"` | `error`면 즉시 잠금, 관리자 화면에 표시 (응답 없음 잠금은 기본 꺼짐) |
+| 쓸 글자 | `/hanseokbot/write_text` | `std_msgs/String` | 웹 → 로봇 | 관람객이 확인을 누를 때 1번 | `data: "사랑해요 여러분"` | 보낸 뒤 '작성 중' 화면, 새 입력 막음 |
+| 진행률 | `/hanseokbot/write_progress` | `std_msgs/Int32` | 로봇 → 웹 | **글자 하나를 다 쓸 때마다** | `data: 1`, `2`, `3` … | n번째 글자까지 먹색으로 채움, 진행 바 |
+| 쓰기 완료 | `/hanseokbot/write_done` | `std_msgs/Bool` | 로봇 → 웹 | 작업이 끝날 때 1번 | `data: true` (성공) / `false` (실패) | 붓펜 횟수 +1, 기록 저장 → true: 완성 화면 / false: 잠금 |
+| 붓펜 낙하 | `/hanseokbot/pen_dropped` | `std_msgs/Bool` | 로봇 → 웹 | 낙하 감지 순간 + **다시 꽂을 때까지 1초마다 `true`** | `data: true` | 즉시 잠금 (`false`는 무시, 여러 번 와도 잠금 1번) |
+| 로봇 상태 | `/hanseokbot/robot_status` | `std_msgs/String` | 로봇 → 웹 | 상태가 바뀔 때 + **1초마다 권장** | `"idle"` / `"writing"` / `"busy"`(관리자 동작 중, §2-1) / `"error"` | `error`면 즉시 잠금, 관리자 화면에 표시 (응답 없음 잠금은 기본 꺼짐) |
 
 ### 로봇 노드와의 약속 (꼭 지켜 주세요)
 1. **진행률은 공백을 뺀 글자 수**입니다. `"사랑해요 여러분"`은 7글자 → `1, 2, … 7`을 보낸 뒤 `write_done(true)`.
@@ -62,10 +62,10 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 
 ### 2-1. 관리자 `로봇 조작` (펜던트 대신 쓰는 수동 조작)
 
-| 용도 | 임시 이름 | 타입 | 방향 | 내용 |
+| 용도 | 이름 | 타입 | 방향 | 내용 |
 |---|---|---|---|---|
-| 명령 | `/TEMP_admin_cmd` | `std_msgs/String` (JSON) | 웹 → 로봇 | `{"id": 17340000001, "cmd": "home"}` |
-| 결과 | `/TEMP_admin_result` | `std_msgs/String` (JSON) | 로봇 → 웹 | `{"id": 17340000001, "cmd": "home", "ok": true, "msg": "홈 도착"}` — **같은 id**로 끝날 때 1번 |
+| 명령 | `/hanseokbot/admin_cmd` | `std_msgs/String` (JSON) | 웹 → 로봇 | `{"id": 17340000001, "cmd": "home"}` |
+| 결과 | `/hanseokbot/admin_result` | `std_msgs/String` (JSON) | 로봇 → 웹 | `{"id": 17340000001, "cmd": "home", "ok": true, "msg": "홈 도착"}` — **같은 id**로 끝날 때 1번 |
 | 정지 | `/dsr01/dsr_controller2/motion/move_stop` | `dsr_msgs2/srv/MoveStop` (서비스) | 웹 → 두산 드라이버 | `{"stop_mode": 1}` (DR_QSTOP). 필드 `int32 stop_mode`, 1 = DR_QSTOP **확인함**(ws_dsr, 실제 호출 0.2초 성공, 2026-12-14). rosbridge는 **ws_dsr를 source한 터미널**에서 실행 |
 
 `cmd` 목록과 로봇 쪽에서 부를 기존 코드 (`ros2_ws/tools/`):
@@ -102,12 +102,12 @@ from std_msgs.msg import String, Int32, Bool
 class Writer(Node):
     def __init__(self):
         super().__init__('hanseokbot_writer')
-        # TODO(통합): 토픽명 — static/js/config.js 와 같게
-        self.pub_progress = self.create_publisher(Int32,  '/TEMP_write_progress', 10)
-        self.pub_done     = self.create_publisher(Bool,   '/TEMP_write_done', 10)
-        self.pub_pen      = self.create_publisher(Bool,   '/TEMP_pen_dropped', 10)
-        self.pub_status   = self.create_publisher(String, '/TEMP_robot_status', 10)
-        self.create_subscription(String, '/TEMP_write_text', self.on_text, 10)
+        # 토픽명 — static/js/config.js, ros2_ws/tools/hmi_topics.py와 같게
+        self.pub_progress = self.create_publisher(Int32,  '/hanseokbot/write_progress', 10)
+        self.pub_done     = self.create_publisher(Bool,   '/hanseokbot/write_done', 10)
+        self.pub_pen      = self.create_publisher(Bool,   '/hanseokbot/pen_dropped', 10)
+        self.pub_status   = self.create_publisher(String, '/hanseokbot/robot_status', 10)
+        self.create_subscription(String, '/hanseokbot/write_text', self.on_text, 10)
         self.state, self.pen_dropped = 'idle', False
         self.jobs = queue.Queue()
         threading.Thread(target=self.worker, daemon=True).start()
@@ -192,7 +192,7 @@ python3 tools/fake_robot.py --ros-args -p char_sec:=0.5      # 빠르게
 ```
 터미널에 입력 후 Enter: `p` 붓펜 낙하 · `e` 로봇 오류 · `f` 쓰기 실패 · `s` 무응답(타임아웃 확인) · `i` 정상화 · `q` 종료
 로봇 노드가 죽은 상황은 rosbridge는 켜 둔 채 `fake_robot.py`만 Ctrl+C로 끄면 됩니다(`ROBOT_STATUS_STALE_MS`를 켠 경우 `로봇 응답 없음` 잠금, 끈 경우 5분 타임아웃).
-토픽을 직접 보고 싶으면: `ros2 topic echo /TEMP_write_text`, 직접 보내려면 `ros2 topic pub --once /TEMP_pen_dropped std_msgs/msg/Bool "{data: true}"`.
+토픽을 직접 보고 싶으면: `ros2 topic echo /hanseokbot/write_text`, 직접 보내려면 `ros2 topic pub --once /hanseokbot/pen_dropped std_msgs/msg/Bool "{data: true}"`.
 
 ### C. ROS2가 없는 PC(맥북 등)에서 화면만 확인 — `tools/mock_rosbridge.py`
 rosbridge와 로봇을 한 파일로 흉내 냅니다. 명령 키는 B와 같고, `h`를 누르면 `robot_status` 1초 발행을 멈춥니다(다시 `h`로 재개). `ROBOT_STATUS_STALE_MS`를 켰을 때 `로봇 응답 없음` 잠금 확인용입니다.
@@ -287,13 +287,13 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | 증상 | 원인 / 해결 |
 |---|---|
 | 켜자마자 `로봇 통신 끊김` 잠금 | rosbridge가 안 켜져 있거나 주소가 다름. `ros2 launch rosbridge_server …` 확인, `config.js`의 `ROSBRIDGE_URL` 확인. 브라우저 F12 콘솔의 `[ros]` 로그 확인 |
-| 화면은 연결됨인데 글자가 안 감 | ① `ROS_DOMAIN_ID`가 rosbridge 터미널과 로봇 노드 터미널에서 다름(둘 다 `70`인지 `echo $ROS_DOMAIN_ID`) ② 토픽명 불일치. `ros2 topic list`에 `/TEMP_write_text`가 있는지, 로봇 노드 구독 이름이 `config.js`와 같은지 |
-| 진행률이 안 채워짐 | `/write_progress`를 Int32로, **공백 제외 1부터** 보내는지. `ros2 topic echo /TEMP_write_progress` |
+| 화면은 연결됨인데 글자가 안 감 | ① `ROS_DOMAIN_ID`가 rosbridge 터미널과 로봇 노드 터미널에서 다름(둘 다 `70`인지 `echo $ROS_DOMAIN_ID`) ② 토픽명 불일치. `ros2 topic list`에 `/hanseokbot/write_text`가 있는지, 로봇 노드 구독 이름이 `config.js`와 같은지 |
+| 진행률이 안 채워짐 | `/write_progress`를 Int32로, **공백 제외 1부터** 보내는지. `ros2 topic echo /hanseokbot/write_progress` |
 | 다 썼는데 완성 화면이 안 나옴 | `/write_done`에 `true`를 보냈는지 (진행률만으로는 넘어가지 않음) |
 | 관리자 `정지`가 바로 `실패` + rosbridge 로그 `Unable to import dsr_msgs2.srv … No module named 'dsr_msgs2'` | rosbridge를 **ws_dsr를 source하지 않은 터미널**에서 띄움. `source ~/ws_dsr/install/setup.bash` 후 rosbridge 다시 실행 |
 | 관리자 `정지`가 `Service /dsr01/dsr_controller2/motion/move_stop does not exist` | 두산 드라이버(bringup)가 안 떠 있거나 이름공간이 다름. `ros2 service list \| grep move_stop`으로 실제 이름 확인 후 `config.js` `STOP_SERVICE.name` 수정 |
 | 5분 뒤 잠김 | `write_done`이 안 옴. 긴 문구라 5분이 부족하면 `WRITE_TIMEOUT_MS` 늘리기 |
-| (응답 없음 잠금을 켠 뒤) 몇 초 만에 `로봇 응답 없음` 잠금 | 로봇 노드가 `robot_status`를 1초마다 보내지 않음. 노드에 1초 타이머를 넣거나(§2 예시의 `heartbeat`), `ROBOT_STATUS_STALE_MS`를 다시 `null`로. `ros2 topic hz /TEMP_robot_status`로 주기 확인 |
+| (응답 없음 잠금을 켠 뒤) 몇 초 만에 `로봇 응답 없음` 잠금 | 로봇 노드가 `robot_status`를 1초마다 보내지 않음. 노드에 1초 타이머를 넣거나(§2 예시의 `heartbeat`), `ROBOT_STATUS_STALE_MS`를 다시 `null`로. `ros2 topic hz /hanseokbot/robot_status`로 주기 확인 |
 | 문구 관리 저장 시 `저장 실패: 500` + 서버 로그 `has no attribute 'model_dump'` | 이 수정 전 코드. 최신 `server.py`는 pydantic 1/2 둘 다 지원 |
 | 문구 관리 저장 시 `… 완성된 한글과 띄어쓰기만` (400) | 서버도 한글 검사를 함. 문구·K-스타 한글 이름·예외 글자는 완성형 한글과 띄어쓰기만 |
 | 서버가 꺼졌다 켜진 뒤 기록이 늦게 바뀜 | 정상. 꺼진 동안의 기록은 브라우저 대기열(`hanseokbot.pending`)에 있다가 서버가 살아난 걸 확인하면(최대 10초) 올라감. 브라우저 콘솔 `localStorage.getItem('hanseokbot.pending')`로 확인 |
@@ -359,4 +359,4 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | QA 반영 (2026-12-14) | P1 관리자 동작 중 `사용자 모드 복귀`·관람객 전송 막음, 로봇 상태 `busy` 추가 · P2 rosbridge는 ws_dsr source 후 실행 · 예외 글자 미리보기 빨간색 | 로봇 노드: 관리자 동작 중 `busy` 발행, 그동안 `write_text` 거절 (§2-1 약속 1-1) |
 | 막을 글자 (2026-12-14) | main의 `available_chars.json`(672자)을 가져오고, 검사기 오류 글자를 `blocked_chars.json`으로 막음(v12 14자 → v13 1자, 채택안 바뀔 때 다시 만듦). 검토 글자는 막지 않고 파일에만 | 로봇 노드도 없는 글자·오류 글자는 `write_done(false)`로 거절 권장. 채택안 교체 때 두 스크립트 실행 |
 | 관리자 앱 (2026-12-14) | PyQt 데스크톱 앱 `admin_qt/`는 쓰지 않기로 하고 지움(코드는 `archive/hmi-admin-pyqt` 브랜치). 앱에만 있던 기능(명령 받는 노드 수·정지 서비스 표시, 노드 없으면 버튼 막기, Esc 정지, 정지 실패 경고, 기록 파일)을 웹 `로봇 조작`으로 옮김 | rosbridge에 rosapi가 있어야 노드·서비스 표시가 됨(기본 launch에 포함) |
-| 로봇 조작 (2026-12-14) | 관리자 `로봇 조작` 페이지: `/TEMP_admin_cmd`·`/TEMP_admin_result` 토픽, 정지 버튼 = `/dsr01/dsr_controller2/motion/move_stop` 서비스 직접 호출 | 로봇 노드가 §2-1 명령을 구현해야 버튼이 동작. 정지 서비스 이름·필드는 확인 필요 |
+| 로봇 조작 (2026-12-14) | 관리자 `로봇 조작` 페이지: `/hanseokbot/admin_cmd`·`/hanseokbot/admin_result` 토픽, 정지 버튼 = `/dsr01/dsr_controller2/motion/move_stop` 서비스 직접 호출 | 로봇 노드가 §2-1 명령을 구현해야 버튼이 동작. 정지 서비스 이름·필드는 확인 필요 |

@@ -7,11 +7,11 @@ fake_robot.py — 실제 ROS2 환경에서 로봇 대신 토픽을 주고받는 
   - 로봇 팀은 이 파일을 '화면이 기대하는 토픽 동작의 예시'로 보면 된다 (INTEGRATION.md 참고)
 
 하는 일
-  - /TEMP_write_text (std_msgs/String) 구독
-  - 받으면 /TEMP_robot_status = 'writing' → 공백을 뺀 글자마다 /TEMP_write_progress (Int32: 1, 2, …)
-    → /TEMP_write_done (Bool: true) → /TEMP_robot_status = 'idle'
-  - 관리자 '로봇 조작': /TEMP_admin_cmd (String JSON {"id","cmd"}) 구독 → 몇 초 뒤
-    /TEMP_admin_result (String JSON {"id","cmd","ok","msg"}). 쓰는 중이면 움직이는 명령은 ok=false(거절).
+  - /hanseokbot/write_text (std_msgs/String) 구독
+  - 받으면 /hanseokbot/robot_status = 'writing' → 공백을 뺀 글자마다 /hanseokbot/write_progress (Int32: 1, 2, …)
+    → /hanseokbot/write_done (Bool: true) → /hanseokbot/robot_status = 'idle'
+  - 관리자 '로봇 조작': /hanseokbot/admin_cmd (String JSON {"id","cmd"}) 구독 → 몇 초 뒤
+    /hanseokbot/admin_result (String JSON {"id","cmd","ok","msg"}). 쓰는 중이면 움직이는 명령은 ok=false(거절).
     정지 서비스(/dsr01/dsr_controller2/motion/move_stop)는 진짜 두산 드라이버가 제공한다. 드라이버 없이 시험할 때만
     --ros-args -p stop_service:=true 로 가짜 서비스를 띄운다 (dsr_msgs2가 설치돼 있어야 함).
   - 터미널 명령으로 이상 상황 흉내 (입력 후 Enter)
@@ -32,14 +32,14 @@ import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Bool, Int32, String
 
-# TODO(통합): 토픽명 입력 — static/js/config.js 의 TOPICS와 같아야 한다.
-T_WRITE_TEXT = "/TEMP_write_text"
-T_PROGRESS = "/TEMP_write_progress"
-T_DONE = "/TEMP_write_done"
-T_PEN = "/TEMP_pen_dropped"
-T_STATUS = "/TEMP_robot_status"
-T_ADMIN_CMD = "/TEMP_admin_cmd"
-T_ADMIN_RESULT = "/TEMP_admin_result"
+# 토픽 이름 (/hanseokbot/ 아래, 2026-12-14 확정) — static/js/config.js TOPICS, ros2_ws/tools/hmi_topics.py와 같아야 한다.
+T_WRITE_TEXT = "/hanseokbot/write_text"
+T_PROGRESS = "/hanseokbot/write_progress"
+T_DONE = "/hanseokbot/write_done"
+T_PEN = "/hanseokbot/pen_dropped"
+T_STATUS = "/hanseokbot/robot_status"
+T_ADMIN_CMD = "/hanseokbot/admin_cmd"
+T_ADMIN_RESULT = "/hanseokbot/admin_result"
 SRV_STOP = "/dsr01/dsr_controller2/motion/move_stop"       # 두산 드라이버 정지 서비스 (config.js STOP_SERVICE)
 ADMIN_SEC = {"home": 3.0, "lift": 1.5, "pen_pick": 6.0, "pen_place": 6.0, "grip_open": 1.0, "grip_close": 1.0}
 

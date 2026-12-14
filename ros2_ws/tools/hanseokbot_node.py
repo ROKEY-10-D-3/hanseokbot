@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""hanseokbot_node.py — 한석봇 로봇 노드. hmi/tools/fake_robot.py 자리에 들어가는 진짜 노드.
+
+설계: docs/FSM_DESIGN.md 6절 (스레드 셋), HMI 규약: hmi/INTEGRATION.md §2·§2-1, 토픽 이름: hmi_topics.py.
+
+  받는 일꾼 (rclpy 실행기 스레드)  write_text·admin_cmd 구독 → FSM 큐에 넣기만, 1초마다 상태·낙하 발행
+  일하는 일꾼 (FSM 스레드)          fsm_core.HanseokFSM.run_forever — 로봇 동작은 이 스레드에서만
+  지켜보는 일꾼 (감시 스레드)       --robot sim: 터미널 명령으로 이상 상황 흉내 / real: 드라이버 상태 토픽 (robot_io.py)
+
+실행 (ROS 2 Jazzy, ROS_DOMAIN_ID 맞추기. 화면 쪽은 rosbridge + hmi/server.py)
+  python3 ros2_ws/tools/hanseokbot_node.py                         # 가짜 로봇 동작 (기본, 드라이버 필요 없음)
+  python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p char_sec:=0.5
+  python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real   # 실제 로봇 (sod + 브링업 필요, robot_io.py)
+
+sim 터미널 명령 (입력 후 Enter, fake_robot과 같은 뜻)
+  p 붓펜 낙하(E6) / e 로봇 오류(E4 보호정지 흉내) / c 다음 획 통신 끊김(E3) / n 다음 펜 집기 '펜 없음'(E2)
+  g 다음 펜 집기 '파지 실패'(E1, 한 번 다시 함) / s 상태 출력 / q 종료
+
+종료: Ctrl+C 한 번. 하던 동작이 있으면 정지(move_stop)를 부르고, 쓰는 중이었으면 write_done(false).
+  [확인 필요] 실제 로봇에서 Ctrl+C 뒤 정지 서비스 호출이 되는지 (rclpy 신호 처리를 끄고 init해서 되도록 했음).
+"""
+from __future__ import annotations
+
+import json
+import sys
+import threading
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import fsm_core as F  # noqa: E402
+import hmi_topics as T  # noqa: E402
+
+
+# ---------------------------------------------------------------- ROS와 무관한 연결부 (pytest로 확인)
+
+class Bridge:
+    """토픽 ↔ FSM 연결. publish(key, value)만 받으면 되므로 rclpy 없이 시험할 수 있다."""
+
+    def __init__(self, publish, log=print):
+        self.publish = publish
+        self.log = log
+
+    def outputs(self, reject_topic=False) -> F.Outputs:
+        p = self.publish
+        o = F.Outputs(
+            status=lambda s: p('robot_status', s),
+            progress=lambda n: p('write_progress', int(n)),
+            done=lambda ok: p('write_done', bool(ok)),
+            pen_dropped=lambda v: p('pen_dropped', bool(v)),
+            admin_result=lambda cid, cmd, ok, msg: p('admin_result', json.dumps(
+                {'id': cid, 'cmd': cmd, 'ok': bool(ok), 'msg': msg}, ensure_ascii=False)),
+            log=self.log,
+        )
+        if reject_topic:
+            o.reject = lambda why: p('write_rejected', why)
+        return o
+
+    @staticmethod
+    def on_write_text(fsm: F.HanseokFSM, data: str):
+        fsm.submit_text(data)
+
+    @staticmethod
+    def on_admin_cmd(fsm: F.HanseokFSM, data: str):
+        """{"id": n, "cmd": "home"}. JSON이 아니면 문자열 전체를 명령으로 본다 (fake_robot과 같음)."""
+        try:
+            m = json.loads(data)
+            if not isinstance(m, dict):
+                raise ValueError
+        except ValueError:
+            m = {'cmd': data}
+        cid, cmd = m.get('id'), str(m.get('cmd') or '')
+        fsm.submit_admin(cid, cmd)
+
+
+def sim_command(fsm: F.HanseokFSM, io, key: str, log=print):
+    """sim 터미널 명령 → 감시 깃발 / 다음 동작 실패 흉내. 처리했으면 True."""
+    if key == 'p':
+        fsm.raise_fault(F.RobotFault('E6', '붓펜 낙하 (흉내)'))
+    elif key == 'e':
+        fsm.raise_fault(F.RobotFault('E4', '보호정지 (흉내)', can_move=False))
+    elif key == 'c':
+        io.comm_lost_next()
+    elif key == 'n':
+        io.fail_next('pick', F.NoPen())
+    elif key == 'g':
+        io.fail_next('pick', F.GraspFailed())
+    elif key == 's':
+        log(f'상태 {fsm.state.value}, 펜 {fsm.pen_at.value}, 오류 {fsm.error_msg or "-"}')
+    else:
+        return False
+    return True
+
+
+def load_glyph_set():
+    """노드 쪽 글자 검사 (INTEGRATION 약속 5): 채택 글자 데이터에 있는 글자. 못 읽으면 None(검사는 plan에 맡김)."""
+    try:
+        import write_text as WT
+        return set(WT.load_glyphs())
+    except Exception as e:  # noqa: BLE001
+        print(f'글자 데이터를 못 읽음 ({e}) → 글자 검사는 경로 계산 때 함')
+        return None
+
+
+# ---------------------------------------------------------------- rclpy 노드
+
+def main(argv=None):
+    import rclpy
+    from rclpy.executors import SingleThreadedExecutor
+    from rclpy.node import Node
+    from rclpy.signals import SignalHandlerOptions
+    from std_msgs.msg import Bool, Int32, String
+
+    MSG = {'std_msgs/String': String, 'std_msgs/Int32': Int32, 'std_msgs/Bool': Bool}
+
+    # 신호 처리를 끄면 Ctrl+C가 KeyboardInterrupt로만 오고 rclpy 컨텍스트는 살아 있어, 종료 전에 정지를 부를 수 있다
+    # (dsr_robot.py·pen_station.py와 같은 방식). [확인 필요: 실기]
+    rclpy.init(args=argv, signal_handler_options=SignalHandlerOptions.NO)
+    node = Node('hanseokbot_node')
+    node.declare_parameter('robot', 'sim')               # sim / real
+    node.declare_parameter('char_sec', 1.5)              # sim: 글자당 초 (fake_robot과 같음)
+    node.declare_parameter('place_after_job', False)     # 꽂기 (FSM_DESIGN 결정: 지금은 끔)
+    node.declare_parameter('reject_topic', False)        # 거절 전용 토픽 /hanseokbot/write_rejected [결정 대기]
+    robot = node.get_parameter('robot').value
+    log = node.get_logger().info
+
+    pubs = {k: node.create_publisher(MSG[t], n, 10) for k, (n, t) in T.TOPICS.items()
+            if k in ('write_progress', 'write_done', 'pen_dropped', 'robot_status', 'admin_result')}
+    if node.get_parameter('reject_topic').value:
+        pubs['write_rejected'] = node.create_publisher(String, f'{T.NS}/write_rejected', 10)
+
+    def publish(key, value):
+        pubs[key].publish(MSG[T.TOPICS[key][1]](data=value) if key in T.TOPICS else String(data=value))
+
+    bridge = Bridge(publish, log=log)
+    out = bridge.outputs(reject_topic='write_rejected' in pubs)
+    cfg = F.Config(glyphs=load_glyph_set(), place_after_job=bool(node.get_parameter('place_after_job').value))
+
+    if robot == 'real':
+        import robot_io                                   # 3단계: 실제 로봇 동작 (DSR 노드는 따로 만든다)
+        io = robot_io.RealIO(log=log)
+        watch = robot_io.Watcher(node)                    # 드라이버 상태 토픽 → 깃발
+    elif robot == 'sim':
+        import sim_io
+        io = sim_io.SimIO(char_sec=float(node.get_parameter('char_sec').value), log=log)
+        watch = None
+    else:
+        raise SystemExit(f'robot 파라미터는 sim / real (받은 값 {robot!r})')
+
+    fsm = F.HanseokFSM(io, out, cfg)
+    if watch is not None:
+        watch.attach(fsm)
+
+    node.create_subscription(String, T.name('write_text'), lambda m: Bridge.on_write_text(fsm, m.data), 10)
+    node.create_subscription(String, T.name('admin_cmd'), lambda m: Bridge.on_admin_cmd(fsm, m.data), 10)
+    node.create_timer(1.0, fsm.heartbeat)                 # 1초마다 상태 (INTEGRATION 약속 6)
+
+    stop = threading.Event()
+    worker = threading.Thread(target=fsm.run_forever, args=(stop,), name='fsm', daemon=True)
+    worker.start()
+    log(f'hanseokbot_node 시작 (robot={robot}): {T.name("write_text")}, {T.name("admin_cmd")} 기다림')
+
+    if robot == 'sim' and sys.stdin.isatty():
+        def keys():
+            print('sim 명령: p(낙하) e(보호정지) c(통신 끊김) n(펜 없음) g(파지 실패) s(상태) q(종료) + Enter')
+            for line in sys.stdin:
+                k = line.strip().lower()
+                if k == 'q':
+                    stop.set()
+                    return
+                if k and not sim_command(fsm, io, k, log):
+                    print('명령: p e c n g s q')
+        threading.Thread(target=keys, daemon=True).start()
+
+    ex = SingleThreadedExecutor()
+    ex.add_node(node)
+    try:
+        while rclpy.ok() and not stop.is_set():
+            ex.spin_once(timeout_sec=0.2)
+    except KeyboardInterrupt:
+        log('Ctrl+C: 하던 동작이 있으면 정지하고 끝냄')
+    finally:
+        fsm.submit_admin(None, 'stop')                    # 하던 일이 있으면 E17 → stop_motion, 쓰는 중이면 write_done(false)
+        for _ in range(30):                               # 정지 결과를 발행할 시간 (최대 3초)
+            if not fsm._busy_kind:
+                break
+            ex.spin_once(timeout_sec=0.1)
+        stop.set()
+        worker.join(timeout=3.0)
+        if hasattr(io, 'close'):
+            io.close()
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main(sys.argv)

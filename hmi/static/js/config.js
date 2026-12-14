@@ -22,16 +22,16 @@ HS.CONFIG = {
   // true: rosbridge 연결이 없으면 잠금(실제 운영). false: ROS 없이 화면만 둘러볼 때(전송은 안 됨)
   REQUIRE_ROS: true,
 
-  // TODO(통합): 토픽명 입력 — 전부 임시 이름(TEMP_)이다. 로봇 노드와 맞춘 실제 이름으로 바꿀 것.
+  // 토픽 이름: /hanseokbot/ 아래로 확정 (2026-12-14). 로봇 쪽 같은 값 = ros2_ws/tools/hmi_topics.py
   TOPICS: {
-    WRITE_TEXT:     { name: '/TEMP_write_text',     type: 'std_msgs/String' }, // TODO(통합): 토픽명 입력 — 웹 → 로봇: 쓸 글자
-    WRITE_PROGRESS: { name: '/TEMP_write_progress', type: 'std_msgs/Int32'  }, // TODO(통합): 토픽명 입력 — 로봇 → 웹: 완료한 글자 수
-    WRITE_DONE:     { name: '/TEMP_write_done',     type: 'std_msgs/Bool'   }, // TODO(통합): 토픽명 입력 — 로봇 → 웹: 쓰기 끝(성공 여부)
-    PEN_DROPPED:    { name: '/TEMP_pen_dropped',    type: 'std_msgs/Bool'   }, // TODO(통합): 토픽명 입력 — 로봇 → 웹: 붓펜 낙하
-    ROBOT_STATUS:   { name: '/TEMP_robot_status',   type: 'std_msgs/String' }, // TODO(통합): 토픽명 입력 — 로봇 → 웹: idle / writing / error
+    WRITE_TEXT:     { name: '/hanseokbot/write_text',     type: 'std_msgs/String' }, // 웹 → 로봇: 쓸 글자
+    WRITE_PROGRESS: { name: '/hanseokbot/write_progress', type: 'std_msgs/Int32'  }, // 로봇 → 웹: 완료한 글자 수
+    WRITE_DONE:     { name: '/hanseokbot/write_done',     type: 'std_msgs/Bool'   }, // 로봇 → 웹: 쓰기 끝(성공 여부)
+    PEN_DROPPED:    { name: '/hanseokbot/pen_dropped',    type: 'std_msgs/Bool'   }, // 로봇 → 웹: 붓펜 낙하
+    ROBOT_STATUS:   { name: '/hanseokbot/robot_status',   type: 'std_msgs/String' }, // 로봇 → 웹: idle / writing / busy / error
     // 관리자 '로봇 조작' (INTEGRATION.md §2-1). data는 JSON 문자열
-    ADMIN_CMD:      { name: '/TEMP_admin_cmd',      type: 'std_msgs/String' }, // TODO(통합): 토픽명 입력 — 웹 → 로봇: {"id":1,"cmd":"home"}
-    ADMIN_RESULT:   { name: '/TEMP_admin_result',   type: 'std_msgs/String' }, // TODO(통합): 토픽명 입력 — 로봇 → 웹: {"id":1,"cmd":"home","ok":true,"msg":"..."}
+    ADMIN_CMD:      { name: '/hanseokbot/admin_cmd',      type: 'std_msgs/String' }, // 웹 → 로봇: {"id":1,"cmd":"home"}
+    ADMIN_RESULT:   { name: '/hanseokbot/admin_result',   type: 'std_msgs/String' }, // 로봇 → 웹: {"id":1,"cmd":"home","ok":true,"msg":"..."}
   },
 
   // 정지 버튼: 우리 로봇 노드를 거치지 않고 두산 드라이버 서비스를 바로 부른다 (노드가 멈춰 있어도 정지가 가도록).

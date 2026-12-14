@@ -348,7 +348,7 @@ class HanseokFSM:
         if self._stop.is_set():
             raise StopRequested()
         with self._lock:
-            f = self._fault
+            f, self._fault = self._fault, None     # 한 번만 처리 (큐에 넣은 'fault' 일은 빈손으로 끝남)
         if f is not None:
             raise f
         if self._pause.is_set():
@@ -360,7 +360,7 @@ class HanseokFSM:
                 if self._stop.is_set():
                     raise StopRequested()
                 with self._lock:
-                    f = self._fault
+                    f, self._fault = self._fault, None
                 if f is not None:
                     raise f
                 time.sleep(0.05)
