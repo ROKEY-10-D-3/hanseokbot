@@ -23,6 +23,9 @@
 # 획순 비교 페이지 v11→v12 (팀 compare_page_v1 화면 재사용, data.json은 올리지 않음)
 !/glyph_data/outputs/compare_page_v2/index.html
 !/glyph_data/outputs/compare_page_v2/gungseo_compare_v12.html
+# 획순 비교 페이지 v11→v12→v13 (compare_page_v3, data.json은 올리지 않음)
+!/glyph_data/outputs/compare_page_v3/index.html
+!/glyph_data/outputs/compare_page_v3/gungseo_compare_v13.html
 # 12/14 후보·채택 smooth_v12: 로봇용 glyphData·그림·실행 기록, 중간 단계는 실행 기록만 (glyph_data/outputs/smooth_v12/RESULTS.md)
 !/glyph_data/outputs/smooth_v12/*.json
 !/glyph_data/outputs/smooth_v12/RUN.txt
@@ -31,6 +34,10 @@
 !/glyph_data/outputs/order_std_v11/fixes.json
 !/glyph_data/outputs/jieut_touch_v11/RUN.txt
 !/glyph_data/outputs/jieut_touch_v11/fixes.json
+# 12/14 후보·채택 smooth_v13: 로봇용 glyphData·그림·실행 기록 (glyph_data/outputs/smooth_v13/RESULTS.md)
+!/glyph_data/outputs/smooth_v13/*.json
+!/glyph_data/outputs/smooth_v13/RUN.txt
+!/glyph_data/outputs/smooth_v13/before_after.png
 # 로봇용 최종 glyphData·수정본·작업 스크립트·그림 (glyph_data/outputs/stroke_fix_v1/RESULTS.md)
 !/glyph_data/outputs/stroke_fix_v1/**
 # 목록 밖 19자 추가 (glyph_data/outputs/hangul_ext_v1/RESULTS.md). 생성 원본(gen*/)은 RUN.txt만
