@@ -67,7 +67,7 @@ docs/         팀 제출물 원본: 아키텍처, 순서도, 인터페이스 정
 - **확인한 것만 완료로**: 실기·측정으로 확인하지 않은 개선이나 로봇 동작은 완료로 적지 않습니다.
 - **테스트**: 코드를 바꾸면 해당 부분 테스트가 통과해야 합니다 (`cd glyph_data && python3 -m pytest -q`, `cd brush_lut && python3 -m pytest -q tests`, `cd ros2_ws/tools && python3 -m pytest -q tests`).
 - **커밋 금지 파일**: 폰트(`*.ttf`, `*.otf`; 단 조선궁서체 원본 `glyph_data/data/chosun_gs/chosun.ttf`는 예외, 수정 금지), 원본 ZIP, 대용량 생성물, ROS 2 `build/ install/ log/`, HMI DB(`*.db`).
-- **브랜치·PR**: 작업은 `feat/…`, `fix/…`, `exp/…` 브랜치에서 하고 PR로 합칩니다. 일정상 리뷰 없이 바로 병합해도 됩니다(PR 본문에 무엇을 바꿨는지만 적기).
+- **브랜치·PR**: 작업은 `feat/…`, `fix/…`, `exp/…` 브랜치에서 하고 PR로 합칩니다. 브랜치는 기능·트러블슈팅 사례·이슈 하나 단위로만 파고, 합친 뒤 지웁니다(`docs/TEAM_WORKFLOW.md` 2절). 일정상 리뷰 없이 바로 병합해도 됩니다(PR 본문에 무엇을 바꿨는지만 적기).
 - **롤백**: 병합 후 문제가 생기면 `git revert -m 1 <병합 커밋>`(일반 커밋은 `git revert <커밋>`)으로 되돌리는 커밋을 만들어 올립니다. 이력을 지우는 `reset`·force push는 쓰지 않습니다.
 
 ## 충돌이 났을 때
