@@ -38,6 +38,10 @@
 !/glyph_data/outputs/smooth_v13/*.json
 !/glyph_data/outputs/smooth_v13/RUN.txt
 !/glyph_data/outputs/smooth_v13/before_after.png
+# 12/14 후보·채택 smooth_v14: smooth_v13 + 웃 (glyph_data/outputs/smooth_v14/RESULTS.md)
+!/glyph_data/outputs/smooth_v14/*.json
+!/glyph_data/outputs/smooth_v14/RUN.txt
+!/glyph_data/outputs/smooth_v14/before_after.png
 # 로봇용 최종 glyphData·수정본·작업 스크립트·그림 (glyph_data/outputs/stroke_fix_v1/RESULTS.md)
 !/glyph_data/outputs/stroke_fix_v1/**
 # 목록 밖 19자 추가 (glyph_data/outputs/hangul_ext_v1/RESULTS.md). 생성 원본(gen*/)은 RUN.txt만
