@@ -282,11 +282,12 @@
       <div class="apage" id="apage-robot">
         <div class="apage-head">
           <div class="apage-title">로봇 조작</div>
-          <span class="sub small">ROS <b id="rcRos">-</b> · 로봇 상태 <b id="rcState">-</b></span>
+          <span class="sub small">ROS <b id="rcRos">-</b> · 로봇 상태 <b id="rcState">-</b> · 명령 받는 노드 <b id="rcNode">-</b> · 정지 서비스 <b id="rcSrv">-</b></span>
         </div>
         <div class="rc-wrap">
           <div class="rc-left">
-            <button id="rcStop" class="rc-stop">■ 정지 · STOP</button>
+            <div id="rcAlert" class="rc-alert" hidden></div>
+            <button id="rcStop" class="rc-stop">■ 정지 · STOP <small>Esc</small></button>
             <div class="rc-note">화면 정지는 <b>소프트웨어 정지</b>입니다. 사람이 위험하면 <b>펜던트·비상정지 버튼</b>을 누르세요.
               비상정지 해제·전원은 로봇에서 직접 합니다.</div>
             <div class="rc-grid">
@@ -299,7 +300,7 @@
               <button class="rc-btn ghost" data-cmd="pause">일시정지<small>pause</small></button>
               <button class="rc-btn ghost" data-cmd="resume">재개<small>resume</small></button>
             </div>
-            <div class="rc-log-head">명령 기록 <span class="sub small">(이 화면에서 보낸 것만, 새로고침하면 지워짐)</span></div>
+            <div class="rc-log-head">명령 기록 <span class="sub small">(최근 12줄. 전체는 서버의 hmi/logs/admin_robot.log)</span></div>
             <div id="rcLog" class="rc-log"></div>
           </div>
           <div class="rc-right">

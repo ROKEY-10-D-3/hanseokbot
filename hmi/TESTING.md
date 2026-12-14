@@ -124,12 +124,13 @@ while (await page.evaluate(() => HS.app.current()) !== 'done') await page.waitFo
 
 ---
 
-### C-2. 관리자 로봇 조작 앱 (`admin_qt`, PyQt5)
+### C-2. 관리자 `로봇 조작`: 노드·정지 서비스 확인 (가짜 rosbridge)
 ```bash
-cd hmi && QT_QPA_PLATFORM=offscreen python3 -m pytest -q admin_qt/tests   # 12개, ROS 없이 (배치 계산·버튼 막힘·응답 없음·정지 실패 창)
-python3 -m admin_qt --sim                                                  # ROS 없이 창 띄워 보기
+python3 tools/mock_rosbridge.py --no-node   # 명령 받는 노드 '없음' → 정지 말고 모든 버튼 막힘
+python3 tools/mock_rosbridge.py --no-stop   # 정지 서비스 '안 보임', 정지(버튼·Esc) → 빨간 경고(원인·할 일)
 ```
-실제 ROS(fake_robot)로 보는 순서는 [admin_qt/README.md](admin_qt/README.md) "확인" 절.
+진짜 두산 드라이버로 볼 때: 가상 드라이버(`mode:=virtual`, 도메인 99 권장)와 rosbridge(ws_dsr source)를 띄우면 `정지 서비스 있음`, Esc → `정지 서비스 응답`. 정지 서비스 이름은 `/dsr01/dsr_controller2/motion/move_stop`입니다.
+실행 중에는 `n`(노드 없음)·`x`(정지 서비스 없음) + Enter로 켜고 끕니다. 진짜 rosbridge에서는 rosapi(`rosbridge_websocket_launch.xml`이 같이 띄움)로 조회합니다.
 
 ## D. 손으로 꼭 볼 것 (체크리스트)
 
@@ -153,8 +154,11 @@ python3 -m admin_qt --sim                                                  # ROS
 - [ ] 1366×768 / 1920×1080 / F11에서 스크롤 없음
 - [ ] 화선지가 A5(210×148)이고 여백 2 cm 점선 안에 글자가 가운데 정렬로 보임 (`사랑해 대한민국` → `사랑해` / `대한민국` 두 줄, 가로·세로 가운데). 18칸(띄어쓰기 포함)에서 19칸째는 입력되지 않음
 - [ ] 관리자 `로봇 조작`: 글자를 넣으면 A5 미리보기에 줄 띠·가운데선·칸 번호·치수와 `n칸 / 최대 18칸 · 1줄 「…」 · 2줄 「…」`
-- [ ] 웹 배치 = 로봇 배치: `cd hmi && python3 -m pytest tests -q` (node 필요, 같은 문구 15개 × center·top_left 좌표 비교)
+- [ ] 웹 배치 = 로봇 배치: `cd hmi && python3 -m pytest tests -q` (같은 문구 15개 × center·top_left 좌표 비교). **node.js 필요**: 없으면 30개가 전부 skip되어 통과처럼 보이니 `skipped`가 0인지 확인
 - [ ] 관리자 `로봇 조작`: `홈 이동` → 확인 창 → 버튼이 주황(기다림) → 몇 초 뒤 `완료`. 그동안 다른 움직이는 버튼은 막힘
+- [ ] 관리자 `로봇 조작`: 위쪽에 `명령 받는 노드 1개 · 정지 서비스 있음`. 로봇 노드(fake_robot)를 끄면 2초 안에 `없음`(빨강) + 정지 말고 버튼 막힘, 다시 켜면 풀림
+- [ ] 관리자 `로봇 조작`: Esc = 정지 (확인 창이 떠 있을 때 Esc는 창만 닫음. 미리보기 입력칸에 커서가 있어도 정지). 정지 서비스가 실패하면 빨간 경고에 원인·할 일, ✕로 닫을 때까지 남음
+- [ ] 명령 기록이 `hmi/logs/admin_robot.log`에 한 줄씩 쌓임 (새로고침해도 남음)
 - [ ] 쓰는 중에는 움직이는 버튼이 막히고 정지·일시정지·재개만 눌림. `a` 명령(mock) 뒤 명령 → `실패` 표시
 - [ ] `펜 들기`를 누르고 바로 `사용자 모드 복귀` → 막힘(안내). 완료 뒤에는 복귀됨. 관리자 동작 중 관람객 확인 → '로봇이 준비 중' 안내, 로봇에 안 감
 - [ ] 예외 글자(예: `복`)를 넣으면 미리보기에서 그 글자가 빨간색

@@ -62,3 +62,5 @@ __pycache__/
 *.db
 # 붓펜 측정 원본 스캔·사진 (용량 큼, 팀 드라이브에 보관)
 /brush_lut/data/**/raw/
+# HMI 관리자 로봇 조작 기록 파일 (server.py)
+/hmi/logs/

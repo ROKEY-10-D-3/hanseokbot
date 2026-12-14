@@ -16,6 +16,8 @@
  * 관리자 '로봇 조작'
  *   HS.ros.sendAdminCmd(cmd)  /admin_cmd 로 {"id":n,"cmd":cmd} 발행 → id (연결 안 됐으면 null)
  *   HS.ros.callStop()         두산 드라이버 정지 서비스(config STOP_SERVICE) 호출 → Promise<{ok, msg}>
+ *   HS.ros.probe()            명령을 받을 로봇 노드 수·정지 서비스가 보이는지 → Promise<{listeners, stopVisible}>
+                              (rosbridge에 딸린 rosapi로 조회. 조회가 안 되면 null = 모름)
  */
 window.HS = window.HS || {};
 
@@ -129,6 +131,36 @@ HS.ros = (function () {
     });
   }
 
+  /** rosapi 서비스 하나 호출 (2초 안에 응답 없으면 null) */
+  function rosapi(name, type, req) {
+    return new Promise((resolve) => {
+      if (state !== 'connected' || !ros) return resolve(null);
+      const srv = new ROSLIB.Service({ ros, name, serviceType: type });
+      const t = setTimeout(() => resolve(null), 2000);
+      srv.callService(new ROSLIB.ServiceRequest(req),
+        (res) => { clearTimeout(t); resolve(res); },
+        () => { clearTimeout(t); resolve(null); });
+    });
+  }
+
+  /**
+   * 로봇 조작 전에 확인 (PyQt 관리자 앱에 있던 기능을 옮김, 2026-12-14)
+   *  listeners   = /admin_cmd를 구독하는 노드 수. 0이면 명령을 보내도 받을 노드가 없다(로봇 노드가 꺼짐).
+   *                `ros2 topic echo`의 숨은 노드(_ros2cli_…)는 rosapi가 빼고 돌려주므로 세지 않는다 (QA 2026-12-14).
+   *  stopVisible = 정지 서비스(config STOP_SERVICE)가 서비스 목록에 있는지. false면 드라이버가 꺼졌거나 이름공간이 다름.
+   * rosapi가 없는 rosbridge(직접 만든 가짜 등)면 둘 다 null(모름)이고, 화면은 막지 않는다.
+   */
+  async function probe() {
+    const [subs, srvs] = await Promise.all([
+      rosapi('/rosapi/subscribers', 'rosapi_msgs/srv/Subscribers', { topic: HS.CONFIG.TOPICS.ADMIN_CMD.name }),
+      rosapi('/rosapi/services', 'rosapi_msgs/srv/Services', {}),
+    ]);
+    return {
+      listeners: subs && Array.isArray(subs.subscribers) ? subs.subscribers.length : null,
+      stopVisible: srvs && Array.isArray(srvs.services) ? srvs.services.includes(HS.CONFIG.STOP_SERVICE.name) : null,
+    };
+  }
+
   /**
    * 로봇에게 쓸 글자를 보낸다. (std_msgs/String, data = 한글 문자열, 공백 포함 그대로)
    * 연결이 안 되어 있으면 false.
@@ -140,7 +172,7 @@ HS.ros = (function () {
   }
 
   return {
-    connect, on, sendWriteText, sendAdminCmd, callStop,
+    connect, on, sendWriteText, sendAdminCmd, callStop, probe,
     state: () => state,
     everConnected: () => everConnected,
     robotStatus: () => robotStatus,
