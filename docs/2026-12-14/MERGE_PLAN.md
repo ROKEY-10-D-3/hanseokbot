@@ -44,7 +44,7 @@ HMI(`feat/sbh-dboard`)와 가운데 정렬(`claude/project-thread-2n71ha`)을 ma
 - 토픽 7개 이름: `write_text`, `write_progress`, `write_done`, `pen_dropped`, `robot_status`, `admin_cmd`, `admin_result` (네임스페이스 `/dsr01` 아래로 둘지 포함)
 - 타입은 지금 그대로 둘지 (String JSON·Int32·Bool) 아니면 커스텀 메시지로 바꿀지
 - `robot_status` 값 목록(idle·writing·busy·error)과 1초 재발행 여부, 관리자용 상세 상태 토픽을 둘지 (`FSM_DESIGN.md` 175줄)
-- 정지 서비스 `/dsr01/motion/move_stop` (`stop_mode: 1`)는 확인 완료, 그대로
+- 정지 서비스 `/dsr01/dsr_controller2/motion/move_stop` (`stop_mode: 1`)는 확인 완료, 그대로
 
 이름을 바꿀 때 고칠 곳 (`grep -rn "TEMP_" hmi docs`로 다시 확인)
 

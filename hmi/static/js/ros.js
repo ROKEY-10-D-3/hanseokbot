@@ -146,7 +146,7 @@ HS.ros = (function () {
   /**
    * 로봇 조작 전에 확인 (PyQt 관리자 앱에 있던 기능을 옮김, 2026-12-14)
    *  listeners   = /admin_cmd를 구독하는 노드 수. 0이면 명령을 보내도 받을 노드가 없다(로봇 노드가 꺼짐).
-   *                주의: `ros2 topic echo /admin_cmd`를 켜 두면 그것도 1개로 센다.
+   *                `ros2 topic echo`의 숨은 노드(_ros2cli_…)는 rosapi가 빼고 돌려주므로 세지 않는다 (QA 2026-12-14).
    *  stopVisible = 정지 서비스(config STOP_SERVICE)가 서비스 목록에 있는지. false면 드라이버가 꺼졌거나 이름공간이 다름.
    * rosapi가 없는 rosbridge(직접 만든 가짜 등)면 둘 다 null(모름)이고, 화면은 막지 않는다.
    */

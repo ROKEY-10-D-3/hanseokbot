@@ -38,7 +38,9 @@ HS.CONFIG = {
   // ※ 소프트웨어 정지일 뿐, 안전 등급 비상정지가 아니다. 사람이 위험하면 펜던트·비상정지 버튼을 누른다.
   // 필드 `int32 stop_mode`, 1 = DR_QSTOP (급정지, 서보 유지) — ws_dsr에서 확인, 실제 호출 성공 (2026-12-14 QA)
   // ⚠️ rosbridge를 ws_dsr를 source한 터미널에서 띄워야 한다 (안 하면 No module named 'dsr_msgs2' → 정지 안 됨)
-  STOP_SERVICE: { name: '/dsr01/motion/move_stop', type: 'dsr_msgs2/srv/MoveStop', request: { stop_mode: 1 } },
+  // 두산 드라이버는 서비스를 <이름공간>/dsr_controller2/… 아래에 만든다 (가상 드라이버에서 확인, 2026-12-14 QA).
+  // 실기에서 `ros2 service list | grep move_stop`으로 한 번 확인할 것.
+  STOP_SERVICE: { name: '/dsr01/dsr_controller2/motion/move_stop', type: 'dsr_msgs2/srv/MoveStop', request: { stop_mode: 1 } },
 
   // 관리자 명령을 보낸 뒤 이 시간 안에 결과(ADMIN_RESULT)가 없으면 '응답 없음'으로 표시 (펜 집기·꽂기가 가장 오래 걸림)
   ADMIN_CMD_TIMEOUT_MS: 90 * 1000,

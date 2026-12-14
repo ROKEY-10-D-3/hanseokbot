@@ -12,7 +12,7 @@ fake_robot.py — 실제 ROS2 환경에서 로봇 대신 토픽을 주고받는 
     → /TEMP_write_done (Bool: true) → /TEMP_robot_status = 'idle'
   - 관리자 '로봇 조작': /TEMP_admin_cmd (String JSON {"id","cmd"}) 구독 → 몇 초 뒤
     /TEMP_admin_result (String JSON {"id","cmd","ok","msg"}). 쓰는 중이면 움직이는 명령은 ok=false(거절).
-    정지 서비스(/dsr01/motion/move_stop)는 진짜 두산 드라이버가 제공한다. 드라이버 없이 시험할 때만
+    정지 서비스(/dsr01/dsr_controller2/motion/move_stop)는 진짜 두산 드라이버가 제공한다. 드라이버 없이 시험할 때만
     --ros-args -p stop_service:=true 로 가짜 서비스를 띄운다 (dsr_msgs2가 설치돼 있어야 함).
   - 터미널 명령으로 이상 상황 흉내 (입력 후 Enter)
       p 붓펜 낙하 / e 로봇 오류 / f 쓰기 실패 / s 무응답 켜기·끄기 / i 정상화 / q 종료
@@ -40,7 +40,7 @@ T_PEN = "/TEMP_pen_dropped"
 T_STATUS = "/TEMP_robot_status"
 T_ADMIN_CMD = "/TEMP_admin_cmd"
 T_ADMIN_RESULT = "/TEMP_admin_result"
-SRV_STOP = "/dsr01/motion/move_stop"       # 두산 드라이버 정지 서비스 (config.js STOP_SERVICE)
+SRV_STOP = "/dsr01/dsr_controller2/motion/move_stop"       # 두산 드라이버 정지 서비스 (config.js STOP_SERVICE)
 ADMIN_SEC = {"home": 3.0, "lift": 1.5, "pen_pick": 6.0, "pen_place": 6.0, "grip_open": 1.0, "grip_close": 1.0}
 
 

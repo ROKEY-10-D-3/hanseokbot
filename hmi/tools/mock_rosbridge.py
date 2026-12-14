@@ -11,7 +11,7 @@ mock_rosbridge.py — ROS2 없이 화면 흐름을 확인하는 '가짜 rosbridg
   - 화면이 /TEMP_write_text 를 보내면, 글자마다 CHAR_SEC초 간격으로 /TEMP_write_progress(1,2,3…)를 보내고
     마지막에 /TEMP_write_done(true)를 보낸다. /TEMP_robot_status 는 writing → idle.
   - 관리자 '로봇 조작': /TEMP_admin_cmd {"id","cmd"}를 받으면 ADMIN_SEC초 뒤 /TEMP_admin_result {"id","cmd","ok","msg"}.
-    쓰는 중이면 움직이는 명령은 ok=false(거절). 정지 서비스(/dsr01/motion/move_stop) 호출은 success=true로 응답.
+    쓰는 중이면 움직이는 명령은 ok=false(거절). 정지 서비스(/dsr01/dsr_controller2/motion/move_stop) 호출은 success=true로 응답.
   - rosapi 흉내: /rosapi/subscribers(/TEMP_admin_cmd 구독 노드 = 가짜 로봇 1개), /rosapi/services(정지 서비스 포함)
     → 관리자 '로봇 조작'의 '명령 받는 노드'·'정지 서비스' 표시와 버튼 막기를 확인할 수 있다 (n·x 명령).
   - 터미널에 명령을 입력하고 Enter를 누르면 이상 상황을 흉내 낸다 (아래 표).
@@ -48,7 +48,7 @@ T_PEN = "/TEMP_pen_dropped"
 T_STATUS = "/TEMP_robot_status"
 T_ADMIN_CMD = "/TEMP_admin_cmd"
 T_ADMIN_RESULT = "/TEMP_admin_result"
-SRV_STOP = "/dsr01/motion/move_stop"      # 두산 드라이버 정지 서비스 (config.js STOP_SERVICE)
+SRV_STOP = "/dsr01/dsr_controller2/motion/move_stop"      # 두산 드라이버 정지 서비스 (config.js STOP_SERVICE)
 ADMIN_SEC = {"home": 3, "lift": 1.5, "pen_pick": 6, "pen_place": 6, "grip_open": 1, "grip_close": 1}
 MOVING = set(ADMIN_SEC)
 
