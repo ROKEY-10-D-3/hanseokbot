@@ -14,7 +14,7 @@ window.HS = window.HS || {};
 HS.screens = HS.screens || {};
 
 HS.writing = (function () {
-  const { $, $$, esc } = HS.ui;
+  const { $, $$ } = HS.ui;
   const LS_JOB = 'hanseokbot.job';   // 진행 중 작업 (새로고침해도 이어서 기다리고, 다시 보내지 않기 위해)
   let job = null;
   let busy = false;
@@ -225,15 +225,13 @@ HS.writing = (function () {
     finishLog(result, detail);
   }
 
-  /** 작성 중 화면 그리기: 글자마다 span, 완료한 글자는 .inked (먹색) */
+  /** 작성 중 화면 그리기: A5 종이 칸 위치에 흐린 밑글씨(SVG), 완료한 글자는 .inked (먹색) */
   function build(text) {
-    $('#writeText').innerHTML = [...text].map((ch) =>
-      ch === ' ' ? '<span class="sp"> </span>' : `<span class="ch">${esc(ch)}</span>`).join('');
-    HS.ui.fitText($('#writePaper'), text, 230);
+    HS.ui.setPaper($('#writePaper'), text, { fade: true });
   }
 
   function render(n) {
-    const chars = $$('#writeText .ch');
+    const chars = $$('#writePaper .ch');
     chars.forEach((el, i) => el.classList.toggle('inked', i < n));
     $('#writeBar').style.width = total ? (n / total) * 100 + '%' : '0%';
     $('#writeCount').textContent = `${n} / ${total} 글자 · 잠시만 기다려 주세요 · Please wait`;

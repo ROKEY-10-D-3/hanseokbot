@@ -1,6 +1,6 @@
 /*
  * screens/admin.js — 관리자 화면 (왼쪽 메뉴 + 대시보드 / 작업 기록)
- *   문구 관리는 manage.js
+ *   문구 관리는 manage.js, 로봇 조작은 robot.js
  *
  * 대시보드: 상태 카드 3개 (붓펜 사용 n/X + 리셋 / ROS 연결 + 로봇 상태 / 오늘 작성 + CSV) + 최근 기록 표
  * 작업 기록: 작성 기록·오류 기록 탭, CSV 다운로드(두 기록 모두)
@@ -31,6 +31,7 @@ HS.screens.admin = (function () {
     $$('#adminView .nav').forEach((n) => n.classList.toggle('on', n.dataset.page === p));
     $$('#adminView .apage').forEach((el) => el.classList.toggle('active', el.id === 'apage-' + p));
     if (p === 'manage') HS.screens.manage.enter();
+    if (p === 'robot') HS.screens.robotCtl.enter();
     refresh();
   }
 
@@ -79,6 +80,7 @@ HS.screens.admin = (function () {
     $('#rosValue').textContent = txt;
     $('#rosDot').className = 'dot ' + color;
     $('#robotValue').textContent = HS.ros.robotStatus() === '-' ? '수신 전' : HS.ros.robotStatus();
+    if (HS.screens.robotCtl) HS.screens.robotCtl.onRosStatus();
   }
 
   /** 잠금 중이면 위쪽에 안내 띠 */
@@ -138,7 +140,7 @@ HS.screens.admin = (function () {
     enter() {
       show('dash');
       clearInterval(refreshTimer);
-      refreshTimer = setInterval(() => { if (page !== 'manage') refresh(); else renderLockBanner(); }, 5000);
+      refreshTimer = setInterval(() => { if (page === 'dash' || page === 'logs') refresh(); else renderLockBanner(); }, 5000);
     },
     leave() { clearInterval(refreshTimer); },
     onRosStatus,

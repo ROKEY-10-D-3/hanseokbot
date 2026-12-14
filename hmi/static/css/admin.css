@@ -77,3 +77,26 @@ tr.editing { background: #fbf6ea; }
 #apage-manage > .sub { margin-top: 10px; }
 
 .tbl .nowrap { white-space: nowrap; }
+
+/* 로봇 조작 */
+.rc-wrap { flex: 1; display: flex; gap: 28px; min-height: 0; }
+.rc-left { width: 540px; flex-shrink: 0; display: flex; flex-direction: column; min-height: 0; }
+.rc-right { flex: 1; min-width: 0; background: var(--card); border-radius: 14px; padding: 18px 22px; display: flex; flex-direction: column; gap: 10px; }
+.rc-stop { width: 100%; min-height: 84px; border-radius: 14px; background: var(--red); color: #fff; font-size: 30px; font-weight: 700; letter-spacing: 2px; box-shadow: 0 4px 0 #8a2321; }
+.rc-stop:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #8a2321; }
+.rc-stop:disabled { opacity: .4; cursor: not-allowed; }
+.rc-note { font-size: 15px; color: var(--muted); margin: 8px 2px 14px; line-height: 1.45; }
+.rc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rc-btn { background: var(--teal); color: #fff; border-radius: 12px; padding: 12px 10px; font-size: 21px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.rc-btn small { font-size: 13px; font-weight: 400; opacity: .85; }
+.rc-btn.ghost { background: var(--card); color: var(--ink); border: 1.5px solid #c9bda9; }
+.rc-btn:disabled { opacity: .35; cursor: not-allowed; }
+.rc-btn.busy { background: var(--amber); opacity: 1; }
+.rc-log-head { font-size: 18px; font-weight: 700; margin: 16px 0 6px; }
+.rc-log { flex: 1; overflow: auto; min-height: 0; background: var(--card); border-radius: 12px; padding: 4px 12px; }
+.rc-log .tbl td { font-size: 15px; padding: 6px 8px; }
+.rc-sub { font-size: 20px; font-weight: 700; }
+.rc-input { font-size: 22px; padding: 10px 16px; }
+.rc-paper { width: 100%; aspect-ratio: var(--a5); }
+.rc-info { min-height: 22px; }
+.err-inline { color: var(--red); }

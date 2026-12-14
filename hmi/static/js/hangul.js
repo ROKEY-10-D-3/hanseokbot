@@ -6,6 +6,7 @@
  *  HS.hangul.detectName(text)     이름 입력이 한글인지 영어인지 판별
  *  HS.hangul.englishToHangul(s)   영어 이름 → 한글 (예외 사전 먼저, 없으면 외래어 표기법 규칙)
  *  HS.hangul.countChars(text)     공백을 뺀 글자 수 (= 로봇이 쓰는 글자 수, 진행률 기준)
+ *  HS.hangul.maxCells()           한 장에 쓸 수 있는 최대 칸 수 (띄어쓰기 포함, paper.js 칸 수와 MAX_CHARS 중 작은 값)
  *
  * 영→한 변환은 철자만 보고 발음을 추정하는 규칙 기반이라 틀릴 수 있다.
  * 그래서 화면은 결과를 '수정 가능한 입력창'으로 보여준다. 자주 틀리는 이름은 name_dict.js에 추가한다.
@@ -55,6 +56,12 @@ HS.hangul = (function () {
   /** 공백을 뺀 글자 수 */
   const countChars = (text) => String(text || '').replace(/\s/g, '').length;
 
+  /** 한 장 최대 칸 수: 종이·칸 크기로 계산한 값(paper.js)과 config.js MAX_CHARS 중 작은 값. 없으면 null */
+  function maxCells() {
+    const limits = [HS.paper && HS.paper.layout().max, HS.CONFIG.MAX_CHARS].filter((v) => v);
+    return limits.length ? Math.min(...limits) : null;
+  }
+
   /**
    * 로봇에 보내도 되는지 검사한다.
    * @param {string} text
@@ -82,9 +89,9 @@ HS.hangul = (function () {
         msgEn: 'The robot cannot write some of these letters yet',
       };
     }
-    const max = HS.CONFIG.MAX_CHARS;   // TODO(통합): 최대 글자 수는 config.js에서 정한다 [각주 4]
-    if (max && countChars(t) > max) {
-      return { ok: false, bad: [], msg: `최대 ${max}글자까지 쓸 수 있어요`, msgEn: `Up to ${max} letters` };
+    const max = maxCells();   // 띄어쓰기도 한 칸 (로봇이 그 칸을 비워 둠)
+    if (max && [...t].length > max) {
+      return { ok: false, bad: [], msg: `띄어쓰기 포함 최대 ${max}칸까지 쓸 수 있어요`, msgEn: `Up to ${max} characters including spaces` };
     }
     return { ok: true, bad: [], msg: '', msgEn: '' };
   }
@@ -296,5 +303,5 @@ HS.hangul = (function () {
     }).join(' ');
   }
 
-  return { isSyllable, romanize, validate, detectName, englishToHangul, countChars, _spell2tokens: spell2tokens };
+  return { isSyllable, romanize, validate, detectName, englishToHangul, countChars, maxCells, _spell2tokens: spell2tokens };
 })();

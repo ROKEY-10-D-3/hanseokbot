@@ -68,8 +68,6 @@
 .ink-glow { position: absolute; left: 50%; top: 220px; transform: translate(-50%, -50%); width: 900px; height: 900px; border-radius: 50%; background: radial-gradient(circle, rgba(43, 38, 34, .10), rgba(43, 38, 34, 0) 60%); pointer-events: none; }
 .writing-stage { position: relative; width: 760px; height: 436px; margin: -30px auto 0; }
 .write-paper { position: absolute; left: 170px; top: 140px; width: 420px; height: auto; aspect-ratio: var(--a5); }   /* A5 가로 420×296 */
-.write-text .ch { color: rgba(29, 26, 23, .09); transition: color .9s ease, text-shadow .9s ease; }   /* 흐린 밑글씨 */
-.write-text .ch.inked { color: var(--ink-deep); text-shadow: 0 0 1px rgba(29, 26, 23, .4); }        /* 먹으로 채워짐 */
 .robot-arm { position: absolute; left: 0; top: 0; pointer-events: none; }
 .robot-arm .arm-fore { animation: dab 1.6s ease-in-out infinite; transform-origin: 560px 30px; }
 @keyframes dab { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-2.5deg); } }

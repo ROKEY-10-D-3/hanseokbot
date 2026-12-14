@@ -1,0 +1,126 @@
+/*
+ * screens/robot.js — 관리자 '로봇 조작' 페이지 (펜던트까지 가지 않고 처리하는 수동 조작)
+ *
+ * 버튼 → /admin_cmd 에 {"id", "cmd"} 발행 → 로봇 노드가 같은 id로 /admin_result {"ok", "msg"} 를 보냄
+ *   cmd: home | lift | pen_pick | pen_place | grip_open | grip_close | pause | resume | stop
+ *   (토픽명·형식은 config.js TOPICS, INTEGRATION.md §2-1)
+ * 정지 버튼 → 두산 드라이버 정지 서비스(config STOP_SERVICE)를 바로 호출 + /admin_cmd 'stop'도 발행
+ *   (로봇 노드가 남은 순서를 이어 가지 않게). 소프트웨어 정지일 뿐, 비상정지 버튼을 대신하지 않는다.
+ *
+ * 막는 조건 (화면 쪽. 로봇 노드도 같은 검사를 해야 한다)
+ *   - rosbridge 연결 없음 → 모든 버튼
+ *   - 관람객 작업을 쓰는 중(writing) → 움직이는 버튼. 정지·일시정지·재개만 가능
+ *   - 앞 명령의 결과를 기다리는 중 → 움직이는 버튼 (정지는 언제나 가능)
+ * 그리퍼 열기·펜 꽂기·홈은 확인 창을 한 번 더 띄운다.
+ */
+window.HS = window.HS || {};
+HS.screens = HS.screens || {};
+
+HS.screens.robotCtl = (function () {
+  const { $, $$, esc } = HS.ui;
+  const LABEL = {
+    home: '홈 이동', lift: '위로 올리기', pen_pick: '펜 들기', pen_place: '펜 꽂기',
+    grip_open: '그리퍼 열기', grip_close: '그리퍼 닫기', pause: '일시정지', resume: '재개', stop: '정지',
+  };
+  const ALWAYS = ['pause', 'resume'];          // 쓰는 중에도 보낼 수 있는 명령
+  const CONFIRM = {
+    grip_open: ['그리퍼를 열까요?', '붓펜을 쥐고 있으면 떨어집니다. 붓펜을 손으로 잡았거나 거치대 위일 때만 여세요.', '열기'],
+    pen_place: ['붓펜을 거치대에 꽂을까요?', '꽂기는 힘 제어로 밀어 넣습니다. 거치대·뚜껑 위치를 확인하고, 끝나면 꽂힌 상태를 눈으로 확인하세요.', '꽂기'],
+    home: ['홈 자세로 이동할까요?', '붓이 종이에 닿아 있으면 먼저 "위로 올리기"를 하세요. 주변에 사람이 없는지 확인하세요.', '이동'],
+  };
+  let pending = null;                           // {id, cmd, timer}
+  const log = [];                               // 최근 기록 [{at, cmd, state, msg}]
+
+  const now = () => new Date().toTimeString().slice(0, 8);
+  const writing = () => (HS.writing && HS.writing.busy()) || HS.ros.robotStatus() === 'writing';
+
+  function addLog(cmd, state, msg = '') {
+    log.unshift({ at: now(), cmd, state, msg });
+    log.length = Math.min(log.length, 12);
+    renderLog();
+  }
+
+  function renderLog() {
+    const TAG = { sent: '<span class="tag gray">보냄</span>', ok: '<span class="tag green">완료</span>',
+      fail: '<span class="tag red">실패</span>', timeout: '<span class="tag amber">응답 없음</span>' };
+    $('#rcLog').innerHTML = log.length
+      ? `<table class="tbl"><tbody>${log.map((r) => `<tr><td>${r.at}</td><td><b>${esc(LABEL[r.cmd] || r.cmd)}</b></td>
+          <td>${TAG[r.state] || ''}</td><td class="muted">${esc(r.msg)}</td></tr>`).join('')}</tbody></table>`
+      : '<div class="empty-row">아직 보낸 명령이 없습니다</div>';
+  }
+
+  /** 버튼 켜기·끄기와 상태 줄 */
+  function onRosStatus() {
+    const st = HS.ros.state();
+    const conn = st === 'connected';
+    if (!$('#rcRos')) return;
+    $('#rcRos').textContent = conn ? '연결됨' : '끊김';
+    $('#rcState').textContent = HS.ros.robotStatus() === '-' ? '수신 전' : HS.ros.robotStatus();
+    $('#rcStop').disabled = !conn;
+    $$('#apage-robot .rc-btn').forEach((b) => {
+      const c = b.dataset.cmd;
+      b.disabled = !conn || (!ALWAYS.includes(c) && (writing() || !!pending));
+      b.classList.toggle('busy', !!pending && pending.cmd === c);
+    });
+  }
+
+  async function send(cmd) {
+    if (CONFIRM[cmd] && !(await HS.ui.confirm(...CONFIRM[cmd]))) return;
+    if (!ALWAYS.includes(cmd) && (writing() || pending)) { HS.ui.toast('로봇이 다른 일을 하는 중입니다', 'warn'); return; }
+    const id = HS.ros.sendAdminCmd(cmd);
+    if (id == null) { HS.ui.toast('rosbridge 연결이 없어 보내지 못했습니다', 'warn'); return; }
+    addLog(cmd, 'sent');
+    if (!ALWAYS.includes(cmd)) {
+      pending = { id, cmd, timer: setTimeout(() => {
+        addLog(cmd, 'timeout', `${HS.CONFIG.ADMIN_CMD_TIMEOUT_MS / 1000}초 안에 결과 없음 — 로봇 노드·펜던트 확인`);
+        pending = null; onRosStatus();
+      }, HS.CONFIG.ADMIN_CMD_TIMEOUT_MS) };
+    }
+    onRosStatus();
+  }
+
+  async function stop() {
+    HS.ros.sendAdminCmd('stop');                 // 로봇 노드: 남은 순서 중단
+    const r = await HS.ros.callStop();           // 드라이버: 지금 동작 정지
+    addLog('stop', r.ok ? 'ok' : 'fail', r.ok ? '정지 서비스 응답' : r.msg);
+    if (!r.ok) HS.ui.toast('정지 서비스가 응답하지 않았습니다. 펜던트·비상정지 버튼을 누르세요!', 'warn');
+    else HS.ui.toast('정지했습니다. 주변을 확인한 뒤 "위로 올리기" → "홈 이동" 순서로 복구하세요.');
+    if (pending) { clearTimeout(pending.timer); pending = null; }
+    onRosStatus();
+  }
+
+  /** 로봇 노드의 결과 */
+  function onResult(r) {
+    if (!r) return;
+    const mine = pending && (r.id === pending.id || (r.id == null && r.cmd === pending.cmd));
+    addLog(r.cmd || (pending && pending.cmd) || '?', r.ok === false ? 'fail' : 'ok', (r.cmd === 'stop' ? '로봇 노드: ' : '') + (r.msg || ''));
+    if (r.ok === false) HS.ui.toast(`${LABEL[r.cmd] || r.cmd} 실패: ${r.msg || ''}`, 'warn');
+    if (mine) { clearTimeout(pending.timer); pending = null; }
+    onRosStatus();
+  }
+
+  function renderPreview() {
+    const t = $('#rcText').value.trim().replace(/\s+/g, ' ');
+    HS.ui.setPaper($('#rcPaper'), t, { guides: 'full' });
+    const L = HS.paper.layout();
+    const n = HS.paper.countCells(t);
+    const last = n ? HS.paper.cells(t)[n - 1] : null;
+    $('#rcInfo').innerHTML = n
+      ? `${n}칸 / 최대 ${L.max}칸 · 마지막 글자 ${last.row}줄 ${last.col}칸${n > L.max ? ' · <b class="err-inline">넘침: 로봇이 거절합니다</b>' : ''}`
+      : `칸 ${L.cell} mm · ${L.cols}칸 × ${L.rows}줄 = 최대 ${L.max}칸 (띄어쓰기 포함). 왼쪽 위부터 채우고 오른쪽 남는 폭은 비워 둡니다.`;
+  }
+
+  return {
+    init() {
+      $$('#apage-robot .rc-btn').forEach((b) => b.addEventListener('click', () => send(b.dataset.cmd)));
+      $('#rcStop').addEventListener('click', stop);
+      $('#rcText').addEventListener('input', renderPreview);
+      HS.ros.on('admin', onResult);
+      HS.ros.on('robot', onRosStatus);
+      renderLog();
+    },
+    enter() { onRosStatus(); renderPreview(); },
+    onRosStatus,
+    renderPreview,
+  };
+})();

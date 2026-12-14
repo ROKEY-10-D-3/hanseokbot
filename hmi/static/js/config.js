@@ -29,6 +29,29 @@ HS.CONFIG = {
     WRITE_DONE:     { name: '/TEMP_write_done',     type: 'std_msgs/Bool'   }, // TODO(통합): 토픽명 입력 — 로봇 → 웹: 쓰기 끝(성공 여부)
     PEN_DROPPED:    { name: '/TEMP_pen_dropped',    type: 'std_msgs/Bool'   }, // TODO(통합): 토픽명 입력 — 로봇 → 웹: 붓펜 낙하
     ROBOT_STATUS:   { name: '/TEMP_robot_status',   type: 'std_msgs/String' }, // TODO(통합): 토픽명 입력 — 로봇 → 웹: idle / writing / error
+    // 관리자 '로봇 조작' (INTEGRATION.md §2-1). data는 JSON 문자열
+    ADMIN_CMD:      { name: '/TEMP_admin_cmd',      type: 'std_msgs/String' }, // TODO(통합): 토픽명 입력 — 웹 → 로봇: {"id":1,"cmd":"home"}
+    ADMIN_RESULT:   { name: '/TEMP_admin_result',   type: 'std_msgs/String' }, // TODO(통합): 토픽명 입력 — 로봇 → 웹: {"id":1,"cmd":"home","ok":true,"msg":"..."}
+  },
+
+  // 정지 버튼: 우리 로봇 노드를 거치지 않고 두산 드라이버 서비스를 바로 부른다 (노드가 멈춰 있어도 정지가 가도록).
+  // ※ 소프트웨어 정지일 뿐, 안전 등급 비상정지가 아니다. 사람이 위험하면 펜던트·비상정지 버튼을 누른다.
+  // TODO(통합): 서비스 이름·필드·stop_mode 값은 로봇 PC에서 `ros2 interface show dsr_msgs2/srv/MoveStop`로 확인 필요.
+  //   DR_QSTOP_STO 0(서보 끔) / DR_QSTOP 1(급정지, 서보 유지) / DR_SSTOP 2(감속 정지) / DR_HOLD 3 — 확인 필요
+  STOP_SERVICE: { name: '/dsr01/motion/move_stop', type: 'dsr_msgs2/srv/MoveStop', request: { stop_mode: 1 } },
+
+  // 관리자 명령을 보낸 뒤 이 시간 안에 결과(ADMIN_RESULT)가 없으면 '응답 없음'으로 표시 (펜 집기·꽂기가 가장 오래 걸림)
+  ADMIN_CMD_TIMEOUT_MS: 90 * 1000,
+
+  /* ───────── 종이·글자 배치 (paper.js) ───────── */
+  // TODO(통합): 로봇 설정 ros2_ws/config/robot.yaml의 paper·writing 값과 같아야 한다.
+  //   static/layout.json(ros2_ws/tools/export_layout.py가 만듦)이 있으면 그 값을 먼저 쓴다.
+  PAPER: {
+    SIZE_MM: [210, 148],    // A5 가로 (글씨 방향 기준 가로 × 세로)
+    MARGIN_MM: 20,          // 여백 2 cm (상하좌우)
+    CELL_MM: 25,            // 글자 칸 크기 25 mm (robot.yaml writing.cell_mm)
+    LINE_RATIO: 1.15,       // 줄 간격 = 칸 × 이 값 (28.75 mm)
+    INK_BOTTOM: 1.02,       // 글자 먹이 칸 아래로 내려오는 정도 (write_text.py INK_BOTTOM, 줄 수 계산용)
   },
 
   /* ───────── 운영 값 ───────── */
@@ -41,9 +64,10 @@ HS.CONFIG = {
   // X의 몇 %에서 '교체 준비' 주의를 띄울지
   PEN_WARN_RATIO: 0.8,
 
-  // 한 번에 쓸 수 있는 최대 글자 수 [각주 4]. 로봇이 쓸 수 있는 최대가 20글자라서 20 (공백은 세지 않음).
-  // 원하는 글자 입력창은 20글자에서 더 입력되지 않고, 이름·K-스타는 넘으면 확인 버튼이 막힌다. null이면 제한 없음.
-  MAX_CHARS: 20,
+  // 한 번에 쓸 수 있는 최대 칸 수(띄어쓰기 포함) [각주 4]는 종이·칸 크기로 자동 계산한다(PAPER → 25 mm면 6칸 × 3줄 = 18칸).
+  // 여기 값은 그보다 더 줄이고 싶을 때만 (예: 시연 시간). null이면 종이 칸 수만 씀.
+  // 원하는 글자 입력창은 최대 칸에서 더 입력되지 않고, 이름·K-스타는 넘으면 확인 버튼이 막힌다.
+  MAX_CHARS: null,
 
   // TODO(통합): 로봇 응답 없음 잠금 (기본: 끔 = null). 켜려면 밀리초를 넣는다(예: 5000).
   // 켜면 rosbridge는 살아 있는데 /robot_status가 이 시간 동안 안 올 때 '로봇 응답 없음'으로 잠근다.

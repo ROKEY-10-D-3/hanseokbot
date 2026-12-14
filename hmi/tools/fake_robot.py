@@ -10,6 +10,10 @@ fake_robot.py — 실제 ROS2 환경에서 로봇 대신 토픽을 주고받는 
   - /TEMP_write_text (std_msgs/String) 구독
   - 받으면 /TEMP_robot_status = 'writing' → 공백을 뺀 글자마다 /TEMP_write_progress (Int32: 1, 2, …)
     → /TEMP_write_done (Bool: true) → /TEMP_robot_status = 'idle'
+  - 관리자 '로봇 조작': /TEMP_admin_cmd (String JSON {"id","cmd"}) 구독 → 몇 초 뒤
+    /TEMP_admin_result (String JSON {"id","cmd","ok","msg"}). 쓰는 중이면 움직이는 명령은 ok=false(거절).
+    정지 서비스(/dsr01/motion/move_stop)는 진짜 두산 드라이버가 제공한다. 드라이버 없이 시험할 때만
+    --ros-args -p stop_service:=true 로 가짜 서비스를 띄운다 (dsr_msgs2가 설치돼 있어야 함).
   - 터미널 명령으로 이상 상황 흉내 (입력 후 Enter)
       p 붓펜 낙하 / e 로봇 오류 / f 쓰기 실패 / s 무응답 켜기·끄기 / i 정상화 / q 종료
 
@@ -20,6 +24,7 @@ fake_robot.py — 실제 ROS2 환경에서 로봇 대신 토픽을 주고받는 
   3) cd hmi && python3 tools/fake_robot.py            # 글자당 1.5초
      python3 tools/fake_robot.py --ros-args -p char_sec:=0.5
 """
+import json
 import sys
 import threading
 
@@ -33,6 +38,10 @@ T_PROGRESS = "/TEMP_write_progress"
 T_DONE = "/TEMP_write_done"
 T_PEN = "/TEMP_pen_dropped"
 T_STATUS = "/TEMP_robot_status"
+T_ADMIN_CMD = "/TEMP_admin_cmd"
+T_ADMIN_RESULT = "/TEMP_admin_result"
+SRV_STOP = "/dsr01/motion/move_stop"       # 두산 드라이버 정지 서비스 (config.js STOP_SERVICE)
+ADMIN_SEC = {"home": 3.0, "lift": 1.5, "pen_pick": 6.0, "pen_place": 6.0, "grip_open": 1.0, "grip_close": 1.0}
 
 
 class FakeRobot(Node):
@@ -46,6 +55,14 @@ class FakeRobot(Node):
         self.pub_pen = self.create_publisher(Bool, T_PEN, 10)
         self.pub_status = self.create_publisher(String, T_STATUS, 10)
         self.create_subscription(String, T_WRITE_TEXT, self.on_text, 10)
+        self.pub_admin = self.create_publisher(String, T_ADMIN_RESULT, 10)
+        self.create_subscription(String, T_ADMIN_CMD, self.on_admin, 10)
+        self.admin_timer = None
+        self.declare_parameter("stop_service", False)
+        if self.get_parameter("stop_service").value:
+            from dsr_msgs2.srv import MoveStop   # 없으면 여기서 오류: 드라이버 패키지를 source 했는지 확인
+            self.create_service(MoveStop, SRV_STOP, self.on_stop_srv)
+            self.get_logger().info(f"가짜 정지 서비스 {SRV_STOP}")
 
         self.chars = []         # 남은 작업: 쓸 글자들
         self.done_n = 0
@@ -91,6 +108,44 @@ class FakeRobot(Node):
         self.pub_done.publish(Bool(data=True))
         self.status("idle")
         self.get_logger().info("  완료 → /write_done = true")
+
+    def admin_result(self, cid, cmd, ok, msg):
+        self.pub_admin.publish(String(data=json.dumps({"id": cid, "cmd": cmd, "ok": ok, "msg": msg}, ensure_ascii=False)))
+        self.get_logger().info(f"  관리자 결과 {cmd}: {'완료' if ok else '실패'} {msg}")
+
+    def cancel_admin(self):
+        if self.admin_timer is not None:
+            self.destroy_timer(self.admin_timer)
+            self.admin_timer = None
+
+    def on_admin(self, msg):
+        """관리자 명령 (실제 노드가 해야 할 검사의 예시: 작업 중이면 거절, 하나씩만)"""
+        try:
+            m = json.loads(msg.data)
+        except ValueError:
+            m = {"cmd": msg.data}
+        cid, cmd = m.get("id"), m.get("cmd")
+        self.get_logger().info(f"[관리자] {cmd}")
+        if cmd == "stop":
+            self.stop_job(); self.cancel_admin(); self.status("idle")
+            return self.admin_result(cid, cmd, True, "남은 동작 취소")
+        if cmd in ("pause", "resume"):
+            return self.admin_result(cid, cmd, True, "일시정지" if cmd == "pause" else "재개")
+        if cmd not in ADMIN_SEC:
+            return self.admin_result(cid, cmd, False, f"모르는 명령 {cmd}")
+        if self.state == "writing" or self.admin_timer is not None:
+            return self.admin_result(cid, cmd, False, "작업 중이라 거절")
+
+        def finish():
+            self.cancel_admin()
+            self.admin_result(cid, cmd, True, "완료")
+        self.admin_timer = self.create_timer(ADMIN_SEC[cmd], finish)
+
+    def on_stop_srv(self, req, res):
+        self.get_logger().warn(f"[정지 서비스] stop_mode={getattr(req, 'stop_mode', '?')}")
+        self.stop_job(); self.cancel_admin()
+        res.success = True
+        return res
 
     def stop_job(self):
         if self.timer is not None:

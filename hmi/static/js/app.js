@@ -157,6 +157,7 @@ HS.app = (function () {
     HS.api.onServerUp = () => { HS.writing.flushPending(); HS.lock.syncToServer(); reloadData(); };
 
     await HS.lock.init();
+    await HS.paper.load();   // static/layout.json이 있으면 종이·칸 값을 그걸로 (없으면 config.js PAPER)
     await reloadData();
     try { updatePenIndicator((await HS.api.penCount()).count); } catch (_) {}
     HS.api.startHealthCheck();

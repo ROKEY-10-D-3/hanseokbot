@@ -21,16 +21,17 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 
 | # | 바꿀 것 | 위치 | 지금 값 | 정하는 사람 |
 |---|---|---|---|---|
-| 1 | ⚠️ **토픽명 5개** (전부 임시 `TEMP_`) | `static/js/config.js:27-31` | `/TEMP_write_text` 등 | 로봇 노드 담당 |
-| 2 | 토픽명 (테스트 도구에도 같은 값) | `tools/fake_robot.py:31-35`, `tools/mock_rosbridge.py:37-41` | 위와 같음 | 1번과 같이 |
+| 1 | ⚠️ **토픽명 7개** (전부 임시 `TEMP_`, 관리자 명령 2개 포함 §2-1) | `static/js/config.js:27-34` | `/TEMP_write_text` 등 | 로봇 노드 담당 |
+| 2 | 토픽명 (테스트 도구에도 같은 값) | `tools/fake_robot.py:36-42`, `tools/mock_rosbridge.py:40-46` | 위와 같음 | 1번과 같이 |
 | 3 | rosbridge 주소 | `static/js/config.js:14` | `ws://localhost:9090` | 화면과 로봇 PC가 다르면 로봇 PC IP |
-| 4 | 붓펜 교체 기준 횟수 X [각주 2] | `static/js/config.js:40` | `null` (미정) | 붓펜 실험 후 |
-| 5 | 최대 글자 수 [각주 4] | `static/js/config.js:46` | **`20` (확정: 로봇이 쓸 수 있는 최대, 공백 제외)** | 로봇 작업 영역이 바뀌면 |
+| 4 | 붓펜 교체 기준 횟수 X [각주 2] | `static/js/config.js:63` | `null` (미정) | 붓펜 실험 후 |
+| 5 | 종이·글자 칸 [각주 4] | `static/js/config.js:49` `PAPER` | **A5 210×148, 여백 20, 칸 25 mm → 최대 18칸(띄어쓰기 포함)**. `MAX_CHARS`(:70)는 더 줄일 때만 | 로봇 `robot.yaml` `writing.cell_mm`·`paper`와 같게 |
+| 5-1 | 정지 서비스 | `static/js/config.js:41` `STOP_SERVICE` | `/dsr01/motion/move_stop`, `stop_mode: 1` | 로봇 PC에서 `ros2 interface show`로 확인 |
 | 6 | 예외 글자 [각주 1] | **코드 아님** → 관리자 화면 `문구 관리 > 예외 글자` | 비어 있음 | glyph_db에 없는 글자 |
 | 7 | 보내는 글자 형식 확인 | `static/js/screens/writing.js:113` | String에 한글 그대로 | 로봇 노드 담당 |
-| 8 | (선택) 관리자 비밀번호 | `static/js/config.js:37` | `admin` | 운영 전 |
-| 9 | (선택) 작성 타임아웃 | `static/js/config.js:54` | 5분 | 가장 긴 문구(20글자) 작성 시간 + 여유 |
-| 10 | (선택) 로봇 응답 없음 잠금 | `static/js/config.js:51` `ROBOT_STATUS_STALE_MS` | `null` (**꺼짐**) | 켜려면 `5000` 등. 로봇 노드가 `robot_status`를 1초마다 보낼 때만 켜기 |
+| 8 | (선택) 관리자 비밀번호 | `static/js/config.js:60` | `admin` | 운영 전 |
+| 9 | (선택) 작성 타임아웃 | `static/js/config.js:78` | 5분 | 가장 긴 문구(18칸) 작성 시간 + 여유 |
+| 10 | (선택) 로봇 응답 없음 잠금 | `static/js/config.js:75` `ROBOT_STATUS_STALE_MS` | `null` (**꺼짐**) | 켜려면 `5000` 등. 로봇 노드가 `robot_status`를 1초마다 보낼 때만 켜기 |
 
 > 토픽명을 바꾸면 **1번과 2번을 같이** 바꿔야 가짜 로봇 도구도 계속 쓸 수 있습니다.
 
@@ -49,7 +50,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 ### 로봇 노드와의 약속 (꼭 지켜 주세요)
 1. **진행률은 공백을 뺀 글자 수**입니다. `"사랑해요 여러분"`은 7글자 → `1, 2, … 7`을 보낸 뒤 `write_done(true)`.
    (웹은 받은 숫자 n만큼 앞에서부터 채웁니다. 숫자를 건너뛰어도 괜찮지만 줄어들면 안 됩니다.)
-2. 받은 문자열은 **완성형 한글(가~힣)과 공백(' ')만**, **공백을 뺀 20글자 이하**로 들어옵니다. 웹 화면과 `server.py`가 둘 다 검사하고, 앞뒤 공백 제거·연속 공백은 하나로 줄여서 보냅니다. 띄어쓰기를 배치에 쓸지는 로봇 쪽에서 정하면 됩니다.
+2. 받은 문자열은 **완성형 한글(가~힣)과 공백(' ')만**, **띄어쓰기 포함 18칸 이하**(A5·여백 20 mm·칸 25 mm → 6칸 × 3줄)로 들어옵니다. 웹은 앞뒤 공백 제거·연속 공백은 하나로 줄여서 보냅니다. 웹 미리보기는 `write_text.py layout()`과 같이 **공백도 한 칸을 비우고, 왼쪽 위부터 채워 줄 끝에서 다음 줄**로 그립니다. 로봇 배치 규칙을 바꾸면 `static/js/paper.js`도 같이 바꿔 주세요.
 3. 한 번에 **작업 하나**입니다. 웹은 `write_done`을 받기 전에는 다음 글자를 보내지 않습니다.
 4. 쓰다가 멈추게 되면 `write_done(false)`나 `robot_status("error")`를 보내 주세요. 아무것도 안 보내면 **5분 뒤 타임아웃 잠금**이 걸립니다.
 5. glyph_db에 없는 글자를 받으면 `write_done(false)`를 보내고, 그 글자를 관리자 화면 **예외 글자**에 추가하면 다음부터 웹이 미리 막습니다.
@@ -57,6 +58,33 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 7. **붓펜 낙하는 한 번만 보내면 놓칠 수 있습니다**(그 순간 rosbridge가 재연결 중이면 사라짐). 붓펜을 다시 꽂을 때까지 `pen_dropped(true)`를 1초마다 보내고, 같이 `robot_status("error")`도 보내 주세요. 웹은 둘 중 하나만 받아도 잠급니다.
 8. 웹은 새로고침되어도 **보낸 작업을 다시 보내지 않고** 이어서 `write_done`을 기다립니다. 새로고침 뒤 처음 받은 `robot_status`가 `idle`이면 그사이 끝난 것으로 보고 `완료`로 정리합니다. 또 `robot_status`가 `writing`인 동안은 새 글자를 보내지 않으니, 쓰는 동안 `writing`을 꼭 유지해 주세요.
 9. 타임아웃·낙하로 잠긴 뒤에 `write_done`이 늦게 오면 웹은 붓펜 횟수만 +1 하고 기록에 메모를 남깁니다.
+
+### 2-1. 관리자 `로봇 조작` (펜던트 대신 쓰는 수동 조작)
+
+| 용도 | 임시 이름 | 타입 | 방향 | 내용 |
+|---|---|---|---|---|
+| 명령 | `/TEMP_admin_cmd` | `std_msgs/String` (JSON) | 웹 → 로봇 | `{"id": 17340000001, "cmd": "home"}` |
+| 결과 | `/TEMP_admin_result` | `std_msgs/String` (JSON) | 로봇 → 웹 | `{"id": 17340000001, "cmd": "home", "ok": true, "msg": "홈 도착"}` — **같은 id**로 끝날 때 1번 |
+| 정지 | `/dsr01/motion/move_stop` | `dsr_msgs2/srv/MoveStop` (서비스) | 웹 → 두산 드라이버 | `{"stop_mode": 1}` (DR_QSTOP). **확인 필요**: `ros2 interface show dsr_msgs2/srv/MoveStop` |
+
+`cmd` 목록과 로봇 쪽에서 부를 기존 코드 (`ros2_ws/tools/`):
+
+| cmd | 버튼 | 기존 코드 | 로봇 노드가 지킬 것 |
+|---|---|---|---|
+| `home` | 홈 이동 | `dsr_robot.Robot.home()` (movej `home_posj`) | 붓이 종이에 닿아 있으면 먼저 들기 |
+| `lift` | 위로 올리기 | `pen_station.py up --mm 100` (`move_up`) | |
+| `pen_pick` | 펜 들기 (거치대에서 집기) | `pen_station.py pick` | |
+| `pen_place` | 펜 꽂기 (거치대에 넣기) | `pen_station.py place` | 실기 성공 1회뿐 → 결과 msg에 바닥 판정값 |
+| `grip_open` / `grip_close` | 그리퍼 열기·닫기 | `gripper.py open/close` (DO1·DO2) | 열면 쥔 펜이 떨어짐 (화면이 확인 창을 띄움) |
+| `pause` / `resume` | 일시정지·재개 | `motion/move_pause`·`move_resume` 서비스 | 쓰는 중에도 받음 |
+| `stop` | 정지 버튼 (서비스와 함께 옴) | — | 남은 동작 순서를 버리고 ERROR. **스스로 다시 움직이지 않음** |
+
+약속
+1. 명령은 **한 번에 하나**. 쓰는 중(`writing`)이거나 다른 명령을 하는 중이면 바로 `ok: false, msg: "작업 중"`으로 거절. (화면도 막지만 노드가 최종 검사)
+2. DSR 호출은 노드의 한 스레드에서만 (`docs/FSM_DESIGN.md` 5절). 스크립트를 따로 실행하면 노드가 두 개가 되어 충돌함.
+3. 결과는 화면이 `ADMIN_CMD_TIMEOUT_MS`(90초) 안에 받아야 함. 넘으면 화면에 `응답 없음`.
+4. 정지 버튼은 **소프트웨어 정지**입니다. 안전 등급 비상정지는 펜던트·비상정지 버튼이고, 그 해제·전원은 로봇에서 직접 합니다.
+5. 지금 `dsr_robot.py`의 획 쓰기는 `amovesx` + 폴링이라 중간 정지와 "끝남"을 구분하지 못합니다. 획마다 `get_robot_state`를 확인해야 정지가 제대로 반영됩니다 (FSM_DESIGN E4).
 
 ### 로봇 노드 최소 예시 (rclpy, 시작점으로 쓰세요)
 궤적 실행은 수십 초 걸리므로 **구독 콜백 안에서 직접 쓰면 안 됩니다.** 콜백이 막히면 상태·진행률 발행과 다른 콜백이 멈춥니다.
@@ -171,7 +199,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 ## 4. 한 번 쓰기의 흐름
 
 ```
-관람객 확인 ─▶ 입력 검사(완성형 한글·예외 글자·최대 20글자) ─▶ 밀린 기록 먼저 보내기 ─▶ DB 작성 기록 생성(result=writing)
+관람객 확인 ─▶ 입력 검사(완성형 한글·예외 글자·최대 18칸) ─▶ 밀린 기록 먼저 보내기 ─▶ DB 작성 기록 생성(result=writing)
   ─▶ /write_text 발행 ─▶ '작성 중' 화면 + 타이머(5분)
   ◀─ /write_progress 1,2,…n  (글자마다 먹색으로 채움)
   ◀─ /write_done true  ─▶ 붓펜 횟수 +1, 기록 result=done ─▶ '완성' 화면 ─(10초)─▶ 첫 화면
@@ -179,7 +207,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
      5분 동안 완료 없음 ─▶ 기록 result=timeout ─▶ 잠금(작성 시간 초과)
 ```
 - **DB 서버가 꺼진 사이 작업이 끝나면** 기록 마무리(`result=done` 등)와 붓펜 +1을 버리지 않고 브라우저 `localStorage`의 `hanseokbot.pending` 대기열에 쌓습니다. 서버가 다시 살아나면(10초마다 확인), 화면을 새로 켤 때, 다음 작업을 시작하기 전에 순서대로 보냅니다. 한 항목이 성공하면 바로 지우므로 두 번 반영되지 않습니다. 다음 작업 전에 먼저 보내기 때문에, 끝난 작업이 '완료 신호 없이 다음 작업 시작'(실패)으로 잘못 바뀌지 않습니다.
-- 화선지(미리보기·작성 중·완성)는 **실제 종이와 같은 A5 가로 비율(210:148)**입니다(CSS 변수 `--a5`). 글자 수에 맞춰 **1~3줄로 자동 줄바꿈**하고, 20글자도 작성 중·완성 화면에 다 들어갑니다.
+- 화선지(미리보기·작성 중·완성)는 **A5 종이(210×148 mm)를 mm 단위 SVG로** 그립니다(`static/js/paper.js`). 여백 20 mm 안쪽에 25 mm 칸 6 × 3줄 안내선을 그리고, 글자는 로봇이 쓸 칸에 25 mm 크기로 놓습니다(글꼴 기준선 = 칸 위 + 0.88 × 칸, 로봇 획 데이터 em −880 = 칸 위). 화면 글꼴과 로봇 획은 굵기가 달라 위치는 근사치입니다.
 코드 위치: `static/js/screens/writing.js` (`start` → `onProgress` → `onDone`)
 
 ---
@@ -229,7 +257,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 - [ ] `server.py` 끄기 → 10초 안에 잠금(DB 서버 끊김) → 켜면 오류 기록에 남음
 - [ ] 쓰는 중 `server.py` 끄기 → 로봇이 다 쓴 뒤 서버 켜기 → 작성 기록 `완료`, 붓펜 +1 (다음 작성 뒤에도 `실패`로 안 바뀜)
 - [ ] `문구 관리`에서 문구·K-스타 추가·수정·삭제 → 사용자 화면에 바로 반영 (apt 설치 = pydantic 1에서도)
-- [ ] `원하는 글자`에 `가`를 20자 넘게 입력 → 20자에서 더 안 들어감 / 20자 작성 → 작성 중·완성 화면에 글자가 다 보임 / 이름 21자 → '최대 20글자' 안내
+- [ ] `원하는 글자`에 `가`를 18자 넘게 입력 → 18칸(띄어쓰기 포함)에서 더 안 들어감 / 18칸 작성 → 작성 중·완성 화면에 6칸 × 3줄로 다 보임 / 이름 19칸 → '띄어쓰기 포함 최대 18칸' 안내
 - [ ] 예외 글자에 `복` 추가 → `행복` 입력 시 '로봇이 아직 쓸 수 없는 글자예요: 복', 확인 버튼 비활성
 - [ ] 붓펜 X를 정한 뒤: 80%에서 `교체 준비`, X에서 `붓펜을 교체하세요`, 톱니바퀴 옆 점 색 변화, `리셋` 두 번 클릭 → 0
 - [ ] CSV 다운로드에 작성·오류 기록 둘 다 있음 (엑셀에서 한글 정상)
@@ -240,7 +268,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 - ✅ `server.py` + `tools/mock_rosbridge.py`로 위 목록 중 ROS 실물 없이 가능한 항목 전부(정상 흐름, 붓펜 낙하, 타임아웃, 로봇 오류, 통신 끊김·재연결, DB 서버 꺼짐·복구 후 기록, 새로고침 후 잠금 유지, 쓰는 중 새로고침 시 재전송 없음, DB 꺼진 채 복귀·전송 차단, 타임아웃 뒤 늦은 완료의 붓펜 횟수, 예외 글자, 문구 관리, CSV, 1366/1920 화면) — 헤드리스 Chrome 자동 테스트
 - ✅ (QA, 2026-12-11) 진짜 rosbridge + `fake_robot.py` (Ubuntu 24.04, Jazzy, `ROS_DOMAIN_ID=70`)로 위 체크리스트를 돌렸고, 나온 문제(pydantic 1에서 문구 관리 500, DB 꺼진 사이 끝난 작업 기록 누락, 긴 글자 레이아웃, 로봇 노드 죽음 감지, 서버 입력 검증)는 이후 커밋에서 고쳤습니다.
 - ✅ 위 수정은 `server.py`(pydantic 1.10.14 + fastapi 0.101 / pydantic 2) + `tools/mock_rosbridge.py` 헤드리스 Chrome 테스트로 다시 확인했습니다.
-- ❌ **실제 로봇(M0609) 노드로는 아직 돌려 보지 않았습니다.** 통합 첫날 위 체크리스트로 확인해 주세요. 특히 20글자 작성 시간이 5분 타임아웃 안에 드는지.
+- ❌ **실제 로봇(M0609) 노드로는 아직 돌려 보지 않았습니다.** 통합 첫날 위 체크리스트로 확인해 주세요. 특히 18칸 작성 시간이 5분 타임아웃 안에 드는지.
 
 ---
 
@@ -278,7 +306,8 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | 토픽명·주소·상수 | `static/js/config.js` |
 | rosbridge 연결·재연결·구독 | `static/js/ros.js` |
 | 쓰기 흐름(전송·진행률·완료·타임아웃·나중에 보내기 대기열) | `static/js/screens/writing.js` |
-| 화선지 글자 크기·줄바꿈 | `static/js/ui.js` (`setPaper`, `fitText`) |
+| 화선지 A5 미리보기 (칸·줄·글자 위치) | `static/js/paper.js` (`ui.js` `setPaper`가 부름) |
+| 관리자 로봇 조작 | `static/js/screens/robot.js`, 토픽·서비스 `static/js/ros.js` |
 | 잠금 사유·비밀번호 창 | `static/js/lock.js` |
 | 시작·화면 전환·잠금 조건 연결(로봇 응답 없음 포함) | `static/js/app.js` |
 | 영→한 변환 규칙 / 로마자 / 입력 검사 | `static/js/hangul.js` |
@@ -314,3 +343,5 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | QA 반영 | 관리자 대시보드 `끊김 · 재시도 중` 표시, 관리자 중 완료 시 복귀하면 완성 화면 | 없음 |
 | QA 반영 | `requirements.txt` `websockets>=10`, `tools/mock_rosbridge.py`에 `robot_status` 1초 발행과 `h` 명령 | 없음 |
 | 속담 정리 | 추천 문구에 `kind`(속담/사자성어) 칸, 건강 = 밥이 보약이다 | 없음 (기존 DB는 서버를 켤 때 자동 갱신) |
+| 글자 25 mm·A5 미리보기 (2026-12-14) | 최대 글자를 `MAX_CHARS 20(공백 제외)` → **종이 칸 수 18칸(띄어쓰기 포함)**으로. `MAX_CHARS`는 더 줄일 때만(`null`). 화선지를 A5 mm SVG(`paper.js`)로 다시 그림, `static/layout.json`이 있으면 그 값 사용 | 로봇 `robot.yaml` `writing.cell_mm`·`paper`와 `config.js` `PAPER`가 같아야 함 (main의 `export_layout.py` → `layout.json`이 있으면 자동) |
+| 로봇 조작 (2026-12-14) | 관리자 `로봇 조작` 페이지: `/TEMP_admin_cmd`·`/TEMP_admin_result` 토픽, 정지 버튼 = `/dsr01/motion/move_stop` 서비스 직접 호출 | 로봇 노드가 §2-1 명령을 구현해야 버튼이 동작. 정지 서비스 이름·필드는 확인 필요 |

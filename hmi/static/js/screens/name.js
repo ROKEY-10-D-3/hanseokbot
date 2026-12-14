@@ -39,7 +39,7 @@ HS.screens.name = (function () {
     $('#nameOk').disabled = !ok;
 
     const showKo = (kind === 'english') ? text : (kind === 'korean' ? text : '');
-    HS.ui.setPaper($('#namePaper'), showKo, 220);
+    HS.ui.setPaper($('#namePaper'), showKo);
     // 발음은 영어 이름일 때만 (요청서 1-2)
     const pron = kind === 'english' && text ? H.romanize(text) : '';
     $('#namePron').textContent = pron;

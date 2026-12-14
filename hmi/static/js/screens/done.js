@@ -14,7 +14,7 @@ HS.screens.done = (function () {
     init() { $('#doneHome').addEventListener('click', () => HS.app.go('home')); },
     /** @param {object} job  writing.js가 넘겨주는 작업 정보 {text, pron, meaning, ...} */
     enter(job = {}) {
-      HS.ui.setPaper($('#donePaper'), job.text || '', 220);
+      HS.ui.setPaper($('#donePaper'), job.text || '');
       $('#donePron').textContent = job.pron || '';
       $('#doneMeaning').textContent = job.meaning || '';
       const hasProverb = job.mode === 'word' && job.proverb;   // 추천 문구일 때만
