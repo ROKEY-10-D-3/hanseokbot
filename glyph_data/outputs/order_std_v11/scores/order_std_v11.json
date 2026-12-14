@@ -1,0 +1,23 @@
+{
+ "name": "order_std_v11",
+ "glyphs": "outputs/order_std_v11/glyphData_best_hangul.json",
+ "n": 672,
+ "통과": 654,
+ "검토": 4,
+ "오류": 14,
+ "count_eq": 660,
+ "rule_hits": {
+  "R1": 12,
+  "R2b": 3,
+  "R7": 2,
+  "R3": 2,
+  "R5": 1,
+  "R9": 3,
+  "R8": 1,
+  "R2": 1,
+  "R6": 1
+ },
+ "iou": 0.959831744333204,
+ "excess": 0.006217870696067829,
+ "missing": 0.034207076884351185
+}

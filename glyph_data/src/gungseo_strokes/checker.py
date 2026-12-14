@@ -84,6 +84,37 @@ def sweep_order_errors(S):
 
 
 R3_SHORT_LEFT = True   # R3 기둥 후보에서 자음 세로 빼기 (EVALUATION.md R3)
+R3_VOWEL_FINAL = True  # R3 받침 영역 보정: 받침 높이로 내려온 모음 획은 빼고, 높이 뜬 받침 ㅊ·ㅎ 점은 넣기 (12/14)
+O_VOWELS, U_VOWELS = 'ㅗㅘㅙㅚㅛ', 'ㅜㅝㅞㅟㅠ'
+
+
+def _r3_fix_final_band(Q, cen, L, W, H, y0, vow, fin, region):
+    """12/14 (EVALUATION.md R3): the band rule (centre y > 0.62) mislabels
+    (1) the ㅗ/ㅜ bar of a compound vowel that sits low (환) and a ㅜ leg hanging from that bar (원 윈): vowel, not final;
+    (2) the dot of a final ㅊ/ㅎ (및 빛 많) sitting just above the rest of the final: final."""
+    n = len(Q)
+    top = [(q[:, 1].min() - y0) / H for q in Q]; bot = [(q[:, 1].max() - y0) / H for q in Q]
+    if vow in O_VOWELS + U_VOWELS:
+        hz = [i for i in range(n) if len(Q[i]) > 1 and L[i] > 0.35 * W
+              and abs(Q[i][-1, 0] - Q[i][0, 0]) > 2 * abs(Q[i][-1, 1] - Q[i][0, 1]) and 0.35 < cen[i][1] < 0.75]
+        if hz:
+            bar = max(hz, key=lambda i: L[i])        # the vowel bar spans the glyph (ㅎ·ㅊ bars are shorter)
+            below = [j for j in range(n) if j != bar and region[j] == 'F' and top[j] > bot[bar]]
+            if region[bar] == 'F' and below:
+                region[bar] = 'x'
+            if vow in U_VOWELS:
+                yb = (Q[bar][:, 1].mean() - y0) / H; bx0, bx1 = Q[bar][:, 0].min(), Q[bar][:, 0].max()
+                for i in range(n):
+                    q = Q[i]
+                    if (region[i] == 'F' and len(q) > 1 and abs(q[-1, 1] - q[0, 1]) > 2 * abs(q[-1, 0] - q[0, 0])
+                            and abs((q[0, 1] - y0) / H - yb) < 0.08 and bx0 < q[0, 0] < bx1):
+                        region[i] = 'x'
+    if fin in ('ㅊ', 'ㅎ', 'ㄶ', 'ㅀ'):
+        for i in range(n):
+            if region[i] != 'F' and L[i] < 0.25 * H:
+                if any(region[j] == 'F' and abs(cen[j][0] - cen[i][0]) < 0.12 and -0.05 < top[j] - bot[i] < 0.12
+                       for j in range(n)):
+                    region[i] = 'F'
 
 
 def pillars(S):
@@ -241,6 +272,8 @@ def check_glyph(c, g, ref_n, warnings):
     if fin:
         for i in range(n):
             if cen[i][1] > 0.62: region[i] = 'F'
+        if R3_VOWEL_FINAL:
+            _r3_fix_final_band(Q, cen, L, W, H, y0, vow, fin, region)
         fs = [i for i in range(n) if region[i] == 'F']
         if not fs: rev.append('R3 받침 획 식별 실패')
         elif max((i for i in range(n) if region[i] != 'F'), default=-1) > min(fs):

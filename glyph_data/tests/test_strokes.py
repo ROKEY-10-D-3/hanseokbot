@@ -169,3 +169,40 @@ def test_r1_fewer_strokes_is_error():
     g = {'s': [{'p': bar}]}
     status, err, rev, _ = check_glyph('으', g, standard_strokes('으'), None)
     assert status == '오류' and any(e.startswith('R1 획 수 1<2') for e in err), (status, err, rev)
+
+
+def _won():
+    # 원: ㅇ, ㅡ, ㅜ 세로(받침 높이까지 내려옴), ㅓ 곁획, 기둥, 받침 ㄴ
+    o = [[350 + 120 * np.cos(t), -700 + 100 * np.sin(t), 50] for t in np.linspace(-np.pi / 2, 1.5 * np.pi, 30)]
+    bar = line(100, -450, 600, -460)
+    leg = line(350, -455, 330, -100)
+    tick = line(560, -350, 700, -350)
+    stem = line(750, -850, 750, -150)
+    nieun = line(300, -200, 300, 50) + line(300, 50, 700, 50)[1:]
+    return o, bar, leg, tick, stem, nieun
+
+
+def test_r3_low_vowel_leg_is_not_final():
+    # 12/14: ㅝ의 ㅜ 세로가 받침 높이까지 내려와도 받침 획이 아님 (원 윈 R3 오탐)
+    _, err, _, _ = check_glyph('원', glyph(*_won()), 6, None)
+    assert not any(e.startswith('R3') for e in err)
+
+
+def _mich(dot_first):
+    # 및: ㅁ(왼 세로, ㄱ, 아래 가로), 기둥, 받침 ㅊ(점, 가로, 삐침, 파임)
+    m = [line(100, -700, 110, -400), line(100, -700, 400, -700) + line(400, -700, 390, -420)[1:], line(110, -410, 390, -410)]
+    stem = line(800, -850, 800, -330)
+    dot = line(580, -330, 610, -290, n=6)
+    cbar = line(430, -250, 760, -260)
+    ppi = line(600, -255, 420, 50)
+    pa = line(560, -150, 760, 40)
+    seq = m + ([dot, stem] if dot_first else [stem, dot]) + [cbar, ppi, pa]
+    return glyph(*seq)
+
+
+def test_r3_final_chieut_dot_is_final():
+    # 12/14: 받침 ㅊ 점은 받침 — 기둥 뒤에 와야 맞음(및 빛 많), 기둥보다 먼저 오면 오류
+    _, ok, _, _ = check_glyph('및', _mich(dot_first=False), 8, None)
+    _, bad, _, _ = check_glyph('및', _mich(dot_first=True), 8, None)
+    assert not any(e.startswith('R3') for e in ok)
+    assert any(e.startswith('R3') for e in bad)
