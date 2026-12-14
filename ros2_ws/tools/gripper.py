@@ -28,7 +28,14 @@ RG2_MAX_MM = 110.0
 def by_digital_output(node, close):
     import DR_init
     DR_init.__dsr__node = node                     # module level: no name mangling (see dsr_robot.py)
+    import DSR_ROBOT2
     from DSR_ROBOT2 import set_digital_output, ON, OFF
+    # The import creates the service clients; set_digital_output calls at once with no wait_for_service
+    # (installed DSR_ROBOT2.py), so a call made before discovery matches the server is lost and
+    # spin_until_future_complete waits forever (12/14: hung right after the _robot_id prints).
+    # pen_station/calibrate do not hang because their first call (set_robot_mode) waits for its service.
+    if not DSR_ROBOT2._ros2_set_digital_output.wait_for_service(timeout_sec=10.0):
+        raise SystemExit('디지털 출력 서비스가 10초 안에 안 보임: 브링업(sodreal)·unset·ROS_DOMAIN_ID 확인')
     on, off = (1, 2) if close else (2, 1)
     for idx, val in ((off, OFF), (on, ON)):
         ret = set_digital_output(idx, val)
