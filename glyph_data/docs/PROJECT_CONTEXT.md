@@ -2,7 +2,7 @@
 
 glyph_data(글자 데이터)의 현재 상태 요약. LLM은 glyph_data 작업 때만 필요한 절을 읽는다. 방식·단계는 `DEVELOPMENT_PLAN.md`, 평가 기준은 `EVALUATION.md`.
 경로는 `glyph_data/` 기준. 저장소: https://github.com/ROKEY-10-D-3/hanseokbot (공개, 프로젝트명 한석봇/HANSEOKBOT)
-마지막 갱신: 2026-12-14 (채택안 smooth_v12로 교체, 실기 전). 저장소 전체 상태는 `docs/STATUS.md`.
+마지막 갱신: 2026-12-14 (채택안 smooth_v13으로 교체, 실기 전). 저장소 전체 상태는 `docs/STATUS.md`.
 
 ## 범위
 - 상위 프로젝트: 한석봇(HANSEOKBOT). 두산 M0609 + RG2 + 카트리지 붓펜으로 조선궁서체 한글 쓰기 (ROS 2, 1주, Notion 제출).
@@ -10,16 +10,21 @@ glyph_data(글자 데이터)의 현재 상태 요약. LLM은 glyph_data 작업 �
 - 측정하지 않은 Z·힘·자세를 만들지 않는다. width는 잉크 폭이지 압력이 아니다.
 
 ## 현재 채택안 (2026-12-14 교체)
-- **`smooth_v12`** (2026-12-14, 사용자 결정, `data/adopted.json`): smooth_v11 + 표준 획순(hangul-writer) 31자 + 초성 ㅈ·ㅊ 삐침을 가로에서 시작 19자 + ㅇ 한 획·손 편집 14자 → 로봇 입력 `outputs/smooth_v12/glyphData_best.json`(802항목, 한글 672).
+- **`smooth_v13`** (2026-12-14, 사용자 결정, `data/adopted.json`): smooth_v12 + ㅅ·ㅈ·ㅊ 머리를 삐침 앞으로(규칙 20자: 쓰 갔 있 갖 찾 …) + 손 편집 28자(기둥/받침 ㄱ 나누기 렉 젝 텍 학 확 획 먹, 겹받침 값 없 않 밖, 룹 품 홈, 면 보 캠 웹 됨, 료 또 욕 용 졌 쳐 준 쪽 탑) → 로봇 입력 `outputs/smooth_v13/glyphData_best.json`(802항목, 한글 672). `scripts/fix_manual_v13.py`.
+  - 12/14 검사기: 오류 1(벤: 폰트 ㅂ 가로 −32°, 획순은 표준과 같음) / 검토 1(웃 R7) / 통과 670, IoU 0.95990, 표준 획순 일치 653/653, 자모 정답 671/672(퇴: 폰트 ㅗ 모양). 표준 없는 19자는 그림으로 확인. 실기 전. `outputs/smooth_v13/RESULTS.md`, 정리 `../docs/2026-12-14/V13_SUMMARY.html`.
+  - 남은 것: ㄱ 모서리 떨림(데이터 모서리 지그재그 86자, 로봇 경로 쪽에서 다듬기 — 확인 필요), 실기 확인.
+
+## 이전 채택안 (2026-12-14, 반나절)
+- **`smooth_v12`** (2026-12-14, 사용자 결정): smooth_v11 + 표준 획순(hangul-writer) 31자 + 초성 ㅈ·ㅊ 삐침을 가로에서 시작 19자 + ㅇ 한 획·손 편집 14자 → 로봇 입력 `outputs/smooth_v12/glyphData_best.json`(802항목, 한글 672).
   - 12/14 검사기: 오류 14 / 검토 4 / 통과 654, IoU 0.95985(형상 기준 0.96008에 0.00023 미달 — 사용자 결정: 획 순서·방향 우선), 표준 획순 일치 641/653, 자모 정답 645/672. 시연 45자 전부 자동 통과(육안 확인 기록 전). 실기 전. `outputs/smooth_v12/RESULTS.md`, 정리 `../docs/2026-12-14/V12_SUMMARY.html`.
 
-## 이전 채택안 (2026-12-12 ~ 12-14)
+## 그 전 채택안 (2026-12-12 ~ 12-14)
 - **`stroke_order_v2`** (2026-12-12, `data/adopted.json`): 아래 hangul_ext_v1에 X3(기둥 가로지르기, 22자: 자음 → 기둥 → 곁획)·X4(ㄷㅌㄹ 가로획 거꾸로 꺾기, 10자) 고침 → 로봇 입력 `outputs/stroke_order_v2/glyphData_best.json`(802항목, 한글 672), 레퍼런스 그대로.
   - 현재 검사기 다시 채점(`outputs/adopt_stroke_order_v2/`): 오류 203→183, 통과 429→449, IoU 0.967555→0.967556, 나빠진 글자 0, 좋아진 20자. 시연 45자 오류 0 / 검토 3.
   - 2026-12-13 검사기 R1(획 수 부족 = 오류) 뒤: 오류 207 / 검토 16 / 통과 449 (`outputs/checker_r1_v1/RESULTS.md`). 시연 45자 오류 0.
   - 교체 이유: 채택안이 X3 전 데이터라 `write_text.py` 기본(--glyphs 없이)으로 쓰면 '나'·'다'의 ㅏ가 '+'처럼 나옴(사용자 실기, 12/12). X4는 자모 통일(jamo_v1) 전까지의 임시 수정, 태·투·퇴·러·따 실기 미확인(사례 ⑤).
 
-## 그 전 채택안 (2026-12-11)
+## 그 이전 채택안 (2026-12-11)
 - **`stroke_fix_v1 best + hangul_ext_v1`** (2026-12-11, `data/adopted.json`): 아래 653자에 HMI 이름·자유 입력용 19자(곽샘톰잭셉븐첼슐꽃봄웃쁨믿팽솜엽흠싶녕) 추가 → 로봇 입력 `outputs/hangul_ext_v1/glyphData_best.json`(802항목, 한글 672), 레퍼런스 `data/references/hanseokbot-best-ext.strokes.json`.
   - 19자: 자동 오류 0(통과 18, 검토 1 웃 R7), 전부 그림 확인(수동 수정 8자). 전체 오류 191 / 검토 41 / 통과 440, IoU 0.9676 (X3·X4 추가 후 검사기로는 오류 203 / 통과 429). 방법: 채택 레퍼런스에서 초성+중성·받침을 가져와 조합한 레퍼런스가 hangul-writer보다 나음(오류 11→6자, 자동·수동 수정 전). `outputs/hangul_ext_v1/RESULTS.md`.
   - HMI는 `hmi/static/available_chars.json`(= `scripts/export_available_chars.py`, 채택안 바꿀 때마다 다시 실행)에 없는 글자를 막는다.
