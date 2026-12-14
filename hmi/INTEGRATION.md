@@ -6,12 +6,14 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 
 ```
 [관람객 화면 / 관리자 화면]  ── roslibjs (WebSocket) ──▶  rosbridge_server :9090  ──▶  ROS2 토픽  ◀──▶  로봇 노드 (M0609)
-         │
-         └── HTTP (REST) ──▶  server.py (FastAPI) ──▶  hanseokbot.db (SQLite)
+         │                                                                     ▲  정지 서비스 ──▶ 두산 드라이버
+         └── HTTP (REST) ──▶  server.py (FastAPI) ──▶  hanseokbot.db (SQLite)    │
+[관리자 로봇 조작 앱 admin_qt (PyQt5)]  ── rclpy (직접) ──────────────────────────┘
 ```
 - **로봇과의 통신은 전부 ROS2 토픽**입니다. 화면이 rosbridge를 거쳐 토픽을 직접 주고받습니다.
 - `server.py`는 화면 파일 제공 + DB(문구, 기록, 붓펜 횟수, 잠금 상태) 전용입니다. 로봇과는 통신하지 않습니다.
-- 로봇 노드는 **토픽 5개**만 맞추면 됩니다. rosbridge나 웹 쪽 코드를 고칠 필요는 없습니다.
+- 로봇 노드는 **토픽 5개**(§2) + **관리자 명령 토픽 2개와 `busy` 상태**(§2-1)만 맞추면 됩니다. rosbridge나 웹 쪽 코드를 고칠 필요는 없습니다.
+- 관리자 로봇 조작은 웹 페이지(`static/js/screens/robot.js`)와 데스크톱 앱(`admin_qt/`, rosbridge 없이 rclpy로 직접) 두 가지가 있고, **같은 토픽·같은 약속**을 씁니다. 토픽명을 바꾸면 `static/js/config.js`, `admin_qt/config.py`, `tools/fake_robot.py`, `tools/mock_rosbridge.py` 네 곳을 같이 바꾸세요.
 
 ---
 
@@ -353,4 +355,5 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | 속담 정리 | 추천 문구에 `kind`(속담/사자성어) 칸, 건강 = 밥이 보약이다 | 없음 (기존 DB는 서버를 켤 때 자동 갱신) |
 | 글자 25 mm·A5 미리보기 (2026-12-14) | 최대 글자를 `MAX_CHARS 20(공백 제외)` → **종이 칸 수 18칸(띄어쓰기 포함)**으로. `MAX_CHARS`는 더 줄일 때만(`null`). 화선지를 A5 mm SVG(`paper.js`)로 다시 그림, `static/layout.json`이 있으면 그 값 사용 | 로봇 `robot.yaml` `writing.cell_mm`·`paper`와 `config.js` `PAPER`가 같아야 함 (main의 `export_layout.py` → `layout.json`이 있으면 자동) |
 | QA 반영 (2026-12-14) | P1 관리자 동작 중 `사용자 모드 복귀`·관람객 전송 막음, 로봇 상태 `busy` 추가 · P2 rosbridge는 ws_dsr source 후 실행 · 예외 글자 미리보기 빨간색 | 로봇 노드: 관리자 동작 중 `busy` 발행, 그동안 `write_text` 거절 (§2-1 약속 1-1) |
+| 관리자 앱 (2026-12-14) | 관리자 로봇 조작 데스크톱 앱 `admin_qt/`(PyQt5 + rclpy) 추가. 웹 `로봇 조작`과 같은 토픽·약속, rosbridge 없이 ROS 2와 직접 통신(명령 받는 노드 수·정지 서비스 보임 여부 표시) | 토픽명을 바꾸면 `admin_qt/config.py`도 같이. 앱은 ws_dsr를 source한 터미널에서 실행 |
 | 로봇 조작 (2026-12-14) | 관리자 `로봇 조작` 페이지: `/TEMP_admin_cmd`·`/TEMP_admin_result` 토픽, 정지 버튼 = `/dsr01/motion/move_stop` 서비스 직접 호출 | 로봇 노드가 §2-1 명령을 구현해야 버튼이 동작. 정지 서비스 이름·필드는 확인 필요 |

@@ -67,6 +67,7 @@ HS.screens.robotCtl = (function () {
     });
   }
 
+  /** 조작 버튼: (필요하면 확인 창) → /admin_cmd 발행 → 움직이는 명령이면 결과를 기다리며 다른 버튼을 막는다 */
   async function send(cmd) {
     if (CONFIRM[cmd] && !(await HS.ui.confirm(...CONFIRM[cmd]))) return;
     if (!ALWAYS.includes(cmd) && (writing() || pending)) { HS.ui.toast('로봇이 다른 일을 하는 중입니다', 'warn'); return; }
@@ -83,6 +84,7 @@ HS.screens.robotCtl = (function () {
     onRosStatus();
   }
 
+  /** 정지 버튼: 로봇 노드에 stop(남은 순서 버림) + 두산 정지 서비스 직접 호출. 서비스가 실패하면 펜던트 경고 */
   async function stop() {
     HS.ros.sendAdminCmd('stop');                 // 로봇 노드: 남은 순서 중단
     const r = await HS.ros.callStop();           // 드라이버: 지금 동작 정지
@@ -93,7 +95,10 @@ HS.screens.robotCtl = (function () {
     onRosStatus();
   }
 
-  /** 로봇 노드의 결과 */
+  /**
+   * 로봇 노드의 결과 (/admin_result). 기다리던 명령(같은 id, 옛 노드면 같은 cmd)이면 pending을 푼다.
+   * 응답 없음으로 끝낸 명령의 결과가 늦게 오면 '늦은 결과'로 기록만 한다.
+   */
   function onResult(r) {
     if (!r) return;
     const mine = pending && (r.id === pending.id || (r.id == null && r.cmd === pending.cmd));

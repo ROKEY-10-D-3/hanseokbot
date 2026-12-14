@@ -124,6 +124,13 @@ while (await page.evaluate(() => HS.app.current()) !== 'done') await page.waitFo
 
 ---
 
+### C-2. 관리자 로봇 조작 앱 (`admin_qt`, PyQt5)
+```bash
+cd hmi && QT_QPA_PLATFORM=offscreen python3 -m pytest -q admin_qt/tests   # 12개, ROS 없이 (배치 계산·버튼 막힘·응답 없음·정지 실패 창)
+python3 -m admin_qt --sim                                                  # ROS 없이 창 띄워 보기
+```
+실제 ROS(fake_robot)로 보는 순서는 [admin_qt/README.md](admin_qt/README.md) "확인" 절.
+
 ## D. 손으로 꼭 볼 것 (체크리스트)
 
 - [ ] 첫 실행: 추천 문구 8개, K-스타 20명

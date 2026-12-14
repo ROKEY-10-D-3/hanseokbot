@@ -1,8 +1,15 @@
 # hmi — 관람객 화면 + 관리자 페이지
 
 체험 부스 노트북에서 띄우는 웹앱입니다. 관람객이 이름·문구를 고르면 로봇에 보내고,
-구석의 관리자 버튼 → 비밀번호로 관리자 페이지(상태·기록·문구 관리)에 들어갑니다.
+구석의 관리자 버튼 → 비밀번호로 관리자 페이지(상태·기록·문구 관리·로봇 조작)에 들어갑니다.
 로봇과는 rosbridge로 통신하며, ROS 빌드와는 따로 실행합니다.
+
+| 무엇 | 어디 | 누가 쓰나 |
+|---|---|---|
+| 관람객 화면 + 관리자 페이지 (웹) | `static/` + `server.py` | 관람객, 부스 담당 |
+| 관리자 로봇 조작 **데스크톱 앱** (PyQt5 + rclpy, ROS 2와 직접 통신) | `admin_qt/` → [admin_qt/README.md](admin_qt/README.md) | 운영자 (실제 운영에서 로봇 조작은 이 앱 권장) |
+
+웹 관리자의 `로봇 조작` 페이지와 `admin_qt` 앱은 **같은 토픽·같은 약속**(INTEGRATION.md §2-1)을 씁니다. 둘 다 켜 둬도 되지만, 버튼은 한쪽에서만 누르세요.
 
 설계 원본: Notion "UI 초기 디자인". 조선궁서체 TTF는 저장소에 없으므로 직접 넣어야 합니다.
 
@@ -25,6 +32,7 @@ python3 server.py                         # → http://localhost:8000  (Chrome�
 - 한 PC에서 rosbridge·서버·브라우저를 모두 실행합니다. 서버 API에는 인증이 없으니 외부(`--host 0.0.0.0`)로 열지 마세요.
 - **로봇 없이 확인**: ROS2가 있으면 `python3 tools/fake_robot.py`, ROS2가 없으면(맥북 등) `python3 tools/mock_rosbridge.py`. 명령·자동 테스트·체크리스트는 **[TESTING.md](TESTING.md)**, 로봇과 합칠 때는 [INTEGRATION.md](INTEGRATION.md).
 - 관리자 비밀번호: `admin` (`static/js/config.js`에서 변경)
+- **관리자 로봇 조작 앱**: `cd hmi && python3 -m admin_qt` (ROS 없이 화면만: `--sim`). 설치(`sudo apt install python3-pyqt5`)·실행은 [admin_qt/README.md](admin_qt/README.md).
 
 ## 화면
 
@@ -57,23 +65,27 @@ hmi/
 ├─ db.py                SQLite 테이블 생성·초기 데이터·쿼리
 ├─ seed_data.json       초기 데이터 (추천 문구·속담, K-스타 이름, 예외 글자)
 ├─ fonts/               ChosunGs.TTF 넣는 곳 (커밋 안 함)
+├─ admin_qt/            관리자 로봇 조작 데스크톱 앱 (PyQt5 + rclpy) — admin_qt/README.md
+│  ├─ app.py            창 (상태 줄·정지·조작 버튼·기록), links.py (rclpy 연결 / --sim), paper.py (A5 배치)
+│  └─ tests/            pytest (ROS 없이, QT_QPA_PLATFORM=offscreen)
 ├─ tools/
-│  ├─ fake_robot.py     가짜 로봇 노드 (rclpy) — 실제 ROS2 + rosbridge로 확인
-│  └─ mock_rosbridge.py 가짜 rosbridge + 가짜 로봇 — ROS2 없이 확인
+│  ├─ fake_robot.py     가짜 로봇 노드 (rclpy) — 실제 ROS2 + rosbridge로 확인. 관리자 명령·busy·가짜 정지 서비스(-p stop_service:=true)
+│  └─ mock_rosbridge.py 가짜 rosbridge + 가짜 로봇 — ROS2 없이 확인 (관리자 명령·정지 서비스 응답 포함)
 └─ static/              브라우저가 받는 파일
    ├─ index.html        화면 틀 (모든 화면·모달)
    ├─ css/  base.css (공통·색·글꼴) / user.css (관람객) / admin.css (관리자)
    ├─ vendor/roslib.min.js   roslibjs 1.4.1 사본 (CDN이 안 될 때 자동 사용, BSD-2)
    └─ js/
-      ├─ config.js      ★ 설정값 모음 (토픽명·주소·X·최대 글자 수·비밀번호·타임아웃)
-      ├─ ui.js          공통 도우미 (화선지 글자 크기, 토스트, 화면 비율)
+      ├─ config.js      ★ 설정값 모음 (토픽명·정지 서비스·주소·종이/칸 크기·X·비밀번호·타임아웃)
+      ├─ ui.js          공통 도우미 (화선지 그리기 호출, 토스트, 확인 창, 화면 비율)
+      ├─ paper.js       A5 종이 미리보기 (mm 단위 SVG, 로봇 write_text.py와 같은 칸 배치·최대 칸 수)
       ├─ api.js         서버 REST 호출, 서버 꺼짐 감지
-      ├─ ros.js         rosbridge 연결·5초 재연결·토픽 송수신
+      ├─ ros.js         rosbridge 연결·5초 재연결·토픽 송수신·관리자 명령·정지 서비스 호출
       ├─ hangul.js      영→한 변환, 로마자 발음, 입력 검사
       ├─ name_dict.js   영어 이름 예외 사전 (Stephen → 스티븐 …)
       ├─ lock.js        점검 잠금 + 관리자 비밀번호 창
       ├─ app.js         시작·화면 전환·단축키·잠금 조건 연결
-      └─ screens/       home, name, word, star, writing(쓰기 흐름), done, admin, manage
+      └─ screens/       home, name, word, star, writing(쓰기 흐름), done, admin, manage, robot(관리자 로봇 조작)
 ```
 통합 때 손볼 곳은 `TODO(통합)`으로 표시했습니다: `grep -rn "TODO(통합)" hmi`
 

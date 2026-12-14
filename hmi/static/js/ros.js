@@ -100,7 +100,10 @@ HS.ros = (function () {
   }
 
   let cmdSeq = 0;
-  /** 관리자 명령 발행. 로봇 노드는 같은 id로 ADMIN_RESULT를 보낸다. */
+  /**
+   * 관리자 명령 발행: data = JSON {"id", "cmd"}. 로봇 노드는 같은 id로 ADMIN_RESULT를 보낸다.
+   * id로 짝을 맞추므로 결과가 늦게 와도(응답 없음 뒤) 어느 명령의 결과인지 알 수 있다.
+   */
   function sendAdminCmd(cmd) {
     if (state !== 'connected' || !topics.adminCmd) return null;
     const id = Date.now() * 10 + (cmdSeq++ % 10);   // 새로고침해도 겹치지 않게
@@ -108,7 +111,12 @@ HS.ros = (function () {
     return id;
   }
 
-  /** 정지 서비스 호출 (우리 노드를 거치지 않음). 5초 안에 응답이 없으면 실패로 본다. */
+  /**
+   * 정지 서비스 호출. 우리 로봇 노드를 거치지 않고 두산 드라이버 서비스를 바로 부른다
+   * → 로봇 노드가 멈췄거나 바쁜 상태여도 정지는 간다.
+   * rosbridge가 서비스 타입(dsr_msgs2)을 알아야 하므로 rosbridge는 ws_dsr를 source한 터미널에서 띄운다.
+   * 5초 안에 응답이 없으면 실패로 본다 (화면이 '펜던트·비상정지 버튼' 경고를 띄움).
+   */
   function callStop() {
     return new Promise((resolve) => {
       if (state !== 'connected' || !ros) return resolve({ ok: false, msg: 'rosbridge 연결 없음' });
