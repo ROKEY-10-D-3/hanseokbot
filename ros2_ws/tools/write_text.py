@@ -309,6 +309,48 @@ def reverse_entry(st, ws, offset, dist=1.5, side=0.4, ratio=0.5, min_len=None):
     return [(ax, ay, W.pen_z(flat, ax, ay, press), press)] + list(st)
 
 
+def _cum(st):
+    c = [0.0]
+    for a, b in zip(st, st[1:]):
+        c.append(c[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+    return c
+
+
+def vertical_stroke(st, ws, min_len=5.0, ratio=2.5, straight=0.85):
+    """세로획: goes DOWN the paper at least min_len mm, sideways less than 1/ratio of that (within ≈ ±22° of
+    straight down), and nearly straight (start→end chord ≥ straight × path length): ㅣ·ㅏ·ㅓ·ㅜ 기둥 (0.92~0.98),
+    ㅁ·ㅂ 세로. Not ㄱ (가로 → 세로 꺾임, chord ≈ 0.5 × path), ㅅ 삐침/오른쪽 획, 가로획, upward strokes."""
+    if len(st) < 2:
+        return False
+    if math.hypot(st[-1][0] - st[0][0], st[-1][1] - st[0][1]) < straight * _cum(st)[-1]:
+        return False
+    o = np.array(W.paper_to_base(ws, 0.0, 0.0))
+    right = np.array(W.paper_to_base(ws, 1.0, 0.0)) - o
+    up = np.array(W.paper_to_base(ws, 0.0, 1.0)) - o
+    down, right = -up / np.linalg.norm(up), right / np.linalg.norm(right)
+    d = np.array([st[-1][0] - st[0][0], st[-1][1] - st[0][1]])
+    dv, dh = float(d @ down), float(d @ right)
+    return dv >= min_len and abs(dh) * ratio < dv
+
+
+def hold_end(st, offset, keep):
+    """세로획 끝처리 (D2 수로, 2026-12-14 채택): after the deepest point of the last 40 % of the stroke, depth
+    (press − offset) stays ≥ keep × that depth to the end; the caller then lifts straight up over the end point
+    (exit lead 0). Why: the font's 세로 기둥 ends with a ~5 mm taper (깊이 1.8 → 0) that was drawn while moving and
+    lifting a bent brush → hooked, wobbling tails; holding the depth and lifting in place gives a round end
+    (docs/2026-12-14/TROUBLESHOOTING.md ①). z follows the press change. keep <= 0 → unchanged."""
+    if keep <= 0 or len(st) < 2:
+        return list(st)
+    c = _cum(st)
+    tail = [i for i, ci in enumerate(c) if ci >= 0.6 * c[-1]]
+    if not tail:
+        return list(st)
+    i_max = max(tail, key=lambda i: st[i][3])
+    floor = offset + keep * max(0.0, st[i_max][3] - offset)
+    return [(p[0], p[1], p[2] + (p[3] - max(p[3], floor)), max(p[3], floor)) + tuple(p[4:]) if i >= i_max else p
+            for i, p in enumerate(st)]
+
+
 def gaps(strokes):
     """Point spacing [mm, xy] over all strokes → (min, median, max), or None."""
     g = sorted(math.hypot(b[0] - a[0], b[1] - a[1]) for st in strokes for a, b in zip(st, st[1:]))
@@ -512,6 +554,10 @@ def main():
     ap.add_argument('--reverse-ratio', type=float, default=0.5, help='역입 첫 점 깊이 = 시작 깊이 × 이 값 (기본 0.5)')
     ap.add_argument('--drag-k', type=float, default=0.0, metavar='K',
                     help='끌림 보상: 붓끝이 뒤로 처지는 거리 = K × 깊이[mm]만큼 경로를 진행 방향으로 앞당김 (0 = 끔, 시험 0.6·1.2)')
+    ap.add_argument('--end-hold', type=float, default=0.8, metavar='K',
+                    help='세로획 끝처리 (D2 수로, 12/14 채택, 기본 0.8, 0 = 끔): 세로획(아래로 5 mm 이상, 수직 ±22°)은 끝 쪽 최대 '
+                         '깊이 × K를 끝까지 유지하고 끝점 바로 위로 들기. 움직이며 들 때 생기던 갈고리 꼬리를 없앰. '
+                         'ㅅ 삐침 등 비스듬한 획은 그대로 (적용하면 끝이 덩어리, 깊이 2.47 mm로 한계 넘음)')
     ap.add_argument('--no-const-vel', dest='const_vel', action='store_false', help='등속 옵션 끄기')
     ap.add_argument('--resample', type=float, default=1.5, metavar='MM',
                     help='획 점을 길이 기준 MM 이상 간격으로 다시 찍기 (꺾이는 점 유지, 구간은 1.05 mm 이상). '
@@ -581,6 +627,12 @@ def main():
               f'{g1[0]:.2f}/{g1[1]:.2f}/{g1[2]:.2f} mm')
     elif g0:
         print(f'점 간격 최소/중앙/최대 {g0[0]:.2f}/{g0[1]:.2f}/{g0[2]:.2f} mm (재분할 끔: 1 mm 미만 구간이면 등속 거부·약 9 mm/s)')
+    end_up = [False] * len(strokes)                    # 세로획 끝처리: lift straight up over the end point
+    if a.end_hold > 0:
+        for k, s in enumerate(strokes):
+            if vertical_stroke(s, ws):
+                strokes[k], end_up[k] = hold_end(s, pz['offset_mm'], a.end_hold), True
+        print(f'세로획 끝처리(D2): {sum(end_up)}/{len(strokes)}획 — 끝 쪽 최대 깊이 × {a.end_hold:g} 유지, 끝점 바로 위로 들기')
     if a.start_slope > 0:
         if a.land_mm is None:
             a.land_mm = 0.5
@@ -618,7 +670,8 @@ def main():
               f'(시작점 전에 먹이 묻는 거리 = lead × {a.land_mm:g}/({a.land_mm:g}+시작 깊이), 깊이 1 mm면 '
               f'{a.lead_mm * a.land_mm / (a.land_mm + 1.0):.2f} mm)')
     for k, st in enumerate(strokes, 1):
-        print(f'  획 {k}: 점 {len(st)}개, 시작 ({st[0][0]:.1f}, {st[0][1]:.1f}), 누름 {min(p[3] for p in st):.2f}~{max(p[3] for p in st):.2f}')
+        print(f'  획 {k}: 점 {len(st)}개, 시작 ({st[0][0]:.1f}, {st[0][1]:.1f}), 누름 {min(p[3] for p in st):.2f}~{max(p[3] for p in st):.2f}'
+              + ('  [세로획 끝처리]' if end_up[k - 1] else ''))
     warm = None
     if a.warmup:
         if not 0 <= a.warmup_depth <= dlim:
@@ -657,9 +710,9 @@ def main():
             r.line(*entry, vel=a.approach_speed, acc=a.approach_acc)
             r.spline(pts + [exit_], vel=a.speed, acc=a.acc, const_vel=a.const_vel)   # same motion as a stroke, no log
             r.line(exit_[0], exit_[1], exit_[2] + safe, vel=a.approach_speed, acc=a.approach_acc)
-        for st in strokes:
+        for st, up_end in zip(strokes, end_up):
             entry, pts, exit_ = stroke_path(st, a.lead_mm, a.lift_mm if a.land_mm is None else a.land_mm, ink_z=ink_z,
-                                            exit_lead=a.exit_lead_mm)
+                                            exit_lead=0.0 if up_end else a.exit_lead_mm)
             r.travel(entry[0], entry[1], entry[2] + safe)          # movejx in the air
             r.line(*entry, vel=a.approach_speed, acc=a.approach_acc)   # movel down to the entry point (still in the air)
             log = [] if a.log else None
@@ -689,7 +742,7 @@ def report_log(a, logs):
             'speed': a.speed, 'acc': a.acc, 'const_vel': a.const_vel, 'resample_mm': a.resample,
             'lead_mm': a.lead_mm, 'lift_mm': a.lift_mm, 'depth': f'{a.depth_min}~{a.depth_max}',
             # 12/13: compare_log.py rebuilds the commanded path from these (drag_k was missing → row 3 not identifiable)
-            'land_mm': a.land_mm, 'exit_lead_mm': a.exit_lead_mm, 'start_slope': a.start_slope, 'reverse_mm': a.reverse_mm, 'reverse_ratio': a.reverse_ratio, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'marks': f'L{a.marks_arm}mm@{a.marks_depth}' if a.marks else 'off', 'row': a.row, 'col': a.col, 'align': a.align, 'hover_mm': a.hover_mm, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
+            'land_mm': a.land_mm, 'exit_lead_mm': a.exit_lead_mm, 'start_slope': a.start_slope, 'reverse_mm': a.reverse_mm, 'reverse_ratio': a.reverse_ratio, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'marks': f'L{a.marks_arm}mm@{a.marks_depth}' if a.marks else 'off', 'row': a.row, 'col': a.col, 'align': a.align, 'hover_mm': a.hover_mm, 'line_mm': a.line_mm, 'drag_k': a.drag_k, 'end_hold': a.end_hold,
             'approach_speed': a.approach_speed, 'approach_acc': a.approach_acc, 'true_width': a.true_width,
             'lut': a.lut or '', 'glyphs': a.glyphs or ''}
     write_log(path, meta, logs)

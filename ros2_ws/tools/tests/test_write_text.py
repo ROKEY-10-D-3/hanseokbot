@@ -259,3 +259,41 @@ def test_cli_default_is_center_and_top_left_keeps_old_grid():
     assert '오른쪽 20.0 mm, 아래 20.0 mm' in plan('--align', 'top_left')   # 예전: 왼쪽 위 칸
     r = subprocess.run([sys.executable, str(Path(T.__file__)), '봇', '--plan', '--row', '2'], capture_output=True, text=True)
     assert r.returncode != 0 and 'top_left' in r.stderr
+
+
+SA_STEM = [0.0, 0.77, 1.54, 1.96, 1.94, 1.93, 1.91, 1.9, 1.88, 1.87, 1.85, 1.82, 1.72, 1.45, 0.82, 0.15, 0.0]   # 사 ㅏ 기둥
+
+
+def test_vertical_stroke_only_down_and_near_vertical():
+    w = ws()
+    sx, sy = W.paper_to_base(w, 50.0, 100.0)
+    down = lambda du, dv: [(sx, sy, 0, 0), (*W.paper_to_base(w, 50.0 + du, 100.0 - dv), 0, 0)]  # noqa: E731
+    assert T.vertical_stroke(down(2.5, 23.0), w)                 # ㅏ 기둥 (+6°)
+    assert not T.vertical_stroke(down(-6.0, 11.3), w)            # ㅅ 왼쪽 삐침 (−28°)
+    assert not T.vertical_stroke(down(4.5, 3.9), w)              # ㅅ 오른쪽 획
+    assert not T.vertical_stroke(down(19.0, 0.0), w)             # ㅡ
+    assert not T.vertical_stroke(down(0.0, -10.0), w)            # going up
+    assert not T.vertical_stroke(down(0.0, 3.0), w)              # shorter than 5 mm
+    gx, gy = W.paper_to_base(w, 58.0, 100.0)                     # ㄱ: 8 mm right, then 14 mm down (chord 0.73 × path)
+    ex, ey = W.paper_to_base(w, 57.0, 86.0)
+    assert not T.vertical_stroke([(sx, sy, 0, 0), (gx, gy, 0, 0), (ex, ey, 0, 0)], w)
+
+
+def test_hold_end_keeps_the_tail_deep_and_z_follows():
+    off = -1.1
+    st = [(0.0, -1.5 * k, -(off + d), off + d) for k, d in enumerate(SA_STEM)]
+    out = T.hold_end(st, off, 0.8)
+    d = [round(p[3] - off, 3) for p in out]
+    assert d[:13] == SA_STEM[:13]                                # body untouched
+    assert min(d[13:]) >= 0.8 * max(SA_STEM[10:]) - 1e-9         # tail held at 0.8 × the tail's deepest
+    assert all(math.isclose(o[2] - s[2], s[3] - o[3]) for o, s in zip(out, st))
+    assert T.hold_end(st, off, 0) == st
+
+
+def test_end_hold_default_on_and_lifts_straight_up_in_plan():
+    import subprocess
+    r = subprocess.run([sys.executable, str(Path(T.__file__)), '사', '--plan'], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert '세로획 끝처리(D2): 1/4획' in r.stdout and r.stdout.count('[세로획 끝처리]') == 1
+    r = subprocess.run([sys.executable, str(Path(T.__file__)), '사', '--plan', '--end-hold', '0'], capture_output=True, text=True)
+    assert '[세로획 끝처리]' not in r.stdout
