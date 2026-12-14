@@ -26,6 +26,9 @@
 # 획순 비교 페이지 v11→v12→v13 (compare_page_v3, data.json은 올리지 않음)
 !/glyph_data/outputs/compare_page_v3/index.html
 !/glyph_data/outputs/compare_page_v3/gungseo_compare_v13.html
+# 획순 비교 페이지 v11→v12→v13→v14 (compare_page_v4, data.json은 올리지 않음)
+!/glyph_data/outputs/compare_page_v4/index.html
+!/glyph_data/outputs/compare_page_v4/gungseo_compare_v14.html
 # 12/14 후보·채택 smooth_v12: 로봇용 glyphData·그림·실행 기록, 중간 단계는 실행 기록만 (glyph_data/outputs/smooth_v12/RESULTS.md)
 !/glyph_data/outputs/smooth_v12/*.json
 !/glyph_data/outputs/smooth_v12/RUN.txt
