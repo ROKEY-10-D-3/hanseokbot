@@ -1,10 +1,13 @@
-"""Write a short text with the brush pen, from the top-left of the writing area (test script).
+"""Write a short text with the brush pen, centered on the paper (test script).
 
-  python3 ros2_ws/tools/write_text.py              # 가나다, 30 mm cells, home → write → home
-  python3 ros2_ws/tools/write_text.py 한석봇 --cell-mm 35 --plan
-  python3 ros2_ws/tools/write_text.py "가나 다라마" --cell-mm 30 --row 2 --col 3   # 2nd line, 3rd cell, wraps
+  python3 ros2_ws/tools/write_text.py              # 가나다, home → write → home
+  python3 ros2_ws/tools/write_text.py 한석봇 --plan                          # 배치·획만 출력 (로봇 안 움직임)
+  python3 ros2_ws/tools/write_text.py "사랑해 대한민국" --hover-mm 30        # 30 mm 위 허공 시험
+  python3 ros2_ws/tools/write_text.py "가나 다라마" --align top_left --row 2 --col 3   # 예전 방식: 2nd line, 3rd cell, wraps
 
-Layout: rows × columns of square cells inside the writing area (paper minus margin). Columns per row =
+Layout (default --align center, 2026-12-14): paper_layout.arrange() — word wrap, each line centered, the block
+centered vertically, a space inside a line = half a cell. See docs/2026-12-14/PAPER_LAYOUT.md.
+Layout --align top_left (before 2026-12-14): rows × columns of square cells inside the writing area (paper minus margin). Columns per row =
 floor(area width / cell); line pitch = --line-mm (default 1.15 × cell). Text starts at (--row, --col), fills the
 row left to right and wraps to column 1 of the next row. A space leaves its cell empty. Refuses (before
 moving) if the text runs below the writing area.
@@ -115,12 +118,16 @@ def layout(ws, n, cell, row=1, col=1, line=None):
     return cells
 
 
-def plan_text(ws, glyphs, text, cell, pmin, pmax, w_full=110.0, min_step=0.3, row=1, col=1, line=None, press=None):
-    """→ list of strokes, each a list of (x, y, z, press) in the base frame."""
-    s = cell / EM
+def plan_text(ws, glyphs, text, cell, pmin, pmax, w_full=110.0, min_step=0.3, row=1, col=1, line=None, press=None,
+              places=None):
+    """→ list of strokes, each a list of (x, y, z, press) in the base frame.
+    places: [(ch, u_left, v_top, size_mm)] from paper_layout (--align center). None = layout() grid from (row, col)."""
     flat = {**ws, 'pen_zero': None}
+    if places is None:
+        places = [(ch, u0, vtop, cell) for ch, (_, _, u0, vtop) in zip(text, layout(ws, len(text), cell, row, col, line))]
     strokes = []
-    for ch, (_, _, u0, vtop) in zip(text, layout(ws, len(text), cell, row, col, line)):
+    for ch, u0, vtop, size in places:
+        s = size / EM
         if ch == ' ':
             continue
         if ch not in glyphs:
@@ -138,6 +145,20 @@ def plan_text(ws, glyphs, text, cell, pmin, pmax, w_full=110.0, min_step=0.3, ro
             if out:
                 strokes.append(out)
     return strokes
+
+
+def center_places(ws, text, cell, line):
+    """--align center: paper_layout.arrange() (가운데 정렬, 2026-12-14 채택) → [(ch, u_left, v_top, size)], 줄 정보.
+    paper_layout은 위쪽 원점(y 아래), write_text는 아래쪽 원점(v 위) → v_top = 종이 세로 − y."""
+    import paper_layout as PL
+    w = ws['workspace']
+    (pw, ph), m = w['size_mm'], w['margin_mm']
+    spec = PL.PaperSpec(paper_w=float(pw), paper_h=float(ph), margin=float(m), cell=float(cell),
+                        line_ratio=float(line) / float(cell), ink_bottom=INK_BOTTOM)
+    r = PL.arrange(text, spec, 'center', hangul_only=False)   # 글자 검사는 글자 데이터로 (main의 missing)
+    if not r['ok']:
+        raise ValueError('가운데 정렬 배치 실패: ' + '; '.join(r['errors']))
+    return [(c['ch'], c['x'], ph - c['y'], c['size']) for c in r['cells']], r['lines']
 
 
 def glyph_status(ch, glyph):
@@ -442,8 +463,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('text', nargs='?', default='가나다')
     ap.add_argument('--cell-mm', type=float, help='글자 칸 크기 [mm] (기본 robot.yaml writing.cell_mm = 25)')
-    ap.add_argument('--row', type=int, default=1, help='시작 줄 (1부터)')
-    ap.add_argument('--col', type=int, default=1, help='시작 칸 (1부터)')
+    ap.add_argument('--align', choices=('center', 'top_left'), default='center',
+                    help='글자 배치: center = 가운데 정렬(기본, paper_layout.py, 어절 단위 줄바꿈·줄 안 띄어쓰기 반 칸), '
+                         'top_left = 예전 방식(왼쪽 위 칸부터, --row·--col)')
+    ap.add_argument('--hover-mm', type=float, default=0.0, metavar='MM',
+                    help='허공 시험: 모든 점(획·진입·이탈·표식·길들이기)을 MM 위로 올려 종이에 닿지 않게 (기본 0). 예: 30')
+    ap.add_argument('--row', type=int, default=1, help='시작 줄 (1부터, --align top_left에서만)')
+    ap.add_argument('--col', type=int, default=1, help='시작 칸 (1부터, --align top_left에서만)')
     ap.add_argument('--line-mm', type=float, help='줄 간격 [mm] (기본 칸 × robot.yaml writing.line_ratio 1.15)')
     ap.add_argument('--depth-min', type=float, default=0.0, help='가장 가는 획 깊이 [mm, 0점 기준] (기본 0 = 먹이 처음 묻는 곳)')
     ap.add_argument('--depth-max', type=float, help='가장 굵은 획 깊이 [mm, 0점 기준] (기본·한계 zero.max_depth_mm 2.2)')
@@ -516,6 +542,11 @@ def main():
         raise SystemExit(f'깊이 {a.depth_min}~{dmax} mm가 올바르지 않음 (0점 기준, 한계 {dlim} mm)')
     pmin, pmax = pz['offset_mm'] + a.depth_min, pz['offset_mm'] + dmax          # plane-relative press for plan_text
     glyphs = load_glyphs(a.glyphs)
+    if not a.text.strip():
+        raise SystemExit('문구가 비어 있음')
+    missing = sorted(set(ch for ch in a.text if ch != ' ' and ch not in glyphs))
+    if missing:                                    # 2026-12-14 로컬 시험: '닳'이 KeyError traceback으로 끝남 → 한 줄로
+        raise SystemExit(f"글자 데이터에 없음: {' '.join(missing)} (로봇 명령 전에 멈춤)")
     lut_path = a.lut or wcfg.get('lut')
     press = None
     if lut_path and lut_path != 'none':
@@ -527,8 +558,18 @@ def main():
               + (', 칸과 같은 배율)' if a.true_width else ', 가장 굵은 획 110 단위 = 최대 굵기)'))
     else:
         print('측정표 없음: 깊이 직선 비례')
-    strokes = plan_text(ws, glyphs, a.text, a.cell_mm, pmin, pmax,
-                        row=a.row, col=a.col, line=a.line_mm, press=press)
+    if a.align == 'center':
+        if (a.row, a.col) != (1, 1):
+            raise SystemExit('--row·--col은 --align top_left(예전 방식)에서만 씀')
+        try:
+            places, lines = center_places(ws, a.text, a.cell_mm, a.line_mm)
+        except ValueError as e:
+            raise SystemExit(str(e))
+        print(f"가운데 정렬: {len(lines)}줄 {' / '.join(lines)}")
+    else:
+        places = [(ch, u, v, a.cell_mm) for ch, (_, _, u, v) in
+                  zip(a.text, layout(ws, len(a.text), a.cell_mm, a.row, a.col, a.line_mm))]
+    strokes = plan_text(ws, glyphs, a.text, a.cell_mm, pmin, pmax, press=press, places=places)
     if press:
         n_pts = sum(len(st) for st in strokes)
         print(f'굵기 범위 밖 점: 가늘어서 깊이 하한 {press.clipped[0]}/{n_pts}, 굵어서 상한 {press.clipped[1]}/{n_pts}')
@@ -566,8 +607,8 @@ def main():
     print(f"'{a.text}' {a.cell_mm:g} mm 칸, 줄 간격 {line:g} mm, 획 {len(strokes)}개 점 {n}개, "
           f"깊이 0점 +{a.depth_min:g}~+{dmax:g} mm (평면 기준 {pmin:+.2f}~{pmax:+.2f}), 속도 {a.speed} mm/s{' 등속' if a.const_vel else ''}, "
           f"진입·이탈 {a.lead_mm:g} mm 앞뒤 {a.lift_mm:g} mm 위")
-    for ch, (r_, c_, u, v) in zip(a.text, layout(ws, len(a.text), a.cell_mm, a.row, a.col, a.line_mm)):
-        print(f"  '{ch}' {r_}줄 {c_}칸: 종이 좌상단에서 오른쪽 {u:.0f} mm, 아래 {ws['workspace']['size_mm'][1] - v:.0f} mm"
+    for ch, u, v, _ in places:
+        print(f"  '{ch}': 종이 좌상단에서 오른쪽 {u:.1f} mm, 아래 {ws['workspace']['size_mm'][1] - v:.1f} mm"
               + (f"  [검사 {glyph_status(ch, glyphs[ch])}]" if ch != ' ' else ''))
     ink_z = None
     if a.land_mm is not None:
@@ -594,6 +635,14 @@ def main():
         print(f'기준 표식: 쓰기 영역 꼭짓점 4곳 ㄱ자(팔 {a.marks_arm:g} mm, 깊이 {a.marks_depth:g} mm, 종이 mm '
               + ', '.join(f'({u:g}, {v:g})' for u, v in corners) + f'), 글자 중심선까지 최소 {gap:.1f} mm'
               + (' — 경고: 2 mm 미만이면 먹이 닿을 수 있음 (--col 2 등으로 피하기)' if gap < 2.0 else ''))
+    if a.hover_mm:
+        h = a.hover_mm
+        up = lambda sts: [[(x, y, z + h, *rest) for x, y, z, *rest in st] for st in sts] if sts else sts
+        strokes, warm, marks = up(strokes), up(warm), up(marks)
+        if ink_z is not None:
+            ink0 = ink_z
+            ink_z = lambda x, y: ink0(x, y) + h
+        print(f'허공 시험: 모든 점을 {h:g} mm 위로 (붓이 종이에 닿지 않음)')
     if a.plan:
         return
     from dsr_robot import Robot
@@ -640,7 +689,7 @@ def report_log(a, logs):
             'speed': a.speed, 'acc': a.acc, 'const_vel': a.const_vel, 'resample_mm': a.resample,
             'lead_mm': a.lead_mm, 'lift_mm': a.lift_mm, 'depth': f'{a.depth_min}~{a.depth_max}',
             # 12/13: compare_log.py rebuilds the commanded path from these (drag_k was missing → row 3 not identifiable)
-            'land_mm': a.land_mm, 'exit_lead_mm': a.exit_lead_mm, 'start_slope': a.start_slope, 'reverse_mm': a.reverse_mm, 'reverse_ratio': a.reverse_ratio, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'marks': f'L{a.marks_arm}mm@{a.marks_depth}' if a.marks else 'off', 'row': a.row, 'col': a.col, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
+            'land_mm': a.land_mm, 'exit_lead_mm': a.exit_lead_mm, 'start_slope': a.start_slope, 'reverse_mm': a.reverse_mm, 'reverse_ratio': a.reverse_ratio, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'marks': f'L{a.marks_arm}mm@{a.marks_depth}' if a.marks else 'off', 'row': a.row, 'col': a.col, 'align': a.align, 'hover_mm': a.hover_mm, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
             'approach_speed': a.approach_speed, 'approach_acc': a.approach_acc, 'true_width': a.true_width,
             'lut': a.lut or '', 'glyphs': a.glyphs or ''}
     write_log(path, meta, logs)

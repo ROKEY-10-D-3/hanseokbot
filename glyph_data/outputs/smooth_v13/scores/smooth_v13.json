@@ -1,0 +1,17 @@
+{
+ "name": "smooth_v13",
+ "glyphs": "outputs/smooth_v13/glyphData_best_hangul.json",
+ "n": 672,
+ "통과": 670,
+ "검토": 1,
+ "오류": 1,
+ "count_eq": 672,
+ "rule_hits": {
+  "R2": 1,
+  "X1": 1,
+  "R7": 1
+ },
+ "iou": 0.9598985280128839,
+ "excess": 0.006153914254795806,
+ "missing": 0.034200102761361394
+}
