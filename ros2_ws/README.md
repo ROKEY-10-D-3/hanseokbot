@@ -21,8 +21,42 @@ tools/paper_layout.py    A5 글자 배치 계산 (문구 → 글자별 칸 좌�
 tools/plot_paper_layout.py  배치 방식 비교 그림(SVG)
 tools/compare_log.py     속도 기록(실제 손끝) ↔ 명령 경로 비교: 명령보다 깊이 눌린 양, 닿을 때 하강 속도, xy 이탈, 획별 깊이 프로필 (로봇 없이)
 tools/score_photo.py     사진 ↔ 조선궁서체 채점(오프라인, 로봇은 카메라 안 씀): 기준 표식(--marks)이나 기준점으로 종이를 펴고 글자마다 위치 어긋남·IoU·넘친 먹·빠진 먹·굵기 비(먹/폰트) + overlay.png
-src/                     ROS 2 패키지 (작성 예정)
+tools/fsm_core.py        로봇 노드의 두뇌: 주문 처리 상태 기계 (FSM_DESIGN, 순수 파이썬)
+tools/hanseokbot_node.py 로봇 노드 (화면 토픽 ↔ FSM). robot:=sim 가짜 동작 / robot:=real 실제 로봇
+tools/hmi_topics.py      화면 ↔ 노드 토픽 이름 (/hanseokbot/…, 정지 서비스 이름)
+tools/sim_io.py          가짜 로봇 동작 (시간만 흐름)
+tools/robot_io.py        실제 로봇 동작 (dsr_robot·pen_station·write_text 재사용) + 감시 일꾼
+launch/bringup_all.launch.py  드라이버·rosbridge·HMI 서버·노드(·키오스크)를 한 번에 (입구: ../scripts/run_hanseokbot.sh)
 ```
+
+## 로봇 노드 (2026-12-14)
+
+설계 `docs/FSM_DESIGN.md`, 화면 규약 `hmi/INTEGRATION.md`. 노드 하나 안에 일꾼 셋: 받는 일꾼(토픽 → 할 일 줄, 1초마다 상태), 일하는 일꾼(FSM, 로봇을 부르는 건 여기만), 지켜보는 일꾼(그리퍼 폭·끊김 토픽 → 깃발).
+
+```bash
+# 한 번에 (권장): 환경 source·dsr_msgs2 확인 후 launch
+scripts/run_hanseokbot.sh mode:=fake domain:=99      # 드라이버 없이, 실제 로봇과 분리 (가짜 동작 hanseokbot_node robot:=sim)
+scripts/run_hanseokbot.sh mode:=virtual               # 가상 드라이버 + 실제 동작 코드 (힘 판정은 확인 불가)
+scripts/run_hanseokbot.sh mode:=real kiosk:=true      # 실제 로봇. 사람이 비상정지 버튼 옆에 있을 때만
+#   인자: host:= domain:= rosbridge_port:= kiosk:= browser:= fake_robot:=true(예전 가짜) char_sec:= node_delay:=
+#   경로: ROS_SETUP=/opt/ros/jazzy/setup.bash, WS_DSR=~/ws_cobot_pjt/ws_dsr (다르면 환경 변수로)
+
+# 노드만 따로 (드라이버·rosbridge·server.py는 따로 띄운 뒤)
+python3 ros2_ws/tools/hanseokbot_node.py                               # 가짜 동작, 터미널에서 p e c n g r s q
+python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 로봇
+```
+- 죽으면: 드라이버 → 전체 종료 / rosbridge·server.py·키오스크 → 2초 뒤 다시 / 로봇 노드 → **다시 띄우지 않음**(스스로 다시 움직이지 않는 규칙). Ctrl+C 한 번으로 전부 끔.
+- 쓰기 값은 `write_text.py` CLI 기본값과 같다(`robot_io.Writer`). 쓰기가 끝나면 펜을 쥔 채 홈. 꽂기는 꺼 둠(`place_after_job`).
+- 시험: `python3 -m pytest ros2_ws/tools/tests -q` (FSM·노드 연결·실제 동작 판정·launch 구조, 로봇 없이). 화면까지: `hmi/TESTING.md` A절 `--fsm`.
+
+**ROS PC·실기에서 확인할 것** (작업 환경에 ROS가 없어 아직 안 함)
+1. `mode:=fake domain:=99`: 화면에서 관람객 작성 1회, 관리자 홈 이동·펜 들기·일시정지·재개·정지 1회씩. `ros2 topic list | grep hanseokbot`이 9개(토픽 7 + write_rejected + robot_detail)
+2. 프로세스를 하나씩 `kill`: rosbridge·server.py는 2초 뒤 다시 뜨고 화면이 다시 연결, 노드는 안 뜸(화면 잠김), 드라이버 kill → 전체 종료
+3. `mode:=virtual`: `ros2 service list | grep -E 'move_(stop|pause|resume)'` 이름이 `hmi_topics.py`와 같은지, 관리자 홈 이동, 짧은 글자(`봇`) 작성 순서, 일시정지·재개가 실제로 멈추고 이어지는지, 정지 뒤 `error`
+4. `ros2 topic echo /onrobot_joint_states` 가 DO 방식 그리퍼에서도 나오는지 (안 나오면 펜 위치를 모름 → 첫 작업 전에 관리자 `펜 들기` 필요, 낙하 감시 꺼짐)
+5. `mode:=real`: 먼저 `write_text.py --plan`·`--hover-mm 30`으로 경로를 본 뒤, 펜 들기 → `봇` 한 글자. 보호정지(손으로 막기, 낮은 속도)를 걸어 `error`·`write_done(false)`가 나오는지
+6. Ctrl+C 뒤 정지 서비스가 실제로 불리는지 (노드 로그 `Ctrl+C: 하던 동작이 있으면 정지하고 끝냄`)
+7. 기준값: 펜 없음 판정 폭 `no_pen_gap_mm` 4.0, 낙하 판정 `drop_mm` 1.5 (`robot_io.py`, 지름 재고 정함)
 
 ## TCP는 하나 (2026-12-12 통일)
 모든 스크립트(높이 측정·0점·글씨·붓펜 집기·pose)가 **그리퍼 손끝 TCP `GripperDA_v1`**(펜던트 등록, z 208.4 mm) 하나만 씁니다.
