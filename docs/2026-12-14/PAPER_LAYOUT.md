@@ -35,7 +35,33 @@
   → HMI의 최대 칸 수 검사(layout.json `max_cells`)는 그대로 유효하다.
 - 넘치면 잘라 쓰지 않고 `ok: False`와 이유(`errors`)를 돌려준다. 로봇은 ok가 False면 거절해야 한다.
 
-## 화면·로봇에서 쓰는 법 (아직 연결 안 함)
-- 로봇: `write_text.plan_text()`의 `layout()` 대신 `arrange()`의 cells를 돌며 `to_robot()`으로 (u_left, v_top), 글자 크기는 `size`로 `s = size / EM`.
+## 화면·로봇에서 쓰는 법
+- 로봇: `write_text.py --align center` (기본은 지금처럼 `grid`). `--hover-mm 30`이면 모든 점을 30 mm 올려 허공에서 시험.
 - 화면: `python3 ros2_ws/tools/paper_layout.py "문구"` JSON의 cells(x, y, size)를 SVG에 그대로 그리면 된다
-  (paper.js는 지금 같은 식을 JS로 따로 계산함 → 연결할 때 서버 API로 받거나 JS로 옮겨 이 테스트 값과 맞춘다).
+  (paper.js는 아직 왼쪽 위 방식을 JS로 따로 계산함 → 연결은 아직 안 함).
+
+## 실제 로봇 시험 순서
+0. 펜던트 비상정지 버튼을 손이 닿는 곳에 두고, 로봇 주변을 비운다.
+1. 브랜치 받기 (저장소 폴더에서, `git status`로 고친 파일이 없는지 먼저 확인)
+   ```
+   git fetch origin claude/project-thread-2n71ha && git switch claude/project-thread-2n71ha
+   ```
+2. 터미널 1 — 가상 로봇
+   ```
+   export ROS_DOMAIN_ID=70
+   source ~/ws_cobot_pjt/ws_dsr/install/setup.bash
+   ros2 launch m0609_rg2_bringup bringup.launch.py mode:=virtual host:=127.0.0.1 port:=12345 model:=m0609
+   ```
+3. 터미널 2 — 배치만 확인(로봇 안 움직임) → 가상 로봇으로 허공 시험
+   ```
+   export ROS_DOMAIN_ID=70
+   source ~/ws_cobot_pjt/ws_dsr/install/setup.bash
+   python3 ros2_ws/tools/write_text.py "사랑해 대한민국" --align center --plan
+   python3 ros2_ws/tools/write_text.py "사랑해 대한민국" --align center --hover-mm 30
+   ```
+4. 실제 로봇: 터미널 1을 Ctrl+C로 끄고 `mode:=real host:=192.168.1.100`으로 다시 브링업.
+   작업 영역·붓 0점(workspace.json)은 지금 종이 위치로 보정된 값이어야 한다(바뀌었으면 ros2_ws/README "작업 영역 보정").
+   ```
+   ros2 launch m0609_rg2_bringup bringup.launch.py mode:=real host:=192.168.1.100 port:=12345 model:=m0609
+   ```
+5. 터미널 2에서 높이를 단계적으로 낮춘다: `--hover-mm 30`(허공, 글자 위치 확인) → `--hover-mm 5`(종이 바로 위) → 옵션 빼고 실제 쓰기.
