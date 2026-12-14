@@ -16,11 +16,7 @@ CASES = {'1자': '봇', '6자': '대한민국만세', '띄어쓰기': '사랑해
 
 
 def text_cells(r):
-    return [c for c in r['cells'] if c['role'] == 'text']
-
-
-def name_cells(r):
-    return [c for c in r['cells'] if c['role'] == 'name']
+    return r['cells']
 
 
 def ws():
@@ -48,14 +44,12 @@ def test_top_left_is_same_as_write_text_layout(text):
 
 @pytest.mark.parametrize('mode', P.MODES)
 @pytest.mark.parametrize('label', list(CASES))
-def test_every_case_fits_with_and_without_name(mode, label):
-    for name in ('', '한석봇'):
-        r = P.arrange(CASES[label], name, S, mode)
-        assert r['ok'], (mode, label, name, r['errors'])
-        assert len(text_cells(r)) == len(CASES[label].replace(' ', ''))
-        assert len(name_cells(r)) == len(name)
-        x0, y0, x1, y1 = r['bbox']
-        assert x0 >= AX - 1e-6 and y0 >= AY - 1e-6 and x1 <= AX + AW + 1e-6 and y1 <= AY + AH + 1e-6
+def test_every_case_fits(mode, label):
+    r = P.arrange(CASES[label], S, mode)
+    assert r['ok'], (mode, label, r['errors'])
+    assert len(text_cells(r)) == len(CASES[label].replace(' ', ''))
+    x0, y0, x1, y1 = r['bbox']
+    assert x0 >= AX - 1e-6 and y0 >= AY - 1e-6 and x1 <= AX + AW + 1e-6 and y1 <= AY + AH + 1e-6
 
 
 def test_one_char_center_is_in_the_middle():
@@ -106,34 +100,17 @@ def test_overflow_is_reported_not_silently_cut():
     r = P.arrange(FULL18 + '가', spec=S)
     assert not r['ok'] and '최대 3줄' in r['errors'][0]
     assert not P.arrange(FULL18 + '가', mode='top_left', spec=S)['ok']
-    assert not P.arrange('봇', '가나다라마바사아자', S)['ok']                   # 이름 9자 × 20 mm > 170 mm
 
 
-def test_name_is_smaller_below_right_of_text():
-    r = P.arrange('사랑해 대한민국', '한석봇', S)
-    t, n = text_cells(r), name_cells(r)
-    assert all(c['size'] == pytest.approx(20.0) for c in n)              # 이름 칸 = 0.8 × 25
-    assert n[-1]['x'] + 20 == pytest.approx(max(c['x'] + 25 for c in t))  # 오른쪽 끝 맞춤
-    assert n[0]['y'] == pytest.approx(max(c['y'] for c in t) + 25.5 + S.name_gap)   # 마지막 줄 먹 아래 + 간격
+def test_name_only_is_written_like_text_in_the_middle():
+    r = P.arrange('한석봇', spec=S)
+    assert r['lines'] == ['한석봇'] and all(c['size'] == 25.0 for c in r['cells'])
     x0, y0, x1, y1 = r['bbox']
-    assert (y0 + y1) / 2 == pytest.approx(74.0)                           # 문구+이름 덩어리가 세로 가운데
-
-
-def test_name_wider_than_text_is_centered_under_it():
-    r = P.arrange('봇', '한석봇', S)
-    n = name_cells(r)
-    assert (n[0]['x'] + n[-1]['x'] + 20) / 2 == pytest.approx(105.0)
-
-
-def test_name_fits_below_three_full_lines():
-    for mode in P.MODES:
-        r = P.arrange(FULL18, '한석봇', S, mode)
-        assert r['ok'], (mode, r['errors'])
-        assert min(c['y'] for c in name_cells(r)) > max(c['y'] for c in text_cells(r)) + 25.5
+    assert ((x0 + x1) / 2, (y0 + y1) / 2) == pytest.approx((105.0, 74.0))
 
 
 def test_input_is_cleaned_and_bad_mode_rejected():
     assert P.arrange('  사랑해   대한민국 ', spec=S)['lines'] == ['사랑해', '대한민국']
-    assert P.arrange('', '한석봇', S)['ok']
+    assert P.arrange('', S)['ok'] and P.arrange('', S)['cells'] == []
     with pytest.raises(ValueError):
         P.arrange('봇', mode='right')
