@@ -53,11 +53,12 @@ def load_setup():
 class Writer:
     """write_text.py main()의 기본 경로 계산을 글자 단위로 나눠서 한다 (진행률을 글자마다 보내려고).
     값은 write_text CLI 기본값과 같다: 속도 6 mm/s, 가속 100, 재분할 1.5 mm, 시작 경사 0.5(→ 닿기 0.5 mm),
-    lead 0.5 mm, 측정표 robot.yaml writing.lut, 가운데 정렬, 최대 깊이 = 0점 max_depth_mm. 바꾸면 write_text도 같이."""
+    lead 0.5 mm, 세로획 끝처리 0.8, 측정표 robot.yaml writing.lut, 가운데 정렬, 최대 깊이 = 0점 max_depth_mm. 바꾸면 write_text도 같이."""
 
     SPEED, ACC = 6.0, 100.0
     APPROACH = (10.0, 30.0)
     LEAD, LAND, RESAMPLE, SLOPE = 0.5, 0.5, 1.5, 0.5
+    END_HOLD = 0.8                    # 세로획 끝처리 D2 (12/14 #19, write_text --end-hold 기본). 0 = 끔
     WARM = dict(length=20.0, top_mm=15.0, n=1, depth=1.6)
 
     def __init__(self, cfg, ws, glyphs=None):
@@ -88,8 +89,11 @@ class Writer:
 
     def _path(self, st):
         st = self.WT.resample(st, self.RESAMPLE)
+        up_end = self.END_HOLD > 0 and self.WT.vertical_stroke(st, self.ws)
+        if up_end:                                             # 세로획: 끝 깊이 유지, 끝점 바로 위로 들기
+            st = self.WT.hold_end(st, self.offset, self.END_HOLD)
         st = self.WT.start_slope(st, self.offset, self.SLOPE)
-        return self.WT.stroke_path(st, self.LEAD, self.LAND, ink_z=self.ink_z)
+        return self.WT.stroke_path(st, self.LEAD, self.LAND, ink_z=self.ink_z, exit_lead=0.0 if up_end else None)
 
     def plan(self, text) -> F.Plan:
         missing = sorted({c for c in text if c != ' ' and c not in self.glyphs})

@@ -26,9 +26,23 @@ def test_plan_groups_by_char_and_matches_write_text(writer):
                         press=writer.press, places=places)
     ours = [s for _, sts in p.chars for s in sts]
     assert len(ours) == len(flat)
+    n_up = 0
     for (entry, pts, exit_), st in zip(ours, flat):
-        ref = WT.stroke_path(WT.start_slope(WT.resample(st, 1.5), writer.offset, 0.5), 0.5, 0.5, ink_z=writer.ink_z)
+        st = WT.resample(st, 1.5)                          # write_text main 순서: 재분할 → 세로획 끝처리 → 시작 경사
+        up = WT.vertical_stroke(st, writer.ws)
+        if up:
+            st, n_up = WT.hold_end(st, writer.offset, 0.8), n_up + 1
+        ref = WT.stroke_path(WT.start_slope(st, writer.offset, 0.5), 0.5, 0.5, ink_z=writer.ink_z,
+                             exit_lead=0.0 if up else None)
         assert pts == ref[1] and entry == ref[0] and exit_ == ref[2]
+    assert n_up > 0                                        # ㅏ·ㅣ 기둥 같은 세로획이 있어야 함
+
+
+def test_end_hold_default_matches_cli():
+    import re
+    src = (Path(WT.__file__)).read_text()
+    m = re.search(r"'--end-hold', type=float, default=([0-9.]+)", src)
+    assert m and float(m.group(1)) == R.Writer.END_HOLD
 
 
 def test_plan_rejects(writer):
