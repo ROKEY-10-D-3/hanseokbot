@@ -239,3 +239,11 @@ def test_align_center_places_one_char_in_the_middle():
 def test_align_center_refuses_overflow():
     with pytest.raises(ValueError):
         T.center_places(ws(), 'ㅡ' * 19, 25.0, 28.75)
+
+
+def test_plan_reports_missing_glyph_in_one_line():
+    import subprocess
+    r = subprocess.run([sys.executable, str(Path(T.__file__)), '가닳 나', '--align', 'center', '--plan'],
+                       capture_output=True, text=True)
+    assert r.returncode != 0 and 'Traceback' not in r.stderr
+    assert '글자 데이터에 없음: 닳' in r.stderr

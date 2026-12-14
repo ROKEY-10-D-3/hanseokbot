@@ -153,7 +153,7 @@ def center_places(ws, text, cell, line):
     (pw, ph), m = w['size_mm'], w['margin_mm']
     spec = PL.PaperSpec(paper_w=float(pw), paper_h=float(ph), margin=float(m), cell=float(cell),
                         line_ratio=float(line) / float(cell), ink_bottom=INK_BOTTOM)
-    r = PL.arrange(text, spec, 'center')
+    r = PL.arrange(text, spec, 'center', hangul_only=False)   # 글자 검사는 글자 데이터로 (main의 missing)
     if not r['ok']:
         raise ValueError('가운데 정렬 배치 실패: ' + '; '.join(r['errors']))
     return [(c['ch'], c['x'], ph - c['y'], c['size']) for c in r['cells']], r['lines']
@@ -540,6 +540,11 @@ def main():
         raise SystemExit(f'깊이 {a.depth_min}~{dmax} mm가 올바르지 않음 (0점 기준, 한계 {dlim} mm)')
     pmin, pmax = pz['offset_mm'] + a.depth_min, pz['offset_mm'] + dmax          # plane-relative press for plan_text
     glyphs = load_glyphs(a.glyphs)
+    if not a.text.strip():
+        raise SystemExit('문구가 비어 있음')
+    missing = sorted(set(ch for ch in a.text if ch != ' ' and ch not in glyphs))
+    if missing:                                    # 2026-12-14 로컬 시험: '닳'이 KeyError traceback으로 끝남 → 한 줄로
+        raise SystemExit(f"글자 데이터에 없음: {' '.join(missing)} (로봇 명령 전에 멈춤)")
     lut_path = a.lut or wcfg.get('lut')
     press = None
     if lut_path and lut_path != 'none':

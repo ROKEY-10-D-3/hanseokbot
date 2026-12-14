@@ -18,7 +18,7 @@ import paper_layout as P
 ROOT = Path(__file__).resolve().parents[2]
 FONT = ROOT / 'glyph_data/data/chosun_gs/chosun.ttf'
 DEFAULT_CASES = [('1자', '봇'), ('이름만 3자', '한석봇'), ('6자', '대한민국만세'), ('띄어쓰기 8칸', '사랑해 대한민국'),
-                 ('띄어쓰기 12칸', '하늘과 바람과 별과 시'), ('18자 (최대)', '동해물과백두산이마르고닳도록하느님이')]
+                 ('띄어쓰기 12칸', '하늘과 바람과 별과 시'), ('18자 (최대)', '무궁화삼천리화려강산대한사람대한으로')]
 TITLES = {'top_left': '① 왼쪽 위 시작 (지금 방식)', 'center': '② 가운데 정렬 (기본)', 'block': '③ 덩어리 가운데 + 줄 왼쪽 맞춤'}
 GAP, LEFT, TOP = 14.0, 46.0, 22.0
 

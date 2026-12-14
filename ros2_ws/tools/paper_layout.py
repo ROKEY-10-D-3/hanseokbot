@@ -28,11 +28,13 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 MODES = ('top_left', 'center', 'block')
 EPS = 1e-6
+HANGUL = re.compile(r'[가-힣 ]*')       # 로봇이 쓸 수 있는 글자: 완성형 한글·띄어쓰기 (HMI paper.py clean_text와 같음)
 
 
 @dataclass(frozen=True)
@@ -164,14 +166,15 @@ def _line_cells(s, x0, y, spec, line_no):
     return out
 
 
-def arrange(text, spec=None, mode='center'):
+def arrange(text, spec=None, mode='center', hangul_only=True):
     """문구의 칸 배치.
 
     → {'mode', 'spec', 'text', 'lines', 'wrap', 'cells', 'bbox', 'ok', 'errors'}
       cells: [{'ch', 'line', 'x', 'y', 'size'}]  (띄어쓰기는 칸을 비우므로 목록에 없음)
              x·y = 칸 왼쪽 위 [mm, 종이 왼쪽 위 원점, y 아래], size = 칸 한 변 [mm]
       bbox:  먹이 닿는 범위 (x0, y0, x1, y1) [mm]
-      ok:    모든 칸이 쓰기 영역 안이면 True. 아니면 errors에 이유 (로봇은 ok가 False면 거절해야 함)
+      ok:    모든 칸이 쓰기 영역 안이고 문구가 비어 있지 않으면 True. 아니면 errors에 이유 (로봇은 거절해야 함)
+    hangul_only: 완성형 한글·띄어쓰기 밖의 글자가 있으면 오류 (write_text는 글자 데이터로 따로 검사하므로 False)
     """
     spec = spec or PaperSpec()
     if mode not in MODES:
@@ -203,6 +206,12 @@ def arrange(text, spec=None, mode='center'):
             cells += _line_cells(s, x0, top + i * spec.line, spec, i + 1)
 
     errors = []
+    if not clean(text):
+        errors.append('문구가 비어 있음')
+    if hangul_only:
+        bad = sorted(set(ch for ch in str(text or '') if not HANGUL.fullmatch(ch) and not ch.isspace()))
+        if bad:
+            errors.append('완성형 한글·띄어쓰기만 쓸 수 있음: ' + ' '.join(bad))
     if len(lines) > spec.rows:
         errors.append(f'문구가 {len(lines)}줄: 최대 {spec.rows}줄 (띄어쓰기 포함 최대 {spec.max_cells}칸)')
     for c in cells:

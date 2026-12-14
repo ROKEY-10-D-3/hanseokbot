@@ -10,9 +10,9 @@ import write_text as T  # noqa: E402
 
 S = P.PaperSpec()
 AX, AY, AW, AH = S.area                                       # 20, 20, 170, 108
-FULL18 = '동해물과백두산이마르고닳도록하느님이'                # 띄어쓰기 없는 18자 = 최대 칸
+FULL18 = '무궁화삼천리화려강산대한사람대한으로'                # 띄어쓰기 없는 18자 = 최대 칸 (모든 글자 데이터 있음)
 CASES = {'1자': '봇', '6자': '대한민국만세', '띄어쓰기': '사랑해 대한민국', '18자': FULL18,
-         '띄어쓰기 17칸': '동해물과 백두산이 마르고 닳도록'}
+         '띄어쓰기 17칸': '무궁화 삼천리 화려강산 대한사람'}
 
 
 def text_cells(r):
@@ -111,6 +111,9 @@ def test_name_only_is_written_like_text_in_the_middle():
 
 def test_input_is_cleaned_and_bad_mode_rejected():
     assert P.arrange('  사랑해   대한민국 ', spec=S)['lines'] == ['사랑해', '대한민국']
-    assert P.arrange('', S)['ok'] and P.arrange('', S)['cells'] == []
+    assert not P.arrange('', S)['ok'] and P.arrange('  ', S)['errors'] == ['문구가 비어 있음']
+    bad = P.arrange('abc 가!', S)
+    assert not bad['ok'] and bad['errors'] == ['완성형 한글·띄어쓰기만 쓸 수 있음: ! a b c']
+    assert P.arrange('ㅡ', S, hangul_only=False)['ok']
     with pytest.raises(ValueError):
         P.arrange('봇', mode='right')
