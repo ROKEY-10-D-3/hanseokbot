@@ -71,6 +71,13 @@
 !/glyph_data/outputs/smooth_v15/*.json
 !/glyph_data/outputs/smooth_v15/RUN.txt
 !/glyph_data/outputs/smooth_v15/*.png
+# 12/15 smooth_v16 = v15 획순 + v3 형상 맞춤 (glyph_data/outputs/smooth_v16/RESULTS.md)
+!/glyph_data/outputs/smooth_v16/*.json
+!/glyph_data/outputs/smooth_v16/RUN.txt
+!/glyph_data/outputs/smooth_v16/*.png
+# 획순·IoU 비교 페이지 v15→v16 (compare_page_v6, data.json은 올리지 않음)
+!/glyph_data/outputs/compare_page_v6/index.html
+!/glyph_data/outputs/compare_page_v6/gungseo_compare_v16.html
 # 외부에서 받은 당시 계획 문서 사본 (현재 계획과 혼동 방지)
 /glyph_data/outputs/check_review_v1/supplied/*.md
 # ROS 2 빌드 산출물

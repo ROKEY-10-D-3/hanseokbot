@@ -85,9 +85,9 @@ footer{font-size:13px;color:var(--sub)}
 </table></div>
 <div class="kpis">
 <div class="kpi"><b>+0.22 → <em>+0.03</em> mm</b><span>명령보다 더 눌린 깊이 (획 가운데 중앙, 12/13 채택)</span></div>
-<div class="kpi"><b>672 → <em>772</em>자</b><span>지금 쓸 수 있는 글자 (채택 smooth_v15, 12/15) · 일상 단어(드라마·영화 대사)를 통째로 쓸 수 있는 비율 88.2 → 97.6%</span></div>
-<div class="kpi"><b>771 / <em>772</em></b><span>한글 자동 검사 통과 · 오류 1자(벤), v15 실기 확인 전</span></div>
-<div class="kpi"><b><em>0.959679</em></b><span>smooth_v15 형상 IoU · 원본 폰트와 경로를 비교한 오프라인 수치</span></div>
+<div class="kpi"><b>672 → <em>772</em>자</b><span>지금 쓸 수 있는 글자 (채택 smooth_v16, 12/15) · 일상 단어(드라마·영화 대사)를 통째로 쓸 수 있는 비율 88.2 → 97.6%</span></div>
+<div class="kpi"><b>771 / <em>772</em></b><span>한글 자동 검사 통과 · 오류 1자(벤), v16 실기 확인 전</span></div>
+<div class="kpi"><b><em>0.986799</em></b><span>smooth_v16 형상 IoU · 원본 폰트와 경로를 비교한 오프라인 수치</span></div>
 </div>
 <p class="small" style="margin-top:12px">기준: 2026-12-15. 숫자의 원본은 <a href="PERF_LOG.md">PERF_LOG.md</a>(구역별 마지막 '채택' 줄)입니다. 이 페이지와 다르면 PERF_LOG가 맞습니다.</p>
 </div></header>
@@ -132,7 +132,7 @@ footer{font-size:13px;color:var(--sub)}
 <div>
 <h3>남은 것</h3>
 <ul>
-<li>새 그립의 붓펜 길이·영점과 깊이 초과 원인을 확인한 뒤 <a href="../glyph_data/outputs/smooth_v15/RESULTS.md">smooth_v15</a> 시연 문구를 실물과 대조합니다.</li>
+<li>새 그립의 붓펜 길이·영점과 깊이 초과 원인을 확인한 뒤 <a href="../glyph_data/outputs/smooth_v16/RESULTS.md">smooth_v16</a> 시연 문구를 실물과 대조합니다.</li>
 <li>HMI 요청부터 실제 글씨 완성·실패·복귀까지 확인하고, 초상화의 로봇 수신 연결과 종이 시험은 구분합니다.</li>
 <li>BRD 목표는 이름 3자 제작 10회 평균 120초 이내입니다. 18칸은 배치 한도입니다.</li>
 <li>붓끝 갈라짐(삐침 톱니), ㅇ의 6자 모양, 최대 깊이 2.31 &gt; 한계 2.2</li>
@@ -141,7 +141,7 @@ footer{font-size:13px;color:var(--sub)}
 </div>
 <div class="tw" style="margin-top:14px"><table>
 <tr><th>구역</th><th>지금 쓰는 것 (채택)</th><th>최신 후보</th></tr>
-<tr><td>글자 데이터</td><td>smooth_v15 · 772자(새 100자, <a href="../glyph_data/outputs/smooth_v15/RESULTS.md">결과·글자 범위</a>) · 오류 1 / 검토 0 / 통과 771 (12/15 검사기) · 표준 획순 일치 653/653 + 새 100/100 · 시연 45자 자동 통과 · 실기 전</td><td>— (남은 것: 벤 검사기 X1(폰트 모양), ㄱ 모서리 떨림은 로봇 경로 쪽)</td></tr>
+<tr><td>글자 데이터</td><td>smooth_v16 · 772자(<a href="../glyph_data/outputs/smooth_v16/RESULTS.md">결과</a> · <a href="../glyph_data/outputs/smooth_v15/RESULTS.md">글자 범위</a>) · 오류 1 / 검토 0 / 통과 771 (12/15 검사기) · 표준 획순 일치 653/653 + 새 100/100 · 시연 45자 자동 통과 · 실기 전</td><td>— (남은 것: 벤 검사기 X1(폰트 모양), ㄱ 모서리 떨림은 로봇 경로 쪽)</td></tr>
 <tr><td>로봇 움직임</td><td>속도 6 mm/s 등속 요청 + 시작 깊이 경사 0.5, D2 0.8, 설정 최대 깊이 2.2 mm, 칸 25 mm</td><td>경로 v2 B2~B5 (<a href="2026-12-13/PATH_V2_PLAN.md">계획</a>)</td></tr>
 <tr><td>굵기 측정표</td><td>20 mm/s로 잰 표, 깊이 0~2.2 → 굵기 0.52~2.01 mm</td><td>6 mm/s로 다시 잴지 결정 전</td></tr>
 </table></div>
@@ -190,7 +190,8 @@ footer{font-size:13px;color:var(--sub)}
 <h3>글자 데이터 (672자 → 12/15부터 772자, 검사 오류 글자 수 ↓ / 통과 ↑)</h3>
 <div class="tw"><table>
 <tr><th>버전</th><th>무엇을 바꿨나</th><th>오류 / 통과</th><th>IoU</th><th>상태</th></tr>
-<tr class="cur"><td><span class="best">★</span> smooth_v15</td><td>smooth_v14 + 자주 쓰는 글자 100자(일상 단어 빈도 상위, 82자 자동 · 18자 손 편집 · 7자 ㅅ 머리 규칙) → 772자</td><td><b>1 / 771</b></td><td>0.959679 (새 100자 평균 0.958)</td><td><b>채택</b> (12/15, 실기 전) · <a href="../glyph_data/outputs/smooth_v15/RESULTS.md">결과</a></td></tr>
+<tr class="cur"><td><span class="best">★</span> smooth_v16</td><td>smooth_v15의 획 개수·순서·방향 그대로, 위치·폭을 폰트에 맞춤(v3 내접원 중심선 + 점 조정) · 획 경계·시작점 바로잡음(급 됩 협 봇 궁 최 등)</td><td><b>1 / 771</b></td><td><b>0.986799</b></td><td><b>채택</b> (12/15, 실기 전) · <a href="../glyph_data/outputs/smooth_v16/RESULTS.md">결과</a></td></tr>
+<tr><td>smooth_v15</td><td>smooth_v14 + 자주 쓰는 글자 100자(일상 단어 빈도 상위, 82자 자동 · 18자 손 편집 · 7자 ㅅ 머리 규칙) → 772자</td><td><b>1 / 771</b></td><td>0.959679 (새 100자 평균 0.958)</td><td>이전 채택 (12/15) · <a href="../glyph_data/outputs/smooth_v15/RESULTS.md">결과</a></td></tr>
 <tr><td>smooth_v14</td><td>smooth_v13 + 웃 받침 ㅅ을 것처럼(혹 = 삐침 머리, 파임은 삐침 중간에서) · 검토 0</td><td><b>1 / 671</b></td><td>0.95990 (형상 기준 0.96008 미달)</td><td>이전 채택 (12/14) · <a href="../glyph_data/outputs/smooth_v14/RESULTS.md">결과</a></td></tr>
 <tr><td>smooth_v13</td><td>smooth_v12 + ㅅ·ㅈ·ㅊ 머리를 삐침 앞으로 20자 · 기둥/받침 ㄱ·겹받침·ㅁ·ㅂ·ㅇ 등 손 편집 28자 (표준 획순 일치 653/653)</td><td><b>1 / 670</b></td><td>0.95990 (형상 기준 0.96008 미달)</td><td>이전 채택 (12/14) · <a href="2026-12-14/V13_SUMMARY.html">정리</a></td></tr>
 <tr><td>smooth_v12</td><td>smooth_v11 + 표준 획순(hangul-writer) 31자 · ㅈ/ㅊ 삐침을 가로에 닿게 19자 · ㅇ 한 획·손 편집 14자</td><td><b>14 / 654</b></td><td>0.95985 (형상 기준 0.96008 미달)</td><td>이전 채택 (12/14) · <a href="2026-12-14/V12_SUMMARY.html">정리</a></td></tr>
@@ -263,7 +264,7 @@ footer{font-size:13px;color:var(--sub)}
 <section class="band alt" id="gallery"><div class="wrap">
 <h2>사진으로 보기</h2>
 <div class="gal">
-<figure><img src="../glyph_data/outputs/smooth_v15/new_100.png" alt="smooth_v15 새 100자 획순" loading="lazy"><figcaption>채택 smooth_v15: 새로 넣은 100자의 획 순서·방향(색·번호 = 순서, 회색 = 폰트 먹)</figcaption></figure>
+<figure><img src="../glyph_data/outputs/smooth_v15/new_100.png" alt="smooth_v15 새 100자 획순" loading="lazy"><figcaption>smooth_v15: 새로 넣은 100자의 획 순서·방향(색·번호 = 순서, 회색 = 폰트 먹)</figcaption></figure>
 <figure><img src="../glyph_data/outputs/smooth_v14/before_after.png" alt="smooth_v14 웃 고치기 전후" loading="lazy"><figcaption>smooth_v14: 웃의 받침 ㅅ을 것처럼(왼쪽 v13 · 가운데 v14 · 오른쪽 것)</figcaption></figure>
 <figure><img src="../glyph_data/outputs/smooth_v13/before_after.png" alt="smooth_v13 고치기 전후 획순 그림" loading="lazy"><figcaption>smooth_v13: 위 표준 · 가운데 v12 · 아래 v13 획 순서·방향</figcaption></figure>
 <figure><img src="2026-12-11/img/glyph_path_before.png" alt="처음 획 경로" loading="lazy"><figcaption>12/11 처음: 이어 붙은 획 때문에 ㅏ가 +처럼 보임</figcaption></figure>
@@ -373,7 +374,7 @@ footer{font-size:13px;color:var(--sub)}
 <tr><td>측정값 변화 (숫자 원본)</td><td><a href="PERF_LOG.md">PERF_LOG.md</a></td></tr>
 <tr><td>개발 과정 한눈에</td><td><a href="DEV_OVERVIEW.html">DEV_OVERVIEW.html</a></td></tr>
 <tr><td>시스템 아키텍처·기술 스택·토픽</td><td><a href="ARCHITECTURE.html">ARCHITECTURE.html</a></td></tr>
-<tr><td>획순 비교 (글자 입력 → 표준·v13·v14·v15, 772자)</td><td><a href="../glyph_data/outputs/compare_page_v5/gungseo_compare_v15.html">compare_page_v5</a> · 이전 <a href="../glyph_data/outputs/compare_page_v4/gungseo_compare_v14.html">v4</a> · <a href="../glyph_data/outputs/compare_page_v3/gungseo_compare_v13.html">v3</a> · <a href="../glyph_data/outputs/compare_page_v2/gungseo_compare_v12.html">v2</a> · 팀 원본 <a href="../glyph_data/outputs/compare_page_v1/gungseo_compare.html">compare_page_v1</a></td></tr>
+<tr><td>획순·IoU 비교 (글자 입력 → 표준·v15·채택 v16, 772자)</td><td><a href="../glyph_data/outputs/compare_page_v6/gungseo_compare_v16.html">compare_page_v6</a> · 이전 <a href="../glyph_data/outputs/compare_page_v5/gungseo_compare_v15.html">v5</a> · <a href="../glyph_data/outputs/compare_page_v4/gungseo_compare_v14.html">v4</a> · <a href="../glyph_data/outputs/compare_page_v3/gungseo_compare_v13.html">v3</a> · <a href="../glyph_data/outputs/compare_page_v2/gungseo_compare_v12.html">v2</a> · 팀 원본 <a href="../glyph_data/outputs/compare_page_v1/gungseo_compare.html">compare_page_v1</a></td></tr>
 <tr><td>글자 100자 추가 (12/15, smooth_v15)</td><td><a href="../glyph_data/outputs/smooth_v15/RESULTS.md">smooth_v15/RESULTS.md</a> (글자 범위 표·ㅅ 머리) · 만든 과정 <a href="../glyph_data/outputs/ext_v2/RESULTS.md">ext_v2</a></td></tr>
 <tr><td>글자 데이터 v13 정리 (12/14, v14 = v13 + 웃)</td><td><a href="2026-12-14/V13_SUMMARY.html">2026-12-14/V13_SUMMARY.html</a> · <a href="../glyph_data/outputs/smooth_v14/RESULTS.md">v14 결과</a> · 이전 <a href="2026-12-14/V12_SUMMARY.html">v12 정리</a></td></tr>
 <tr><td>팀 브리핑</td><td><a href="2026-12-15/TEAM_BRIEFING.html">12/15 일정·담당 제안·실기 검증</a> · <a href="2026-12-14/TEAM_BRIEFING.html">12/14 기록</a></td></tr>
