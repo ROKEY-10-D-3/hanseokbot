@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 STATE_FILE = Path(__file__).resolve().parent.parent / 'state' / 'pen_state.json'
+SIDE_FILE = STATE_FILE.with_name('brush_side.json')        # 붓 방향 (돌려 꽂기, 12/15)
 STATES = ('held', 'empty', 'unknown')
 LABEL = {'held': '붓펜을 쥐고 있음', 'empty': '붓펜을 안 쥐고 있음', 'unknown': '모름'}
 
@@ -86,3 +87,33 @@ def check(step, state, source):
         return (f'붓펜이 없음 ({source}) — place 하지 않음\n'
                 f'    먼저 집으세요: python3 ros2_ws/tools/pen_station.py pick\n{how}')
     return None
+
+
+# ---------- 붓 방향 (돌려 꽂기, 2026-12-15) ----------
+# 한글 획은 대부분 오른쪽·아래로 가서 붓털이 한쪽으로 휜다. place --flip은 그리퍼를 붓펜 축 둘레로 180° 돌려 꽂아서
+# 다음 pick부터 붓의 반대쪽이 쓰는 방향을 향한다. 붓펜이 지금 어느 면인지(앞 = 처음 꽂힌 그대로 / 뒤 = 180°)를 기록.
+SIDES = ('front', 'back')
+SIDE_LABEL = {'front': '앞면 (처음 방향)', 'back': '뒷면 (180° 돌림)'}
+
+
+def load_side(path=SIDE_FILE):
+    """→ {'side': 'front'|'back', 'flips': n, 'time', 'by'}; no file → front, 0 flips."""
+    try:
+        d = json.loads(Path(path).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {'side': 'front', 'flips': 0, 'time': None, 'by': None}
+    if d.get('side') not in SIDES:
+        d['side'] = 'front'
+    d.setdefault('flips', 0)
+    return d
+
+
+def flip_side(by, path=SIDE_FILE):
+    """The pen was placed turned 180° → the other side faces the writing direction from the next pick on."""
+    d = load_side(path)
+    new = {'side': 'back' if d['side'] == 'front' else 'front', 'flips': int(d['flips']) + 1,
+           'time': time.strftime('%Y-%m-%d %H:%M:%S'), 'by': by}
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(new, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    return new

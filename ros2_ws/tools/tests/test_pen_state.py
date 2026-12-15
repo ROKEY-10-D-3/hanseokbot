@@ -158,3 +158,46 @@ def test_write_text_alias_runs_the_same_check():
     import write_text
     import write_text_tilt
     assert write_text.open_robot is write_text_tilt.open_robot
+
+
+# ---------- 돌려 꽂기 (place --flip, 12/15) ----------
+def test_flip_ori_turns_about_the_vertical_axis():
+    import pen_station as PT
+    assert PT.flip_ori([90, 150, 90]) == [-90.0, 150.0, 90.0]
+    assert PT.flip_ori([90, 150, 90], -90) == [0.0, 150.0, 90.0]
+    assert PT.flip_ori([-90, 150, 90]) == [90.0, 150.0, 90.0]           # back again
+    assert PT.flip_ori([0, 180, 0]) == [180.0, 180.0, 0.0]
+
+
+def test_place_flip_plan_turns_at_the_waiting_height():
+    import yaml
+    import pen_station as PT
+    ps = yaml.safe_load((Path(__file__).resolve().parents[2] / 'config/robot.yaml').read_text())['pen_station']
+    g = (300.0, 200.0, 105.9)
+    steps = PT.plan('place', g, ps, flip=[90.0, 150.0, 90.0])
+    acts = [s[0] for s in steps]
+    assert acts == ['home', 'move', 'turn', 'turn', 'move', 'insert', 'move', 'home']
+    up = (300.0, 200.0, 105.9 + ps['approach_mm'])
+    assert steps[2][1] == (up, [0.0, 150.0, 90.0]) and steps[3][1] == (up, [-90.0, 150.0, 90.0])
+    assert [s[0] for s in PT.plan('place', g, ps)] == ['home', 'move', 'move', 'insert', 'move', 'home']   # no flip
+
+
+def test_run_keeps_the_turned_orientation(monkeypatch):
+    import yaml
+    import pen_station as PT
+    monkeypatch.setattr(PST, 'save', lambda *a, **k: None)
+    ps = yaml.safe_load((Path(__file__).resolve().parents[2] / 'config/robot.yaml').read_text())['pen_station']
+    st = _FakeStation([9.4] * 10)
+    st.ori, seen = [90.0, 150.0, 90.0], []
+    st.move = lambda xyz, v, a: seen.append(list(st.ori))
+    steps = [s for s in PT.plan('place', (300.0, 200.0, 105.9), ps, flip=[90.0, 150.0, 90.0]) if s[0] != 'insert']
+    PT.run(st, steps[:5], (300.0, 200.0, 105.9), ps, pen={'pad': 5.0, 'range': (6.5, 13.0)})
+    assert seen == [[90.0, 150.0, 90.0], [0.0, 150.0, 90.0], [-90.0, 150.0, 90.0], [-90.0, 150.0, 90.0]]
+
+
+def test_side_record_toggles(tmp_path):
+    f = tmp_path / 'side.json'
+    assert PST.load_side(f)['side'] == 'front'
+    assert PST.flip_side('t', f)['side'] == 'back'
+    d = PST.flip_side('t', f)
+    assert d['side'] == 'front' and d['flips'] == 2
