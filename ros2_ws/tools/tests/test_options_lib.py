@@ -60,3 +60,12 @@ def test_save_keeps_history_and_refuses_bad(tmp_path):
     except ValueError:
         pass
     assert json.loads(p.read_text())['write_text']['speed'] == 8.0
+
+
+def test_save_is_atomic_no_tmp_left(tmp_path):
+    """임시 파일에 쓰고 바꿔치기 (노드가 반쯤 쓰인 파일을 읽지 않게): 저장 뒤 .tmp가 남지 않고 내용이 온전함"""
+    p = tmp_path / 'options.json'
+    O.save_options({'speed': 7.0}, path=p, history=False)
+    O.save_options({'speed': 8.0}, path=p, history=False)
+    assert not (tmp_path / 'options.json.tmp').exists()
+    assert O.load_options(p)['speed'] == 8.0
