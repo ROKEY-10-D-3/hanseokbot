@@ -1,0 +1,43 @@
+"""붓 초상화 작업 파일: '이대로 그리기'를 누른 사진만 hmi/portraits/에 남는다 (12/15 QA B12).
+다시 찍기·중간에 그만둔 사진의 얼굴 선화가 파일로 쌓이지 않게."""
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+pytest.importorskip("fastapi")
+import portrait_api as PA  # noqa: E402
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    monkeypatch.setattr(PA, "JOB_DIR", tmp_path)
+    monkeypatch.setattr(PA.portrait, "convert", lambda data, name: {"version": 1, "name": {"text": name}, "total": 3})
+    s = {"token": "tok123", "name": "홍길동", "created": __import__("time").time(), "state": "waiting", "job": None, "error": None}
+    PA._sessions["tok123"] = s
+    yield tmp_path, s
+    PA._sessions.pop("tok123", None)
+
+
+def test_convert_does_not_write_file(env):
+    d, s = env
+    PA._process(s, b"jpeg", "webcam")
+    PA._process(s, b"jpeg2", "phone")             # 다시 올림
+    assert s["state"] == "ready"
+    assert list(d.iterdir()) == []
+
+
+def test_draw_writes_one_file(env):
+    d, s = env
+    PA._process(s, b"jpeg", "webcam")
+    r1 = PA.start_draw("tok123")
+    r2 = PA.start_draw("tok123")                  # 두 번 눌러도 파일은 하나
+    files = list(d.iterdir())
+    assert len(files) == 1 and files[0].suffix == ".json" and r1["file"] == r2["file"] == str(files[0])
+
+
+def test_draw_before_photo_is_rejected(env):
+    with pytest.raises(PA.HTTPException) as e:
+        PA.start_draw("tok123")
+    assert e.value.status_code == 409

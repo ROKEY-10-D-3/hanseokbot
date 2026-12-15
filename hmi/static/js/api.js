@@ -89,6 +89,7 @@ HS.api = (function () {
     portraitStart: (name)      => request('POST', '/api/portrait/sessions', { name }),
     portraitGet:   (t)         => request('GET', '/api/portrait/sessions/' + t),
     portraitClose: (t)         => request('DELETE', '/api/portrait/sessions/' + t),
+    portraitDraw:  (t)         => request('POST', '/api/portrait/sessions/' + t + '/draw'),   // 그리기 시작: 이 사진만 작업 파일로 남김
     /** 웹캠 사진(Blob, JPEG)을 보내고 변환 결과 상태를 받는다 (약 1초) */
     async portraitPhoto(t, blob) {
       let res;

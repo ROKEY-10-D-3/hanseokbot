@@ -207,6 +207,8 @@ HS.screens.portrait = (function () {
 
   function draw() {
     if (!job) return;
+    // 작업 파일은 그리기를 시작한 사진만 서버에 남긴다 (실패해도 그리기는 계속)
+    if (session) HS.api.portraitDraw(session.token).catch((e) => console.warn('[portrait] 작업 파일 저장 실패:', e));
     HS.writing.start({ mode: 'portrait', text: job.name.text, pron: '', meaning: '', portrait: job });
   }
 

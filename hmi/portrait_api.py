@@ -13,9 +13,10 @@ portrait_api.py — 붓 초상화 메뉴의 서버 쪽 (사진 받기 → 획 �
   POST   /api/portrait/sessions        {name}         세션 만들기 → {token, url, qr_svg, expires_s}
   GET    /api/portrait/sessions/{token}               상태 {state: waiting|processing|ready|error, job?, error?, source?}
   POST   /api/portrait/sessions/{token}/photo         (본문 = 사진 바이트) 웹캠 사진 → 바로 변환해 상태 반환
+  POST   /api/portrait/sessions/{token}/draw          '이대로 그리기' → 이때만 작업 파일(hmi/portraits/…json) 저장
   DELETE /api/portrait/sessions/{token}               세션 닫기 (다시 찍기·처음으로)
 
-원본 사진은 저장하지 않는다. 변환 결과(획 좌표·이름)만 hmi/portraits/<시각>_<토큰>.json에 남긴다
+원본 사진은 저장하지 않는다. '이대로 그리기'를 누른 변환 결과(획 좌표·이름)만 hmi/portraits/<시각>_<토큰>.json에 남긴다
 (로봇을 손으로 다시 돌릴 때: python3 ros2_ws/tools/draw_portrait.py hmi/portraits/<파일>.json --plan).
 """
 from __future__ import annotations
@@ -125,15 +126,28 @@ def _process(s: dict, data: bytes, source: str) -> dict:
     finally:
         del data                                # 원본 사진은 남기지 않음
     job["token"] = s["token"]
+    # 작업 파일은 여기서 쓰지 않는다: '이대로 그리기'를 누른 사진만 남긴다 (POST …/draw).
+    # 다시 찍기·중간에 그만둔 사진의 얼굴 선화가 파일로 쌓이지 않게 (12/15 QA B12)
+    s.update(state="ready", job=job)
+    return _public(s)
+
+
+def save_job(s: dict) -> str | None:
+    """그리기 시작한 작업을 hmi/portraits/<시각>_<토큰>.json으로 남긴다 (로봇을 손으로 다시 돌릴 때 draw_portrait.py가 읽음)."""
+    job = s.get("job")
+    if not job:
+        return None
+    if job.get("file"):                          # 같은 사진을 두 번 그리면 파일은 하나
+        return job["file"]
     try:
         JOB_DIR.mkdir(parents=True, exist_ok=True)
         path = JOB_DIR / f"{time.strftime('%Y%m%d_%H%M%S')}_{s['token']}.json"
         path.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
         job["file"] = str(path)
+        return job["file"]
     except OSError as e:                        # 기록을 못 남겨도 그리기는 가능
         print(f"⚠ 초상화 작업 파일 저장 실패: {e}")
-    s.update(state="ready", job=job)
-    return _public(s)
+        return None
 
 
 # ───────── 화면(localhost)용 ─────────
@@ -182,6 +196,15 @@ async def kiosk_photo(token: str, request: Request):
     data = await request.body()
     from starlette.concurrency import run_in_threadpool
     return await run_in_threadpool(_process, s, data, "webcam")
+
+
+@router.post("/api/portrait/sessions/{token}/draw")
+def start_draw(token: str):
+    """화면에서 '이대로 그리기'를 눌렀을 때: 그 사진의 작업 파일만 남긴다."""
+    s = _get(token)
+    if s["state"] != "ready" or not s.get("job"):
+        raise HTTPException(409, "그릴 그림이 아직 없습니다")
+    return {"ok": True, "file": save_job(s)}
 
 
 @router.delete("/api/portrait/sessions/{token}")

@@ -70,7 +70,7 @@ python3 server.py --admin-qt off          # PyQt 앱을 켜지 않음 (로봇 �
 - 준비(처음 한 번): `pip install opencv-contrib-python mediapipe qrcode` + `portrait/claude/models/`에 MediaPipe `face_landmarker.task`, `selfie_segmenter.tflite`(portrait/claude/README.md). 없으면 서버 시작 때 `붓 초상화: 쓸 수 없음 — 이유`가 나오고 화면은 다음 버튼을 막습니다.
 - 휴대폰 업로드: `server.py`가 업로드 전용 서버를 `0.0.0.0:8001`에 같이 띄웁니다(경로 `/p/<토큰>` GET·POST 둘뿐, 토큰은 세션마다 새로, 10분). DB·관리자 API는 그대로 127.0.0.1에만 있습니다. 휴대폰과 PC가 같은 와이파이여야 하고, 방화벽이 8001을 막으면 `sudo ufw allow 8001/tcp`. QR 주소가 틀리면 `HANSEOKBOT_LAN_HOST=192.168.x.x python3 server.py`. 쓰지 않으려면 `--no-upload`(웹캠만).
 - 웹캠: 브라우저가 `http://localhost`에서 카메라 권한을 한 번 묻습니다(허용). 카메라가 없으면 화면이 QR만 안내합니다.
-- 원본 사진은 저장하지 않습니다. 변환 결과(획 좌표·글)만 `hmi/portraits/`(커밋 안 함)에 남고, 로봇 쪽은 `ros2_ws/tools/draw_portrait.py`가 같은 파일을 그립니다(INTEGRATION.md §2-2).
+- 원본 사진은 저장하지 않습니다. '이대로 그리기'를 누른 변환 결과(획 좌표·글)만 `hmi/portraits/`(커밋 안 함)에 남고, 로봇 쪽은 `ros2_ws/tools/draw_portrait.py`가 같은 파일을 그립니다(INTEGRATION.md §2-2).
 - 글 방향·크기·초상화 위치는 `portrait.py` 위쪽 상수(`NAME_DIR` = `vertical`/`horizontal`, `NAME_CELL`, `NAME_MAX`, `NAME_MAX_LINES`)에서 바꿉니다.
 
 ## 폴더 구조
