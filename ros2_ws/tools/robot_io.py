@@ -436,6 +436,8 @@ class RealIO:
                     self.st.home()
                     self._home_sol()
                 elif act == 'open':
+                    if self.watcher:                           # 일부러 여는 것: 열기 전에 낙하 감시 끔 (열리는 폭을 E6로 잘못 봄, 12/15)
+                        self.watcher.held_gap = None
                     self.st.gripper(close=False)
                 elif act == 'close':
                     self.st.gripper(close=True)
@@ -668,15 +670,20 @@ class RealIO:
                   f'movel(+{mm:g} mm)')
 
     def grip(self, close):
+        import pen_state as PST
+        if not close and self.watcher:                     # 관리자 '그리퍼 열기': 열기 전에 낙하 감시 끔 (열리는 폭을 E6로 잘못 봄, 12/15)
+            self.watcher.held_gap = None
         try:
             self.st.gripper(close=close)
         except BaseException as e:  # noqa: BLE001
             raise _fault(e)
-        if not close and self.watcher:
-            self.watcher.held_gap = None
+        if not close:                                      # 열었으면 붓펜은 손에 없음 → 기록도 맞춤 (안 하면 폭을 못 읽을 때
+            PST.save('empty', 'hanseokbot_node grip', '관리자 그리퍼 열기')   #  예전 기록 'held'로 펜 없이 쓰러 감)
         if close:
             time.sleep(0.3)
             g = self.gap()
+            if g is not None:
+                PST.save(PST.from_gap(g, self.pen_range), 'hanseokbot_node grip', f'관리자 그리퍼 닫기 (폭 {g:.1f} mm)')
             # 붓펜 범위 안일 때만 감시 시작 (예전 기준 4 mm는 범위 6.5~13과 달라, 4~6.5 mm로 닫히면 바로 낙하로 뜸)
             if self.watcher and g is not None and self.pen_range[0] <= g <= self.pen_range[1]:
                 self.watcher.held_gap = g
@@ -765,8 +772,13 @@ class Watcher:
             self._bad_since = None
             return
         g = w - 2 * pad
-        out = self.pen_range is not None and not (self.pen_range[0] <= g <= self.pen_range[1])   # #31 pen_state.dropped
-        if not (g < held - self.drop_mm or out):
+        # 붓펜 범위(robot.yaml gripper.pen_gap_mm)가 있으면 범위 밖일 때만 빠짐 (빠지면 빈손 2.7 mm까지 닫힘).
+        # '쥔 폭보다 drop_mm 줄면' 규칙은 범위를 모를 때만: 쥔 채 붓펜이 조금 밀려 폭이 1.5 mm 줄어도 낙하로 뜨던 것 (12/15)
+        if self.pen_range is not None:
+            bad = not (self.pen_range[0] <= g <= self.pen_range[1])
+        else:
+            bad = g < held - self.drop_mm
+        if not bad:
             self._bad_since = None
             return
         now = time.monotonic() if now is None else now

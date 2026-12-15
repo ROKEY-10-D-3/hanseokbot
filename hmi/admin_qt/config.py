@@ -39,6 +39,12 @@ DSR_MODE = {0: "수동", 1: "자동", 2: "측정"}
 CONTROL = {"reset_safe_stop": (2, "보호정지 해제", (5, 9)), "servo_on": (3, "서보 켜기", (3, 10))}
 
 ADMIN_CMD_TIMEOUT_S = 90.0    # 명령을 보낸 뒤 결과가 이 시간 안에 없으면 '응답 없음' (웹과 같음)
+# 명령별 예외: 펜 꽂기는 걸리면 스스로 찾아 들어가기(4번 × 2판, 판 사이 홈)까지 해서 90초를 넘을 수 있음 (12/15)
+ADMIN_CMD_TIMEOUT_BY_CMD = {"pen_place": 300.0, "pen_pick": 120.0}
+
+
+def cmd_timeout_s(cmd):
+    return ADMIN_CMD_TIMEOUT_BY_CMD.get(cmd, ADMIN_CMD_TIMEOUT_S)
 STATUS_STALE_S = 3.0          # robot_status가 이 시간 동안 안 오면 '수신 없음' 표시 (노드는 1초마다 보냄)
 LOG_ROWS = 50                 # 화면 기록 줄 수
 

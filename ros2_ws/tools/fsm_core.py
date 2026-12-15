@@ -629,6 +629,9 @@ class HanseokFSM:
         self._set(State.MAINT, cmd)
         try:
             msg = self._do_admin(cmd)
+        except Reject as e:                     # 움직이지 않고 거절: 오류 상태로 가지 않음
+            self.out.admin_result(cid, cmd, False, str(e))
+            return self._set(from_state if from_state in (State.ERROR, State.RECOVER) else State.IDLE, '거절')
         except Exception as e:  # noqa: BLE001
             self.out.admin_result(cid, cmd, False, str(e) or type(e).__name__)
             return self._to_error(e, job=False, cid_cmd=(cid, cmd))
@@ -648,6 +651,12 @@ class HanseokFSM:
         if cmd == 'lift':
             self.io.lift(self.cfg.lift_mm, self.check)
             return f'{self.cfg.lift_mm:.0f} mm 올림'
+        if cmd in ('pen_pick', 'pen_place'):            # E2 이중 동작: 움직이기 전에 거절 (pen_station.py와 같은 규칙, 12/15)
+            hand = self.io.pen_in_hand()
+            if cmd == 'pen_pick' and hand is True:
+                raise Reject('이미 붓펜을 쥐고 있음 — 펜 들기 안 함 (열면 붓펜이 떨어짐). 먼저 펜 꽂기')
+            if cmd == 'pen_place' and hand is False:
+                raise Reject('붓펜을 안 쥐고 있음 — 펜 꽂기 안 함. 먼저 펜 들기')
         if cmd == 'pen_pick':
             self._retry_once(lambda: self.io.pick(self.check), GraspFailed)
             self.pen_at = PenAt.HAND

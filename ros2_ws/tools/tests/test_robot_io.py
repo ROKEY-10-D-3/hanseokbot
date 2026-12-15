@@ -659,3 +659,27 @@ def test_place_pauses_drop_watch():                         # 12/15: 꽂을 때 
     with pytest.raises(F.PlaceFailed):
         io.place(lambda: None)
     assert io.watcher.held_gap == 9.4
+
+
+def test_watcher_small_shift_in_range_is_not_drop():         # 12/15: 쥔 채 폭이 1.5 mm 넘게 줄어도 붓펜 범위 안이면 낙하 아님
+    w = R.Watcher.__new__(R.Watcher)
+    w.drop_mm, w.held_gap, w.fsm, w.pen_range = 1.5, 9.4, FakeFSM(), (6.5, 13.0)
+    w.check_drop(7.0 + 10, now=0.0)
+    w.check_drop(7.0 + 10, now=1.0)
+    assert w.fsm.faults == []
+
+
+def test_admin_grip_open_stops_drop_watch_and_records_empty():
+    import pen_state as PST
+    seen = []
+
+    class St:
+        def gripper(self, close):
+            seen.append(io.watcher.held_gap)
+
+    io = R.RealIO(log=lambda m: None, watcher=W(52.0 + 10))
+    io.watcher.held_gap = 9.4
+    io.st = St()
+    PST.save('held', 'test')
+    io.grip(False)
+    assert seen == [None] and PST.load()['state'] == 'empty'

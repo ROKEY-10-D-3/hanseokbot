@@ -504,7 +504,7 @@ class AdminWindow(QMainWindow):
         if self.pending:
             el = int(now - self.pending["t0"])
             self.lb_pending.setText(f"결과 기다리는 중: {config.LABEL.get(self.pending['cmd'])} "
-                                    f"({el}초 / {int(config.ADMIN_CMD_TIMEOUT_S)}초)")
+                                    f"({el}초 / {int(config.cmd_timeout_s(self.pending['cmd']))}초)")
         else:
             self.lb_pending.setText("")
         if calib:
@@ -538,7 +538,7 @@ class AdminWindow(QMainWindow):
         self.add_log(cmd, "sent", f"id {cid}")
         if cmd not in config.ALWAYS:
             t = QTimer(self, singleShot=True, timeout=lambda: self.on_timeout(cid))
-            t.start(int(config.ADMIN_CMD_TIMEOUT_S * 1000))
+            t.start(int(config.cmd_timeout_s(cmd) * 1000))
             self.pending = {"id": cid, "cmd": cmd, "t0": time.monotonic(), "timer": t}
         self.refresh()
 
@@ -549,7 +549,7 @@ class AdminWindow(QMainWindow):
         cmd = self.pending["cmd"]
         self.timed_out.add(cid)
         self.pending = None
-        self.add_log(cmd, "timeout", f"{int(config.ADMIN_CMD_TIMEOUT_S)}초 안에 결과 없음 — 로봇 노드·펜던트 확인")
+        self.add_log(cmd, "timeout", f"{int(config.cmd_timeout_s(cmd))}초 안에 결과 없음 — 로봇 노드·펜던트 확인")
         self.refresh()
 
     def stop(self):
