@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 한석봇 전체 실행 입구 (인계 문서 7-3). launch 안에서는 source를 못 하므로 여기서 환경을 맞춘 뒤 launch를 부른다.
 #   scripts/run_hanseokbot.sh mode:=fake domain:=99
-#   scripts/run_hanseokbot.sh mode:=real kiosk:=true
+#   scripts/run_hanseokbot.sh mode:=real                (전체 화면 브라우저 기본으로 켬, 끄려면 kiosk:=false)
 # 바꿀 수 있는 경로: ROS_SETUP (기본 /opt/ros/jazzy/setup.bash), WS_DSR (기본 ~/ws_cobot_pjt/ws_dsr)
 set -eo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

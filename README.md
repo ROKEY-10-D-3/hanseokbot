@@ -14,8 +14,8 @@ DOOSAN ROKEY 협동로봇 프로젝트(1주, 팀 D-3)의 결과물입니다.
 
 ```bash
 git checkout main && git pull                           # 저장소 폴더에서, 최신 main
-scripts/run_hanseokbot.sh mode:=real                    # 실제 로봇 (비상정지 버튼 옆에 사람이 있을 때만)
-scripts/run_hanseokbot.sh mode:=real kiosk:=true        # + 관람객 화면을 전체 화면 브라우저로
+scripts/run_hanseokbot.sh mode:=real                    # 실제 로봇 + 관람객 화면 전체 화면 (비상정지 버튼 옆에 사람이 있을 때만)
+scripts/run_hanseokbot.sh mode:=real kiosk:=false       # 전체 화면 없이 (브라우저는 직접 열기)
 scripts/run_hanseokbot.sh mode:=virtual domain:=99      # 두산 에뮬레이터(가상 로봇)
 scripts/run_hanseokbot.sh mode:=fake domain:=99         # 로봇 없이 (가짜 로봇 동작, 화면 시험)
 ```
@@ -25,7 +25,7 @@ scripts/run_hanseokbot.sh mode:=fake domain:=99         # 로봇 없이 (가짜 
 2. rosbridge(:9090) + rosapi. 죽으면 2초 뒤 다시
 3. 웹 서버 `hmi/server.py` (:8000). 죽으면 2초 뒤 다시
 4. 로봇 노드 `hanseokbot_node` — real·virtual은 드라이버 뒤 **8초**(`node_delay:=`), fake는 바로(가짜 로봇). 죽어도 다시 안 띄움
-5. 키오스크 브라우저 (`kiosk:=true`일 때만, 기본 chromium)
+5. 키오스크(전체 화면) 브라우저: mode real은 기본으로 켬, fake·virtual은 `kiosk:=true`일 때만. 기본 chromium(`browser:=`), 없으면 경고만 내고 건너뜀
 
 - **관람객 화면:** http://localhost:8000
 - **PyQt 관리자 앱:** 웹 화면 구석의 관리자 버튼 → 비밀번호(`admin`, `hmi/static/js/config.js`) → 서버가 PyQt 창을 **자동으로** 켭니다. `사용자 모드 복귀`를 누르면 꺼집니다. 직접 켤 일은 보통 없습니다([hmi/admin_qt/README.md](hmi/admin_qt/README.md)).

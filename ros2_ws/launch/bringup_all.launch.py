@@ -2,7 +2,7 @@
 
   scripts/run_hanseokbot.sh mode:=fake domain:=99          # 드라이버 없이 (가짜 로봇 동작), 실제 로봇과 분리
   scripts/run_hanseokbot.sh mode:=virtual                   # 가상 드라이버(에뮬레이터) + 실제 로봇 동작 코드
-  scripts/run_hanseokbot.sh mode:=real kiosk:=true          # 실제 로봇. 사람이 비상정지 버튼 옆에 있을 때만
+  scripts/run_hanseokbot.sh mode:=real                      # 실제 로봇 (+ 전체 화면 브라우저 기본, kiosk:=false로 끔). 사람이 비상정지 버튼 옆에 있을 때만
   (스크립트 없이: source 다 한 셸에서 ros2 launch ros2_ws/launch/bringup_all.launch.py mode:=fake)
 
 띄우는 것과 순서 (7-1)
@@ -12,11 +12,12 @@
   4 로봇 노드             real·virtual: hanseokbot_node robot:=real (드라이버가 뜰 시간 node_delay초 뒤)
                           fake: hanseokbot_node robot:=sim (fake_robot:=true면 예전 fake_robot.py)
                           죽어도 다시 띄우지 않음: 스스로 다시 움직이지 않는다는 규칙 (FSM_DESIGN 4절 2)
-  5 브라우저 키오스크     kiosk:=true일 때만. 서버가 응답한 뒤 띄움, 죽으면 다시
+  5 브라우저 키오스크     mode real 기본 켬, fake·virtual은 kiosk:=true일 때만. 서버가 응답한 뒤 띄움, 죽으면 다시
 
 Ctrl+C 한 번이면 전부 끈다 (launch가 SIGINT를 자식에 전달 → 노드는 하던 동작을 정지하고 끝냄).
 [확인 필요: ROS PC] 이 파일 전체 (이 저장소 작업 환경에는 ROS가 없어 문법·구조만 확인함).
 """
+import shutil
 from pathlib import Path
 
 from launch import LaunchDescription
@@ -81,8 +82,14 @@ def _setup(context):
     else:
         out.append(TimerAction(period=float(a['node_delay']), actions=[node]))   # 드라이버 서비스가 뜰 시간
 
-    # 5 키오스크
-    if a['kiosk'] == 'true':
+    # 5 키오스크: 기본은 mode real이면 켬, fake·virtual이면 끔 (12/15 사용자 결정). kiosk:=false / true로 바꿈
+    kiosk = a['kiosk'] or ('true' if mode == 'real' else 'false')
+    if kiosk == 'true' and not shutil.which(a['browser']):
+        out.append(LogInfo(msg=f"경고: 키오스크 브라우저 '{a['browser']}'를 찾을 수 없음 → 전체 화면은 건너뜀 "
+                               '(나머지는 계속). sudo snap install chromium 또는 browser:=google-chrome, '
+                               '직접 열기: http://localhost:8000'))
+        kiosk = 'false'
+    if kiosk == 'true':
         wait = 'until curl -s -o /dev/null http://localhost:8000; do sleep 1; done; '
         out.append(ExecuteProcess(
             cmd=['bash', '-c', wait + f"exec {a['browser']} --kiosk --noerrdialogs --disable-session-crashed-bubble "
@@ -99,7 +106,8 @@ def generate_launch_description():
         DeclareLaunchArgument('model', default_value='m0609'),
         DeclareLaunchArgument('domain', default_value='70', description='ROS_DOMAIN_ID (99 = 실제 로봇과 분리 시험)'),
         DeclareLaunchArgument('rosbridge_port', default_value='9090'),
-        DeclareLaunchArgument('kiosk', default_value='false', description='true면 브라우저 키오스크'),
+        DeclareLaunchArgument('kiosk', default_value='',
+                              description='true면 브라우저 키오스크(전체 화면). 비우면 mode real은 켬, fake·virtual은 끔'),
         DeclareLaunchArgument('browser', default_value='chromium', description='키오스크 브라우저 실행 파일'),
         DeclareLaunchArgument('fake_robot', default_value='false', description='mode fake에서 예전 fake_robot.py'),
         DeclareLaunchArgument('char_sec', default_value='1.5', description='mode fake: 글자당 초'),

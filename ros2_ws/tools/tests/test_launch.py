@@ -45,6 +45,7 @@ def load(monkeypatch):
     spec = importlib.util.spec_from_file_location('bringup_all', LAUNCH)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    monkeypatch.setattr(mod.shutil, 'which', lambda b: f'/usr/bin/{b}')   # 키오스크 브라우저가 있다고 침
     return mod
 
 
@@ -94,3 +95,17 @@ def test_virtual_host_and_fake_robot(monkeypatch):
 def test_bad_mode(monkeypatch):
     with pytest.raises(RuntimeError):
         run(load(monkeypatch), mode='nope')
+
+
+def test_kiosk_default_on_for_real_only(monkeypatch):        # 12/15 사용자: real은 기본 전체 화면
+    assert 'kiosk' in run(load(monkeypatch), mode='real')
+    assert 'kiosk' not in run(load(monkeypatch), mode='real', kiosk='false')
+    assert 'kiosk' not in run(load(monkeypatch))                         # fake 기본 끔
+    assert 'kiosk' not in run(load(monkeypatch), mode='virtual')
+    assert 'kiosk' in run(load(monkeypatch), kiosk='true')
+
+
+def test_kiosk_skipped_when_browser_missing(monkeypatch):
+    mod = load(monkeypatch)
+    monkeypatch.setattr(mod.shutil, 'which', lambda b: None)
+    assert 'kiosk' not in run(mod, mode='real')                         # 경고만, 나머지는 계속
