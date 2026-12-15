@@ -444,8 +444,8 @@ def stroke_path(st, lead, lift, min_dir=1.0, ink_z=None, exit_lead=None):
 
 def warmup_strokes(ws, press, length=20.0, top_mm=15.0, n=1, gap=5.0, step=1.5):
     """길들이기 선 (12/13 ③: 처음 긋는 선이 가늚 = 붓이 덜 풀림): n short horizontal lines top_mm below the paper
-    top (in the top margin: margin 20 mm, the first row's ink starts a little below it), centred left-right as a
-    group (the paper's corner fixtures are at the corners), gap mm apart. → strokes [(x, y, z, press), ...] like
+    top, centred left-right as a group (the paper's corner fixtures are at the corners), gap mm apart. Where:
+    place_warmup() (inside the writing area since 2026-12-15 — the margin is never inked). → strokes [(x, y, z, press), ...] like
     plan_text's. press is plane-relative."""
     w = ws['workspace']
     pw, ph = w['size_mm']
@@ -464,6 +464,56 @@ def warmup_strokes(ws, press, length=20.0, top_mm=15.0, n=1, gap=5.0, step=1.5):
 
 
 
+WARMUP_EDGE_MM = 2.0      # 길들이기 선 중심: 쓰기 영역 위·아래 가장자리에서 이만큼 안쪽 (선 반폭 약 0.75 mm + 여유)
+WARMUP_CLEAR_MM = 3.0     # 길들이기 선 중심 ↔ 글자 중심선 최소 거리 (두 먹 반폭 약 0.75 + 1.0 + 여유)
+
+
+def place_warmup(ws, strokes, press, length, n, top_mm=None):
+    """길들이기 선 위치 고르기 (2026-12-15, 여백 25 mm·여백에는 붓펜이 닿지 않음): inside the writing area, first the
+    top band (WARMUP_EDGE_MM below the area's top edge), else the bottom band, whichever is >= WARMUP_CLEAR_MM away
+    from every glyph point; top_mm given → only that (must be inside the area). → (strokes, top_mm, clearance).
+    No room (e.g. 3 full rows) → SystemExit: write without --warmup or warm up on a test sheet."""
+    u0, v0, u1, v1 = W.writing_area(ws)
+    ph = ws['workspace']['size_mm'][1]
+    lo, hi = (ph - v1) + WARMUP_EDGE_MM, (ph - v0) - WARMUP_EDGE_MM        # allowed top_mm range (from the paper top)
+    cands = [top_mm] if top_mm is not None else [lo, hi]
+    for t in cands:
+        if not lo - 1e-9 <= t <= hi + 1e-9:
+            raise SystemExit(f'--warmup-top-mm {t:g}: 쓰기 영역 안({lo:g}~{hi:g} mm)이어야 함 (여백에는 붓펜이 닿지 않음)')
+        warm = warmup_strokes(ws, press, length, t, n)
+        gap = clearance(strokes, warm) if strokes else math.inf
+        if gap >= WARMUP_CLEAR_MM:
+            return warm, t, gap
+    raise SystemExit(f'길들이기 선을 놓을 빈 곳이 없음 (쓰기 영역 위·아래 모두 글자와 {WARMUP_CLEAR_MM:g} mm 안): '
+                     f'--warmup 없이 쓰거나, 시험 종이에서 길들인 뒤 작품 종이로 바꾸기')
+
+
+def ink_outside(ws, groups, offset, lut_rows=None, tol=0.05):
+    """여백 침범 검사 (2026-12-15): every point that leaves ink (press > first-ink offset) must keep its ink disc
+    (half the width at that depth: measured table, else 0.6 mm) inside the writing area. groups: {name: strokes}.
+    → [(name, stroke no., u, v, mm into the margin)] (empty = OK)."""
+    u0, v0, u1, v1 = W.writing_area(ws)
+    if lut_rows:
+        dd = [r['depth_mm'] for r in lut_rows]
+        ww = list(np.maximum.accumulate([r['width_mm'] for r in lut_rows]))
+        half = lambda d: float(np.interp(d, dd, ww)) / 2                    # noqa: E731
+    else:
+        half = lambda d: 0.6                                                # noqa: E731
+    bad = []
+    for name, sts in groups.items():
+        for k, st in enumerate(sts or [], 1):
+            for p in st:
+                d = p[3] - offset
+                if d <= 1e-6:
+                    continue
+                u, v = W.base_to_paper(ws, p[0], p[1])
+                r = half(d)
+                over = max(u0 - (u - r), (u + r) - u1, v0 - (v - r), (v + r) - v1)
+                if over > tol:
+                    bad.append((name, k, u, v, over))
+    return bad
+
+
 def mark_strokes(ws, press, arm=4.0, step=2.0):
     """기준 표식 (12/13, 사진 측정용 — 로봇은 카메라를 쓰지 않음, 사진은 오프라인 채점만): an L at each corner of the
     writing area (paper inset margin_mm on every side), arms arm mm pointing INTO the area along its edges. Inward
@@ -475,6 +525,7 @@ def mark_strokes(ws, press, arm=4.0, step=2.0):
     m, (pw, ph) = w['margin_mm'], w['size_mm']
     flat = {**ws, 'pen_zero': None}
     k = max(1, int(round(arm / step)))
+    m += W.MARK_INSET_MM               # 2026-12-15: ㄱ자 꼭짓점을 조금 안쪽으로 → 먹이 여백에 안 닿음 (score_photo도 같은 값)
     corners = [(m, ph - m, 1, -1), (pw - m, ph - m, -1, -1), (pw - m, m, -1, 1), (m, m, 1, 1)]
     out = []
     for u, v, du, dv in corners:
@@ -533,17 +584,18 @@ def main():
                     help='획 끝 들기(12/13 저녁, 시험): 이탈점을 끝점 뒤 MM에 둠(기본: --lead-mm). 0 = 끝점 바로 위로 들기. '
                          '로그상 끝점 뒤 약 0.5 mm까지 닿아 있었음(앞으로 가면서 올라감). 이탈 구간이 1.05 mm보다 짧으면 더 높이 듦')
     ap.add_argument('--marks', action='store_true',
-                    help='기준 표식: 쓰기 영역 네 꼭짓점(여백 20 mm 선)에 안쪽으로 뻗는 ㄱ자 4개를 글씨 전에 그음. '
+                    help='기준 표식: 쓰기 영역 네 꼭짓점(여백선에서 0.75 mm 안쪽)에 안쪽으로 뻗는 ㄱ자 4개를 글씨 전에 그음. '
                          '사진 채점(오프라인)에서 호모그래피 기준점. 글자와 가까우면 경고. 기본 끔')
     ap.add_argument('--marks-arm', type=float, default=4.0, help='기준 표식 팔 길이 [mm] (기본 4)')
     ap.add_argument('--marks-depth', type=float, default=1.0, help='기준 표식 깊이 [mm, 0점 기준] (기본 1.0)')
     ap.add_argument('--warmup', action='store_true',
-                    help='길들이기 선: 글씨 전에 종이 위쪽 여백 가운데에 짧은 가로선 1개 (12/13 ③ 첫 선이 가늚). 기본 끔')
+                    help='길들이기 선: 글씨 전에 쓰기 영역 안 위쪽(또는 아래쪽) 가장자리 가운데에 짧은 가로선 1개 (12/13 ③ 첫 선이 가늚, 12/15 여백에서 쓰기 영역 안으로). 기본 끔')
     ap.add_argument('--warmup-mm', type=float, default=20.0, help='길들이기 선 길이 [mm] (기본 20)')
     ap.add_argument('--warmup-depth', type=float, default=1.6, help='길들이기 선 깊이 [mm, 0점 기준] (기본 1.6)')
     ap.add_argument('--warmup-n', type=int, default=1, help='길들이기 선 개수 (가로로 나란히, 붓이 말랐으면 3)')
-    ap.add_argument('--warmup-top-mm', type=float, default=15.0,
-                    help='길들이기 선 위치: 종이 위 끝에서 [mm] (기본 15, 여백 20 안쪽. 첫 줄 글자가 가까우면 줄이기)')
+    ap.add_argument('--warmup-top-mm', type=float, default=None,
+                    help='길들이기 선 위치: 종이 위 끝에서 [mm] (기본: 쓰기 영역 안 위쪽 가장자리, 글자와 가까우면 아래쪽 가장자리. '
+                         '여백에는 긋지 않음, 2026-12-15)')
     ap.add_argument('--start-slope', type=float, default=0.5, metavar='A',
                     help='시작 깊이 경사 (경로 v2 B1, 기본 0.5 — 12/13 채택, 0 = 끔): 시작점에서 첫 먹 깊이로 닿고 획 안에서 '
                          '깊이 ≤ A × 시작점에서 거리[mm]로 점점 누름 (시험 0.5·1.0). --land-mm을 안 주면 0.5로 '
@@ -594,10 +646,12 @@ def main():
     if missing:                                    # 2026-12-14 로컬 시험: '닳'이 KeyError traceback으로 끝남 → 한 줄로
         raise SystemExit(f"글자 데이터에 없음: {' '.join(missing)} (로봇 명령 전에 멈춤)")
     lut_path = a.lut or wcfg.get('lut')
+    lut_rows = None
     press = None
     if lut_path and lut_path != 'none':
         lp = Path(lut_path) if Path(lut_path).is_absolute() else ROOT / lut_path
-        press = lut_press(json.loads(lp.read_text())['h'], pz['offset_mm'], a.depth_min, dmax,
+        lut_rows = json.loads(lp.read_text())['h']
+        press = lut_press(lut_rows, pz['offset_mm'], a.depth_min, dmax,
                           a.cell_mm / EM if a.true_width else None)
         print(f'측정표 {lp.relative_to(ROOT) if lp.is_relative_to(ROOT) else lp}: 획 굵기 = 폭 × {press.mm_per_unit:.4f} mm '
               f'→ 깊이 (붓 굵기 {press.range[0]:.2f}~{press.range[1]:.2f} mm'
@@ -676,9 +730,10 @@ def main():
     if a.warmup:
         if not 0 <= a.warmup_depth <= dlim:
             raise SystemExit(f'길들이기 깊이 {a.warmup_depth} mm가 0~{dlim} 밖')
-        warm = warmup_strokes(ws, pz['offset_mm'] + a.warmup_depth, a.warmup_mm, a.warmup_top_mm, a.warmup_n)
+        warm, a.warmup_top_mm, wgap = place_warmup(ws, strokes, pz['offset_mm'] + a.warmup_depth, a.warmup_mm,
+                                                   a.warmup_n, a.warmup_top_mm)
         print(f'길들이기 선: {a.warmup_n}개 × {a.warmup_mm:g} mm, 깊이 {a.warmup_depth:g} mm, '
-              f'종이 위 끝에서 {a.warmup_top_mm:g} mm 가운데 (속도 기록 안 함)')
+              f'종이 위 끝에서 {a.warmup_top_mm:g} mm 가운데 = 쓰기 영역 안 (글자 중심선까지 {wgap:.1f} mm, 속도 기록 안 함)')
     marks = None
     if a.marks:
         if not 0 <= a.marks_depth <= dlim:
@@ -688,6 +743,14 @@ def main():
         print(f'기준 표식: 쓰기 영역 꼭짓점 4곳 ㄱ자(팔 {a.marks_arm:g} mm, 깊이 {a.marks_depth:g} mm, 종이 mm '
               + ', '.join(f'({u:g}, {v:g})' for u, v in corners) + f'), 글자 중심선까지 최소 {gap:.1f} mm'
               + (' — 경고: 2 mm 미만이면 먹이 닿을 수 있음 (--col 2 등으로 피하기)' if gap < 2.0 else ''))
+    # 여백 침범 검사 (2026-12-15): 먹이 닿는 점이 하나라도 여백에 들어가면 로봇을 움직이기 전에 멈춤
+    bad = ink_outside(ws, {'글자': strokes, '길들이기 선': warm, '기준 표식': marks}, pz['offset_mm'], lut_rows)
+    if bad:
+        lines = '\n'.join(f'  {n_} {k_}번째 획: 종이 ({u_:.1f}, {v_:.1f}) mm, 여백으로 {o_:.2f} mm'
+                           for n_, k_, u_, v_, o_ in bad[:6])
+        raise SystemExit(f"여백 침범 {len(bad)}점 — 로봇을 움직이지 않음 (여백 {ws['workspace']['margin_mm']:g} mm에는 "
+                         f"붓펜이 닿으면 안 됨):\n{lines}")
+    print(f"여백 검사: 먹 닿는 점 모두 쓰기 영역 안 (여백 {ws['workspace']['margin_mm']:g} mm)")
     if a.hover_mm:
         h = a.hover_mm
         up = lambda sts: [[(x, y, z + h, *rest) for x, y, z, *rest in st] for st in sts] if sts else sts

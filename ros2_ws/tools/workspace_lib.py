@@ -122,6 +122,24 @@ def paper_to_base(ws, u, v):
     return o[0] + u * ex[0] - v * ex[1], o[1] + u * ex[1] + v * ex[0]
 
 
+def base_to_paper(ws, x, y):
+    """Base (x, y) [mm] → paper (u, v) [mm] (inverse of paper_to_base; x_axis is a unit vector)."""
+    o, ex = ws['workspace']['origin'], ws['workspace']['x_axis']
+    dx, dy = x - o[0], y - o[1]
+    return dx * ex[0] + dy * ex[1], -dx * ex[1] + dy * ex[0]
+
+
+def writing_area(ws):
+    """(u0, v0, u1, v1) of the writing area = paper minus margin_mm on every side. The margin is never inked
+    (2026-12-15: margin 20 → 25 mm, write_text refuses before moving if any ink would reach it)."""
+    w = ws['workspace']
+    m, (pw, ph) = float(w['margin_mm']), w['size_mm']
+    return m, m, pw - m, ph - m
+
+
+MARK_INSET_MM = 0.75   # 기준 표식 ㄱ자 꼭짓점: 쓰기 영역 꼭짓점에서 이만큼 안쪽 (표식 먹 반폭 약 0.5 mm + 여유 → 여백에 안 닿음)
+
+
 def surface_z(ws, x, y):
     p = ws['workspace']['plane']
     return p['a'] * x + p['b'] * y + p['c']

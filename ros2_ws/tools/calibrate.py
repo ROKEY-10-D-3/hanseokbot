@@ -174,11 +174,17 @@ def cmd_workspace(ws, cfg, a):
     elif a.anchor or ws.get('anchor'):
         if not a.anchor:
             st = ws['anchor']
-            if st['margin_mm'] != pc['margin_mm']:
-                raise SystemExit(f"저장된 기준점은 여백 {st['margin_mm']} mm 기준, 지금 설정은 {pc['margin_mm']} mm: anchor 다시 저장")
+            inset = float(st.get('margin_mm', pc['margin_mm']))   # 기준점을 가르친 안쪽 거리 (예: 20)
             a.anchor = st['pose']
+        else:
+            inset = float(pc['margin_mm'])                         # --anchor로 준 값은 지금 여백에서 잰 것
         anchor_pose = list(a.anchor) if len(a.anchor) == 6 else None
-        frame = W.frame_from_anchor(a.anchor[:2], pc['size_mm'], pc['margin_mm'], pc['right_axis'], pc['down_axis'])
+        # 종이 위치는 기준점과 그 안쪽 거리로, 여백(쓰기 영역·측정점)은 robot.yaml 값으로 (2026-12-15 여백 20 → 25:
+        # 기준점은 20 mm 안쪽에서 가르친 그대로 두고 여백만 바꿈. 예전에는 둘이 다르면 멈췄음)
+        frame = W.frame_from_anchor(a.anchor[:2], pc['size_mm'], inset, pc['right_axis'], pc['down_axis'])
+        frame['margin_mm'] = float(pc['margin_mm'])
+        if inset != frame['margin_mm']:
+            print(f"기준점은 여백 {inset:g} mm 기준으로 가르친 값, 쓰기 여백·측정점은 {frame['margin_mm']:g} mm")
     elif a.plan:
         raise SystemExit('--plan 은 --anchor X Y (또는 --heights) 가 필요')
     else:

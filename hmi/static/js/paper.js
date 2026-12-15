@@ -179,7 +179,7 @@ HS.paper = (function () {
 
     if (guides !== 'none') {
       const g = el('g', { class: 'guides' });
-      // 쓰기 영역 (여백 2 cm 안쪽)
+      // 쓰기 영역 (여백 2.5 cm 안쪽, 12/15 20 → 25 mm)
       g.appendChild(el('rect', { class: 'area', x: L.ax, y: L.ay, width: L.aw, height: L.ah }));
       if (guides === 'full') {
         // 관리자: 줄마다 높이 띠(줄 간격)와 가운데 세로선 → 줄 나눔·가운데 정렬이 눈에 보이게
