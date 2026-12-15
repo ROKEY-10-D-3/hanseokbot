@@ -52,7 +52,7 @@ HS.CONFIG = {
   //   static/layout.json(ros2_ws/tools/export_layout.py가 만듦)이 있으면 그 값을 먼저 쓴다.
   PAPER: {
     SIZE_MM: [210, 148],    // A5 가로 (글씨 방향 기준 가로 × 세로)
-    MARGIN_MM: 20,          // 여백 2 cm (상하좌우)
+    MARGIN_MM: 25,          // 여백 25 mm (상하좌우, 2026-12-15 20→25 = robot.yaml paper.margin_mm)
     CELL_MM: 25,            // 글자 칸 크기 25 mm (robot.yaml writing.cell_mm)
     LINE_RATIO: 1.15,       // 줄 간격 = 칸 × 이 값 (28.75 mm)
     INK_BOTTOM: 1.02,       // 글자 먹이 칸 아래로 내려오는 정도 (write_text.py INK_BOTTOM, 줄 수 계산용)
@@ -90,7 +90,7 @@ HS.CONFIG = {
     IDLE_MS: 3 * 60 * 1000,         // 초상화 화면 무입력 시 처음으로 (휴대폰으로 사진 고르는 시간 포함)
     COUNTDOWN_S: 3,                 // 웹캠 촬영 카운트다운
     POLL_MS: 1000,                  // 휴대폰 업로드 결과를 확인하는 간격
-    NAME_MAX: 8,                    // 그림 옆 글(이름·짧은 글) 최대 글자 수 (공백 제외) = hmi/portrait.py NAME_MAX
+    NAME_MAX: 12,                   // 그림 옆 글(이름·짧은 글) 최대 글자 수 (공백 제외) = hmi/portrait.py NAME_MAX. 칸 15 mm 고정, 세로 6자마다 열 바꿈(최대 3열)
   },
 
   /* ───────── 화면 동작 ───────── */

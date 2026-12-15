@@ -39,10 +39,10 @@ HANGUL = re.compile(r'[가-힣 ]*')       # 로봇이 쓸 수 있는 글자: 완
 
 @dataclass(frozen=True)
 class PaperSpec:
-    """칸 설정. 기본값 = robot.yaml(writing·paper) = hmi/static/layout.json (A5 210×148, 여백 20, 칸 25)."""
+    """칸 설정. 기본값 = robot.yaml(writing·paper) = hmi/static/layout.json (A5 210×148, 여백 25, 칸 25)."""
     paper_w: float = 210.0
     paper_h: float = 148.0
-    margin: float = 20.0         # 상하좌우 같음 (robot.yaml paper.margin_mm)
+    margin: float = 25.0         # 상하좌우 같음 (robot.yaml paper.margin_mm, 2026-12-15 20→25)
     cell: float = 25.0           # 문구 글자 칸 [mm] (writing.cell_mm)
     line_ratio: float = 1.15     # 줄 간격 = 칸 × 이 값 (writing.line_ratio) → 28.75 mm
     ink_bottom: float = 1.02     # 먹이 칸 위에서 이 배수만큼 내려옴 (write_text.INK_BOTTOM)

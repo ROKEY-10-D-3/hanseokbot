@@ -35,17 +35,30 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PORTRAIT_DIR = ROOT / "portrait" / "claude"
 
-# ───────── 종이 배치 (A5 가로, 여백 20 mm = robot.yaml paper) ─────────
-PAPER_W, PAPER_H, MARGIN = 210.0, 148.0, 20.0
+# ───────── 종이 배치 (A5 가로, 여백 = robot.yaml paper → static/layout.json, 2026-12-15부터 25 mm) ─────────
+def _paper_from_layout():
+    """static/layout.json(ros2_ws/tools/export_layout.py가 robot.yaml로 만듦)의 종이·여백. 없으면 A5·25 mm."""
+    try:
+        import json
+        d = json.loads((Path(__file__).resolve().parent / "static" / "layout.json").read_text(encoding="utf-8"))
+        (w, h), m = d["paper_mm"], d["margin_mm"]
+        return float(w), float(h), float(m)
+    except (OSError, ValueError, KeyError):
+        return 210.0, 148.0, 25.0
+
+
+PAPER_W, PAPER_H, MARGIN = _paper_from_layout()
 INK_BOTTOM = 1.02            # 글자 먹이 칸 아래로 내려오는 정도 (write_text.py INK_BOTTOM)
-PORTRAIT_SIDE = PAPER_H - 2 * MARGIN          # 108 mm: 쓰기 영역 세로 전체 (정사각 크롭)
+PORTRAIT_SIDE = PAPER_H - 2 * MARGIN          # 98 mm (여백 25): 쓰기 영역 세로 전체 (정사각 크롭) = layout()의 box
 NAME_GAP = 5.0               # 초상화 칸과 이름 사이 최소 간격 [mm]
-NAME_CELL = 15.0             # 이름 글자 칸 기본 [mm] (글씨 25 mm보다 작게: 낙관처럼)
-NAME_CELL_MIN = 12.0         # 글이 길면 이 크기까지 줄인다 (붓 굵기 0.5~2 mm에서 획이 뭉개지지 않는 선, 실기 확인 필요)
-NAME_PITCH = 1.05            # 세로쓰기 글자 간격 = 칸 × 이 값 (위아래 글자 먹이 닿지 않게)
-NAME_MAX = 8                 # 이름·짧은 글 최대 글자 수 (공백 제외). 세로 108 mm에 12.9 mm 칸으로 8자가 들어감
-# 이름 방향 (2026-12-15): 'vertical' = 오른쪽 끝에 위→아래 세로쓰기(서예 낙관처럼), 아래쪽 맞춤 (기본)
-#                         'horizontal' = 오른쪽 아래 가로 한 줄
+NAME_CELL = 15.0             # 글 칸 [mm] (고정: 붓펜으로 더 작게는 어려움, 2026-12-15 사용자 판단 → 줄이지 않고 줄 바꿈)
+NAME_PITCH = 1.05            # 줄 안 글자 간격 = 칸 × 이 값 (먹이 닿지 않게)
+NAME_LINE = 1.15             # 줄(세로쓰기면 열) 간격 = 칸 × 이 값 (글씨 write_text line_ratio와 같음)
+NAME_SPACE = 0.5             # 줄 안 띄어쓰기 = 반 칸
+NAME_MAX_LINES = 3           # 최대 줄(열) 수 (세로 3열이면 초상화 남은 폭 110 mm ≥ 98 mm)
+NAME_MAX = 12                # 최대 글자 수 (공백 제외, 어절 줄 바꿈 때문에 3열 × 6칸보다 작게). 세로 98 mm에 15 mm 칸이 6자 (여백 25 mm)
+# 이름 방향 (2026-12-15): 'vertical' = 오른쪽 끝에 위→아래 세로쓰기(서예 낙관처럼), 넘치면 왼쪽으로 다음 열, 아래쪽 맞춤 (기본)
+#                         'horizontal' = 오른쪽 아래 가로쓰기, 넘치면 다음 줄, 오른쪽·아래쪽 맞춤
 NAME_DIR = "vertical"
 # 선 굵기: 선화 px 굵기(1~4 px, 384 px 크롭) × 이 값 = 붓 굵기 mm.
 # 붓펜 측정표(brush_lut 2026-12-13_v20) 범위 0.52~2.0 mm에 맞춤: 1 px → 0.5 mm, 4 px → 2.0 mm
@@ -94,47 +107,81 @@ def available() -> tuple[bool, str]:
     return (_mods is not None, _err or "")
 
 
+def _wrap(text: str, per_line: int) -> list[str]:
+    """어절(띄어쓰기) 단위로 줄 나누기. 한 줄(per_line칸)보다 긴 어절은 고르게 자름 (7자 → 4+3, paper_layout과 같은 생각).
+    줄 길이 = 글자 1칸 + 띄어쓰기 반 칸."""
+    pieces = []
+    for w in text.split():
+        k = -(-len(w) // per_line)                       # 조각 수
+        size = -(-len(w) // k)
+        pieces += [w[i:i + size] for i in range(0, len(w), size)]
+    lines, cur = [], ""
+    width = lambda s: sum(NAME_SPACE if c == " " else 1.0 for c in s)
+    for p in pieces:
+        cand = f"{cur} {p}" if cur else p
+        if cur and width(cand) > per_line + 1e-9:
+            lines.append(cur)
+            cur = p
+        else:
+            cur = cand
+    if cur:
+        lines.append(cur)
+    return lines
+
+
 def layout(name: str, direction: str | None = None) -> dict:
-    """이름 칸과 초상화 칸(정사각) 배치. 이름은 쓰기 영역 오른쪽 아래 끝에 맞추고, 초상화는 남은 왼쪽 영역 가운데.
-    → {"dir", "box": [x, y, side], "cells": [{ch, x, y, size}]}  (종이 왼쪽 위 원점 mm, 칸 = 글자 왼쪽 위)
-    세로: 칸 15 mm × 글자 수가 쓰기 영역 세로(108 mm)를 넘으면 칸을 줄임. 초상화 칸 = 108 mm, 이름 열 왼쪽에 5 mm 띄우고 가운데.
-    가로: 이름 한 줄(오른쪽 아래). 초상화는 왼쪽 여백에 붙이고, 이름 줄 폭이 남은 폭을 넘으면 칸을 줄임."""
+    """글 칸과 초상화 칸(정사각) 배치 → {"dir", "lines", "box": [x, y, side], "cells": [{ch, x, y, size}]}
+    (종이 왼쪽 위 원점 mm, 칸 = 글자 왼쪽 위). 글 칸은 15 mm 고정, 넘치면 줄(열)을 바꾼다(최대 3줄).
+    세로: 첫 열이 쓰기 영역 오른쪽 끝, 다음 열은 왼쪽으로(줄 간격 1.15칸). 열은 위를 맞추고 글 덩어리 아래끝 = 쓰기 영역 아래.
+          초상화 칸 = 쓰기 영역 세로(98 mm), 글 덩어리 왼쪽 5 mm까지 남은 폭 가운데.
+    가로: 줄마다 오른쪽 맞춤, 덩어리 아래끝 = 쓰기 영역 아래. 초상화는 왼쪽 여백에 붙이고 글 덩어리 위·왼쪽과 겹치면 거절."""
     direction = direction or NAME_DIR
-    chars = [c for c in name if not c.isspace()]
-    if len(chars) > NAME_MAX:
+    text = " ".join(name.split())
+    n_chars = len(text.replace(" ", ""))
+    if n_chars > NAME_MAX:
         raise PortraitError(f"{NAME_MAX}글자까지 쓸 수 있어요 · Up to {NAME_MAX} letters")
     right, bottom = PAPER_W - MARGIN, PAPER_H - MARGIN
     area_w, area_h = PAPER_W - 2 * MARGIN, PAPER_H - 2 * MARGIN
-    side = PORTRAIT_SIDE
+    side = area_h
+    size, pitch, line = NAME_CELL, NAME_CELL * NAME_PITCH, NAME_CELL * NAME_LINE
+    adv = lambda c: (NAME_SPACE if c == " " else 1.0) * pitch
+    if direction == "vertical":
+        per = int((area_h - INK_BOTTOM * size) // pitch) + 1            # 한 열 글자 수 (98 mm → 6)
+    elif direction == "horizontal":
+        per = int(area_w // size)
+    else:
+        raise ValueError(f"글 방향은 vertical / horizontal: {direction}")
+    lines = _wrap(text, per) if text else []
+    if len(lines) > NAME_MAX_LINES:
+        raise PortraitError(f"글이 너무 길어요 ({NAME_MAX_LINES}줄까지) · Text is too long")
     cells = []
     if direction == "vertical":
-        text = " ".join(name.split())
-        # 글자 = 한 칸, 띄어쓰기 = 반 칸 (가로 가운데 정렬 글씨와 같은 비율). 마지막 글자 먹 아래끝 = 쓰기 영역 아래
-        adv = [0.5 if c == " " else 1.0 for c in text]
-        units = sum(adv[:-1]) * NAME_PITCH + INK_BOTTOM if text else INK_BOTTOM
-        size = math.floor(min(NAME_CELL, area_h / units) * 100) / 100   # 0.01 mm 내림: 반올림으로 영역을 넘지 않게
-        if chars and size < NAME_CELL_MIN:
+        h = max((sum(adv(c) for c in ln[:-1]) + INK_BOTTOM * size for ln in lines), default=0.0)
+        top = bottom - h
+        for i, ln in enumerate(lines):
+            x, y = right - size - i * line, top
+            for c in ln:
+                if c != " ":
+                    cells.append({"ch": c, "x": round(x, 2), "y": round(y, 2), "size": size})
+                y += adv(c)
+        left = (right - size - (len(lines) - 1) * line) if lines else right + NAME_GAP
+        free = left - NAME_GAP - MARGIN
+        if free < side - 1e-6:
             raise PortraitError("글이 너무 길어요 · Text is too long")
-        x = right - size
-        y = bottom - units * size
-        for c, a in zip(text, adv):
-            if c != " ":
-                cells.append({"ch": c, "x": round(x, 2), "y": round(y, 2), "size": round(size, 2)})
-            y += a * NAME_PITCH * size
-        free = (x - NAME_GAP if chars else right) - MARGIN             # 초상화가 쓸 수 있는 폭
-        x0 = MARGIN + max(0.0, (free - side) / 2)
-    elif direction == "horizontal":
-        x0 = MARGIN
-        room = right - (x0 + side + NAME_GAP)
-        size = min(NAME_CELL, room / max(1, len(chars)))
-        if chars and size < NAME_CELL_MIN:
-            raise PortraitError("가로로 쓰기엔 글이 너무 길어요 · Text is too long")
-        y = bottom - INK_BOTTOM * size
-        x1 = right - size * len(chars)
-        cells = [{"ch": c, "x": round(x1 + i * size, 2), "y": round(y, 2), "size": round(size, 2)} for i, c in enumerate(chars)]
+        x0 = MARGIN + (free - side) / 2
     else:
-        raise ValueError(f"이름 방향은 vertical / horizontal: {direction}")
-    return {"dir": direction, "box": [round(x0, 2), MARGIN, side], "cells": cells}
+        x0 = MARGIN
+        y_top = bottom - INK_BOTTOM * size - (len(lines) - 1) * line
+        for i, ln in enumerate(lines):
+            w = sum(adv(c) for c in ln[:-1]) + size
+            x, y = right - w, y_top + i * line
+            if x < x0 + side + NAME_GAP - 1e-6:
+                raise PortraitError("가로로 쓰기엔 글이 너무 길어요 · Text is too long")
+            for c in ln:
+                if c != " ":
+                    cells.append({"ch": c, "x": round(x, 2), "y": round(y, 2), "size": size})
+                x += adv(c)
+    return {"dir": direction, "lines": lines, "box": [round(x0, 2), MARGIN, side], "cells": cells}
 
 
 def name_cells(name: str, direction: str | None = None) -> list[dict]:

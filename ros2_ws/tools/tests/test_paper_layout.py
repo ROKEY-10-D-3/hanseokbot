@@ -9,7 +9,7 @@ import workspace_lib as W  # noqa: E402
 import write_text as T  # noqa: E402
 
 S = P.PaperSpec()
-AX, AY, AW, AH = S.area                                       # 20, 20, 170, 108
+AX, AY, AW, AH = S.area                                       # 25, 25, 160, 98 (여백 25 mm, 2026-12-15)
 FULL18 = '무궁화삼천리화려강산대한사람대한으로'                # 띄어쓰기 없는 18자 = 최대 칸 (모든 글자 데이터 있음)
 CASES = {'1자': '봇', '6자': '대한민국만세', '띄어쓰기': '사랑해 대한민국', '18자': FULL18,
          '띄어쓰기 17칸': '무궁화 삼천리 화려강산 대한사람'}
@@ -20,7 +20,7 @@ def text_cells(r):
 
 
 def ws():
-    f = W.frame_from_anchor((420.0, 108.0), [210, 148], 20, '+x', '-y')
+    f = W.frame_from_anchor((420.0, 108.0), [210, 148], 25, '+x', '-y')
     return {'workspace': {**f, 'plane': {'a': 0.0, 'b': 0.0, 'c': 30.0}}, 'pen': {'length_mm': 95.0}}
 
 
@@ -28,11 +28,11 @@ def test_spec_matches_layout_json_and_robot_yaml():
     root = Path(__file__).resolve().parents[3]
     assert (S.cols, S.rows, S.max_cells, S.line) == (6, 3, 18, pytest.approx(28.75))
     j = P.spec_from_layout_json(root / 'hmi/static/layout.json')
-    assert (j.cols, j.rows, j.cell, j.margin) == (6, 3, 25.0, 20.0) and j.line == pytest.approx(28.75)
+    assert (j.cols, j.rows, j.cell, j.margin) == (6, 3, 25.0, 25.0) and j.line == pytest.approx(28.75)
     pytest.importorskip('yaml')
     y = P.spec_from_robot_yaml(root / 'ros2_ws/config/robot.yaml')
     assert (y.cols, y.rows, y.max_cells) == (S.cols, S.rows, S.max_cells)
-    assert T.grid((210, 148), 20, 25) == (S.cols, S.rows)
+    assert T.grid((210, 148), 25, 25) == (S.cols, S.rows)
 
 
 @pytest.mark.parametrize('text', list(CASES.values()))
@@ -57,14 +57,14 @@ def test_one_char_center_is_in_the_middle():
     assert c['x'] + 12.5 == pytest.approx(105.0)                      # 가로 가운데 = 종이 가운데
     assert c['y'] + S.ink_bottom * 25 / 2 == pytest.approx(74.0)       # 먹 범위 세로 가운데 = 종이 가운데
     t, = text_cells(P.arrange('봇', mode='top_left', spec=S))
-    assert (t['x'], t['y']) == (20.0, 20.0)                             # 지금 방식은 왼쪽 위 구석
+    assert (t['x'], t['y']) == (25.0, 25.0)                             # 예전 방식은 왼쪽 위 구석
 
 
 def test_six_chars_one_line_centered_uses_full_width():
     r = P.arrange('대한민국만세', spec=S)
     xs = [c['x'] for c in text_cells(r)]
-    assert r['lines'] == ['대한민국만세'] and xs[0] == pytest.approx(30.0)   # (170 − 150) / 2 = 10 → 오른쪽 20 mm 쏠림 없음
-    assert P.arrange('대한민국만세', mode='top_left', spec=S)['bbox'][2] == pytest.approx(170.0)   # 지금은 오른쪽 20 mm 빔
+    assert r['lines'] == ['대한민국만세'] and xs[0] == pytest.approx(30.0)   # 25 + (160 − 150) / 2 → 오른쪽 쏠림 없음
+    assert P.arrange('대한민국만세', mode='top_left', spec=S)['bbox'][2] == pytest.approx(175.0)   # 예전 방식은 오른쪽 10 mm 빔
 
 
 def test_space_breaks_line_by_word_and_is_not_drawn():
@@ -78,7 +78,9 @@ def test_space_breaks_line_by_word_and_is_not_drawn():
 
 
 def test_word_wrap_is_balanced_no_orphan_last_char():
-    assert P.arrange('하늘과 바람과 별과 시', spec=S)['lines'] == ['하늘과 바람과', '별과 시']
+    # 여백 25 mm: '하늘과 바람과'(6.5칸 = 162.5 mm)가 160 mm에 안 들어가 3줄. 마지막 줄에 '시' 한 글자만 남지 않음
+    assert P.arrange('하늘과 바람과 별과 시', spec=S)['lines'] == ['하늘과', '바람과', '별과 시']
+    assert P.arrange('하늘과 바람과 별과 시', spec=P.PaperSpec(margin=20))['lines'] == ['하늘과 바람과', '별과 시']
     assert P.arrange('가나다라마바사아', spec=S)['lines'] == ['가나다라', '마바사아']      # 긴 어절은 6+2가 아니라 고르게
 
 
