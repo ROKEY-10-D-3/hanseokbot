@@ -185,7 +185,7 @@ def main(argv=None):
     node = Node('hanseokbot_node')
     node.declare_parameter('robot', 'sim')               # sim / real
     node.declare_parameter('char_sec', 1.5)              # sim: 글자당 초 (fake_robot과 같음)
-    node.declare_parameter('place_after_job', False)     # 꽂기 (FSM_DESIGN 결정: 지금은 끔)
+    node.declare_parameter('place_after_job', True)      # 쓸 때마다 뽑고 꽂기 (12/15 사용자 결정). false면 쥔 채 홈 대기
     node.declare_parameter('reject_topic', True)         # 거절 전용 토픽 /hanseokbot/write_rejected (2026-12-14 결정). false면 write_done(false)
     robot = node.get_parameter('robot').value
     log = node.get_logger().info
