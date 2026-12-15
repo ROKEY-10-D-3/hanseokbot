@@ -51,6 +51,16 @@ button { font-family: inherit; font-size: inherit; color: inherit; cursor: point
 /* 헤더 */
 .hdr { position: relative; display: flex; align-items: center; gap: 16px; padding: 22px 48px; height: 112px; }
 .logo { font-family: var(--gs); font-size: 64px; line-height: 1; }
+/* 왼쪽 위 한석봇 얼굴 (img/hanseokbot_logo.jpg): 눈 레이저처럼 금빛이 은은하게 */
+/* 헤더(112px) 안에 들어가는 크기: 위 색띠(노란 줄 포함 27px)와 겹치지 않게 72px + 위쪽 여백 */
+.hdr:has(.logo-img) { padding-top: 30px; padding-bottom: 10px; }
+.logo-img { width: 72px; height: 72px; box-sizing: border-box; border-radius: 16px; object-fit: cover; display: block;
+  border: 2px solid #d9a441; animation: laser-glow 2.4s ease-in-out infinite; }
+@keyframes laser-glow {
+  0%, 100% { box-shadow: 0 0 6px rgba(255, 196, 40, .35); }
+  50%      { box-shadow: 0 0 18px rgba(255, 196, 40, .85), 0 0 4px rgba(255, 230, 120, .9); }
+}
+@media (prefers-reduced-motion: reduce) { .logo-img { animation: none; } }
 .t1 { font-weight: 700; font-size: 26px; }
 .sub { color: var(--muted); font-size: 18px; }
 .small { font-size: 15px; }
@@ -98,7 +108,7 @@ button { font-family: inherit; font-size: inherit; color: inherit; cursor: point
 .paper-svg.fade .ch.inked { fill: var(--ink-deep); }                             /* 먹으로 채워짐 */
 /* 안내선: 쓰기 영역(여백 2 cm 안쪽)과 글자 칸. 관람객 화면은 연하게, 관리자 화면(full)은 진하게 + 칸 번호·치수 */
 .paper-svg .guides rect { fill: none; vector-effect: non-scaling-stroke; }
-.paper-svg .guides .area { stroke: #d9cbb2; stroke-width: 1; stroke-dasharray: 5 4; }
+.paper-svg .guides .area { stroke: #b19a72; stroke-width: 1.6; stroke-dasharray: 6 4; }   /* 여백 점선: 잘 보이게 (12/15) */
 .paper-svg .guides .cell { stroke: #ebe0cc; stroke-width: 1; }
 .paper-svg.g-full .guides .area { stroke: var(--teal); stroke-width: 1.5; }
 .paper-svg.g-full .guides .cell { stroke: #c9b895; stroke-dasharray: 3 3; }
@@ -107,6 +117,10 @@ button { font-family: inherit; font-size: inherit; color: inherit; cursor: point
 .paper-svg .guides .num { font-family: var(--sans); font-size: 2.6px; fill: #b0a38c; }
 .paper-svg .guides .dim { font-family: var(--sans); font-size: 3.6px; fill: var(--muted); }
 .paper.over { border-color: var(--red); }
+/* 붓 초상화 획 (paper.js renderPortrait): 작성 중에는 흐린 밑그림 → 그린 획부터 먹색 */
+.paper-svg .pst { fill: none; stroke: var(--ink-deep); stroke-linecap: round; stroke-linejoin: round; }
+.paper-svg.fade .pst { stroke: rgba(29, 26, 23, .09); transition: stroke .9s ease; }
+.paper-svg.fade .pst.inked { stroke: var(--ink-deep); }
 .below { text-align: center; margin-top: 14px; min-height: 64px; }
 .pron { font-size: 26px; letter-spacing: 2px; min-height: 34px; }
 
@@ -142,3 +156,7 @@ button { font-family: inherit; font-size: inherit; color: inherit; cursor: point
 .toast { position: absolute; left: 50%; bottom: 40px; z-index: 70; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; background: var(--ink); color: #fff; padding: 14px 26px; border-radius: 12px; font-size: 18px; max-width: 1100px; transition: all .25s; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.warn { background: var(--red); }
+
+/* 한·영 안내 두 줄 (js/bilingual.js): 한국어 아래 줄에 영어를 조금 작게 */
+.bi-en { display: block; margin-top: 3px; font-size: .86em; font-weight: 400; color: var(--muted); }
+.err .bi-en { color: inherit; opacity: .85; }

@@ -7,6 +7,8 @@
  *   - 잠금 상태는 localStorage와 DB(/api/lock) 두 곳에 저장 → 새로고침·브라우저 재시작에도 유지.
  *   - 비밀번호가 맞으면 관리자 페이지로 간다. 잠금 '해제'는 관리자가 '사용자 모드 복귀'를 누를 때 한다.
  *   - 연결이 돌아와도 자동으로 풀지 않는다(요청서 2-3).
+ *   - PyQt 관리자 '복구 > 관람객 화면 잠금 풀기'로 서버(DB) 잠금이 풀리면, 잠긴 동안 3초마다 서버를 확인해 화면도 푼다
+ *     (12/15 QA: 전에는 서버만 풀리고 관람객 화면은 계속 잠겨 있었음). 서버에 아직 안 올라간 잠금(synced=false)은 건드리지 않음.
  *
  * 평상시 관리자 창 (톱니바퀴)
  *   - '관리자 전용 / Staff only' + '← 뒤로 · Back' 버튼, 30초 동안 입력이 없으면 자동으로 닫힘.
@@ -53,6 +55,24 @@ HS.lock = (function () {
     } catch (_) { /* 서버가 꺼져 있으면 app.js가 server 잠금을 건다 */ }
     saveLocal();
     bindModals();
+    setInterval(pollRemote, REMOTE_POLL_MS);
+  }
+
+  /** 잠긴 동안: 관리자가 PyQt에서 잠금을 풀었는지(서버 잠금 없음) 확인해서 화면도 푼다. 연결 복구로 자동 해제하는 것은 아님. */
+  const REMOTE_POLL_MS = 3000;
+  async function pollRemote() {
+    if (!state.locked || !state.synced) return;
+    let remote;
+    try { remote = await HS.api.getLock(); } catch (_) { return; }   // 서버 꺼짐: 그대로 잠금
+    if (remote.locked || !state.locked || !state.synced) return;
+    state = { locked: false, reason: '', detail: '', since: null, synced: true };
+    saveLocal();
+    console.warn('[lock] 관리자(PyQt)가 잠금을 풀었음');
+    refreshOverlay();
+    if (HS.app.mode() === 'user') {
+      HS.app.go('home');
+      HS.ui.toast('점검이 끝났어요 · Ready again');
+    }
   }
 
   /** 서버가 꺼져 있던 동안 생긴 잠금을 DB 오류 기록에 남긴다. */

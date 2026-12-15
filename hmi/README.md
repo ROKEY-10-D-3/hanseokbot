@@ -1,14 +1,17 @@
 # hmi — 관람객 화면 + 관리자 페이지
 
 체험 부스 노트북에서 띄우는 웹앱입니다. 관람객이 이름·문구를 고르면 로봇에 보내고,
-구석의 관리자 버튼 → 비밀번호로 관리자 페이지(상태·기록·문구 관리·로봇 조작)에 들어갑니다.
+구석의 관리자 버튼 → 비밀번호를 넣으면 **PyQt 관리자 창**이 자동으로 뜹니다. 관리(통계·로봇·복구·작업면·문구·기록)는 모두 이 창에서 하고, 웹 관리자 화면은 입구(창 상태·ROS 연결·사용자 모드 복귀)만 합니다.
 로봇과는 rosbridge로 통신하며, ROS 빌드와는 따로 실행합니다.
 
 | 무엇 | 어디 | 누가 쓰나 |
 |---|---|---|
-| 관람객 화면 + 관리자 페이지 (웹) | `static/` + `server.py` | 관람객, 부스 담당 |
+| 관람객 화면 + 관리자 입구 화면 (웹) | `static/` + `server.py` | 관람객, 부스 담당 |
+| 관리자 앱 (PyQt5 + rclpy) | `admin_qt/` ([README](admin_qt/README.md)) | 부스 담당·개발자 (관리자 입구에 있는 동안만 자동으로 켜짐) |
 
-관리자 로봇 조작은 웹 관리자 페이지의 `로봇 조작` 하나로 합니다. PyQt 데스크톱 앱(`admin_qt`)은 쓰지 않기로 해서(2026-12-14) 지웠고, 코드는 **`archive/hmi-admin-pyqt` 브랜치**에 보관했습니다(머지하지 않는 보관용).
+**PyQt 관리자 앱은 웹 관리자 페이지와 같이 켜지고 꺼집니다.** 비밀번호를 넣고 관리자 페이지에 들어가면 `server.py`가 `python3 -m admin_qt --managed`를 띄우고,
+`사용자 모드 복귀`를 누르거나 탭을 닫으면 끕니다. 탭이 죽어 신호(5초마다 ping)가 15초 끊겨도 서버가 끄고, 서버를 끄면 같이 꺼집니다(`admin_qt_launcher.py`).
+**관리 기능은 PyQt 창에만 있습니다.** 웹 관리자 페이지에 있던 로봇 조작(2026-12-15)과 대시보드·작업 기록·문구 관리(2026-12-15 통합)는 PyQt와 겹쳐서 뺐고, 웹에는 입구 화면(PyQt 창 상태 + `창 다시 열기`, ROS 연결·로봇 상태, 잠금 안내, `사용자 모드 복귀`)만 남겼습니다. 2026-12-14 한때 PyQt를 지웠다가(보관: `archive/hmi-admin-pyqt`) 과제 요구사항이라 다시 넣었습니다.
 
 설계 원본: Notion "UI 초기 디자인". 조선궁서체 TTF는 저장소에 없으므로 직접 넣어야 합니다.
 
@@ -23,15 +26,20 @@ pip install -r requirements.txt          # 처음 한 번 (fastapi, uvicorn, web
                                           # (apt의 pydantic 1.10·websockets 10.4에서도 동작)
 cp <어딘가>/ChosunGs.TTF fonts/           # 처음 한 번 (조선궁서체, 커밋 금지)
 python3 server.py                         # → http://localhost:8000  (Chrome에서 열고 F11)
+                                          # PyQt 앱이 ROS와 통신하려면 이 터미널에서 먼저 ROS·ws_dsr를 source (아래)
+python3 server.py --admin-qt sim          # ROS 없이: PyQt 앱을 가짜 로봇으로 (화면 시험)
+python3 server.py --admin-qt off          # PyQt 앱을 켜지 않음 (로봇 조작 없이 화면만)
 ```
+- `--admin-qt ros`(기본)는 `server.py`를 띄운 파이썬으로 `python3 -m admin_qt --managed`를 실행합니다. 그래서 **server.py를 `source /opt/ros/jazzy/setup.bash && source ~/ws_dsr/install/setup.bash && export ROS_DOMAIN_ID=70` 한 터미널에서** 띄워야 합니다. 안 하면 관리자 페이지에 "PyQt 관리자 앱이 켜져 있지 않습니다… rclpy를 불러오지 못함" 알림이 뜹니다. 다른 파이썬(예: venv의 서버 + 시스템 ROS)이면 `--admin-qt-python /usr/bin/python3`. 앱 출력은 `logs/admin_qt_proc.log`.
 - 처음 실행하면 `hanseokbot.db`가 자동으로 생기고 `seed_data.json`의 초기 데이터(추천 문구 8개, K-스타 20명)가 들어갑니다.
 - 실행 환경은 **ROS 2 Jazzy**(Ubuntu 24.04)입니다. 로봇 통신을 위해 rosbridge가 켜져 있어야 합니다:
   `sudo apt install ros-jazzy-rosbridge-suite` (처음 한 번) → `source /opt/ros/jazzy/setup.bash && source ~/ws_dsr/install/setup.bash && export ROS_DOMAIN_ID=70` → `ros2 launch rosbridge_server rosbridge_websocket_launch.xml`
   (**ws_dsr도 source해야** 관리자 `정지` 버튼이 두산 정지 서비스를 부를 수 있습니다. 없으면 `No module named 'dsr_msgs2'`)
 - 한 PC에서 rosbridge·서버·브라우저를 모두 실행합니다. 서버 API에는 인증이 없으니 외부(`--host 0.0.0.0`)로 열지 마세요.
 - **로봇 없이 확인**: ROS2가 있으면 `python3 tools/fake_robot.py`, ROS2가 없으면(맥북 등) `python3 tools/mock_rosbridge.py`. 명령·자동 테스트·체크리스트는 **[TESTING.md](TESTING.md)**, 로봇과 합칠 때는 [INTEGRATION.md](INTEGRATION.md).
+- **영→한 번역(오프라인)**: 부스 PC에서 인터넷 될 때 한 번 `bash tools/setup_translate.sh` (ctranslate2·sentencepiece 설치 + Argos 영→한 모델 약 100 MB를 `models/`에 받음, 커밋 안 함). 그 뒤로는 인터넷 없이 CPU로 번역합니다. 모델이 없으면 번역만 꺼지고 한국어 칸에 직접 쓰면 됩니다. 시험: `python3 translator.py "I love you, Tom" Tom=톰`
 - 관리자 비밀번호: `admin` (`static/js/config.js`에서 변경)
-- 관리자 `로봇 조작`의 명령 기록은 화면에 최근 12줄, 전체는 `hmi/logs/admin_robot.log`(1 MB × 4개 순환, 커밋 안 함, 위치는 `HANSEOKBOT_LOG_DIR`로 변경)에 남습니다.
+- PyQt 로봇 조작 창의 명령 기록은 `hmi/logs/admin_qt.log`(1 MB × 4개 순환), 앱 출력은 `hmi/logs/admin_qt_proc.log`에 남습니다(커밋 안 함, 위치는 `HANSEOKBOT_LOG_DIR`로 변경).
 
 ## 화면
 
@@ -39,20 +47,31 @@ python3 server.py                         # → http://localhost:8000  (Chrome�
 |---|---|
 | 첫 화면 | 名 내 이름 / 字 원하는 글자 / 星 K-스타 이름 카드 + 훈민정음 서문. 60초 무입력 시 처음으로 |
 | 내 이름 | 한글 이름은 그대로, 영어 이름은 외래어 표기법 규칙으로 한글 변환(수정 가능) + 글자별 로마자 발음 |
-| 원하는 글자 | 한글만 입력(영어·숫자·기호는 입력 즉시 지움), 띄어쓰기 포함 최대 18칸 + 추천 문구 버튼(한글/발음/뜻). 추천 문구로 쓰면 작성 중·완성 화면에 속담+영어와 출처 줄(한국 속담 / 사자성어, `문구 관리`의 '종류'로 바꿈) |
+| 원하는 글자 | 한글 입력, 또는 **영어로 쓰면 바로 아래 '한국어 (수정 가능)' 칸에 오프라인 번역**(이름 단어는 버튼으로 골라 소리대로: Tom → 톰, 대문자 이름은 미리 골라 둠). 로봇에는 한국어 칸 글자를 보냄. 한글은 숫자·기호를 입력 즉시 지움, 띄어쓰기 포함 최대 18칸 + 추천 문구 버튼(한글/발음/뜻). 추천 문구로 쓰면 작성 중·완성 화면에 속담+영어와 출처 줄(한국 속담 / 사자성어, `문구 관리`의 '종류'로 바꿈) · **🎲 아무거나**: 로봇이 쓸 수 있는 짧은 문구(18칸 이하, 글자 데이터·예외 검사 통과)를 무작위로 넣고 뜻을 보여 줌 (`js/hangul_stories.js`) |
 | (입력 화면 공통) | 로봇 획 데이터에 없는 글자는 미리보기에서 빨간색 + '아직 쓸 수 없는 글자예요 · Not available yet: 꿀', 확인 버튼 비활성. 영어 이름은 한글로 바꾼 결과로 확인 |
 | K-스타 이름 | 아이돌·캐릭터·드라마 탭, 그룹별 이름 버튼 |
-| 작성 중 | 흐린 밑글씨 위에 로봇 진행률(`/write_progress`)만큼 먹색으로 채움, 로봇팔 라인아트 |
+| 붓 초상화 | ① 글(이름이나 짧은 글, 띄어쓰기 빼고 8글자) ② 사진: **웹캠 3·2·1 촬영**(기본) 또는 **휴대폰 QR 업로드**(보조) ③ 로봇이 그릴 획 그대로 미리보기·다시 찍기 → 그리기. 초상화(98 mm 정사각 = 여백 25 mm 안 세로 전체)는 남은 폭 가운데, 글은 오른쪽 끝에 세로로(칸 20 mm 고정 — 글씨 25 mm보다 작아 실기 확인 필요, 한 열 4자, 넘치면 어절 단위로 왼쪽에 다음 열, 최대 2열, 덩어리 아래쪽 맞춤). 아래 '붓 초상화' 절 |
+| 작성 중 | 흐린 밑글씨 위에 로봇 진행률(`/write_progress`)만큼 먹색으로 채움, 로봇팔 라인아트 · 추천 문구가 아닌 글(이름·직접 입력·K-스타·초상화)이면 속담 자리에 **한글 이야기** 한 줄(한·영, 24개 중 무작위, 완성 화면에도) |
 | 완성 | 작품 안내, 10초 뒤 처음으로 (`처음으로 · Home` 버튼으로 바로 이동 가능) |
-| 관리자 | 대시보드(붓펜 n/X·ROS 연결·오늘 작성), 작업 기록(작성·오류, CSV), 문구 관리(DB 편집), 로봇 조작(정지·홈·펜 들기/꽂기·그리퍼·A5 배치 미리보기), 사용자 모드 복귀 |
+| 관리자 (웹 입구) | PyQt 창 상태(켜짐/꺼짐) + `창 다시 열기`, ROS 연결·로봇 상태, 잠금 안내 띠, `사용자 모드 복귀`(= 잠금 해제) |
+| PyQt 창 (관리자 입구에 있는 동안) | 대시보드(붓펜 n/X·리셋·오늘 작성·통계 그래프) / 로봇(정지 Esc·홈·펜·그리퍼·J1~6·XYZABC) / 복구 / 작업면·설정(옵션·오프셋 JSON) / 콘텐츠(추천 문구·K-스타·예외 글자 편집) / 기록(작성·오류·획 단위 오류, CSV) / 진단(개발자 모드). 자세한 것은 [admin_qt/README](admin_qt/README.md) |
 
 - 종이는 **A5 가로(210×148 mm), 여백 2.5 cm(12/15 2 → 2.5 cm), 글자 칸 25 mm**(`config.js`의 `PAPER`, 로봇 `robot.yaml`과 같은 값)입니다. 한 장에 **6칸 × 3줄 = 최대 18칸(띄어쓰기 포함)**까지 씁니다.
-- 화선지 미리보기(입력·작성 중·완성·관리자 로봇 조작)는 **가운데 정렬**입니다. 띄어쓰기(어절) 단위로 줄을 나누고 줄마다 가로 가운데, 줄 덩어리 전체를 세로 가운데에 놓습니다(줄 안 띄어쓰기는 반 칸, 긴 어절은 고르게 자름, 어절로 3줄을 넘으면 6칸씩 글자 단위). 규칙은 로봇 쪽 `ros2_ws/tools/paper_layout.py`이고, `js/paper.js`는 그걸 그대로 옮긴 것입니다(`tests/test_paper_js_matches_python.py`가 같은 문구로 좌표를 비교). 관리자 `로봇 조작`에서는 줄 띠·가운데선·칸 번호·치수까지 보입니다.
+- 화선지 미리보기(입력·작성 중·완성, PyQt 창)는 **가운데 정렬**입니다. 띄어쓰기(어절) 단위로 줄을 나누고 줄마다 가로 가운데, 줄 덩어리 전체를 세로 가운데에 놓습니다(줄 안 띄어쓰기는 반 칸, 긴 어절은 고르게 자름, 어절로 3줄을 넘으면 6칸씩 글자 단위). 규칙은 로봇 쪽 `ros2_ws/tools/paper_layout.py`이고, `js/paper.js`는 그걸 그대로 옮긴 것입니다(`tests/test_paper_js_matches_python.py`가 같은 문구로 좌표를 비교). 관리자 `로봇 조작`에서는 줄 띠·가운데선·칸 번호·치수까지 보입니다.
 - 로봇 `write_text.py`의 기본 배치도 가운데 정렬이라(2026-12-14부터, 예전 방식은 `--align top_left`) 옵션 없이 쓰면 미리보기와 같은 자리에 씁니다. 로봇을 `--align top_left`로 돌릴 때는 `config.js` `PAPER.ALIGN`도 `'top_left'`로 바꿔 주세요.
 - 화면은 1600×900 기준으로 만들고 창 크기에 맞춰 비율 그대로 확대·축소합니다(1366×768, 1920×1080, F11 모두 스크롤 없음).
 - 입력 화면(내 이름·원하는 글자·K-스타) 오른쪽 위 `← 뒤로 · Back`, Enter = 확인, Esc = 처음으로. 모든 화면 오른쪽 위 연한 ⚙ = 관리자(뒤로가기·30초 자동 닫힘).
 - 붓펜 낙하·통신 끊김·타임아웃·로봇 오류·DB 서버 꺼짐(로봇 응답 없음 잠금은 기본 꺼짐, `config.js`에서 켤 수 있음) → 점검 잠금(비밀번호로만 통과, 새로고침해도 유지).
 - DB 서버가 꺼진 사이 끝난 작업의 기록·붓펜 횟수는 브라우저에 쌓아 두었다가 서버가 살아나면 보냅니다.
+
+## 붓 초상화
+
+- 변환: `portrait.py`가 `portrait/claude`의 로봇용 '혼합' 선화(`pipeline.py` `Pipeline(video=False)` + `make_strokes('hybrid')`: 눈·눈썹·입·턱은 얼굴 랜드마크, 머리·어깨는 XDoG 선)를 사진 한 장에 돌려 종이 mm 획으로 바꿉니다. CPU만으로 약 1초. 선 굵기는 1 px → 0.5 mm로 붓펜 측정표 범위(0.52~2.0 mm)에 맞춥니다.
+- 준비(처음 한 번): `pip install opencv-contrib-python mediapipe qrcode` + `portrait/claude/models/`에 MediaPipe `face_landmarker.task`, `selfie_segmenter.tflite`(portrait/claude/README.md). 없으면 서버 시작 때 `붓 초상화: 쓸 수 없음 — 이유`가 나오고 화면은 다음 버튼을 막습니다.
+- 휴대폰 업로드: `server.py`가 업로드 전용 서버를 `0.0.0.0:8001`에 같이 띄웁니다(경로 `/p/<토큰>` GET·POST 둘뿐, 토큰은 세션마다 새로, 10분). DB·관리자 API는 그대로 127.0.0.1에만 있습니다. 휴대폰과 PC가 같은 와이파이여야 하고, 방화벽이 8001을 막으면 `sudo ufw allow 8001/tcp`. QR 주소가 틀리면 `HANSEOKBOT_LAN_HOST=192.168.x.x python3 server.py`. 쓰지 않으려면 `--no-upload`(웹캠만).
+- 웹캠: 브라우저가 `http://localhost`에서 카메라 권한을 한 번 묻습니다(허용). 카메라가 없으면 화면이 QR만 안내합니다.
+- 원본 사진은 저장하지 않습니다. '이대로 그리기'를 누른 변환 결과(획 좌표·글)만 `hmi/portraits/`(커밋 안 함)에 남고, 로봇 쪽은 `ros2_ws/tools/draw_portrait.py`가 같은 파일을 그립니다(INTEGRATION.md §2-2).
+- 글 방향·크기·초상화 위치는 `portrait.py` 위쪽 상수(`NAME_DIR` = `vertical`/`horizontal`, `NAME_CELL`, `NAME_MAX`, `NAME_MAX_LINES`)에서 바꿉니다.
 
 ## 폴더 구조
 
@@ -64,9 +83,13 @@ hmi/
 ├─ requirements.txt
 ├─ server.py            FastAPI: 화면 파일 제공 + REST API (python server.py)
 ├─ db.py                SQLite 테이블 생성·초기 데이터·쿼리
+├─ portrait.py          붓 초상화: 사진 → 획(종이 mm) + 글 배치 (portrait/claude 혼합 선화)
+├─ portrait_api.py      붓 초상화: 세션·QR·웹캠 사진 API + 휴대폰 업로드 서버(:8001)
+├─ translator.py        영→한 오프라인 번역 (Argos 모델 + ctranslate2, 이름은 소리대로) → /api/translate
+├─ models/              번역 모델 (tools/setup_translate.sh가 받음, 커밋 안 함)
 ├─ seed_data.json       초기 데이터 (추천 문구·속담, K-스타 이름, 예외 글자)
 ├─ fonts/               ChosunGs.TTF 넣는 곳 (커밋 안 함)
-├─ logs/               관리자 로봇 조작 기록 admin_robot.log (server.py가 만듦, 커밋 안 함)
+├─ logs/               PyQt 로봇 조작 기록 admin_qt.log·admin_qt_proc.log (커밋 안 함)
 │  ├─ app.py            창 (상태 줄·정지·조작 버튼·기록), links.py (rclpy 연결 / --sim), paper.py (A5 배치)
 │  └─ tests/            pytest (ROS 없이, QT_QPA_PLATFORM=offscreen)
 ├─ tests/               pytest: 웹 paper.js 배치 = 로봇 paper_layout.py 배치 (node 필요)
@@ -89,7 +112,7 @@ hmi/
       ├─ name_dict.js   영어 이름 예외 사전 (Stephen → 스티븐 …)
       ├─ lock.js        점검 잠금 + 관리자 비밀번호 창
       ├─ app.js         시작·화면 전환·단축키·잠금 조건 연결
-      └─ screens/       home, name, word, star, writing(쓰기 흐름), done, admin, manage, robot(관리자 로봇 조작)
+      └─ screens/       home, name, word, star, portrait(붓 초상화), writing(쓰기 흐름), done, admin, manage
 ```
 통합 때 손볼 곳은 `TODO(통합)`으로 표시했습니다: `grep -rn "TODO(통합)" hmi`
 
@@ -101,19 +124,19 @@ hmi/
 |---|---|---|---|
 | ① 글자 데이터가 **없는** 글자 | `static/available_chars.json` (쓸 수 있는 글자 목록) | `cd glyph_data && python3 scripts/export_available_chars.py` | 채택안 smooth_v13, 672자 |
 | ② 데이터는 있지만 **자동 검사기 오류**(획 수·방향 틀림) | `static/blocked_chars.json` | `cd glyph_data && python3 scripts/export_blocked_chars.py` (채택안의 검사 결과 CSV에서 `오류`만) | 1자: 벤 (smooth_v13 기준. v12 때는 14자) |
-| ③ 현장에서 관리자가 손으로 막는 글자 | DB (관리자 `문구 관리 > 예외 글자`) | 관리자 화면에서 추가·삭제 | 비어 있음 |
+| ③ 현장에서 관리자가 손으로 막는 글자 | DB (PyQt `콘텐츠 > 예외 글자`) | PyQt 창에서 추가·삭제 | 비어 있음 |
 
 - ①②는 **채택안이 바뀔 때마다 두 스크립트를 같이 다시 실행**합니다(손으로 고치지 않음). 글자 데이터가 고쳐져 검사기 오류가 없어지면 ②에서 자동으로 빠집니다.
 - ②의 파일에는 막지 않는 **검토 글자**(지금 웃 1자, 사람이 그림으로 봐야 하는 글자)도 `review`에 이유와 함께 적혀 있습니다. 육안 확인 뒤 문제가 있으면 ③으로 막으세요.
-- 관리자 `예외 글자` 표에는 ③만 보입니다. ①②로 막힌 글자는 표에 없고 거기서 지울 수도 없습니다.
+- PyQt `예외 글자` 표에는 ③만 보입니다. ①②로 막힌 글자는 표에 없고 거기서 지울 수도 없습니다.
 - 파일을 못 읽으면(없음·깨짐) 그 검사만 건너뜁니다. 이때는 로봇 노드가 `write_done(false)`로 거절해야 합니다.
-- 관리자 `문구 관리`에서 쓸 수 없는 글자가 든 문구·K-스타를 저장하면 저장은 되고 경고가 뜹니다.
+- PyQt `콘텐츠`에서 쓸 수 없는 글자가 든 문구·K-스타를 저장하면 저장은 되고 경고가 뜹니다.
 
 ## 데이터·백업
 - 서버도 입력을 검사합니다: 문구·K-스타 한글 이름·예외 글자는 완성형 한글과 띄어쓰기만, 작성 기록 `mode`는 name/word/star만(아니면 400).
-- DB 파일: `hmi/hanseokbot.db` (커밋 금지). 백업은 서버를 끈 뒤 이 파일을 복사하거나, 관리자 화면에서 CSV를 받으세요.
+- DB 파일: `hmi/hanseokbot.db` (커밋 금지). 백업은 서버를 끈 뒤 이 파일을 복사하거나, PyQt `기록` 탭에서 CSV를 받으세요.
 - 초기화: 서버를 끄고 `hanseokbot.db*`를 지우면 다음 실행 때 `seed_data.json`으로 새로 만듭니다.
-- 운영 중 문구 수정은 관리자 `문구 관리`에서 합니다(`seed_data.json`은 처음 한 번만 쓰임).
+- 운영 중 문구 수정은 PyQt `콘텐츠` 탭에서 합니다(`seed_data.json`은 처음 한 번만 쓰임).
 - 예전 초기 속담(내리사랑 등)이 들어 있는 DB는 서버를 켤 때 새 속담으로 자동으로 바뀝니다(`db.py`의 `PROVERB_FIXES`, 관리자가 직접 고친 문구는 건드리지 않음). 예전 DB에는 속담 '종류'(속담/사자성어) 칸도 자동으로 붙고, 가화만사성만 사자성어로 표시됩니다.
 - 관리자 비밀번호 칸은 Chrome 비밀번호 저장·자동완성 창이 뜨지 않도록 `type="password"` 대신 CSS로 글자를 가립니다.
 

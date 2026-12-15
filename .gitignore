@@ -92,3 +92,5 @@ __pycache__/
 /brush_lut/data/**/raw/
 # HMI 관리자 로봇 조작 기록 파일 (server.py)
 /hmi/logs/
+# 붓 초상화: 변환 결과 작업 파일(획 좌표, 사진 아님) — hmi/portrait_api.py
+/hmi/portraits/

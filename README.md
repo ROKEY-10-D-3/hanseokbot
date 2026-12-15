@@ -38,12 +38,14 @@ AGENTS.md     LLM 에이전트 작업 지침
 glyph_data/   글자 데이터 (오프라인): 폰트 → 획 위치·굵기·순서 → glyph_db
 brush_lut/    붓펜 측정 (오프라인): 누름 깊이 ↔ 굵기 측정표(LUT)
 ros2_ws/      로봇 실행 (ROS 2): 궤적 계획, 작업 진행·예외, 그리퍼·안전
-hmi/          관람객 화면 + 관리자 페이지 (웹앱, rosbridge로 로봇과 통신)
+hmi/          관람객 화면 + 관리자 입구 (웹앱, rosbridge로 로봇과 통신) + PyQt 관리자 앱 (admin_qt/)
 docs/         팀 제출물 원본: 아키텍처, 순서도, 인터페이스 정의서, 발표 자료 등
 ```
 각 폴더의 README에 무엇을 넣는지 적어 두었습니다. 로봇 브링업 단축 명령(`sod`, `sodvir`, `sodreal`)은 [ros2_ws/README.md](ros2_ws/README.md#실행-단축-명령-sod--sodvir--sodreal). 세부 구조는 작업하면서 그 폴더 안에서 정합니다.
 
-현재 상태: **[docs/STATUS.md](docs/STATUS.md)** (진행 상황, 열린 트러블슈팅, 다음 작업). 2026-12-13 기준: 실제 로봇이 종이에 한글 문장을 씀(글자 데이터 672자), 깊이↔굵기 측정표·속도 6 mm/s·시작 깊이 경사 0.5 채택. 글자 데이터 후보 smooth_v11은 실기 확인 전. 프로젝트 전체를 한 장에서 보려면 **[docs/index.html](docs/index.html)**.
+**[진행 상황과 다음 작업](docs/STATUS.md)** · **[프로젝트 허브](docs/index.html)** · **[12월 15일 팀 브리핑](https://rokey-10-d-3.github.io/hanseokbot/docs/2026-12-15/TEAM_BRIEFING.html)**
+
+12월 15일 현재 글자 데이터는 `smooth_v15`(한글 772자)입니다. 이전 버전에서 한글 문장 필기를 확인했습니다. 새 그립의 붓펜 길이와 영점을 다시 측정하고 v15와 통합한 실기 결과를 확인해야 합니다.
 
 ## 역할 분담 (2026-12-11 기준, 잠정)
 | 역할 | 담당 | 구역 | 주요 일 |
@@ -51,7 +53,7 @@ docs/         팀 제출물 원본: 아키텍처, 순서도, 인터페이스 정
 | A. 글자 데이터 | 정제경 | `glyph_data/` | 시연 글자 확정([상태](glyph_data/docs/DEMO_GLYPHS.md)), 채택 glyphData(= glyph_db, `glyph_data/data/adopted.json`) 관리 |
 | B. 보정·측정 | 정성윤 | `brush_lut/`, `ros2_ws`(보정) | 작업 영역·붓 끝 0점·TCP 측정, 깊이↔굵기 측정표 |
 | C. 로봇 실행 | 박수형 | `ros2_ws/` | 인터페이스, 궤적 생성, FSM·재개, 예외 4종 |
-| D. HMI·발표 | 손병현 | `hmi/`, `docs/` | 관람객·관리자 웹앱, rosbridge 연결, 발표 자료 |
+| D. HMI·발표 | 손병현 | `hmi/`, `docs/` | 관람객 웹앱·PyQt 관리자 앱, rosbridge 연결, 발표 자료 |
 
 주고받는 것: A→C 채택 glyphData(= glyph_db), B→C `workspace.json`·LUT, C→D 상태·명령 토픽.
 

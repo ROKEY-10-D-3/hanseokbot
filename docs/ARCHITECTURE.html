@@ -61,7 +61,7 @@ footer{padding:24px 0 40px;color:var(--sub);font-size:13px;border-top:1px solid 
 
 <header id="top"><div class="wrap">
 <span class="seal">한석봇 · 시스템 아키텍처</span>
-<h1>화면은 웹, 기록은 SQLite, 로봇은 ROS 2 토픽으로 연결합니다</h1>
+<h1>관람객 웹과 PyQt 관리자 화면의 ROS 2 연동 구조</h1>
 <p class="sub">관람객 화면이 FastAPI 서버와는 REST로, 로봇과는 rosbridge를 거친 ROS 2 토픽으로 이야기합니다. 글자 모양과 붓 굵기는 미리 만든 파일로 넣습니다. 로봇 쪽 통합 노드(<code>hanseokbot_node</code>)는 설계만 되어 있고, 지금은 스크립트로 씁니다.</p>
 </div></header>
 
@@ -80,13 +80,13 @@ footer{padding:24px 0 40px;color:var(--sub);font-size:13px;border-top:1px solid 
 </g>
 <rect x="530" y="258" width="180" height="88" rx="8" fill="none" stroke="#c8102e" stroke-width="1.8" stroke-dasharray="6 4"/>
 <g text-anchor="middle">
-<text x="105" y="188" font-weight="700">관람객·관리자 화면</text><text x="105" y="208">HTML·CSS·JS</text><text x="105" y="226" font-size="12" fill="#5b5b5b">roslibjs</text>
+<text x="105" y="188" font-weight="700">관람객 웹 화면</text><text x="105" y="208">HTML·CSS·JS</text><text x="105" y="226" font-size="12" fill="#5b5b5b">roslibjs</text>
 <text x="360" y="68" font-weight="700">HMI 서버</text><text x="360" y="88">FastAPI + uvicorn</text>
 <text x="620" y="68" font-weight="700">DB</text><text x="620" y="88">SQLite</text>
 <text x="360" y="298" font-weight="700">rosbridge_server</text><text x="360" y="318">WebSocket :9090</text>
 <text x="620" y="284" font-weight="700" fill="#c8102e">hanseokbot_node</text><text x="620" y="304">FSM · 감시 (예정)</text><text x="620" y="324" font-size="12" fill="#5b5b5b">지금은 write_text.py 등</text>
 <text x="855" y="290" font-weight="700">로봇 컨트롤러</text><text x="855" y="310">M0609 + RG2</text><text x="855" y="328" font-size="12" fill="#5b5b5b">붓펜</text>
-<text x="855" y="64" font-weight="700">오프라인 산출물</text><text x="855" y="88">glyphData (672자)</text><text x="855" y="110">깊이↔굵기 LUT</text><text x="855" y="132">workspace.json</text><text x="855" y="156" font-size="12" fill="#5b5b5b">glyph_data · brush_lut</text>
+<text x="855" y="64" font-weight="700">오프라인 산출물</text><text x="855" y="88">glyphData (772자)</text><text x="855" y="110">깊이↔굵기 LUT</text><text x="855" y="132">workspace.json</text><text x="855" y="156" font-size="12" fill="#5b5b5b">glyph_data · brush_lut</text>
 </g>
 <g stroke="currentColor" stroke-width="1.4" fill="none">
 <path d="M190 180 L270 90" marker-end="url(#ar)"/>
@@ -100,12 +100,12 @@ footer{padding:24px 0 40px;color:var(--sub);font-size:13px;border-top:1px solid 
 <text x="160" y="122">REST</text><text x="140" y="138" fill="#5b5b5b">문구·기록·잠금</text>
 <text x="495" y="62" text-anchor="middle">SQL</text>
 <text x="150" y="272" fill="#5b5b5b">WebSocket</text>
-<text x="490" y="292" text-anchor="middle" fill="#c8102e">토픽 5개</text>
+<text x="490" y="292" text-anchor="middle" fill="#c8102e">글씨 5개</text>
 <text x="740" y="292" text-anchor="middle">DSR</text><text x="740" y="324" text-anchor="middle" fill="#5b5b5b">서비스</text>
 <text x="752" y="222" fill="#5b5b5b">시작할 때 읽음</text>
 </g>
 </svg>
-<figcaption>빨간 점선이 아직 없는 부분입니다. 화면 쪽(왼쪽 위)은 동작하고, 로봇 쪽은 지금 스크립트가 직접 로봇 서비스를 부릅니다. 토픽 5개는 화면에 이미 구현되어 있고 받는 쪽은 가짜 로봇(<code>hmi/tools/fake_robot.py</code>)뿐입니다.</figcaption>
+<figcaption>빨간 점선이 아직 없는 부분입니다. 화면 쪽(왼쪽 위)은 동작하고, 로봇 쪽은 지금 스크립트가 직접 로봇 서비스를 부릅니다. 글씨 관련 토픽 5개는 화면에 이미 구현되어 있고 받는 쪽은 가짜 로봇(<code>hmi/tools/fake_robot.py</code>)뿐입니다.</figcaption>
 </figure>
 </div></section>
 
@@ -113,7 +113,8 @@ footer{padding:24px 0 40px;color:var(--sub);font-size:13px;border-top:1px solid 
 <h2>기술 스택</h2>
 <p class="lead">저장소 코드 기준입니다. ROS 버전은 개발 PC 기준이라 로봇 PC는 확인이 필요합니다.</p>
 <table class="stack"><thead><tr><th>층</th><th>쓰는 것</th><th>하는 일</th><th>위치</th></tr></thead><tbody>
-<tr><td>FE</td><td>순수 HTML·CSS·JS (프레임워크 없음), roslibjs</td><td>관람객 입력(글자·이름·K-스타), 작성 중 진행률, 완성 화면, 관리자 화면(대시보드·작업 기록·문구 관리)</td><td><code>hmi/static/</code></td></tr>
+<tr><td>관리자</td><td>PyQt</td><td>통계·콘텐츠·작업 기록·보정·옵션. 새 그립 보정과 복구는 실기 확인 필요</td><td><code>hmi/admin_qt/</code></td></tr>
+<tr><td>FE</td><td>순수 HTML·CSS·JS (프레임워크 없음), roslibjs</td><td>관람객 입력(글자·이름·K-스타·붓 초상화), 진행률과 완성 화면</td><td><code>hmi/static/</code></td></tr>
 <tr><td>BE</td><td>FastAPI + uvicorn (Python)</td><td>문구·K-스타·예외 글자 관리, 작업 기록과 CSV 내보내기, 붓펜 사용 횟수, 관리자 잠금</td><td><code>hmi/server.py</code></td></tr>
 <tr><td>DB</td><td>SQLite (<code>hanseokbot.db</code>)</td><td>위 데이터 저장. 비어 있으면 <code>seed_data.json</code>으로 채움</td><td><code>hmi/db.py</code></td></tr>
 <tr><td>통신</td><td>rosbridge_server (WebSocket :9090)</td><td>웹 화면 ↔ ROS 2 토픽 중계</td><td><code>hmi/INTEGRATION.md</code></td></tr>
@@ -127,25 +128,26 @@ footer{padding:24px 0 40px;color:var(--sub);font-size:13px;border-top:1px solid 
 <section id="flow"><div class="wrap">
 <h2>데이터 흐름: 미리 만들고, 받으면 바로 쓴다</h2>
 <p class="lead">글자 모양과 붓 특성은 시연 전에 파일로 만들어 둡니다. 관람객이 문구를 넣으면 그 파일로 바로 경로를 만듭니다.</p>
-<div class="flow"><b>오프라인 · 글자 (A)</b><span>조선궁서체 TTF</span><i>→</i><span>Tegaki 획 추출</span><i>→</i><span>획순 정답표·검사·후처리</span><i>→</i><span class="on">채택 glyphData 672자</span></div>
+<div class="flow"><b>오프라인 · 글자 (A)</b><span>조선궁서체 TTF</span><i>→</i><span>Tegaki 획 추출</span><i>→</i><span>획순 정답표·검사·후처리</span><i>→</i><span class="on">smooth_v15 한글 772자</span></div>
 <div class="flow"><b>오프라인 · 붓 (B)</b><span>작업면·0점 보정</span><i>→</i><span>깊이별 직선 긋기</span><i>→</i><span>사진으로 굵기 측정</span><i>→</i><span class="on">깊이↔굵기 LUT</span></div>
-<div class="flow"><b>온라인 · 한 번의 주문 (C·D)</b><span>문구 입력 (HMI)</span><i>→</i><span>토픽 write_text</span><i>→</i><span>칸 배치·mm 변환 (25 mm, A5 6×3)</span><i>→</i><span>굵기 → 깊이 (LUT)</span><i>→</i><span>3D 궤적 (x, y, z)</span><i>→</i><span class="on">M0609 필기 6 mm/s</span><i>→</i><span>진행률·완료 토픽</span></div>
+<div class="flow"><b>주문 연동 목표 (C·D)</b><span>문구 입력 (HMI)</span><i>→</i><span>토픽 write_text</span><i>→</i><span>칸 배치·mm 변환 (25 mm, A5 6×3)</span><i>→</i><span>굵기 → 깊이 (LUT)</span><i>→</i><span>3D 궤적 (x, y, z)</span><i>→</i><span class="on">M0609 필기 6 mm/s</span><i>→</i><span>진행률·완료 토픽</span></div>
 </div></section>
 
 <section id="topics"><div class="wrap">
-<h2>로봇 ↔ 화면 토픽 7개 + 정지 서비스</h2>
+<h2>로봇 ↔ 화면 토픽 8개 + 정지 서비스</h2>
 <p class="lead">화면 쪽은 구현되어 있습니다. 이름이 아직 임시(<code>TEMP_</code>)라서 로봇 노드를 만들 때 확정합니다. 원본: <code>hmi/INTEGRATION.md</code>.</p>
 <table class="stack"><thead><tr><th>내용</th><th>토픽 (임시)</th><th>타입</th><th>방향</th><th>언제</th></tr></thead><tbody>
 <tr><td>쓸 글자</td><td><code>/TEMP_write_text</code></td><td>std_msgs/String</td><td>웹 → 로봇</td><td>관람객이 확인을 누를 때</td></tr>
-<tr><td>진행률</td><td><code>/TEMP_write_progress</code></td><td>std_msgs/Int32</td><td>로봇 → 웹</td><td>글자 하나를 다 쓸 때마다</td></tr>
+<tr><td>초상화</td><td><code>/TEMP_draw_portrait</code></td><td>std_msgs/String (JSON)</td><td>웹 → 로봇</td><td>진행률·완료는 글씨와 공유. 실물 수신 노드 연결 전</td></tr>
+<tr><td>진행률</td><td><code>/TEMP_write_progress</code></td><td>std_msgs/Int32</td><td>로봇 → 웹</td><td>글자 하나 또는 초상화 한 획을 마칠 때마다</td></tr>
 <tr><td>쓰기 완료</td><td><code>/TEMP_write_done</code></td><td>std_msgs/Bool</td><td>로봇 → 웹</td><td>작업이 끝날 때 (성공·실패)</td></tr>
 <tr><td>붓펜 낙하</td><td><code>/TEMP_pen_dropped</code></td><td>std_msgs/Bool</td><td>로봇 → 웹</td><td>감지 순간부터 다시 꽂을 때까지 1초마다</td></tr>
 <tr><td>로봇 상태</td><td><code>/TEMP_robot_status</code></td><td>std_msgs/String</td><td>로봇 → 웹</td><td>바뀔 때 + 1초마다 (idle·writing·busy·error)</td></tr>
-<tr><td>관리자 명령</td><td><code>/TEMP_admin_cmd</code></td><td>std_msgs/String (JSON)</td><td>웹 → 로봇</td><td>관리자 버튼: home·lift·pen_pick·pen_place·grip_open·grip_close·pause·resume·stop</td></tr>
-<tr><td>관리자 결과</td><td><code>/TEMP_admin_result</code></td><td>std_msgs/String (JSON)</td><td>로봇 → 웹</td><td>명령이 끝날 때 같은 id로 1번 (ok·msg)</td></tr>
-<tr><td>정지</td><td><code>/dsr01/dsr_controller2/motion/move_stop</code></td><td>dsr_msgs2/srv/MoveStop</td><td>웹 → 두산 드라이버</td><td>정지 버튼, stop_mode 1 (DR_QSTOP)</td></tr>
+<tr><td>관리자 명령</td><td><code>/TEMP_admin_cmd</code></td><td>std_msgs/String (JSON)</td><td>PyQt 앱 → 로봇</td><td>관리자 버튼: home·lift·pen_pick·pen_place·grip_open·grip_close·pause·resume·stop</td></tr>
+<tr><td>관리자 결과</td><td><code>/TEMP_admin_result</code></td><td>std_msgs/String (JSON)</td><td>로봇 → PyQt 앱</td><td>명령이 끝날 때 같은 id로 1번 (ok·msg)</td></tr>
+<tr><td>정지</td><td><code>/dsr01/dsr_controller2/motion/move_stop</code></td><td>dsr_msgs2/srv/MoveStop</td><td>PyQt 앱 → 두산 드라이버</td><td>정지 버튼, stop_mode 1 (DR_QSTOP)</td></tr>
 </tbody></table>
-<p class="small"><code>TEMP_</code> 토픽 이름은 아직 확정 전입니다. main에 합친 뒤 로봇 노드를 만들 때 확정하고, 바꿀 곳은 <code>docs/2026-12-14/MERGE_PLAN.md</code> 4절에 모아 두었습니다.</p>
+<p class="small"><code>TEMP_</code> 토픽 이름은 아직 확정 전입니다. 통합 노드 연결 시 확정하고, 바꿀 곳은 <code>docs/2026-12-14/MERGE_PLAN.md</code> 4절에 모아 두었습니다.</p>
 </div></section>
 
 <section id="node"><div class="wrap">
@@ -168,8 +170,8 @@ footer{padding:24px 0 40px;color:var(--sub);font-size:13px;border-top:1px solid 
 <section id="gap"><div class="wrap">
 <h2>남은 일과 확인 필요</h2>
 <table class="stack"><thead><tr><th>항목</th><th>상태</th><th>내용</th></tr></thead><tbody>
-<tr><td>통합 노드</td><td><span class="st none">없음</span></td><td>설계만 있음. 동결(12/16) 전에 1~2단계까지 할지 12/14 브리핑 D7에서 결정</td></tr>
-<tr><td>토픽 이름</td><td><span class="st weak">임시</span></td><td><code>TEMP_</code> 5개 확정, 관리자 명령 토픽 추가</td></tr>
+<tr><td>통합 노드</td><td><span class="st none">없음</span></td><td>스크립트 실행과 가상 화면 검증을 구분하고 실제 주문·완료 흐름은 <a href="2026-12-15/TEAM_BRIEFING.html">12/15 브리핑</a>에 따라 확인</td></tr>
+<tr><td>토픽 이름</td><td><span class="st weak">임시</span></td><td>글씨 5개·관리자 2개·초상화 1개의 실제 연결과 최종 이름 확인</td></tr>
 <tr><td>정지 명령</td><td><span class="st none">버그</span></td><td>시간이 초과되면 <code>D.stop</code>을 부르려 하지만 설치된 래퍼에 <code>stop</code>이 없어 실제로는 멈춤 요청이 가지 않음 (FSM_DESIGN 6절)</td></tr>
 <tr><td>여러 스레드에서 로봇 호출</td><td><span class="st draft">확인 필요</span></td><td><code>DSR_ROBOT2</code>는 전역 노드 하나로 서비스를 부름. 동시에 불러도 안전한지 모름 → 로봇 호출은 FSM 스레드 하나로 제한</td></tr>
 <tr><td>로봇 PC 환경</td><td><span class="st draft">확인 필요</span></td><td>ROS 버전·rosbridge 설치 여부 (개발 PC는 Jazzy)</td></tr>
@@ -177,6 +179,6 @@ footer{padding:24px 0 40px;color:var(--sub);font-size:13px;border-top:1px solid 
 </tbody></table>
 </div></section>
 
-<footer><div class="wrap">기준 날짜 2026-12-14. 출처: <code>hmi/</code> 코드와 <code>INTEGRATION.md</code>, <code>docs/FSM_DESIGN.md</code>, <code>ros2_ws/config/robot.yaml</code>, 허브 「시스템 구조」. 숫자의 원본은 <code>docs/PERF_LOG.md</code>입니다.</div></footer>
+<footer><div class="wrap">기준 날짜 2026-12-15. 출처: <code>hmi/</code> 코드와 <code>INTEGRATION.md</code>, <code>docs/FSM_DESIGN.md</code>, <code>ros2_ws/config/robot.yaml</code>, 허브 「시스템 구조」. 숫자의 원본은 <code>docs/PERF_LOG.md</code>입니다.</div></footer>
 </body>
 </html>

@@ -16,6 +16,9 @@
 .card-name { background: var(--teal); }
 .card-word { background: var(--yellow); color: var(--ink); }
 .card-star { background: var(--red); }
+.card-portrait { background: var(--ink-deep, #2b2622); }
+.cards.four { gap: 28px; }                       /* 붓 초상화 카드가 있으면 네 장: 1600 폭에 맞게 줄임 */
+.cards.four .card { width: 340px; }
 .brush { font-family: 'Ma Shan Zheng', var(--gs); font-size: 110px; line-height: 1; text-shadow: 1px 1px 0 rgba(0, 0, 0, .15); transition: text-shadow .3s, filter .3s; }
 .card:hover .brush { text-shadow: 0 0 10px rgba(0, 0, 0, .25); }  /* 먹이 살짝 번지는 느낌 */
 .card-ko { font-size: 34px; font-weight: 700; margin-top: 4px; }
@@ -46,6 +49,9 @@
 .sug { background: var(--teal); color: #fff; border-radius: 12px; padding: 10px 6px; text-align: center; transition: transform .15s, background .15s; }
 .sug:hover { transform: translateY(-2px); }
 .sug.on { background: var(--red); }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip { background: var(--teal); color: #fff; border-radius: 12px; padding: 8px 18px; font-size: 20px; }
+.chip.on { background: var(--red); }
 .sug-ko { font-size: 28px; font-weight: 700; line-height: 1.2; }
 .sug-ro { font-size: 17px; }
 .sug-en { font-size: 15px; opacity: .85; }
@@ -92,3 +98,47 @@
 .done-home { width: 320px; min-height: 60px; padding: 12px; margin: 14px auto 0; font-size: 22px; background: var(--teal); }
 .done-meaning { font-size: 22px; }
 .done-count { margin-top: 10px; }
+
+/* ───────── 붓 초상화 (screens/portrait.js) ───────── */
+.pt-steps { display: flex; gap: 10px; list-style: none; padding: 0; margin: 6px 0 18px; counter-reset: s; }
+.pt-steps li { counter-increment: s; padding: 6px 14px; border-radius: 999px; background: #efe6d6; color: var(--muted); font-size: 18px; }
+.pt-steps li::before { content: counter(s) '. '; }
+.pt-steps li.on { background: var(--teal); color: #fff; }
+.pt-steps li.done { background: #cfe3e0; color: var(--teal); }
+.pt-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.pt-counter { float: right; color: var(--muted); font-weight: 400; }
+.pt-counter.over { color: var(--red); }
+.pt-shoot { font-size: 26px; padding: 22px; }
+.pt-or { margin: 26px 0 10px; color: var(--muted); font-size: 18px; border-top: 1px solid #e3d7c3; padding-top: 18px; }
+.pt-qr-row { display: flex; gap: 20px; align-items: center; }
+.pt-qr { width: 170px; height: 170px; flex-shrink: 0; background: #fff; border-radius: 12px; padding: 6px; }
+.pt-qr svg { width: 100%; height: 100%; }
+.pt-qr-text { font-size: 19px; line-height: 1.5; }
+.pt-url { margin-top: 8px; font-family: monospace; font-size: 15px; color: var(--muted); word-break: break-all; }
+.pt-msg { margin-top: 16px; font-size: 20px; min-height: 30px; }
+.pt-msg.err { color: var(--red); }
+.pt-preview-ko { font-size: 40px; margin-top: 10px; }
+.pt-btns { display: flex; gap: 16px; }
+.pt-btns .btn { flex: 1; }
+.pt-btns #ptDraw { flex: 1.4; }                  /* 주 버튼을 더 넓게 */
+.btn-2l { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; line-height: 1.2; white-space: nowrap; }
+.btn-2l .b-ko { font-size: 28px; }
+.btn-2l .b-en { font-size: 17px; font-weight: 500; opacity: .85; }
+.btn-sub { background: #fff !important; color: var(--teal) !important; border: 2px solid var(--teal); }
+.pt-view { position: relative; width: 100%; max-width: 710px; align-self: center; }
+.pt-view .paper { width: 100%; }
+.pt-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 12px; transform: scaleX(-1); background: #000; }
+.pt-video.pt-src { opacity: 0; }                         /* 원본 영상은 숨기고(계속 재생) 붓 그림 캔버스만 보임 */
+.pt-live { background: #fbf7ec; box-shadow: 0 6px 20px rgba(0, 0, 0, .08); }
+/* 카메라를 켜는 동안 뒤 종이의 사각 테두리·그림자가 둥근 모서리 밖으로 비치지 않게 */
+.pt-view:has(.pt-live:not([hidden])) .paper { border-color: transparent; box-shadow: none; border-radius: 12px; }
+.pt-count { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 200px; color: #fff; text-shadow: 0 4px 24px rgba(0,0,0,.5); font-weight: 700; }
+.pt-count.flash { background: rgba(255,255,255,.85); }
+.pt-busy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 28px; background: rgba(246,241,231,.85); border-radius: 12px; }
+
+/* 한글 이야기 (속담 자리, 추천 문구가 아닐 때) — 붓글씨 대신 읽기 쉬운 글꼴, 조금 작게 */
+.proverb.story .proverb-ko, .done-proverb.story #doneProverbKo { font-family: var(--sans); font-size: 21px; }
+/* 🎲 아무거나 버튼 (추천 문구 제목 옆) */
+.sug-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.btn-random { font: inherit; font-size: 15px; padding: 6px 14px; border-radius: 18px; border: 1px solid var(--teal); background: #fff; color: var(--teal); cursor: pointer; }
+.btn-random:hover { background: var(--teal); color: #fff; }

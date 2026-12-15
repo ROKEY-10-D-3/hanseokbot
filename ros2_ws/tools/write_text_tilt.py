@@ -767,7 +767,14 @@ def main():
                     help='붓펜을 잡은 손끝 z [mm] (기본 robot.yaml tilt_grip.grip_z_mm = 105.87) → 손끝 아래 붓펜 길이 계산')
     ap.add_argument('--pen-length-mm', type=float,
                     help='손끝 → 붓 끝 길이를 직접 [mm] (기본: 기울여 잡고 잰 값 pen.tilt, 없으면 --grip-z − 거치대 붓 끝 높이)')
+    # 기본값 = config/options.json (PyQt 관리자 '보정·설정' 탭이 고침, 2026-12-15). 명령줄에 준 옵션이 이 값보다 우선
+    import options_lib
+    _opts = options_lib.load_options()
+    ap.set_defaults(**_opts)
     a = ap.parse_args()
+    _ch = options_lib.changed(_opts)
+    if _ch:
+        print('옵션 파일(config/options.json) 기본값: ' + ', '.join(f'{k}={v}' for k, v in _ch.items()))
     cfg = yaml.safe_load((CONFIG / 'robot.yaml').read_text())
     ws = W.load(CONFIG / 'workspace.json')
     wcfg = cfg.get('writing') or {}

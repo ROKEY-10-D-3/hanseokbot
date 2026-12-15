@@ -1,0 +1,6 @@
+models/
+captures/
+photos/
+__pycache__/
+.pytest_cache/
+.venv/

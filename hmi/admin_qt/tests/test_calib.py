@@ -1,0 +1,153 @@
+"""작업면 보정 패널(calib.py): 가짜 calibrate.py로 저장 확인·저장 안 함·계속 ▶·정지 흐름 (ROS·로봇 없이)
+
+  cd hmi && QT_QPA_PLATFORM=offscreen python3 -m pytest -q admin_qt/tests/test_calib.py
+"""
+import json
+import os
+import sys
+import time
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("HANSEOKBOT_LOG_DIR", "/tmp/hanseokbot_test_log")
+QtWidgets = pytest.importorskip("PyQt5.QtWidgets")
+
+from admin_qt import app as appmod, calib  # noqa: E402
+from admin_qt.links import SimLink  # noqa: E402
+
+APP = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+FAKE = r'''
+import json, os, sys, time
+a = sys.argv[1:]
+f = a[a.index("--file") + 1]
+if a[0] == "check":
+    for i in range(2):
+        input(f"점 {i}: 간격을 보고 Enter: ")
+        print("지나감", i, flush=True)
+elif a[0] == "workspace":
+    if os.environ.get("FAKE_SLOW"):
+        print("내려가는 중", flush=True); time.sleep(30)
+    if os.environ.get("FAKE_FAIL"):
+        raise SystemExit("중단: 접촉 못 찾음 (가짜)")
+    d = json.load(open(f))
+    d["workspace"]["points"]["C"]["xyz"][2] += 0.05
+    d["workspace"]["heights_measured"] = "2026-12-15 12:00"
+    d["version"] += 1; d["updated"] = "2026-12-15T12:00:00"
+    json.dump(d, open(f, "w"))
+    print("저장", f, flush=True)
+'''
+
+WS = {"version": 7, "updated": "2026-12-11T18:54:00",
+      "workspace": {"points": {"C": {"xyz": [568.6, 53.7, 30.9]}}, "plane": {"a": 0.001, "b": 0.0, "rms_mm": 0.01},
+                    "heights_measured": "2026-12-11 18:54", "margin_mm": 25}}
+
+
+def wait(sec, until=None):
+    end = time.monotonic() + sec
+    while time.monotonic() < end:
+        APP.processEvents()
+        if until and until():
+            return True
+        time.sleep(0.01)
+    return bool(until and until())
+
+
+@pytest.fixture
+def setup(tmp_path, monkeypatch):
+    ws2 = tmp_path / "ros2_ws"
+    (ws2 / "tools").mkdir(parents=True)
+    (ws2 / "config").mkdir()
+    (ws2 / "tools" / "calibrate.py").write_text(FAKE)
+    (ws2 / "config" / "workspace.json").write_text(json.dumps(WS))
+    monkeypatch.setattr(calib, "ROS2_WS", ws2)
+    monkeypatch.setattr(calib, "CALIB", ws2 / "tools" / "calibrate.py")
+    monkeypatch.setattr(calib, "WS_JSON", ws2 / "config" / "workspace.json")
+    monkeypatch.delenv("FAKE_SLOW", raising=False)
+    monkeypatch.delenv("FAKE_FAIL", raising=False)
+    w = appmod.AdminWindow(SimLink(speed=20), sim=False)   # 보정은 sim이면 막히므로 화면만 ros처럼
+    w.calib.python = sys.executable
+    wait(0.1)
+    yield w, ws2 / "config" / "workspace.json"
+    if w.calib.running():
+        w.calib.proc.kill()
+        wait(2, lambda: not w.calib.running())
+    w.close()
+
+
+def answers(panel, *vals):
+    it = iter(vals)
+    panel.ask = lambda *a: next(it)
+
+
+def test_heights_saved_after_confirm(setup):
+    w, real = setup
+    before = real.read_text()
+    answers(w.calib, True, True)                     # 시작 → 저장
+    w.calib.start("heights")
+    assert wait(10, lambda: w.calib.job is None)
+    assert real.read_text() != before
+    assert json.loads(real.read_text())["workspace"]["points"]["C"]["xyz"][2] == pytest.approx(30.95)
+    assert list((real.parent / "history").glob("workspace_v7_*.json"))   # 이전 값 보관
+
+
+def test_heights_not_saved_when_declined(setup):
+    w, real = setup
+    before = real.read_text()
+    answers(w.calib, True, False)                    # 시작 → 저장 안 함
+    w.calib.start("heights")
+    assert wait(10, lambda: w.calib.job is None)
+    assert real.read_text() == before
+
+
+def test_failure_keeps_file(setup, monkeypatch):
+    w, real = setup
+    monkeypatch.setenv("FAKE_FAIL", "1")
+    before = real.read_text()
+    answers(w.calib, True)
+    w.calib.start("heights")
+    assert wait(10, lambda: w.calib.job is None)
+    assert real.read_text() == before
+    assert any("실패" in (w.table.item(r, 2).text() if w.table.item(r, 2) else "") for r in range(w.table.rowCount()))
+
+
+def test_check_waits_for_next(setup):
+    w, real = setup
+    before = real.read_text()
+    answers(w.calib, True)
+    w.calib.start("check")
+    for _ in range(2):
+        assert wait(10, lambda: w.calib.btn_next.isEnabled())
+        assert not w.btns["home"].isEnabled()        # 보정 중에는 다른 조작 버튼 꺼짐
+        w.calib.next()
+    assert wait(10, lambda: w.calib.job is None)
+    assert real.read_text() == before
+    assert "지나감 1" in w.calib.out.toPlainText()
+
+
+def test_stop_kills_and_keeps_file(setup, monkeypatch):
+    w, real = setup
+    monkeypatch.setenv("FAKE_SLOW", "1")
+    before = real.read_text()
+    answers(w.calib, True)
+    w.calib.start("heights")
+    assert wait(10, lambda: "내려가는" in w.calib.out.toPlainText())
+    t0 = time.monotonic()
+    w.stop()
+    assert wait(5, lambda: w.calib.job is None)
+    assert time.monotonic() - t0 < 5
+    assert real.read_text() == before
+    assert all(b.isEnabled() for b in w.calib.btns.values())
+
+
+def test_blocked_in_sim_and_without_workspace(setup):
+    w, real = setup
+    w.calib.sim = True
+    assert "시뮬레이션" in w.calib.blocked()
+    w.calib.sim = False
+    real.write_text(json.dumps({"version": 1}))
+    assert "calibrate.py" in w.calib.blocked()
+    w.robot_state = "writing"
+    real.write_text(json.dumps(WS))
+    assert "다른 일" in w.calib.blocked()
