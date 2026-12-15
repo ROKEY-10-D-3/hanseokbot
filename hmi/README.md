@@ -21,7 +21,7 @@
 
 ```bash
 cd hmi
-pip install -r requirements.txt          # 처음 한 번 (fastapi, uvicorn, websockets)
+pip install -r requirements.txt          # 처음 한 번 (fastapi, uvicorn, websockets). 붓 초상화 패키지는 안 깔림(선택, 아래 '붓 초상화')
                                           # Ubuntu 24.04(Jazzy)는 대신: sudo apt install python3-fastapi python3-uvicorn python3-websockets
                                           # (apt의 pydantic 1.10·websockets 10.4에서도 동작)
 cp <어딘가>/ChosunGs.TTF fonts/           # 처음 한 번 (조선궁서체, 커밋 금지)
@@ -51,9 +51,9 @@ python3 server.py --admin-qt off          # PyQt 앱을 켜지 않음 (로봇 �
 | (입력 화면 공통) | 로봇 획 데이터에 없는 글자는 미리보기에서 빨간색 + '아직 쓸 수 없는 글자예요 · Not available yet: 꿀', 확인 버튼 비활성. 영어 이름은 한글로 바꾼 결과로 확인 |
 | K-스타 이름 | 아이돌·캐릭터·드라마 탭, 그룹별 이름 버튼 |
 | 붓 초상화 | ① 글(이름이나 짧은 글, 띄어쓰기 빼고 8글자) ② 사진: **웹캠 3·2·1 촬영**(기본) 또는 **휴대폰 QR 업로드**(보조) ③ 로봇이 그릴 획 그대로 미리보기·다시 찍기 → 그리기. 초상화(98 mm 정사각 = 여백 25 mm 안 세로 전체)는 남은 폭 가운데, 글은 오른쪽 끝에 세로로(칸 20 mm 고정 — 글씨 25 mm보다 작아 실기 확인 필요, 한 열 4자, 넘치면 어절 단위로 왼쪽에 다음 열, 최대 2열, 덩어리 아래쪽 맞춤). 아래 '붓 초상화' 절 |
-| 작성 중 | 흐린 밑글씨 위에 로봇 진행률(`/write_progress`)만큼 먹색으로 채움, 로봇팔 라인아트 · 추천 문구가 아닌 글(이름·직접 입력·K-스타·초상화)이면 속담 자리에 **한글 이야기** 한 줄(한·영, 24개 중 무작위, 완성 화면에도) |
+| 작성 중 | 흐린 밑글씨 위에 로봇이 끝낸 **획**까지 먹색으로 채움(`/robot_detail` + `/api/text-preview`의 로봇 획, 12/15 #48. 못 받으면 `/write_progress` 글자 단위)과 붓 집기·정리 등 단계 안내, 로봇팔 라인아트 · 추천 문구가 아닌 글(이름·직접 입력·K-스타·초상화)이면 속담 자리에 **한글 이야기** 한 줄(한·영, 24개 중 무작위, 완성 화면에도) |
 | 완성 | 작품 안내, 10초 뒤 처음으로 (`처음으로 · Home` 버튼으로 바로 이동 가능) |
-| 관리자 (웹 입구) | PyQt 창 상태(켜짐/꺼짐) + `창 다시 열기`, ROS 연결·로봇 상태, 잠금 안내 띠, `사용자 모드 복귀`(= 잠금 해제) |
+| 관리자 (웹 입구) | PyQt 창 상태(켜짐/꺼짐) + `창 다시 열기`, ROS 연결·로봇 상태, 잠금 안내 띠(처음 사유 + 지금 막는 이유·할 일, 2초마다), `사용자 모드 복귀`(= 잠금 해제, 로봇 오류·낙하 신호·연결 없음·동작 중이면 거부) |
 | PyQt 창 (관리자 입구에 있는 동안) | 대시보드(붓펜 n/X·리셋·오늘 작성·통계 그래프) / 로봇(정지 Esc·홈·펜·그리퍼·J1~6·XYZABC) / 복구 / 작업면·설정(옵션·오프셋 JSON) / 콘텐츠(추천 문구·K-스타·예외 글자 편집) / 기록(작성·오류·획 단위 오류, CSV) / 진단(개발자 모드). 자세한 것은 [admin_qt/README](admin_qt/README.md) |
 
 - 종이는 **A5 가로(210×148 mm), 여백 2.5 cm(12/15 2 → 2.5 cm), 글자 칸 25 mm**(`config.js`의 `PAPER`, 로봇 `robot.yaml`과 같은 값)입니다. 한 장에 **6칸 × 3줄 = 최대 18칸(띄어쓰기 포함)**까지 씁니다.
@@ -61,13 +61,13 @@ python3 server.py --admin-qt off          # PyQt 앱을 켜지 않음 (로봇 �
 - 로봇 `write_text.py`의 기본 배치도 가운데 정렬이라(2026-12-14부터, 예전 방식은 `--align top_left`) 옵션 없이 쓰면 미리보기와 같은 자리에 씁니다. 로봇을 `--align top_left`로 돌릴 때는 `config.js` `PAPER.ALIGN`도 `'top_left'`로 바꿔 주세요.
 - 화면은 1600×900 기준으로 만들고 창 크기에 맞춰 비율 그대로 확대·축소합니다(1366×768, 1920×1080, F11 모두 스크롤 없음).
 - 입력 화면(내 이름·원하는 글자·K-스타) 오른쪽 위 `← 뒤로 · Back`, Enter = 확인, Esc = 처음으로. 모든 화면 오른쪽 위 연한 ⚙ = 관리자(뒤로가기·30초 자동 닫힘).
-- 붓펜 낙하·통신 끊김·타임아웃·로봇 오류·DB 서버 꺼짐(로봇 응답 없음 잠금은 기본 꺼짐, `config.js`에서 켤 수 있음) → 점검 잠금(비밀번호로만 통과, 새로고침해도 유지).
+- 붓펜 낙하·통신 끊김·로봇 오류·로봇 응답 없음(`config.js` `ROBOT_STATUS_STALE_MS`)·DB 서버 꺼짐(작성 타임아웃은 12/15부터 꺼짐, `WRITE_TIMEOUT_MS`·`PORTRAIT.TIMEOUT_MS`로 켤 수 있음) → 점검 잠금(비밀번호로만 통과, 새로고침해도 유지).
 - DB 서버가 꺼진 사이 끝난 작업의 기록·붓펜 횟수는 브라우저에 쌓아 두었다가 서버가 살아나면 보냅니다.
 
 ## 붓 초상화
 
 - 변환: `portrait.py`가 `portrait/claude`의 로봇용 '혼합' 선화(`pipeline.py` `Pipeline(video=False)` + `make_strokes('hybrid')`: 눈·눈썹·입·턱은 얼굴 랜드마크, 머리·어깨는 XDoG 선)를 사진 한 장에 돌려 종이 mm 획으로 바꿉니다. CPU만으로 약 1초. 선 굵기는 1 px → 0.5 mm로 붓펜 측정표 범위(0.52~2.0 mm)에 맞춥니다.
-- 준비(처음 한 번): `pip install opencv-contrib-python mediapipe qrcode` + `portrait/claude/models/`에 MediaPipe `face_landmarker.task`, `selfie_segmenter.tflite`(portrait/claude/README.md). 없으면 서버 시작 때 `붓 초상화: 쓸 수 없음 — 이유`가 나오고 화면은 다음 버튼을 막습니다.
+- 준비(선택, 처음 한 번): [루트 README 「실행 전에 할 일」의 붓 초상화 항목](../README.md#실행-전에-할-일-체크리스트)을 그대로 따릅니다(mediapipe는 `--no-deps`로, numpy 1.26.4를 지켜야 ROS·PyQt가 안 깨짐. 모델 파일 위치도 거기). QR은 python `qrcode`가 없어도 브라우저가 그림. 없으면 서버 시작 때 `붓 초상화: 쓸 수 없음 — 이유`가 나오고 화면은 다음 버튼을 막습니다.
 - 휴대폰 업로드: `server.py`가 업로드 전용 서버를 `0.0.0.0:8001`에 같이 띄웁니다(경로 `/p/<토큰>` GET·POST 둘뿐, 토큰은 세션마다 새로, 10분). DB·관리자 API는 그대로 127.0.0.1에만 있습니다. 휴대폰과 PC가 같은 와이파이여야 하고, 방화벽이 8001을 막으면 `sudo ufw allow 8001/tcp`. QR 주소가 틀리면 `HANSEOKBOT_LAN_HOST=192.168.x.x python3 server.py`. 쓰지 않으려면 `--no-upload`(웹캠만).
 - 웹캠: 브라우저가 `http://localhost`에서 카메라 권한을 한 번 묻습니다(허용). 카메라가 없으면 화면이 QR만 안내합니다.
 - 원본 사진은 저장하지 않습니다. '이대로 그리기'를 누른 변환 결과(획 좌표·글)만 `hmi/portraits/`(커밋 안 함)에 남고, 로봇 쪽은 `ros2_ws/tools/draw_portrait.py`가 같은 파일을 그립니다(INTEGRATION.md §2-2).
@@ -90,6 +90,7 @@ hmi/
 ├─ seed_data.json       초기 데이터 (추천 문구·속담, K-스타 이름, 예외 글자)
 ├─ fonts/               ChosunGs.TTF 넣는 곳 (커밋 안 함)
 ├─ logs/               PyQt 로봇 조작 기록 admin_qt.log·admin_qt_proc.log (커밋 안 함)
+├─ admin_qt/           PyQt 관리자 앱 (admin_qt/README.md)
 │  ├─ app.py            창 (상태 줄·정지·조작 버튼·기록), links.py (rclpy 연결 / --sim), paper.py (A5 배치)
 │  └─ tests/            pytest (ROS 없이, QT_QPA_PLATFORM=offscreen)
 ├─ tests/               pytest: 웹 paper.js 배치 = 로봇 paper_layout.py 배치 (node 필요)
@@ -122,8 +123,8 @@ hmi/
 
 | 무엇 | 파일 / 위치 | 만드는 법 | 지금 |
 |---|---|---|---|
-| ① 글자 데이터가 **없는** 글자 | `static/available_chars.json` (쓸 수 있는 글자 목록) | `cd glyph_data && python3 scripts/export_available_chars.py` | 채택안 smooth_v13, 672자 |
-| ② 데이터는 있지만 **자동 검사기 오류**(획 수·방향 틀림) | `static/blocked_chars.json` | `cd glyph_data && python3 scripts/export_blocked_chars.py` (채택안의 검사 결과 CSV에서 `오류`만) | 1자: 벤 (smooth_v13 기준. v12 때는 14자) |
+| ① 글자 데이터가 **없는** 글자 | `static/available_chars.json` (쓸 수 있는 글자 목록) | `cd glyph_data && python3 scripts/export_available_chars.py` | 파일의 `adopted`·`count` (12/15: smooth_v16, 772자) |
+| ② 데이터는 있지만 **자동 검사기 오류**(획 수·방향 틀림) | `static/blocked_chars.json` | `cd glyph_data && python3 scripts/export_blocked_chars.py` (채택안의 검사 결과 CSV에서 `오류`만) | 파일의 `chars` (12/15 smooth_v16: 벤 1자) |
 | ③ 현장에서 관리자가 손으로 막는 글자 | DB (PyQt `콘텐츠 > 예외 글자`) | PyQt 창에서 추가·삭제 | 비어 있음 |
 
 - ①②는 **채택안이 바뀔 때마다 두 스크립트를 같이 다시 실행**합니다(손으로 고치지 않음). 글자 데이터가 고쳐져 검사기 오류가 없어지면 ②에서 자동으로 빠집니다.

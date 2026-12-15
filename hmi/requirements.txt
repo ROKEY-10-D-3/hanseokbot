@@ -1,10 +1,11 @@
 # 한석봇 HMI 서버 (python server.py)
 fastapi>=0.100
 uvicorn>=0.23
-# 붓 초상화 (없으면 그 메뉴만 막힘): 사진 → 획 변환, QR
-opencv-contrib-python>=4.8
-mediapipe>=0.10
-qrcode>=7      # Ubuntu 24.04: sudo apt install python3-qrcode
+# 붓 초상화 (선택, 없으면 그 메뉴만 막힘): 여기서 깔지 말 것. pip -r로 깔면 numpy가 올라가 ROS·PyQt가 깨짐.
+# 루트 README.md 「실행 전에 할 일」 붓 초상화 항목대로 (mediapipe --no-deps, numpy 1.26.4 유지)
+# opencv-contrib-python>=4.8
+# mediapipe>=0.10
+# qrcode>=7      # 없어도 됨 (QR은 브라우저 vendor/qrcode.js가 그림)
 # 아래는 로봇·ROS2 없이 화면 흐름을 확인할 때만 필요 (tools/mock_rosbridge.py)
 websockets>=10   # Ubuntu 24.04 apt python3-websockets 10.4로도 동작
 # 영→한 오프라인 번역 (선택, tools/setup_translate.sh가 모델과 함께 설치)
