@@ -73,10 +73,60 @@ HS.screens.portrait = (function () {
     return { portrait: { strokes: [], box: lay.box }, name: { text, cells: lay.cells } };
   }
 
+  /** 영어 판정: 이름 화면과 달리 짧은 글도 받으므로 흔한 문장부호(, . ! ? ' -)는 허용 */
+  function detectKind(text) {
+    const k = H.detectName(text);
+    if (k === 'invalid' && /^[A-Za-z ,.!?'’-]+$/.test(text) && /[A-Za-z]/.test(text)) return 'english';
+    return k;
+  }
+
+  /**
+   * 영어 → 한국어 칸 (원하는 글자 화면과 같은 번역 /api/translate)
+   *  - 문장은 뜻으로 번역하고, 문장 속 이름(대문자로 시작·이름 사전)만 소리대로: I love you, Tom → 톰 사랑해요
+   *  - 대문자로 시작하는 1~3단어는 이름으로 보고 소리대로: Michael Jackson → 마이클 잭슨
+   *    (단, 자주 쓰는 문구 사전에 있으면 뜻으로: Love → 사랑, Happy Birthday → 생일 축하해요)
+   *  - 번역기를 못 쓰면 예전처럼 소리대로 바꾸고 직접 고치라고 안내
+   */
+  const TR_DELAY_MS = 350;
+  let trTimer = null, trSeq = 0;
+  async function toKoreanText(text) {
+    const T = HS.translate;
+    const ws = T.words(text);
+    let names = ws.filter((w) => w.auto).map((w) => w.en);
+    const nameLike = ws.length >= 1 && ws.length <= 3 && ws.every((w) => /^[A-Z]/.test(w.en)) && names.length < ws.length;
+    if (nameLike) {
+      const r0 = await T.toKorean(text, []);
+      if (r0.raw === '(문구 사전)') return r0.ko;          // 자주 쓰는 문구는 뜻으로
+      names = ws.map((w) => w.en);                        // 아니면 통째로 이름
+    }
+    return (await T.toKorean(text, names)).ko;
+  }
+  function scheduleTranslate() {
+    clearTimeout(trTimer);
+    const en = $('#ptName').value.trim();
+    if (kind !== 'english' || !en) return;
+    $('#ptTrMsg').textContent = '번역 중… · Translating…';
+    trTimer = setTimeout(async () => {
+      const seq = ++trSeq;
+      try {
+        const ko = await toKoreanText(en);
+        if (seq !== trSeq) return;                         // 그새 입력이 바뀜
+        $('#ptNameKo').value = ko;
+        $('#ptTrMsg').textContent = '번역이 어색하면 고쳐 주세요. 이름은 소리대로 써요 · Edit if it looks wrong';
+      } catch (e) {
+        if (seq !== trSeq) return;
+        $('#ptNameKo').value = H.englishToHangul(en.replace(/[^A-Za-z ]/g, ' '));
+        $('#ptTrMsg').textContent = '번역기를 쓸 수 없어 소리대로 바꿨어요. 직접 고쳐 주세요 · Translator offline, please edit';
+      }
+      renderName();
+    }, TR_DELAY_MS);
+  }
+
   function onNameInput() {
-    kind = H.detectName($('#ptName').value);
+    kind = detectKind($('#ptName').value);
     $('#ptConvBox').hidden = kind !== 'english';
-    if (kind === 'english') $('#ptNameKo').value = H.englishToHangul($('#ptName').value);
+    if (kind === 'english') scheduleTranslate();
+    else { clearTimeout(trTimer); trSeq++; $('#ptTrMsg').textContent = ''; }
     renderName();
   }
 
@@ -269,6 +319,7 @@ HS.screens.portrait = (function () {
     async enter() {
       $('#ptName').value = '';
       $('#ptNameKo').value = '';
+      $('#ptTrMsg').textContent = '';
       kind = 'empty';
       session = null;
       show('name');
