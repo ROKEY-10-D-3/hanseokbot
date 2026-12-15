@@ -105,3 +105,56 @@ def test_pick_stops_when_the_pen_slips_out_while_lifting(monkeypatch):
 def test_pick_ok_when_the_pen_stays(monkeypatch):
     st, saved = _run([9.4, 9.3, 9.4, 9.5], 'pick', monkeypatch)
     assert [s[0] for s in saved] == ['held'] and st.done[-1] == 'home'
+
+
+# ---------- E2: write_text(_tilt) 실행 시 붓펜을 안 쥐었으면 로봇을 움직이기 전에 멈춤 ----------
+def _open_robot(monkeypatch, gap, record_state, hover=0.6):
+    import types
+    import pytest  # noqa: F401
+    import write_text_tilt as WT
+    made = {}
+
+    class FakeRobot:
+        def __init__(self, *a, **k):
+            made['robot'] = self
+            self.closed = False
+
+        def watch_pen(self, pad, rng, wait=2.0):
+            return gap
+
+        def close(self):
+            self.closed = True
+    monkeypatch.setitem(sys.modules, 'dsr_robot', types.SimpleNamespace(Robot=FakeRobot))
+    monkeypatch.setattr(PST, 'load', lambda *a, **k: {'state': record_state, 'time': '12:00', 'by': 'test'})
+    a = types.SimpleNamespace(ori=[90, 150, 90], hover_mm=hover)
+    cfg = {'robot': {'id': 'dsr01'}, 'gripper': {'pad_mm': 5, 'pen_gap_mm': [6.5, 13.0]}}
+    return WT, a, cfg, made
+
+
+def test_write_refuses_when_the_gripper_is_empty(monkeypatch):
+    import pytest
+    WT, a, cfg, made = _open_robot(monkeypatch, gap=2.7, record_state='held')     # width wins over a stale record
+    with pytest.raises(SystemExit) as e:
+        WT.open_robot(a, cfg)
+    assert 'E2' in str(e.value) and made['robot'].closed
+
+
+def test_write_refuses_on_record_when_the_width_is_unreadable(monkeypatch):
+    import pytest
+    for rec in ('empty', 'unknown'):
+        WT, a, cfg, made = _open_robot(monkeypatch, gap=None, record_state=rec)
+        with pytest.raises(SystemExit):
+            WT.open_robot(a, cfg)
+
+
+def test_write_goes_on_when_holding_or_hover_test(monkeypatch):
+    WT, a, cfg, made = _open_robot(monkeypatch, gap=9.4, record_state='empty')
+    assert WT.open_robot(a, cfg) is made['robot']
+    WT, a, cfg, made = _open_robot(monkeypatch, gap=2.7, record_state='empty', hover=30.0)   # air test, no pen needed
+    assert WT.open_robot(a, cfg) is made['robot']
+
+
+def test_write_text_alias_runs_the_same_check():
+    import write_text
+    import write_text_tilt
+    assert write_text.open_robot is write_text_tilt.open_robot

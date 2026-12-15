@@ -956,6 +956,7 @@ def main():
         strokes = press_test(strokes, char_of, chars, a.press_test, a.press_extra, pz['offset_mm'], a.hover_mm,
                              a.press_max)
     if a.plan:
+        print(pen_plan_note(a, cfg))
         return
     import pen_state as PST
     r = open_robot(a, cfg)
@@ -1055,6 +1056,23 @@ def press_test(strokes, char_of, chars, k, extra, offset, hover, max_depth=3.5):
     return out
 
 
+def pen_ok(state, hover_mm):
+    """E2: write only while holding the pen; a hover test (--hover-mm 5 이상, 종이에 안 닿음) may run without it."""
+    return state == 'held' or hover_mm >= 5.0
+
+
+def pen_plan_note(a, cfg):
+    """--plan: the pen state from the record (the width is read only when the robot connects) + whether a real run
+    would be refused (E2)."""
+    import pen_state as PST
+    rng = tuple((cfg.get('gripper') or {}).get('pen_gap_mm', (6.5, 13.0)))
+    state, src = PST.decide(None, rng, PST.load())
+    return (f"붓펜 상태: {state} ({PST.LABEL[state]}, {src})"
+            + ('' if pen_ok(state, a.hover_mm) else
+               '\n※ 실제로 하면 거부됨 (E2 펜 없음): 먼저 pen_station.py pick, 쥐고 있으면 pen_station.py state held. '
+               '실행할 때는 그리퍼 폭을 먼저 읽어 판단'))
+
+
 def open_robot(a, cfg, name='hanseokbot_write'):
     """Robot in the tilted pose + pen check (12/15 예외 처리): 쓰기 전에 붓펜을 쥐었는지 (E2), 쓰는 동안 빠지지
     않는지 (E6, 그리퍼 폭 감시를 켬). Not held → SystemExit (허공 시험 --hover-mm 5 이상은 붓펜 없이도 됨)."""
@@ -1065,7 +1083,7 @@ def open_robot(a, cfg, name='hanseokbot_write'):
     pen_range = tuple(gcfg.get('pen_gap_mm', (6.5, 13.0)))
     gap = r.watch_pen(float(gcfg.get('pad_mm', 0.0)), pen_range)
     state, src = PST.decide(gap, pen_range, PST.load())
-    if state != 'held' and not a.hover_mm >= 5.0:
+    if not pen_ok(state, a.hover_mm):
         r.close()
         raise SystemExit(f"붓펜을 안 쥐고 있음 ({src}) — 쓰지 않음 (E2)\n"
                          f"    먼저 집으세요: python3 ros2_ws/tools/pen_station.py pick"
@@ -1150,6 +1168,7 @@ def force_steps(a, cfg, ws, dlim):
         print(f'  점 ({u:g}, {v:g}) = 베이스 ({xy[0]:.1f}, {xy[1]:.1f}): 깊이 {d:+.2f} mm → 손끝 z {zof(xy, d):.2f}'
               + ('  [한계 넘음]' if d > dlim + 1e-9 else ''))
     if a.plan:
+        print(pen_plan_note(a, cfg))
         return
     r = open_robot(a, cfg, 'hanseokbot_force_steps')
     safe = cfg['robot']['safe_height']
