@@ -357,6 +357,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | GET | `/api/logs.csv` | 작성+오류 기록 CSV |
 | GET | `/api/stats` | 오늘 작성 건수·붓펜 횟수 |
 | GET/POST | `/api/lock`, `/api/lock/release` | 잠금 상태·걸기·해제 |
+| GET/POST | `/api/translate` | 영→한 오프라인 번역(`translator.py`). GET = 모델 준비 여부, POST `{text, names:{"Tom":"톰"}}` → `{ko, raw, names_kept}`. 모델 없으면 503 |
 
 ---
 
@@ -382,3 +383,4 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | 로봇 조작 (2026-12-14) | 관리자 `로봇 조작` 페이지: `/TEMP_admin_cmd`·`/TEMP_admin_result` 토픽, 정지 버튼 = `/dsr01/dsr_controller2/motion/move_stop` 서비스 직접 호출 | 로봇 노드가 §2-1 명령을 구현해야 버튼이 동작. 정지 서비스 이름·필드는 확인 필요 |
 | 2026-12-15 | **붓 초상화** 메뉴 추가: `/TEMP_draw_portrait`(JSON) 발행, 진행률·완료는 글씨 토픽 재사용 (§2-2) | 로봇 노드가 초상화 토픽을 구독하고 `ros2_ws/tools/draw_portrait.py plan()/run()`을 부름. 없으면 화면은 20분 뒤 타임아웃 잠금 |
 | 2026-12-15 | **여백 20 → 25 mm** (`config.js PAPER.MARGIN_MM`, `layout.json`, `robot.yaml paper.margin_mm`, `paper_layout.py` 기본값). 칸 수는 그대로 6 × 3 = 18 | 로봇은 `calibrate.py anchor`(25 mm 안쪽 기준점) → `workspace`를 다시 해야 `workspace.json` 여백이 25가 됨. 그 전까지 `write_text.py`는 예전 20 mm로 배치해 화면 미리보기와 위치가 다름. 쓰기 영역이 160 mm라 `하늘과 바람과`(6.5칸) 같은 줄은 이제 둘로 나뉨 |
+| 영→한 번역 (2026-12-15) | `원하는 글자`에 영어로 쓰면 아래 '한국어 (수정 가능)' 칸에 오프라인 번역(Argos 영→한, `translator.py`, `/api/translate`). 이름 단어는 소리대로(Tom → 톰). 화면 공용 함수 `js/translate.js` | 로봇에는 늘 한국어 칸의 한글만 감. 부스 PC에 한 번 `bash tools/setup_translate.sh`(인터넷 필요). 안 하면 번역만 꺼지고 한국어 칸에 직접 입력 |

@@ -37,6 +37,7 @@ python3 server.py --admin-qt off          # PyQt 앱을 켜지 않음 (로봇 �
   (**ws_dsr도 source해야** 관리자 `정지` 버튼이 두산 정지 서비스를 부를 수 있습니다. 없으면 `No module named 'dsr_msgs2'`)
 - 한 PC에서 rosbridge·서버·브라우저를 모두 실행합니다. 서버 API에는 인증이 없으니 외부(`--host 0.0.0.0`)로 열지 마세요.
 - **로봇 없이 확인**: ROS2가 있으면 `python3 tools/fake_robot.py`, ROS2가 없으면(맥북 등) `python3 tools/mock_rosbridge.py`. 명령·자동 테스트·체크리스트는 **[TESTING.md](TESTING.md)**, 로봇과 합칠 때는 [INTEGRATION.md](INTEGRATION.md).
+- **영→한 번역(오프라인)**: 부스 PC에서 인터넷 될 때 한 번 `bash tools/setup_translate.sh` (ctranslate2·sentencepiece 설치 + Argos 영→한 모델 약 100 MB를 `models/`에 받음, 커밋 안 함). 그 뒤로는 인터넷 없이 CPU로 번역합니다. 모델이 없으면 번역만 꺼지고 한국어 칸에 직접 쓰면 됩니다. 시험: `python3 translator.py "I love you, Tom" Tom=톰`
 - 관리자 비밀번호: `admin` (`static/js/config.js`에서 변경)
 - PyQt 로봇 조작 창의 명령 기록은 `hmi/logs/admin_qt.log`(1 MB × 4개 순환), 앱 출력은 `hmi/logs/admin_qt_proc.log`에 남습니다(커밋 안 함, 위치는 `HANSEOKBOT_LOG_DIR`로 변경).
 
@@ -46,7 +47,7 @@ python3 server.py --admin-qt off          # PyQt 앱을 켜지 않음 (로봇 �
 |---|---|
 | 첫 화면 | 名 내 이름 / 字 원하는 글자 / 星 K-스타 이름 카드 + 훈민정음 서문. 60초 무입력 시 처음으로 |
 | 내 이름 | 한글 이름은 그대로, 영어 이름은 외래어 표기법 규칙으로 한글 변환(수정 가능) + 글자별 로마자 발음 |
-| 원하는 글자 | 한글만 입력(영어·숫자·기호는 입력 즉시 지움), 띄어쓰기 포함 최대 18칸 + 추천 문구 버튼(한글/발음/뜻). 추천 문구로 쓰면 작성 중·완성 화면에 속담+영어와 출처 줄(한국 속담 / 사자성어, `문구 관리`의 '종류'로 바꿈) |
+| 원하는 글자 | 한글 입력, 또는 **영어로 쓰면 바로 아래 '한국어 (수정 가능)' 칸에 오프라인 번역**(이름 단어는 버튼으로 골라 소리대로: Tom → 톰, 대문자 이름은 미리 골라 둠). 로봇에는 한국어 칸 글자를 보냄. 한글은 숫자·기호를 입력 즉시 지움, 띄어쓰기 포함 최대 18칸 + 추천 문구 버튼(한글/발음/뜻). 추천 문구로 쓰면 작성 중·완성 화면에 속담+영어와 출처 줄(한국 속담 / 사자성어, `문구 관리`의 '종류'로 바꿈) |
 | (입력 화면 공통) | 로봇 획 데이터에 없는 글자는 미리보기에서 빨간색 + '아직 쓸 수 없는 글자예요 · Not available yet: 꿀', 확인 버튼 비활성. 영어 이름은 한글로 바꾼 결과로 확인 |
 | K-스타 이름 | 아이돌·캐릭터·드라마 탭, 그룹별 이름 버튼 |
 | 붓 초상화 | ① 글(이름이나 짧은 글, 띄어쓰기 빼고 8글자) ② 사진: **웹캠 3·2·1 촬영**(기본) 또는 **휴대폰 QR 업로드**(보조) ③ 로봇이 그릴 획 그대로 미리보기·다시 찍기 → 그리기. 초상화(98 mm 정사각 = 여백 25 mm 안 세로 전체)는 남은 폭 가운데, 글은 오른쪽 끝에 세로로(칸 20 mm 고정 — 글씨 25 mm보다 작아 실기 확인 필요, 한 열 4자, 넘치면 어절 단위로 왼쪽에 다음 열, 최대 2열, 덩어리 아래쪽 맞춤). 아래 '붓 초상화' 절 |
@@ -84,6 +85,8 @@ hmi/
 ├─ db.py                SQLite 테이블 생성·초기 데이터·쿼리
 ├─ portrait.py          붓 초상화: 사진 → 획(종이 mm) + 글 배치 (portrait/claude 혼합 선화)
 ├─ portrait_api.py      붓 초상화: 세션·QR·웹캠 사진 API + 휴대폰 업로드 서버(:8001)
+├─ translator.py        영→한 오프라인 번역 (Argos 모델 + ctranslate2, 이름은 소리대로) → /api/translate
+├─ models/              번역 모델 (tools/setup_translate.sh가 받음, 커밋 안 함)
 ├─ seed_data.json       초기 데이터 (추천 문구·속담, K-스타 이름, 예외 글자)
 ├─ fonts/               ChosunGs.TTF 넣는 곳 (커밋 안 함)
 ├─ logs/               PyQt 로봇 조작 기록 admin_qt.log·admin_qt_proc.log (커밋 안 함)

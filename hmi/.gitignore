@@ -7,3 +7,4 @@ fonts/*
 *.TTF
 *.OTF
 __pycache__/
+models/

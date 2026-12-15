@@ -21,6 +21,7 @@ API 요약 (자세한 표는 INTEGRATION.md)
   GET  /api/logs.csv
   GET  /api/stats
   GET  /api/lock        POST /api/lock    POST /api/lock/release
+  GET  /api/translate   POST /api/translate   (영→한 오프라인 번역, translator.py)
 """
 
 from __future__ import annotations
@@ -41,6 +42,7 @@ from pydantic import BaseModel
 import db
 import portrait_api
 from admin_qt_launcher import AdminQtLauncher
+import translator
 
 HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
@@ -86,6 +88,11 @@ class WriteLogIn(BaseModel):
 class WriteLogResult(BaseModel):
     result: str                    # done / failed / timeout
     detail: str = ""
+
+
+class TranslateIn(BaseModel):
+    text: str                      # 영어 문장
+    names: Optional[dict] = None   # {영어 이름: 한글 표기} — 번역하지 않고 소리대로 넣을 단어
 
 
 class LockIn(BaseModel):
@@ -342,6 +349,28 @@ def release_lock():
 
 # ───────────────────────── 붓 초상화 (portrait_api.py) ─────────────────────────
 app.include_router(portrait_api.router)
+
+
+# ───────────────────────── 영→한 번역 (오프라인) ─────────────────────────
+@app.get("/api/translate")
+def translate_status():
+    """번역 모델이 준비됐는지 (화면이 처음에 한 번 확인). {"ok": bool, "error"?: 이유}"""
+    return translator.status()
+
+
+@app.post("/api/translate")
+def translate(t: TranslateIn):
+    """영어 → 한국어. 결과 ko는 한글·띄어쓰기만 남긴 것(로봇 쓰기 검사는 화면 validate가 한다).
+    이름은 names로 넘기면 뜻 번역 없이 그 한글 표기를 넣는다. 모델이 없으면 503."""
+    names = {str(k): str(v) for k, v in (t.names or {}).items()}
+    for v in names.values():
+        if not HANGUL_RE.fullmatch(v.strip() or "x"):
+            raise HTTPException(400, "names의 값은 한글이어야 합니다")
+    try:
+        return translator.translate(t.text, names)
+    except translator.TranslatorUnavailable as e:
+        raise HTTPException(503, str(e))
+
 
 # ───────────────────────── 화면 파일 ─────────────────────────
 # 폰트: hmi/fonts/ChosunGs.TTF (저장소에 없음, 직접 넣기). 없어도 서버는 뜨고 대체 글꼴로 보인다.

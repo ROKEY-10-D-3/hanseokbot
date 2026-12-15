@@ -49,6 +49,9 @@
 .sug { background: var(--teal); color: #fff; border-radius: 12px; padding: 10px 6px; text-align: center; transition: transform .15s, background .15s; }
 .sug:hover { transform: translateY(-2px); }
 .sug.on { background: var(--red); }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip { background: var(--teal); color: #fff; border-radius: 12px; padding: 8px 18px; font-size: 20px; }
+.chip.on { background: var(--red); }
 .sug-ko { font-size: 28px; font-weight: 700; line-height: 1.2; }
 .sug-ro { font-size: 17px; }
 .sug-en { font-size: 15px; opacity: .85; }

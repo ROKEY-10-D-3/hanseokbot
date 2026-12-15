@@ -104,10 +104,20 @@
       <div class="screen split" id="scr-word">
         <div class="left">
           <div class="scr-title"><span class="gs">원하는 글자</span> <span class="sub">Korean words</span><button class="back-link" data-back>← 뒤로 · Back</button></div>
-          <input id="wordInput" name="hs-wordInput" type="text" autocapitalize="off" autocorrect="off" data-lpignore="true" data-1p-ignore lang="ko" class="input" autocomplete="off" spellcheck="false" maxlength="40" placeholder="한글로 입력 · Type in Korean">
-          <div id="wordHint" class="hint">한글만 입력할 수 있어요 · Korean letters only</div>
+          <input id="wordInput" name="hs-wordInput" type="text" autocapitalize="off" autocorrect="off" data-lpignore="true" data-1p-ignore lang="ko" class="input" autocomplete="off" spellcheck="false" maxlength="80" placeholder="한글 또는 영어 · Korean or English">
+          <div id="wordHint" class="hint">한글 또는 영어로 써 주세요 · Type in Korean or English</div>
+          <div id="wordConvBox" class="conv" hidden>
+            <div class="arrow">↓</div>
+            <label class="lbl" for="wordKo">한국어 (수정 가능) · Korean, edit if needed</label>
+            <input id="wordKo" name="hs-wordKo" type="text" autocapitalize="off" autocorrect="off" data-lpignore="true" data-1p-ignore lang="ko" class="input input-edit" autocomplete="off" spellcheck="false" maxlength="40">
+            <div id="wordTrMsg" class="hint"></div>
+            <div id="wordNamesBox">
+              <div class="lbl">이름은 소리대로 · Tap names to keep the sound</div>
+              <div id="wordNames" class="chips"></div>
+            </div>
+          </div>
           <div id="wordErr" class="err"></div>
-          <div class="lbl">추천 문구 · Suggestions</div>
+          <div id="wordSugLbl" class="lbl">추천 문구 · Suggestions</div>
           <div id="wordSuggest" class="suggest"></div>
           <div class="grow"></div>
           <button id="wordOk" class="btn" disabled>확인 · Confirm</button>
@@ -403,6 +413,7 @@
 <script src="js/ros.js"></script>
 <script src="js/name_dict.js"></script>
 <script src="js/hangul.js"></script>
+<script src="js/translate.js"></script>
 <script src="js/lock.js"></script>
 <script src="js/screens/home.js"></script>
 <script src="js/screens/name.js"></script>
