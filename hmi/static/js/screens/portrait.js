@@ -17,6 +17,7 @@ HS.screens.portrait = (function () {
   const H = HS.hangul;
   const P = () => HS.CONFIG.PORTRAIT;
   let kind = 'empty';
+  let live = null;          // 실시간 붓 그림 미리보기 (brushlive.js)
   let step = 'name';
   let session = null;        // {token, url, qr_svg}
   let job = null;            // 변환 결과
@@ -117,7 +118,9 @@ HS.screens.portrait = (function () {
       stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false });
       if (step !== 'photo') { stopCamera(); return; }
       v.srcObject = stream;
-      v.hidden = false;
+      v.hidden = false;                                   // 원본 영상은 안 보이게(.pt-src) 두고 붓 그림으로 바꿔 보여 줌
+      $('#ptLive').hidden = false;
+      live = HS.brushLive.start(v, $('#ptLive'));
       $('#ptShoot').disabled = false;
     } catch (e) {
       console.warn('[portrait] 카메라 열기 실패', e);
@@ -127,6 +130,8 @@ HS.screens.portrait = (function () {
   }
 
   function stopCamera() {
+    if (live) { live.stop(); live = null; }
+    $('#ptLive').hidden = true;
     if (stream) stream.getTracks().forEach((t) => t.stop());
     stream = null;
     const v = $('#ptVideo');

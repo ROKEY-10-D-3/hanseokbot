@@ -207,7 +207,8 @@
         <div class="right">
           <div class="pt-view">
             <div id="ptPaper" class="paper"></div>
-            <video id="ptVideo" class="pt-video" autoplay playsinline muted hidden></video>
+            <video id="ptVideo" class="pt-video pt-src" autoplay playsinline muted hidden></video>
+            <canvas id="ptLive" class="pt-video pt-live" hidden></canvas>
             <div id="ptCount" class="pt-count" hidden></div>
             <div id="ptBusy" class="pt-busy" hidden>붓 그림으로 바꾸는 중… · Converting…</div>
           </div>
@@ -408,6 +409,8 @@
 <!-- 불러오는 순서가 중요: 설정 → 도우미 → 통신 → 화면 → app(시작) -->
 <script src="js/config.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/bilingual.js"></script>
+<script src="js/brushlive.js"></script>
 <script src="js/paper.js"></script>
 <script src="js/api.js"></script>
 <script src="js/ros.js"></script>
