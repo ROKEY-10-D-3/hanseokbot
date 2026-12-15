@@ -108,11 +108,14 @@ class Pipeline:
             near = cv2.dilate(person.astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
             mask[~near] = 0
         mask = clean(mask)
-        return {"crop": crop, "src": src, "mask": mask, "lm": lm_c, "person": sil_mask}
+        # 사진 끝(크롭이 사진을 넘는 곳) 근처: 실루엣 윤곽에서 뺀다. 안 빼면 사진 끝을 따라 긴 직선이 그려짐 (12/15 실기)
+        edge = cv2.dilate(outside.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+        return {"crop": crop, "src": src, "mask": mask, "lm": lm_c, "person": sil_mask, "edge": edge}
 
 
-def silhouette(person: np.ndarray, border: int = 8, smooth: int = 7, min_len: float = 40.0) -> list[Stroke]:
-    """배경 분리 마스크의 바깥 윤곽(머리 실루엣·어깨). 크롭 테두리에 붙은 부분은 뺀다."""
+def silhouette(person: np.ndarray, border: int = 8, smooth: int = 7, min_len: float = 40.0,
+               edge: np.ndarray | None = None) -> list[Stroke]:
+    """배경 분리 마스크의 바깥 윤곽(머리 실루엣·어깨). 크롭 테두리와 사진 끝(edge, 크롭이 사진을 넘는 곳)에 붙은 부분은 뺀다."""
     m = person.astype(np.uint8) * 255
     cs, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     if not cs:
@@ -124,6 +127,10 @@ def silhouette(person: np.ndarray, border: int = 8, smooth: int = 7, min_len: fl
                       for i in range(2)], 1)
     h, w = person.shape
     ok = (c[:, 0] > border) & (c[:, 0] < w - 1 - border) & (c[:, 1] > border) & (c[:, 1] < h - 1 - border)
+    if edge is not None:
+        xi = np.clip(c[:, 0].astype(int), 0, w - 1)
+        yi = np.clip(c[:, 1].astype(int), 0, h - 1)
+        ok &= ~edge[yi, xi]
     out, seg = [], []
     for pt, good in zip(c, ok):
         if good:
@@ -145,7 +152,8 @@ def silhouette(person: np.ndarray, border: int = 8, smooth: int = 7, min_len: fl
 
 
 def make_strokes(mode: str, mask: np.ndarray, lm: np.ndarray, min_len_px: float = 12.0,
-                 outer_min_len_px: float = 30.0, person: np.ndarray | None = None) -> list[Stroke]:
+                 outer_min_len_px: float = 30.0, person: np.ndarray | None = None,
+                 edge: np.ndarray | None = None) -> list[Stroke]:
     """mode: lines(선화 획) | hybrid(부위는 랜드마크, 나머지는 선화) | landmarks(기존 방식)."""
     if mode == "landmarks":
         return order_strokes(FaceParts.strokes(lm))
@@ -169,7 +177,7 @@ def make_strokes(mode: str, mask: np.ndarray, lm: np.ndarray, min_len_px: float 
     jaw = FaceParts.jaw(lm)
     dup = np.zeros_like(fm)  # 랜드마크 턱선·실루엣과 겹치는 선화는 길이와 상관없이 중복
     cv2.polylines(dup, [jaw.pts.astype(np.int32)], False, 255, 13)
-    sil = silhouette(person) if person is not None and person.any() else []
+    sil = silhouette(person, edge=edge) if person is not None and person.any() else []
     for st in sil:
         cv2.polylines(dup, [st.pts.astype(np.int32)], False, 255, 11)
     # 부위 안 짧은 선화 획만 버린다. 긴 획(안경테 등)은 부위를 지나가도 남긴다
