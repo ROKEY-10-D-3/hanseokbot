@@ -243,22 +243,6 @@ def setup_grip(ws, cfg, vertical=False, tilt=None, grip_z=None, length=None):
     return out, g, L, msg
 
 
-def press_range(pz, depth_min, depth_max):
-    """Plane-relative press range for plan_text (= 0점 offset + depth), the deep end capped at pen_zero.max_press_mm
-    (PR #20 8차 실기 뒤, 12/15): lowering the zero (offset −0.6 → −0.4) pushed the thickest strokes to 1.8 mm below
-    the plane, past the 1.6 mm limit, and plan_text (flat pen_z) did not check it. Capped = the thickest strokes press
-    at the limit (the LUT maps the thickest width to the deep end, so the shape just stops getting wider).
-    → (pmin, pmax, capped: bool)."""
-    off = pz.get('offset_mm', 0.0)
-    pmin, pmax = off + depth_min, off + depth_max
-    lim = pz.get('max_press_mm')
-    if lim is not None and pmax > lim + 1e-9:
-        if pmin > lim + 1e-9:
-            raise ValueError(f'가장 얕은 누름 {pmin:.2f} mm도 한계 {lim} mm (평면 기준)보다 깊음: 0점·깊이 확인')
-        return pmin, float(lim), True
-    return pmin, pmax, False
-
-
 def pen_z(ws, x, y, depth):
     """TCP (gripper fingertip) z that puts the pen tip `depth` mm below the first-ink height at base (x, y).
     = plane − press + pen length. Refuses to go deeper than pen_zero.max_press_mm below the probed plane

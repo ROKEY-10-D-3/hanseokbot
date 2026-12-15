@@ -102,15 +102,14 @@ def plan(job, ws, cfg, glyphs=None, depth_min=0.0, depth_max=None, resample=2.0,
     dmax = dlim if depth_max is None else depth_max
     if not 0 <= depth_min <= dmax <= dlim + 1e-9:
         raise ValueError(f'깊이 {depth_min}~{dmax} mm가 올바르지 않음 (0점 기준, 한계 {dlim} mm)')
-    pmin, pmax, capped = W.press_range(pz, depth_min, dmax)   # deep end ≤ max_press_mm (PR #20, write_text와 같음)
-    cap = pmax if capped else None
     lut_path = (cfg.get('writing') or {}).get('lut')
     lp = Path(lut_path) if lut_path and Path(lut_path).is_absolute() else T.ROOT / (lut_path or '')
     if lut_path and lut_path != 'none' and lp.exists():
         lut = json.loads(lp.read_text())['h']
-        press_mm = T.lut_press(lut, pz['offset_mm'], depth_min, dmax, mm_per_unit=1.0, cap=cap)
-        press_name = T.lut_press(lut, pz['offset_mm'], depth_min, dmax, cap=cap)
+        press_mm = T.lut_press(lut, pz['offset_mm'], depth_min, dmax, mm_per_unit=1.0)
+        press_name = T.lut_press(lut, pz['offset_mm'], depth_min, dmax)
     else:                                                       # no LUT: depth linear in width (0.5 → 2.0 mm)
+        pmin, pmax = pz['offset_mm'] + depth_min, pz['offset_mm'] + dmax
         press_mm = lambda w: T.press_of(w - 0.5, pmin, pmax, 1.5)
         press_name = None
     p_strokes, p_owner = portrait_strokes(ws, job, press_mm, resample)
@@ -120,6 +119,7 @@ def plan(job, ws, cfg, glyphs=None, depth_min=0.0, depth_max=None, resample=2.0,
     if missing:
         raise ValueError(f"글자 데이터에 없음: {' '.join(missing)}")
     if press_name is None:
+        pmin, pmax = pz['offset_mm'] + depth_min, pz['offset_mm'] + dmax
         press_name = lambda w, *_: T.press_of(w, pmin, pmax, 110.0)
     n_strokes, n_owner = name_strokes(ws, job, glyphs, press_name)
     if start_slope > 0:
