@@ -1,0 +1,1053 @@
+{
+ "죠": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9611,
+  "forced": false
+ },
+ "좀": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.966,
+  "forced": false
+ },
+ "돼": {
+  "from": "hw/post",
+  "check": "오류",
+  "why": [
+   "R2 1획 거꾸로(-154°)",
+   "R2b 2획 가로 조각 오른→왼",
+   "X4 2획 가로획을 오른→왼으로 긋고 꺾어 내림"
+  ],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": false,
+  "iou": 0.9419,
+  "forced": false
+ },
+ "뭐": {
+  "from": "hw/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": false,
+  "iou": 0.9547,
+  "forced": false
+ },
+ "잖": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9568,
+  "forced": false
+ },
+ "봐": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9615,
+  "forced": false
+ },
+ "찮": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9586,
+  "forced": false
+ },
+ "괜": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9695,
+  "forced": false
+ },
+ "떻": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9471,
+  "forced": false
+ },
+ "냥": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "order",
+  "std_why": "순서 3→표준4 4→표준3",
+  "jamo_ok": true,
+  "iou": 0.9637,
+  "forced": false
+ },
+ "얘": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9775,
+  "forced": false
+ },
+ "넌": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9705,
+  "forced": false
+ },
+ "줘": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9674,
+  "forced": false
+ },
+ "놈": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9698,
+  "forced": false
+ },
+ "겁": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9564,
+  "forced": false
+ },
+ "봤": {
+  "from": "hw/post",
+  "check": "오류",
+  "why": [
+   "R1 획 수 10<12",
+   "R2b 1획 가로 조각 오른→왼",
+   "R2 2획 거꾸로(-57°)",
+   "R2b 2획 세로 조각 아래→위",
+   "R5 2획 되짚기(143fu)",
+   "R2 7획 거꾸로(177°)",
+   "R2b 7획 가로 조각 오른→왼",
+   "R3 받침 획 뒤에 다른 획",
+   "X1 2획 ↗ 거꾸로 삐침",
+   "X2 5획 파임이 8획 삐침보다 먼저",
+   "X2 9획 파임이 10획 삐침보다 먼저",
+   "R6 2획 지그재그"
+  ],
+  "std": "count",
+  "std_why": "10획 (표준 12)",
+  "jamo_ok": false,
+  "iou": 0.9583,
+  "forced": false
+ },
+ "뭔": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "order",
+  "std_why": "순서 1→표준3 3→표준4 4→표준1",
+  "jamo_ok": false,
+  "iou": 0.9616,
+  "forced": false
+ },
+ "깐": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9557,
+  "forced": false
+ },
+ "닥": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9255,
+  "forced": false
+ },
+ "빨": {
+  "from": "hw/siot",
+  "check": "오류",
+  "why": [
+   "R2 5획 거꾸로(-171°)",
+   "R2b 6획 가로 조각 오른→왼",
+   "R3 받침 획 뒤에 다른 획",
+   "R7 12-13획 불필요한 들기"
+  ],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": false,
+  "iou": 0.8718,
+  "forced": false
+ },
+ "짓": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9607,
+  "forced": false
+ },
+ "럴": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9553,
+  "forced": false
+ },
+ "밤": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9498,
+  "forced": false
+ },
+ "싫": {
+  "from": "composed/post",
+  "check": "오류",
+  "why": [
+   "R1 획 수 7<9",
+   "R2b 3획 가로 조각 오른→왼",
+   "R5 5획 되짚기(96fu)",
+   "X4 5획 가로획을 오른→왼으로 긋고 꺾어 내림",
+   "R9 5획 고리 시계방향",
+   "R6 5획 지그재그"
+  ],
+  "std": "count",
+  "std_why": "7획 (표준 9)",
+  "jamo_ok": false,
+  "iou": 0.9601,
+  "forced": false
+ },
+ "랬": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9536,
+  "forced": false
+ },
+ "맙": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9513,
+  "forced": false
+ },
+ "뇨": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9635,
+  "forced": false
+ },
+ "셨": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9601,
+  "forced": false
+ },
+ "걱": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9627,
+  "forced": false
+ },
+ "멋": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9689,
+  "forced": false
+ },
+ "똑": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9693,
+  "forced": false
+ },
+ "꺼": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9592,
+  "forced": false
+ },
+ "앉": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9637,
+  "forced": false
+ },
+ "찍": {
+  "from": "hw/post",
+  "check": "오류",
+  "why": [
+   "R5 6획 되짚기(152fu)"
+  ],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": false,
+  "iou": 0.9537,
+  "forced": false
+ },
+ "쩌": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9637,
+  "forced": false
+ },
+ "쁜": {
+  "from": "hw/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9542,
+  "forced": false
+ },
+ "씀": {
+  "from": "hw/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9555,
+  "forced": false
+ },
+ "곧": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9397,
+  "forced": false
+ },
+ "듣": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9361,
+  "forced": false
+ },
+ "랐": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9552,
+  "forced": false
+ },
+ "꼭": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9722,
+  "forced": false
+ },
+ "끔": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9672,
+  "forced": false
+ },
+ "쉬": {
+  "from": "composed/post",
+  "check": "오류",
+  "why": [
+   "R2 1획 거꾸로(171°)",
+   "R2b 1획 가로 조각 오른→왼",
+   "R4 초성 2획 시작이 앞 획보다 위"
+  ],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9746,
+  "forced": false
+ },
+ "몸": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.966,
+  "forced": false
+ },
+ "걔": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9742,
+  "forced": false
+ },
+ "잃": {
+  "from": "composed/post",
+  "check": "오류",
+  "why": [
+   "R1 획 수 9>8",
+   "R2b 2획 가로 조각 오른→왼",
+   "R2b 4획 가로 조각 오른→왼",
+   "R5 4획 되짚기(94fu)",
+   "R2b 8획 세로 조각 아래→위",
+   "R6 4획 지그재그"
+  ],
+  "std": "count",
+  "std_why": "9획 (표준 8)",
+  "jamo_ok": false,
+  "iou": 0.9636,
+  "forced": false
+ },
+ "멈": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9621,
+  "forced": false
+ },
+ "줬": {
+  "from": "hw/jamo",
+  "check": "통과",
+  "why": [],
+  "std": "order",
+  "std_why": "순서 7→표준8 8→표준7",
+  "jamo_ok": false,
+  "iou": 0.9548,
+  "forced": false
+ },
+ "낼": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9613,
+  "forced": false
+ },
+ "옷": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9706,
+  "forced": false
+ },
+ "멍": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9711,
+  "forced": false
+ },
+ "삶": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.952,
+  "forced": false
+ },
+ "딨": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9256,
+  "forced": false
+ },
+ "잊": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9692,
+  "forced": false
+ },
+ "엇": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9723,
+  "forced": false
+ },
+ "쁘": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": false,
+  "iou": 0.9475,
+  "forced": false
+ },
+ "쎄": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9665,
+  "forced": false
+ },
+ "늦": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9669,
+  "forced": false
+ },
+ "딱": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9556,
+  "forced": false
+ },
+ "춰": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9672,
+  "forced": false
+ },
+ "놔": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9729,
+  "forced": false
+ },
+ "닙": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9597,
+  "forced": false
+ },
+ "넣": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9714,
+  "forced": false
+ },
+ "쓸": {
+  "from": "hw/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9548,
+  "forced": false
+ },
+ "밌": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9587,
+  "forced": false
+ },
+ "멀": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9577,
+  "forced": false
+ },
+ "맘": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.958,
+  "forced": false
+ },
+ "녁": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9693,
+  "forced": false
+ },
+ "뛰": {
+  "from": "hw/post",
+  "check": "오류",
+  "why": [
+   "R2 3획 거꾸로(-156°)"
+  ],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": false,
+  "iou": 0.9245,
+  "forced": false
+ },
+ "즐": {
+  "from": "hw/jamo",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9596,
+  "forced": false
+ },
+ "빼": {
+  "from": "composed/siot",
+  "check": "오류",
+  "why": [
+   "X1 8획 ↗ 거꾸로 삐침"
+  ],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9644,
+  "forced": false
+ },
+ "렴": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9621,
+  "forced": false
+ },
+ "씬": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9636,
+  "forced": false
+ },
+ "닐": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9612,
+  "forced": false
+ },
+ "짝": {
+  "from": "hw/post",
+  "check": "오류",
+  "why": [
+   "R5 6획 되짚기(133fu)"
+  ],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": false,
+  "iou": 0.9315,
+  "forced": false
+ },
+ "쨌": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": false,
+  "iou": 0.944,
+  "forced": false
+ },
+ "훌": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9261,
+  "forced": false
+ },
+ "맛": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9622,
+  "forced": false
+ },
+ "옆": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9667,
+  "forced": false
+ },
+ "큼": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9748,
+  "forced": false
+ },
+ "륭": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9646,
+  "forced": false
+ },
+ "벗": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.955,
+  "forced": false
+ },
+ "됩": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9376,
+  "forced": false
+ },
+ "랄": {
+  "from": "hw/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9482,
+  "forced": false
+ },
+ "튼": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9539,
+  "forced": false
+ },
+ "읽": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9624,
+  "forced": false
+ },
+ "섹": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": false,
+  "iou": 0.9647,
+  "forced": false
+ },
+ "꼬": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9666,
+  "forced": false
+ },
+ "훨": {
+  "from": "hw/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9369,
+  "forced": false
+ },
+ "쉽": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9602,
+  "forced": false
+ },
+ "넨": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9697,
+  "forced": false
+ },
+ "냄": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.966,
+  "forced": false
+ },
+ "떡": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.959,
+  "forced": false
+ },
+ "딘": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9238,
+  "forced": false
+ },
+ "땅": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.96,
+  "forced": false
+ },
+ "묻": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9525,
+  "forced": false
+ },
+ "엉": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9805,
+  "forced": false
+ },
+ "밥": {
+  "from": "composed/siot",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9482,
+  "forced": false
+ },
+ "옳": {
+  "from": "composed/post",
+  "check": "오류",
+  "why": [
+   "R1 획 수 8<9",
+   "R5 6획 되짚기(93fu)"
+  ],
+  "std": "count",
+  "std_why": "8획 (표준 9)",
+  "jamo_ok": false,
+  "iou": 0.9745,
+  "forced": false
+ },
+ "랭": {
+  "from": "composed/post",
+  "check": "통과",
+  "why": [],
+  "std": "ok",
+  "std_why": "",
+  "jamo_ok": true,
+  "iou": 0.9722,
+  "forced": false
+ }
+}
