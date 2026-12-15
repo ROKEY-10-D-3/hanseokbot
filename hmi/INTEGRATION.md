@@ -28,7 +28,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 | 4 | 붓펜 교체 기준 횟수 X [각주 2] | `static/js/config.js:63` | `null` (미정) | 붓펜 실험 후 |
 | 5 | 종이·글자 칸 [각주 4] | `static/js/config.js:49` `PAPER` | **A5 210×148, 여백 25(12/15 20 → 25), 칸 25 mm → 최대 18칸(띄어쓰기 포함)**. `static/layout.json`(`ros2_ws/tools/export_layout.py`가 robot.yaml로 만듦)이 있으면 그 값 우선. `MAX_CHARS`(:70)는 더 줄일 때만 | 로봇 `robot.yaml` `writing.cell_mm`·`paper`와 같게 |
 | 5-1 | 정지 서비스 | `static/js/config.js:41` `STOP_SERVICE` | `/dsr01/dsr_controller2/motion/move_stop`, `stop_mode: 1` | 로봇 PC에서 `ros2 interface show`로 확인 |
-| 6 | 쓸 수 없는 글자 [각주 1] | `static/available_chars.json`·`static/blocked_chars.json`(생성 파일, `glyph_data/scripts/export_available_chars.py`·`export_blocked_chars.py`) + 관리자 `문구 관리 > 예외 글자`(DB) | 672자 중 검사기 오류 1자(벤) 막음 (smooth_v13) | 채택안이 바뀌면 두 스크립트 다시 실행 (README '쓸 수 없는 글자 막기') |
+| 6 | 쓸 수 없는 글자 [각주 1] | `static/available_chars.json`·`static/blocked_chars.json`(생성 파일, `glyph_data/scripts/export_available_chars.py`·`export_blocked_chars.py`) + PyQt `콘텐츠 > 예외 글자`(DB) | 672자 중 검사기 오류 1자(벤) 막음 (smooth_v13) | 채택안이 바뀌면 두 스크립트 다시 실행 (README '쓸 수 없는 글자 막기') |
 | 7 | 보내는 글자 형식 확인 | `static/js/screens/writing.js:113` | String에 한글 그대로 | 로봇 노드 담당 |
 | 8 | (선택) 관리자 비밀번호 | `static/js/config.js:60` | `admin` | 운영 전 |
 | 9 | (선택) 작성 타임아웃 | `static/js/config.js:78` | 5분 | 가장 긴 문구(18칸) 작성 시간 + 여유 |
@@ -260,7 +260,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 
 ## 6. 끝에서 끝까지 확인 체크리스트
 
-실제 로봇(또는 fake_robot)으로 아래를 차례로 해 보세요. 결과는 관리자 `작업 기록`과 CSV에서 확인합니다.
+실제 로봇(또는 fake_robot)으로 아래를 차례로 해 보세요. 결과는 PyQt `기록` 탭과 CSV에서 확인합니다.
 
 - [ ] `server.py` 첫 실행 시 `hanseokbot.db`가 생기고 추천 문구 8개·K-스타 20명이 보인다
 - [ ] rosbridge를 켠 뒤 관리자 대시보드 `ROS 연결: 연결됨`, 로봇 상태 `idle`
@@ -280,7 +280,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 - [ ] (`ROBOT_STATUS_STALE_MS`를 켠 경우만) rosbridge는 켠 채 로봇 노드(fake_robot)만 끄기 → 설정 시간 안에 `로봇 응답 없음` 잠금 / 켜져 있는 동안(쓰는 중 포함)은 잠기지 않음. 기본값(`null`)이면 잠기지 않고 5분 타임아웃으로 잠김
 - [ ] `server.py` 끄기 → 10초 안에 잠금(DB 서버 끊김) → 켜면 오류 기록에 남음
 - [ ] 쓰는 중 `server.py` 끄기 → 로봇이 다 쓴 뒤 서버 켜기 → 작성 기록 `완료`, 붓펜 +1 (다음 작성 뒤에도 `실패`로 안 바뀜)
-- [ ] `문구 관리`에서 문구·K-스타 추가·수정·삭제 → 사용자 화면에 바로 반영 (apt 설치 = pydantic 1에서도)
+- [ ] PyQt `콘텐츠`에서 문구·K-스타 추가·수정·삭제 → 사용자 화면에 반영 (apt 설치 = pydantic 1에서도)
 - [ ] `원하는 글자`에 `가`를 18자 넘게 입력 → 18칸(띄어쓰기 포함)에서 더 안 들어감 / 18칸 작성 → 작성 중·완성 화면에 3줄 가운데 정렬로 다 보임 / 이름 19칸 → '띄어쓰기 포함 최대 18칸' 안내
 - [ ] 예외 글자에 `복` 추가 → `행복` 입력 시 '아직 쓸 수 없는 글자예요: 복', 확인 버튼 비활성
 - [ ] 목록에 없는 글자: `원하는 글자`에 `꿀`, `내 이름`에 `펭수`·`Felix`(→ 펠릭스) → 그 글자만 빨간색, '아직 쓸 수 없는 글자예요 · Not available yet', 확인 버튼 비활성
@@ -380,6 +380,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | 관리자 앱 (2026-12-14) | PyQt 데스크톱 앱 `admin_qt/`는 쓰지 않기로 하고 지움(코드는 `archive/hmi-admin-pyqt` 브랜치). 앱에만 있던 기능(명령 받는 노드 수·정지 서비스 표시, 노드 없으면 버튼 막기, Esc 정지, 정지 실패 경고, 기록 파일)을 웹 `로봇 조작`으로 옮김 | rosbridge에 rosapi가 있어야 노드·서비스 표시가 됨(기본 launch에 포함) |
 | PyQt 앱 복귀 (2026-12-14) | 과제 요구사항이라 `admin_qt/`를 보관 브랜치에서 되살림. 웹 관리자 페이지에 들어가면 `server.py`가 켜고, 나가기·탭 닫기(sendBeacon)·ping 15초 끊김·서버 종료 때 끔(`admin_qt_launcher.py`). 정지 서비스 이름은 `/dsr01/dsr_controller2/motion/move_stop`로 맞춤. 웹 로봇 조작 기능은 그대로 둠 | ros 모드는 server.py를 ROS·ws_dsr를 source한 터미널에서 띄워야 함. 실제 로봇에서 PyQt 정지 확인 필요 |
 | 웹 로봇 조작 제거 (2026-12-15) | PyQt 앱과 겹치는 웹 관리자 `로봇 조작` 페이지(정지·명령 버튼·노드/서비스 확인·A5 미리보기·명령 기록 `/api/robot-log`)를 뺌. 대시보드에 PyQt 창 상태와 `창 다시 열기`만 둠. 웹은 `robot_status`의 `busy`만 보고 관람객 전송·복귀를 막음 | 로봇 조작은 PyQt 창에서만. `--admin-qt off`면 로봇 조작 수단이 없음 |
+| 웹 관리자 → 입구 화면 (2026-12-15) | PyQt 관리자 통합에 맞춰 웹 관리자의 대시보드·작업 기록·문구 관리(`manage.js`)를 뺌. 웹은 입구 화면 하나: PyQt 창 상태 + `창 다시 열기`, ROS 연결·로봇 상태, 잠금 안내, `사용자 모드 복귀`. 서버 API(`/api/stats`·`/api/logs`·`/api/phrases` 등)는 PyQt가 그대로 씀 | 관리는 PyQt 창에서만. `--admin-qt off`면 통계·문구 편집 수단도 없음(서버 API·DB 직접) |
 | 로봇 조작 (2026-12-14) | 관리자 `로봇 조작` 페이지: `/TEMP_admin_cmd`·`/TEMP_admin_result` 토픽, 정지 버튼 = `/dsr01/dsr_controller2/motion/move_stop` 서비스 직접 호출 | 로봇 노드가 §2-1 명령을 구현해야 버튼이 동작. 정지 서비스 이름·필드는 확인 필요 |
 | 2026-12-15 | **붓 초상화** 메뉴 추가: `/TEMP_draw_portrait`(JSON) 발행, 진행률·완료는 글씨 토픽 재사용 (§2-2) | 로봇 노드가 초상화 토픽을 구독하고 `ros2_ws/tools/draw_portrait.py plan()/run()`을 부름. 없으면 화면은 20분 뒤 타임아웃 잠금 |
 | 2026-12-15 | **여백 20 → 25 mm** (`config.js PAPER.MARGIN_MM`, `layout.json`, `robot.yaml paper.margin_mm`, `paper_layout.py` 기본값). 칸 수는 그대로 6 × 3 = 18 | 로봇은 `calibrate.py anchor`(25 mm 안쪽 기준점) → `workspace`를 다시 해야 `workspace.json` 여백이 25가 됨. 그 전까지 `write_text.py`는 예전 20 mm로 배치해 화면 미리보기와 위치가 다름. 쓰기 영역이 160 mm라 `하늘과 바람과`(6.5칸) 같은 줄은 이제 둘로 나뉨 |
