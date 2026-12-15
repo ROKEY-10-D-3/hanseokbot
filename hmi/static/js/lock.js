@@ -24,6 +24,7 @@ HS.lock = (function () {
     pen_drop:     { ko: '붓펜 낙하',             en: 'Brush pen dropped' },
     network:      { ko: '로봇 통신 끊김 (rosbridge)', en: 'Robot connection lost' },
     timeout:      { ko: '작성 시간 초과',         en: 'Writing timed out' },
+    result_unknown: { ko: '결과 미확인', en: 'Completion not confirmed' },
     robot_error:  { ko: '로봇 오류',             en: 'Robot error' },
     robot_silent: { ko: '로봇 응답 없음',         en: 'Robot not responding' },
     write_failed: { ko: '작성 실패',             en: 'Writing failed' },

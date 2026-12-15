@@ -21,6 +21,7 @@ MODE_KO = {"name": "이름", "word": "원하는 글자", "star": "K-스타", "po
 RESULT_KO = {"writing": "작성 중", "done": "완료", "failed": "실패", "timeout": "시간 초과"}
 REASON_KO = {"pen_drop": "붓펜 낙하", "network": "로봇 통신 끊김", "timeout": "작성 시간 초과",
              "robot_error": "로봇 오류", "robot_silent": "로봇 응답 없음", "write_failed": "작성 실패",
+             "result_unknown": "결과 미확인",
              "server": "DB 서버 끊김"}
 
 
@@ -93,6 +94,9 @@ class ApiClient:
 
     def stats(self) -> dict:
         return self._json("GET", "/api/stats")
+
+    def set_recording(self, enabled: bool) -> dict:
+        return self._json("PUT", "/api/recording", {"enabled": enabled})
 
     def pen(self) -> dict:
         return self._json("GET", "/api/pen-count")

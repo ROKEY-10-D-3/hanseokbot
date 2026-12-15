@@ -49,7 +49,7 @@ def js_results():
         pytest.skip("node 없음")
     cases = [[t, m] for t in CASES for m in MODES]
     p = subprocess.run([node, "-e", JS, str(HMI / "static" / "js" / "paper.js")],
-                       input=json.dumps(cases), capture_output=True, text=True, check=True)
+                       input=json.dumps(cases), capture_output=True, encoding="utf-8", check=True)
     return dict(zip([tuple(c) for c in cases], json.loads(p.stdout)))
 
 

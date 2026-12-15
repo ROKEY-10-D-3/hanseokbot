@@ -43,6 +43,15 @@ def win(monkeypatch):
     w.close()
 
 
+def test_reset_command_view(win):
+    win.btn_log_reset.click()
+    assert win.table.isRowHidden(0)
+    win.add_log("info", "info", "new")
+    assert not win.table.isRowHidden(0) and win.table.isRowHidden(1)
+    win.btn_log_reset.click()
+    assert not win.table.isRowHidden(1)
+
+
 def test_command_ok_and_busy_blocks(win):
     win.send("home")
     assert win.pending and not win.btns["lift"].isEnabled()
@@ -56,9 +65,30 @@ def test_command_ok_and_busy_blocks(win):
 def test_writing_blocks_motion(win):
     win.link.sim_writing()
     assert wait(1, lambda: win.robot_state == "writing")
-    assert not win.btns["home"].isEnabled() and win.btns["resume"].isEnabled()
+    assert not win.btns["home"].isEnabled() and not win.btns["resume"].isEnabled()
     win.send("home")                                           # 버튼을 우회해도 보내지 않음
     assert rows(win)[0][2] == "실패" and win.pending is None
+
+
+def test_stroke_progress_pause_and_next_job(win):
+    win.link.jbeat.stop()
+    win.link.sim_writing()
+    win.link._sim_tick()
+    assert "1/12획" in win.lb["job"].text()
+    win.send("pause")
+    assert wait(1, lambda: win.btns["resume"].isEnabled())
+    win.link._sim_tick()
+    assert not win.btns["pause"].isEnabled()
+    assert win.lb["job"].text() == "일시정지 · 1/12획"
+    win.send("resume")
+    assert wait(1, lambda: win.btns["pause"].isEnabled())
+    win.link._sim_tick()
+    assert "2/12획" in win.lb["job"].text()
+    win.on_done(True)
+    win.link.sim_idle()
+    assert win.lb["job"].text() == "완료 · 12/12획"
+    win.link.sim_writing()
+    assert "0/12획" in win.lb["job"].text()
 
 
 def test_timeout_then_late_result(win, monkeypatch):
@@ -76,9 +106,21 @@ def test_stop_always_and_clears_pending(win):
     win.send("pen_pick")
     assert win.pending
     win.stop()
-    assert win.pending is None
+    assert win.btn_stop.isEnabled() and not win.btns["lift"].isEnabled()
     assert wait(1, lambda: rows(win)[0][2] == "완료" and "정지 서비스" in rows(win)[0][3])
-    assert win.robot_state == "idle"
+    assert win.robot_state == "idle" and win.pending is None
+
+
+def test_failed_stop_keeps_command(win, monkeypatch):
+    monkeypatch.setattr(appmod.QMessageBox, "critical", lambda *a: None)
+    win.link.call_stop = lambda: None
+    win.send("pen_pick")
+    pending = win.pending
+    win.stop()
+    assert not win.btns["pause"].isEnabled()
+    win.on_stop_done(False, "test")
+    assert pending and win.pending is pending
+    win.on_result({"cmd": "pen_pick", "id": pending["id"], "ok": False})
 
 
 def test_stop_failure_shows_dialog(win, monkeypatch):

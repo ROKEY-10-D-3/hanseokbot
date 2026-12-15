@@ -58,6 +58,10 @@ CREATE TABLE IF NOT EXISTS pen (
     count      INTEGER NOT NULL DEFAULT 0,  -- 마지막 교체(리셋) 이후 쓴 횟수
     reset_at   TEXT                          -- 마지막 리셋 시각
 );
+CREATE TABLE IF NOT EXISTS recording_setting (
+    id INTEGER PRIMARY KEY CHECK (id=1),
+    enabled INTEGER NOT NULL CHECK (enabled IN (0,1))
+);
 CREATE TABLE IF NOT EXISTS write_logs (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
@@ -251,6 +255,18 @@ def reset_pen():
 
 
 # ───────────────────────── 작성 기록 ─────────────────────────
+def recording_enabled() -> bool:
+    with connect() as c:
+        row = c.execute("SELECT enabled FROM recording_setting WHERE id=1").fetchone()
+        return row is None or bool(row[0])
+
+
+def set_recording(enabled: bool) -> None:
+    with connect() as c:
+        c.execute("INSERT INTO recording_setting(id,enabled) VALUES (1,?) "
+                  "ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled", (int(enabled),))
+
+
 def add_write_log(mode: str, text: str) -> int:
     """새 작성 기록을 만든다. 끝나지 않은 채 남은 이전 기록(writing)은 실패로 정리한다."""
     with connect() as c:

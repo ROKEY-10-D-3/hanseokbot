@@ -318,6 +318,9 @@ class SimLink(LinkBase):
             self._cancel(); self._set("idle")
             return self._reply(cid, cmd, True, "남은 동작 취소")
         if cmd in ("pause", "resume"):
+            if self.state == "writing" and self._sim_job:
+                self._sim_job["paused"] = cmd == "pause"
+                self._emit_job()
             return self._reply(cid, cmd, True, "일시정지" if cmd == "pause" else "재개")
         if cmd not in self.SEC:
             return self._reply(cid, cmd, False, f"모르는 명령 {cmd}")
@@ -385,13 +388,18 @@ class SimLink(LinkBase):
         self.joints.emit(q)
         if self.state == "writing" and self._sim_job:
             j = self._sim_job
-            j["stroke"] = min(j["strokes"], j["stroke"] + 1)
-            self.detail.emit({"state": "WRITE", "status": "writing", "text": j["text"], "stroke": j["stroke"],
-                              "strokes": j["strokes"], "chars": j["stroke"] // 4, "error": "", "paused": False})
+            if not j["paused"]:
+                j["stroke"] = min(j["strokes"], j["stroke"] + 1)
+            self._emit_job()
+
+    def _emit_job(self):
+        self.detail.emit({**self._sim_job, "state": "WRITE", "status": "writing",
+                          "chars": self._sim_job["stroke"] // 4, "error": ""})
 
     def sim_writing(self):
         self._cancel(); self._set("writing")
-        self._sim_job = {"text": "사랑해", "stroke": 0, "strokes": 12}
+        self._sim_job = {"text": "사랑해", "stroke": 0, "strokes": 12, "paused": False}
+        self._emit_job()
 
     def sim_error(self):
         self._cancel()

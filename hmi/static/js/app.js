@@ -145,7 +145,7 @@ HS.app = (function () {
         todo: 'rosbridge·로봇 노드가 켜져 있는지 확인하세요 (5초마다 다시 연결을 시도해요)' });
       return out;   // 연결이 없으면 아래 로봇 상태는 믿을 수 없음
     }
-    if (HS.writing && HS.writing.busy()) {
+    if (HS.writing.busy() || HS.ros.robotStatus() === 'writing') {
       out.push({ what: '로봇이 관람객 글씨를 쓰는 중이에요', todo: '끝날 때까지 기다리세요' });
     }
     const rs = HS.ros.robotStatus();
@@ -171,17 +171,23 @@ HS.app = (function () {
    * 사용자 모드로 돌아가기. 잠금이 있으면 여기서 해제(DB에 해제 시각 기록).
    * 돌아가자마자 다시 잠길 상황(로봇 오류·낙하 신호·연결 없음)이면 돌아가지 않고 할 일을 알려 준다.
    */
-  async function exitAdmin() {
+  function blockedReturn() {
     const blk = returnBlockers();
     if (blk.length) {
       HS.ui.toast(`사용자 모드로 돌아갈 수 없어요: ${blk[0].what}. → ${blk[0].todo}`, 'warn', 9000);
       HS.screens.admin.refresh && HS.screens.admin.refresh();
-      return;
+      return true;
     }
+    return false;
+  }
+
+  async function exitAdmin() {
+    if (blockedReturn()) return;
     try { await HS.api.health(); } catch (_) {
       HS.ui.toast('DB 서버(server.py)가 응답하지 않아 사용자 모드로 돌아갈 수 없습니다. 서버를 켠 뒤 다시 눌러 주세요.', 'warn', 9000);
       return;
     }
+    if (blockedReturn()) return;
     if (!(await HS.lock.release())) {
       HS.ui.toast('잠금 해제를 DB에 저장하지 못했습니다. 다시 눌러 주세요.', 'warn');
       return;

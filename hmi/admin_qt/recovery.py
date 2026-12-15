@@ -135,6 +135,8 @@ class RecoveryPanel(QWidget):
 
     # ───────── 로봇에서 온 것 ─────────
     def on_robot(self, d):
+        if self.state != d.get("state"):
+            self._alarm_key = None
         self.state, self.mode, self.pos = d.get("state"), d.get("mode"), d.get("pos")
         self.at = time.monotonic()
         self.refresh()
@@ -142,6 +144,16 @@ class RecoveryPanel(QWidget):
     def on_alarm(self, a):
         lv, color = LEVEL.get(a.get("level"), (str(a.get("level")), "#455a64"))
         when = "앱 켜기 전" if a.get("last") else time.strftime("%H:%M:%S")
+        key = tuple(a.get(k) for k in ("level", "group", "code", "msg", "last"))
+        now = time.monotonic()
+        if (self.table.rowCount() and key == getattr(self, "_alarm_key", None)
+                and now - self._alarm_at < 2):
+            self._alarm_at = now
+            self._alarm_count += 1
+            self.table.item(0, 0).setText(f"{when} · {self._alarm_count}회")
+            self.win.flog.info("두산 알람 반복 %s · %s", a.get("code"), a.get("msg"))
+            return
+        self._alarm_key, self._alarm_at, self._alarm_count = key, now, 1
         self.table.insertRow(0)
         grp = GROUP.get(a.get("group"), "")
         for i, val in enumerate([when, f"{lv} · {grp}" if grp else lv, str(a.get("code")), a.get("msg", "")]):
@@ -347,7 +359,7 @@ class DiagPanel(QWidget):
             return
         self.next_at = now + 2.0
         w, L = self.win, self.win.link
-        web, rb = self.port_open(8000), self.port_open(9090)
+        web, rb = w.server_ports()
         self.set("web", web, "열림" if web else "닫힘 — hmi/server.py가 꺼짐")
         self.set("rosbridge", rb, "열림" if rb else "닫힘 — 관람객 화면이 로봇과 통신 못 함 (rosbridge 실행)")
         n = L.listeners()

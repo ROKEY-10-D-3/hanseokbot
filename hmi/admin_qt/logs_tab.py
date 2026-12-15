@@ -133,6 +133,9 @@ class LogsPanel(QWidget):
         self.write_rows: list[dict] = []
         self.error_rows: list[dict] = []
         self.faults: list[dict] = []          # 오래된 것 → 최근 순
+        self.hidden_writes = set()
+        self.hidden_errors = set()
+        self.new_faults = 0
         self._build()
         self.robot_fault.connect(self.add_robot_fault, Qt.QueuedConnection)
         self.load_faults()
@@ -148,21 +151,25 @@ class LogsPanel(QWidget):
         self.status.setObjectName("status")
         self.status.setWordWrap(True)
         self.btn_refresh = QPushButton("새로고침")
+        self.btn_reset = QPushButton("화면 초기화")
+        self.btn_reset.setToolTip("세 탭의 이전 기록을 숨깁니다. 진행 중 작업과 잠금은 표시하며 DB·파일·CSV는 유지합니다.")
+        self.btn_reset.setCheckable(True)
+        self.btn_reset.clicked.connect(self.toggle_history)
         self.btn_csv = QPushButton("CSV 내보내기")
         self.btn_folder = QPushButton("기록 폴더 열기")
         self.btn_refresh.clicked.connect(self.refresh)
         self.btn_csv.clicked.connect(self.export_csv)
         self.btn_folder.clicked.connect(self.on_open_folder)
         top.addWidget(self.status, 1)
-        for b in (self.btn_refresh, self.btn_csv, self.btn_folder):
+        for b in (self.btn_reset, self.btn_refresh, self.btn_csv, self.btn_folder):
             top.addWidget(b)
 
         self.tabs = QTabWidget()
         self.tabs.addTab(self._build_writes(), "작성 기록")
         self.tabs.addTab(self._build_errors(), "오류 기록")
         self.tabs.addTab(self._build_faults(), "로봇 오류 (획 단위)")
-        lay.addWidget(self.tabs, 1)
         lay.addLayout(top)
+        lay.addWidget(self.tabs, 1)
 
     def _build_writes(self) -> QWidget:
         w = QWidget()
@@ -240,8 +247,21 @@ class LogsPanel(QWidget):
         self.set_status(f"{self.now():%H:%M:%S} 갱신")
         return True
 
+    def toggle_history(self, hide):
+        if hide and not self.refresh():
+            self.btn_reset.setChecked(False)
+            return
+        self.hidden_writes = {r["id"] for r in self.write_rows if hide and r.get("result") != "writing"}
+        self.hidden_errors = {r["id"] for r in self.error_rows if hide and r.get("ended_at")}
+        self.new_faults = 0
+        self.btn_reset.setText("이전 기록 보기" if hide else "화면 초기화")
+        self._fill_writes()
+        self._fill_errors()
+        self._fill_faults()
+
     def filtered_writes(self) -> list[dict]:
-        return filter_writes(self.write_rows, self.f_date.currentData(), self.f_mode.currentData(),
+        rows = [r for r in self.write_rows if r.get("id") not in self.hidden_writes]
+        return filter_writes(rows, self.f_date.currentData(), self.f_mode.currentData(),
                              self.f_result.currentData(), self.f_query.text(), self.now())
 
     def _fill_writes(self):
@@ -253,13 +273,16 @@ class LogsPanel(QWidget):
             t.setItem(i, 0, _item(r.get("created_at")))
             t.setItem(i, 1, _item(MODE_KO.get(r.get("mode"), r.get("mode"))))
             t.setItem(i, 2, _item(r.get("text"), INK, True))
-            t.setItem(i, 3, _item(RESULT_KO.get(res, res), RESULT_COLORS.get(res), True))
+            label = RESULT_KO.get(res, res)
+            if res == "timeout" and (r.get("detail") or "").startswith("결과 미확인"):
+                label = "결과 미확인"
+            t.setItem(i, 3, _item(label, RESULT_COLORS.get(res), True))
             t.setItem(i, 4, _item(r.get("detail"), MUTED, tip=r.get("detail") or None))
             t.setItem(i, 5, _item(r.get("ended_at") or ""))
         self.w_count.setText(f"{len(rows)}건" + (f" / 전체 {len(self.write_rows)}건" if len(rows) != len(self.write_rows) else ""))
 
     def _fill_errors(self):
-        rows = self.error_rows
+        rows = [r for r in self.error_rows if r.get("id") not in self.hidden_errors]
         t = self.t_errors
         t.setRowCount(len(rows))
         locked = 0
@@ -315,6 +338,7 @@ class LogsPanel(QWidget):
         d = dict(d)
         d.setdefault("time", f"{self.now():%Y-%m-%d %H:%M:%S}")
         self.faults.append(d)
+        self.new_faults += 1
         if len(self.faults) > FAULT_KEEP * 5:
             self.faults = self.faults[-FAULT_KEEP:]
         self._fill_faults()
@@ -328,6 +352,8 @@ class LogsPanel(QWidget):
     def _fill_faults(self):
         t = self.t_faults
         rows = list(reversed(self.faults))          # 최근 것이 위
+        if self.btn_reset.isChecked():
+            rows = rows[:self.new_faults]
         t.setRowCount(len(rows))
         for i, d in enumerate(rows):
             exact = bool(d.get("exact"))

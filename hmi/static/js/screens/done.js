@@ -15,7 +15,17 @@ HS.screens.done = (function () {
     /** @param {object} job  writing.js가 넘겨주는 작업 정보 {text, pron, meaning, ...} */
     enter(job = {}) {
       if (job.mode === 'portrait' && job.portrait) HS.paper.renderPortrait($('#donePaper'), job.portrait);
-      else HS.ui.setPaper($('#donePaper'), job.text || '');
+      else {
+        // 작성 화면과 같은 획을 사용하되 진행 표시와 현재 칸 강조는 제외한다.
+        const paper = $('#writePaper .paper-svg:not(.portrait-svg)');
+        if (paper?.querySelector('.chg') && HS.writing.recentDone()?.job === job) {
+          const svg = paper.cloneNode(true);
+          svg.classList.remove('fade');
+          svg.querySelectorAll('.current').forEach(cell => cell.classList.remove('current'));
+          $('#donePaper').classList.remove('empty');
+          $('#donePaper').replaceChildren(svg);
+        } else HS.ui.setPaper($('#donePaper'), job.text || '');
+      }
       $('#donePron').textContent = job.pron || '';
       $('#doneMeaning').textContent = job.meaning || '';
       const hasProverb = job.mode === 'word' && job.proverb;   // 추천 문구면 속담, 아니면 작성 중에 보여 준 한글 이야기
@@ -30,7 +40,7 @@ HS.screens.done = (function () {
       tick = setInterval(() => { left = Math.max(0, left - 1); show(); }, 1000);
       timer = setTimeout(() => HS.app.go('home'), HS.CONFIG.DONE_HOME_MS);
     },
-    leave() { clearTimeout(timer); clearInterval(tick); },
+    leave() { clearTimeout(timer); clearInterval(tick); HS.writing.dismissDone(); },
     onEnter() { HS.app.go('home'); },    // Enter로 바로 처음으로
     onEsc() { HS.app.go('home'); },
   };

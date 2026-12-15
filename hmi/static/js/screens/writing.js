@@ -2,7 +2,7 @@
  * screens/writing.js — ④ 작성 중 화면 + '한 번 쓰기' 흐름 전체
  *
  * 흐름 (HS.writing.start(job)이 시작점)
- *   1) 잠금·연결 확인 → 2) DB에 작성 기록 생성(result=writing) → 3) /write_text 발행
+ *   1) 잠금·연결 확인 → 2) 시연 모드만 DB에 작성 기록 생성 → 3) /write_text 발행
  *   4) 작성 중 화면: 흐린 밑글씨 위에 /write_progress(완료 글자 수)만큼 먹색으로 채움
  *   5) /write_done 수신 → 붓펜 횟수 +1, 기록 결과 저장 → 성공이면 완성 화면, 실패면 잠금
  *      /write_rejected 수신(움직이기 전 거절) → 잠그지 않고 안내 후 첫 화면, 붓펜 횟수 그대로
@@ -21,13 +21,15 @@ HS.writing = (function () {
   const LS_JOB = 'hanseokbot.job';   // 진행 중 작업 (새로고침해도 이어서 기다리고, 다시 보내지 않기 위해)
   let job = null;
   let busy = false;
+  let preparing = null;  // DB 요청 중인 작업만 식별
   let logId = null;
   let total = 0;
   let strokeView = null;               // 마지막 robot_detail (획 단위 표시). null = 글자 단위
   let timeoutTimer = null;
   let orphan = null;                 // 잠금으로 끊긴 작업 {logId}. 로봇이 나중에 write_done을 보내면 붓펜 횟수만 센다.
   let lastDone = null;               // 마지막으로 완료한 작업 {job, at} — 관리자에서 돌아올 때 완성 화면을 보여 주려고
-  let resumed = false;               // 새로고침 뒤 이어서 기다리는 중 (로봇 상태로 이미 끝났는지 확인 필요)
+  let expectResult = false;          // 복원했거나 로봇에서 작업 진행을 확인함
+  let idleTimer = null;
 
   /* ── 나중에 보내기 대기열 (localStorage) ──
    * DB 서버가 꺼진 사이 끝난 작업의 '기록 마무리'와 '붓펜 +1'을 버리지 않고 쌓아 두었다가,
@@ -73,7 +75,12 @@ HS.writing = (function () {
 
   /* ── 진행 중 작업 저장 (localStorage) ── */
   function saveJob() { localStorage.setItem(LS_JOB, JSON.stringify({ job, logId, startedAt: Date.now() })); }
-  function clearJob() { localStorage.removeItem(LS_JOB); }
+  function clearJob() {
+    expectResult = false;
+    clearTimeout(idleTimer);
+    idleTimer = null;
+    localStorage.removeItem(LS_JOB);
+  }
   function loadJob() { try { return JSON.parse(localStorage.getItem(LS_JOB)); } catch (_) { return null; } }
 
   const isPortrait = (j) => !!(j && j.mode === 'portrait' && j.portrait);
@@ -106,31 +113,55 @@ HS.writing = (function () {
       HS.ui.toast('로봇이 준비 중이에요. 잠시 후 다시 눌러 주세요 · The robot is getting ready, please try again shortly', 'warn');
       return;
     }
+    if (HS.ros.robotStatus() === 'error') {
+      HS.lock.lock('robot_error', '/robot_status = error');
+      return;
+    }
     busy = true;
+    const request = preparing = {};
+    lastDone = null;
     strokeView = null;                 // 새 작업: 상세가 오기 전까지 글자 단위
+    lastN = 0;
     job = j;
     total = totalOf(j);
     logId = null;
     orphan = null;
     // 서버가 꺼진 사이 밀린 기록부터 보낸다. 먼저 보내야 이전 작업이 '완료 신호 없이 다음 작업 시작'(실패)으로 바뀌지 않는다.
-    if (!(await flushPending())) {
+    const flushed = await flushPending();
+    if (preparing !== request) return;
+    if (!flushed) {
+      preparing = null;
       busy = false;
       HS.lock.lock('server', '밀린 작업 기록을 보내지 못함');
       return;
     }
     if (!busy) return;
     // 기록을 못 남기면(DB 서버 꺼짐) 보내지 않는다 → 기록·붓펜 횟수 누락 방지
-    try { logId = (await HS.api.startLog(j.mode, j.text)).id; } catch (_) {
+    let id;
+    try { id = (await HS.api.startLog(j.mode, j.text)).id; } catch (_) {
+      if (preparing !== request) return;
+      preparing = null;
       busy = false;
       HS.lock.lock('server', '작성 기록 생성 실패');
       return;
     }
-    if (!busy) return;                                   // 기록을 만드는 사이에 잠금이 걸린 경우
+    if (preparing !== request) {
+      if (id != null) sendOrQueue({ type: 'log', logId: id, result: 'failed', detail: '전송 전 잠금' });
+      return;
+    }
+    preparing = null;
+    logId = id;
+    if (['writing', 'busy', 'error'].includes(HS.ros.robotStatus())) {
+      busy = false;
+      finishLog('failed', '전송 전 로봇 상태 변경');
+      HS.ui.toast('로봇 상태가 바뀌어 전송하지 않았습니다. 상태를 확인해 주세요.', 'warn');
+      return;
+    }
 
     // 로봇 노드는 std_msgs/String에 한글 문자열을 그대로(공백 포함) 받는다 (hanseokbot_node, 2026-12-14 확정).
     // 초상화: {id, name, total, job} JSON (INTEGRATION.md §2-2). 로봇 노드는 아직 초상화를 받지 않음(12/15)
     const sent = isPortrait(j)
-      ? HS.ros.sendPortrait({ id: logId, name: j.text, total, job: Object.assign({}, j.portrait, { preview: undefined }) })   // 미리보기 먹은 로봇에 안 보냄 (크기만 큼)
+      ? HS.ros.sendPortrait({ id: logId ?? Date.now(), name: j.text, total, job: Object.assign({}, j.portrait, { preview: undefined }) })
       : HS.ros.sendWriteText(j.text);
     if (!sent) {
       busy = false;
@@ -162,29 +193,26 @@ HS.writing = (function () {
       HS.lock.isLocked() ? abort(HS.lock.state()) : HS.lock.lock('timeout', '새로고침 후 완료 신호 없음');
       return false;
     }
-    resumed = true;                    // 첫 robot_status를 받으면 이미 끝난 작업인지 판단 (onRobotStatus)
+    expectResult = true;
     HS.app.go('writing', job);
     startTimeout(left);
     return true;
   }
 
-  /**
-   * 새로고침 뒤 첫 /robot_status: 화면이 닫혀 있던 사이에 로봇이 이미 다 쓴 경우(idle) 완료 신호를 놓쳤으므로
-   * 기다리지 않고 '완료'로 정리한다(붓펜 +1). writing이면 계속 기다리고, error는 app.js가 잠근다.
-   */
+  // idle은 성공을 보장하지 않는다. 토픽 순서가 뒤바뀌면 완료/거절 신호를 3초 기다린다.
   function onRobotStatus(st) {
-    if (!resumed || !busy) return;
-    if (st === 'writing') { resumed = false; return; }
-    if (st === 'idle') {
-      resumed = false;
-      busy = false;
-      clearTimeout(timeoutTimer);
-      clearJob();
-      countPen();
-      render(total);
-      finishLog('done', '새로고침 중 완료됨 (완료 신호는 못 받음, 로봇 상태 idle로 판단)');
-      lastDone = { job, at: Date.now() };
-      setTimeout(() => HS.app.go('done', job), 700);
+    if (!busy || preparing) return;
+    if (st !== 'idle') {
+      clearTimeout(idleTimer);
+      idleTimer = null;
+      if (st === 'writing') expectResult = true;
+    } else if (expectResult && idleTimer === null) {
+      idleTimer = setTimeout(() => {
+        idleTimer = null;
+        if (busy && expectResult && HS.ros.robotStatus() === 'idle') {
+          HS.lock.lock('result_unknown', '완료 신호가 없습니다. 작품과 붓펜 사용 횟수를 확인해 주세요.');
+        }
+      }, 3000);
     }
   }
 
@@ -201,18 +229,23 @@ HS.writing = (function () {
 
   /** /write_progress 수신: n = 완료한 글자 수(공백 제외) */
   function onProgress(n) {
-    if (!busy) return;
-    resumed = false;                   // 진행률이 오면 아직 쓰는 중
+    if (!busy || preparing) return;
+    expectResult = true;
     render(Math.max(0, Math.min(total, n | 0)));
   }
 
   /** /robot_detail 수신: 글씨를 쓰는 중이면 획 단위로 채운다 (12/15 사용자 요청: 글자별 → 획별).
    *  같은 문구의 상세만 쓴다. 상세가 안 오면(가짜 로봇 등) 예전처럼 글자 단위. */
   function onDetail(d) {
-    if (busy && job && d) showPhase(d.state, !!d.paused);
-    if (!busy || !job || isPortrait(job) || !d || !(d.strokes > 0)) return;
+    if (preparing || !busy || !job || !d) return;
     const strip = (t) => String(t || '').split(' ').join('');
-    if (strip(d.text) !== strip(job.text)) return;
+    const matches = strip(d.text) === strip(job.text);
+    if (!isPortrait(job) && d.text && !matches) return;
+    if (strokeView && matches && d.strokes > 0 && d.stroke < strokeView.stroke) return;
+    showPhase(d.state, !!d.paused);
+    if (isPortrait(job) || !matches || !(d.strokes > 0)) return;
+    if (!Number.isInteger(d.stroke) || !Number.isInteger(d.strokes) || d.stroke < 0 || d.stroke > d.strokes) return;
+    expectResult = true;
     strokeView = d;
     render(Math.max(0, Math.min(total, d.chars | 0)));
   }
@@ -239,8 +272,18 @@ HS.writing = (function () {
     $('#scr-writing .writing-en').textContent = en;
   }
 
+  function showDone() {
+    const completed = lastDone = { job, at: Date.now() };
+    setTimeout(() => {
+      if (lastDone === completed && HS.app.mode() === 'user' && HS.app.current() === 'writing') {
+        HS.app.go('done', completed.job);
+      }
+    }, 700);
+  }
+
   /** /write_done 수신 */
   function onDone(ok) {
+    if (preparing) return;
     if (!busy) {
       // 잠금(타임아웃 등)으로 이미 끝낸 작업의 완료 신호가 늦게 온 경우: 붓펜은 썼으므로 횟수만 센다
       if (orphan) {
@@ -254,15 +297,14 @@ HS.writing = (function () {
       return;
     }
     busy = false;
-    resumed = false;
     clearTimeout(timeoutTimer);
     clearJob();
     countPen();
     if (ok) {
+      if (strokeView) strokeView = { ...strokeView, stroke: strokeView.strokes };
       render(total);
       finishLog('done');
-      lastDone = { job, at: Date.now() };
-      setTimeout(() => HS.app.go('done', job), 700);     // 마지막 글자가 채워지는 걸 잠깐 보여주고 이동
+      showDone();
     } else {
       finishLog('failed', '/write_done = false');
       HS.lock.lock('write_failed', '/write_done = false');
@@ -274,9 +316,8 @@ HS.writing = (function () {
    * 붓펜을 쓰지 않았으므로 횟수는 세지 않고, 잠그지 않는다. 기록은 '실패'(이유 포함), 안내 후 첫 화면.
    */
   function onRejected(why) {
-    if (!busy) return;
+    if (!busy || preparing) return;
     busy = false;
-    resumed = false;
     clearTimeout(timeoutTimer);
     clearJob();
     finishLog('failed', `로봇이 거절: ${why}`);
@@ -286,12 +327,14 @@ HS.writing = (function () {
 
   /** 잠금이 걸리면 진행 중이던 작업을 실패(또는 타임아웃)로 끝낸다. */
   function abort(lockState) {
+    lastDone = null;
     if (!busy) return;
     busy = false;
     clearTimeout(timeoutTimer);
     clearJob();
-    const result = lockState.reason === 'timeout' ? 'timeout' : 'failed';
+    const result = ['timeout', 'result_unknown'].includes(lockState.reason) ? 'timeout' : 'failed';
     const detail = HS.lock.reasonText(lockState.reason).ko;
+    if (preparing) { preparing = null; return; }
     orphan = { logId, result, detail };
     finishLog(result, detail);
   }
@@ -312,15 +355,24 @@ HS.writing = (function () {
   }
 
   function render(n) {
-    lastN = n;
     const d = !isPortrait(job) ? strokeView : null;
-    if (d) n = Math.max(n, d.chars | 0);
+    // 글자와 획 신호는 서로 다른 토픽이라 도착 순서가 달라도 이미 쓴 먹을 지우지 않는다.
+    n = lastN = Math.min(total, Math.max(lastN, n, d ? d.chars | 0 : 0));
     const chars = $$('#writePaper .chg');
+    let current = n;
     if (chars.length) {
-      // 획 단위: 끝낸 글자는 전부, 쓰는 중인 글자는 끝낸 획까지 먹색
-      chars.forEach((cg, i) => {
-        $$('.pst', cg).forEach((g, k) => {
-          g.classList.toggle('inked', i < n || (!!d && i === d.cur_char && k < d.cur_char_stroke));
+      const groups = chars.map(cg => $$('.pst', cg));
+      // 전체 획 수가 일치하면 cur_char_* 없는 노드도 누적 완료 획 수로 그린다.
+      const samePlan = d && groups.reduce((sum, group) => sum + group.length, 0) === d.strokes;
+      if (samePlan) current = total;
+      let index = 0;
+      groups.forEach((group, i) => {
+        if (samePlan && i >= n && index + group.length > d.stroke && current === total) current = i;
+        group.forEach((g, k) => {
+          const completed = samePlan ? index < d.stroke :
+            d && i === d.cur_char && group.length === d.cur_char_strokes && k < d.cur_char_stroke;
+          g.classList.toggle('inked', i < n || !!completed);
+          index++;
         });
       });
     } else {
@@ -333,10 +385,16 @@ HS.writing = (function () {
         el.style.fill = part > 0 ? `rgba(29, 26, 23, ${(0.09 + 0.91 * part).toFixed(3)})` : '';
       });
     }
+    if (!isPortrait(job)) {
+      const writing = busy && (!phase || phase === 'WRITE' || phase === 'WRITING' || phase === 'PAUSED');
+      $$('#writePaper .guides .cell').forEach((cell, i) =>
+        cell.classList.toggle('current', writing && i === current));
+    }
     if (d) {
       const s = Math.max(0, Math.min(d.strokes, d.stroke | 0));
       $('#writeBar').style.width = (s / d.strokes) * 100 + '%';
-      $('#writeCount').textContent = `${s} / ${d.strokes} 획 · 잠시만 기다려 주세요 · Please wait`;
+      const state = phase === 'PAUSED' ? '일시정지 · Paused' : 'Strokes completed';
+      $('#writeCount').textContent = `${s} / ${d.strokes}획 · ${state}`;
       return;
     }
     $('#writeBar').style.width = total ? (n / total) * 100 + '%' : '0%';
@@ -361,7 +419,7 @@ HS.writing = (function () {
       $('#writeProverbEn').textContent = hasProverb ? j.proverbEn : (st ? st.en : '');
       $('#writeProverbKind').textContent = hasProverb ? HS.ui.proverbKindLabel(j.proverbKind) : (st ? '— 한글 이야기 · About Hangul' : '');
       $('#writeProverb').classList.toggle('story', !hasProverb && !!st);
-      requestAnimationFrame(() => render(0));
+      render(0);
     },
     // 쓰는 중에는 Enter/Esc 모두 무시 (onEnter/onEsc 없음)
   };
@@ -374,5 +432,6 @@ HS.writing = (function () {
   HS.ros.on('robot', onRobotStatus);
   HS.lock.onLock(abort);
 
-  return { start, resume, flushPending, busy: () => busy, recentDone: () => lastDone };
+  return { start, resume, flushPending, busy: () => busy, recentDone: () => lastDone,
+    dismissDone: () => { lastDone = null; } };
 })();

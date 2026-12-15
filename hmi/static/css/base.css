@@ -121,6 +121,10 @@ button { font-family: inherit; font-size: inherit; color: inherit; cursor: point
 .paper-svg .pst { fill: none; stroke: var(--ink-deep); stroke-linecap: round; stroke-linejoin: round; }
 .paper-svg.fade .pst { stroke: rgba(29, 26, 23, .09); transition: stroke .9s ease; }
 .paper-svg.fade .pst.inked { stroke: var(--ink-deep); }
+#writePaper .chg .pst { transition-duration: .25s; }
+@media (prefers-reduced-motion: reduce) {
+  #writePaper .chg .pst { transition: none; }
+}
 .below { text-align: center; margin-top: 14px; min-height: 64px; }
 .pron { font-size: 26px; letter-spacing: 2px; min-height: 34px; }
 

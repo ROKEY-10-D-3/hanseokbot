@@ -48,6 +48,8 @@ HS.screens.admin = (function () {
   function renderLockBanner() {
     const s = HS.lock.state();
     const blk = HS.app.returnBlockers();
+    // 사유는 안내 띠에 표시한다. 같은 사유로 복귀 버튼을 반복해서 누르지 않도록 한다.
+    $('#exitAdmin').disabled = blk.length > 0;
     const b = $('#adminLockBanner');
     b.hidden = !s.locked && !blk.length;
     b.classList.toggle('ok', s.locked && !blk.length);
@@ -83,7 +85,10 @@ HS.screens.admin = (function () {
       refreshTimer = setInterval(refresh, 2000);   // 복구하는 동안 안내 띠가 바로 바뀌게
     },
     leave() { clearInterval(refreshTimer); },
-    onRosStatus,
+    onRosStatus() {
+      onRosStatus();
+      if (HS.app.mode() === 'admin') renderLockBanner();
+    },
     renderQt,
     refresh,
   };

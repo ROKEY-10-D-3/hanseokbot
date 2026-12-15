@@ -10,6 +10,7 @@
 .side-logo-img { width: 80px; height: 80px; margin: 4px 0 6px; }   /* 관리자 옆 띠 위 한석봇 얼굴 (base.css .logo-img) */
 .side-title { font-size: 26px; font-weight: 700; margin: 10px 0 44px; }
 .side-exit { margin-top: auto; margin-bottom: 30px; font-size: 20px; background: var(--red); color: #fff; padding: 16px 20px; border-radius: 10px; font-weight: 700; }
+.side-exit:disabled { opacity: .5; cursor: not-allowed; }
 
 /* 오른쪽 본문 */
 .admin-main { position: absolute; left: 340px; right: 50px; top: 52px; bottom: 50px; display: flex; flex-direction: column; }

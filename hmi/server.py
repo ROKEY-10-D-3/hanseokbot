@@ -80,6 +80,10 @@ class ExceptionIn(BaseModel):
     ch: str
 
 
+class RecordingSetting(BaseModel):
+    enabled: bool
+
+
 class WriteLogIn(BaseModel):
     mode: str                      # name / word / star
     text: str
@@ -253,6 +257,23 @@ def get_logs(kind: str = "write", limit: int = 200):
     return db.list_write_logs(limit)
 
 
+@app.put("/api/recording")
+def set_recording(setting: RecordingSetting):
+    db.set_recording(setting.enabled)
+    return {"enabled": db.recording_enabled()}
+
+
+@app.post("/api/write-session")
+def start_write_session(l: WriteLogIn):
+    """전송 직전 한 번만 저장 여부 결정. 연습도 같은 입력 검사를 거친다."""
+    if db.recording_enabled():
+        return post_log(l)
+    if _need(l.mode, "mode") not in WRITE_MODES:
+        raise HTTPException(400, "지원하지 않는 작성 모드입니다")
+    _hangul(l.text, "text")
+    return {"id": None}
+
+
 @app.post("/api/logs")
 def post_log(l: WriteLogIn):
     """작성 요청을 보낼 때 기록을 만든다(결과는 writing). 돌려준 id로 나중에 결과를 적는다."""
@@ -303,6 +324,7 @@ def logs_csv():
     result_ko = {"writing": "작성 중", "done": "완료", "failed": "실패", "timeout": "타임아웃"}
     reason_ko = {"pen_drop": "붓펜 낙하", "network": "로봇 통신 끊김", "timeout": "작성 시간 초과",
                  "robot_error": "로봇 오류", "robot_silent": "로봇 응답 없음", "write_failed": "작성 실패",
+                 "result_unknown": "결과 미확인",
                  "server": "DB 서버 끊김"}
     buf = io.StringIO()
     w = csv.writer(buf)
@@ -326,7 +348,7 @@ def logs_csv():
 @app.get("/api/stats")
 def stats():
     """관리자 대시보드 상단 카드용 숫자."""
-    return {"today": db.today_count(), "pen": db.get_pen()}
+    return {"today": db.today_count(), "pen": db.get_pen(), "recording": db.recording_enabled()}
 
 
 # ───────────────────────── 잠금 상태 ─────────────────────────

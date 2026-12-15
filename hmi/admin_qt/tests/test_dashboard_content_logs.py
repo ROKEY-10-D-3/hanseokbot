@@ -39,6 +39,7 @@ class FakeApi:
         self.fail = fail
         self.calls = []
         self.pen_count = 85
+        self.recording = True
         self.writes = [dict(r) for r in WRITES]
         self.errors = [dict(r) for r in ERRORS]
         self.rows = {
@@ -59,7 +60,12 @@ class FakeApi:
 
     def stats(self):
         self._c("stats")
-        return {"today": 2, "pen": {"count": self.pen_count, "reset_at": None}}
+        return {"today": 2, "pen": {"count": self.pen_count, "reset_at": None}, "recording": self.recording}
+
+    def set_recording(self, enabled):
+        self._c("set_recording", enabled)
+        self.recording = enabled
+        return {"enabled": enabled}
 
     def pen(self):
         self._c("pen")
@@ -198,6 +204,20 @@ def make_dash(api, pen=100):
     p.now = lambda: NOW
     p.resize(1300, 800)
     return p
+
+
+def test_recording_setting_requires_confirmation():
+    api = FakeApi()
+    p = make_dash(api)
+    p.refresh()
+    p.confirm = lambda *_: False
+    p.btn_record.click()
+    assert api.recording
+    p.confirm = lambda *_: True
+    p.btn_record.click()
+    assert not api.recording and "OFF" in p.btn_record.text()
+    p.btn_record.click()
+    assert api.recording and "ON" in p.btn_record.text()
 
 
 def test_dashboard_renders_with_data():
@@ -340,6 +360,24 @@ def make_logs(api, tmp_path):
     p = logs_tab.LogsPanel(api, tmp_path / "logs")
     p.now = lambda: NOW
     return p
+
+
+def test_reset_view_keeps_active_and_new_records(tmp_path):
+    api = FakeApi()
+    p = make_logs(api, tmp_path)
+    p.f_date.setCurrentIndex(p.f_date.findData("all"))
+    p.add_robot_fault({"msg": "before"})
+    original = p.fault_path.read_bytes()
+    p.btn_reset.click()
+    assert p.fault_path.read_bytes() == original
+    assert [r["id"] for r in p.filtered_writes()] == [6]
+    assert p.t_errors.rowCount() == 1 and p.t_faults.rowCount() == 0
+    api.writes.insert(0, dict(api.writes[1], id=7))
+    p.add_robot_fault({"msg": "after"})
+    assert p.refresh()
+    assert p.t_writes.rowCount() == 2 and p.t_faults.rowCount() == 1
+    p.btn_reset.click()
+    assert p.t_writes.rowCount() == 7 and p.t_errors.rowCount() == 3 and p.t_faults.rowCount() == 2
 
 
 def test_logs_filters(tmp_path):

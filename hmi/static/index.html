@@ -222,8 +222,10 @@
         <div class="ink-glow"></div>
         <div class="writing-stage">
           <div id="writePaper" class="paper write-paper"></div>
+        </div>
+        <div class="writing-info">
           <!-- 먹선 로봇팔 라인아트 (M0609 + 그리퍼 + 붓펜) -->
-          <svg id="robotArm" class="robot-arm" width="760" height="440" viewBox="0 0 760 440" fill="none" stroke="#2b2622" stroke-linecap="round" stroke-linejoin="round">
+          <svg id="robotArm" class="robot-arm" width="240" height="184" viewBox="420 0 300 230" fill="none" stroke="#2b2622" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <g stroke-width="3">
               <path d="M610 140 L700 140"/><circle cx="655" cy="120" r="18"/>
               <g class="arm-swing">
@@ -239,8 +241,6 @@
               </g>
             </g>
           </svg>
-        </div>
-        <div class="writing-info">
           <div class="gs writing-ko">로봇이 한 획씩 쓰고 있어요</div>
           <div class="sub writing-en">The robot is writing, stroke by stroke</div>
           <div class="progress"><div id="writeBar" class="progress-bar"></div></div>
@@ -255,9 +255,10 @@
 
       <!-- ⑤ 완성 -->
       <div class="screen" id="scr-done">
+        <div id="donePaper" class="paper done-paper"></div>
+        <div class="done-info">
         <div class="done-title">완성되었습니다! 작품을 받아가세요</div>
         <div class="sub done-en">Your calligraphy is ready!</div>
-        <div id="donePaper" class="paper done-paper"></div>
         <div class="below">
           <div id="donePron" class="pron"></div>
           <div id="doneMeaning" class="sub done-meaning"></div>
@@ -267,6 +268,7 @@
           </div>
           <div id="doneCount" class="sub done-count"></div>
           <button id="doneHome" class="btn done-home">처음으로 · Home</button>
+        </div>
         </div>
       </div>
     </main>

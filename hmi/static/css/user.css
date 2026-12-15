@@ -72,18 +72,21 @@
 
 /* ───── ④ 작성 중 ───── */
 .ink-glow { position: absolute; left: 50%; top: 220px; transform: translate(-50%, -50%); width: 900px; height: 900px; border-radius: 50%; background: radial-gradient(circle, rgba(43, 38, 34, .10), rgba(43, 38, 34, 0) 60%); pointer-events: none; }
-.writing-stage { position: relative; width: 760px; height: 436px; margin: -30px auto 0; }
-.write-paper { position: absolute; left: 170px; top: 140px; width: 420px; height: auto; aspect-ratio: var(--a5); }   /* A5 가로 420×296 */
-.robot-arm { position: absolute; left: 0; top: 0; pointer-events: none; }
+#scr-writing, #scr-done { display: grid; grid-template-columns: 840px 540px; gap: 76px; justify-content: center; align-items: center; padding-bottom: 64px; }
+#scr-writing .ink-glow { left: 492px; top: 351px; }
+.writing-stage { position: relative; }
+.write-paper, .done-paper { width: 100%; aspect-ratio: var(--a5); border: 0; outline: 1px solid var(--line); }
+#writePaper .guides .cell.current { fill: rgba(33, 119, 110, .065); stroke: var(--teal); stroke-width: 1.8; }
+.robot-arm { display: block; margin: 0 auto 20px; pointer-events: none; }
 .robot-arm .arm-fore { animation: dab 1.6s ease-in-out infinite; transform-origin: 560px 30px; }
 @keyframes dab { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-2.5deg); } }
-.writing-info { position: relative; text-align: center; margin-top: 18px; }
-.writing-ko { font-size: 40px; }
+.writing-info { position: relative; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+.writing-ko { font-size: 36px; }
 .writing-en { font-size: 22px; margin-top: 4px; }
-.progress { width: 560px; height: 12px; border-radius: 6px; overflow: hidden; background: #e4d9c4; margin: 18px auto 0; }
+.progress { width: 92%; height: 12px; border-radius: 6px; overflow: hidden; background: #e4d9c4; margin: 28px auto 0; }
 .progress-bar { width: 0; height: 12px; background: var(--ink); transition: width .6s ease; }
 .write-count { margin-top: 10px; font-size: 20px; color: var(--ink); }
-.proverb { margin: 22px auto 0; width: 760px; border-top: 1px solid var(--line); padding-top: 16px; }
+.proverb { margin: 32px auto 0; width: 100%; border-top: 1px solid var(--line); padding-top: 24px; }
 .proverb-ko { font-size: 26px; }
 .proverb-en { font-size: 19px; margin-top: 4px; font-style: italic; }
 .proverb-kind { font-size: 16px; margin-top: 6px; color: var(--faint); letter-spacing: .02em; }
@@ -92,12 +95,14 @@
 
 /* ───── ⑤ 완성 ───── */
 #scr-done { text-align: center; }
-.done-title { font-size: 40px; font-weight: 700; margin-top: 6px; }
+.done-info { word-break: keep-all; overflow-wrap: anywhere; }
+.done-title { font-size: 40px; font-weight: 700; text-wrap: balance; line-height: 1.35; }
 .done-en { font-size: 22px; }
-.done-paper { width: 482px; height: auto; aspect-ratio: var(--a5); margin: 20px auto 0; }   /* A5 가로 482×340 */
+.done-info .below { margin-top: 30px; border-top: 1px solid var(--line); padding-top: 24px; }
+.done-info .pron:empty { display: none; }
 .done-home { width: 320px; min-height: 60px; padding: 12px; margin: 14px auto 0; font-size: 22px; background: var(--teal); }
 .done-meaning { font-size: 22px; }
-.done-count { margin-top: 10px; }
+.done-count { margin-top: 30px; }
 
 /* ───────── 붓 초상화 (screens/portrait.js) ───────── */
 .pt-steps { display: flex; gap: 10px; list-style: none; padding: 0; margin: 6px 0 18px; counter-reset: s; }

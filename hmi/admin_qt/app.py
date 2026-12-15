@@ -223,6 +223,8 @@ class AdminWindow(QMainWindow):
         self.pen_drop_at = 0.0         # 마지막 낙하 신호 수신 (monotonic). 노드는 다시 집을 때까지 1초마다 보냄
         self.node_detail = {}          # 마지막 /robot_detail (오류 문구 표시용)
         self.progress_n = 0
+        self.job_strokes = None
+        self.job_finished = False
         self.pending = None           # {"id","cmd","t0","timer"}
         self.timed_out = set()        # 응답 없음으로 끝낸 명령 id
         self.stop_waiting = None      # 정지 서비스 응답 대기 타이머
@@ -335,7 +337,7 @@ class AdminWindow(QMainWindow):
         warn.setWordWrap(True)
         srow.addWidget(warn, 1)
         outer.addLayout(srow)
-        QShortcut(QKeySequence(Qt.Key_Escape), self, activated=self.stop)
+        QShortcut(QKeySequence(Qt.Key_Escape), self, activated=self.stop).setAutoRepeat(False)
 
         self.tabs = ScrollTabs()
         # 탭 | 명령 기록 사이 경계를 끌어 크기 조절 (작은 화면에서 탭을 넓게)
@@ -442,6 +444,11 @@ class AdminWindow(QMainWindow):
             b.clicked.connect(lambda _=False, k=key: self.set_log_size(k))
             self.log_btns[key] = b
             hh.addWidget(b)
+        self.btn_log_reset = QPushButton("화면 초기화")
+        self.btn_log_reset.setToolTip("이전 명령만 숨깁니다. 전체 기록 파일은 유지됩니다.")
+        self.btn_log_reset.setCheckable(True)
+        self.btn_log_reset.toggled.connect(self.toggle_command_history)
+        hh.addWidget(self.btn_log_reset)
         bf = QPushButton("파일 열기")
         bf.setToolTip(f"전체 기록 파일: {self.flog_path}")
         bf.clicked.connect(self.open_log_file)
@@ -531,7 +538,7 @@ class AdminWindow(QMainWindow):
 
         버튼 규칙
           - 명령을 받을 노드가 없음(구독 0) → 정지 빼고 전부 끔
-          - 일시정지·재개(config.ALWAYS) → 노드만 있으면 켬 (쓰는 중에도 써야 하므로)
+          - 일시정지·재개 → 동작 중이고 상세 상태가 있으면 현재 가능한 쪽만 켬
           - 나머지 움직이는 버튼 → 로봇이 writing/busy이거나 앞 명령 결과를 기다리면 끔
           - 정지 버튼은 여기서 끄지 않는다 (언제나 누를 수 있어야 함)
         """
@@ -567,9 +574,11 @@ class AdminWindow(QMainWindow):
         if n == 0:
             why.append(f"{config.TOPICS['ADMIN_CMD']}를 구독하는 노드가 없습니다 (로봇 노드를 켜세요)")
         if self.busy_robot():
-            why.append("로봇이 다른 일을 하는 중입니다 (정지·일시정지·재개만 가능)")
+            why.append("로봇 동작 중에는 새 동작을 시작할 수 없습니다")
         if self.pending:
             why.append("앞 명령의 결과를 기다리는 중입니다")
+        if self.stop_waiting:
+            why.append("정지 서비스 응답을 기다리는 중입니다")
         self.lb_why.setText(" · ".join(why))
         calib = getattr(self, "calib", None)
         calibrating = bool(calib and calib.running())
@@ -577,8 +586,10 @@ class AdminWindow(QMainWindow):
             why.append("작업면 보정 중입니다 (멈추려면 정지)")
             self.lb_why.setText(" · ".join(why))
         for cmd, b in self.btns.items():
-            if cmd in config.ALWAYS:
-                b.setEnabled(n != 0 and not calibrating)
+            if self.stop_waiting:
+                b.setEnabled(False)
+            elif cmd in config.ALWAYS:
+                b.setEnabled(n != 0 and not calibrating and self.pause_allowed(cmd))
             else:
                 b.setEnabled(n != 0 and not self.busy_robot() and not self.pending and not calibrating)
             mark = bool(self.pending and self.pending["cmd"] == cmd)
@@ -605,13 +616,25 @@ class AdminWindow(QMainWindow):
             self.tabs.setTabText(ri, "복구 ⚠" if alert else "복구")
             self.tabs.tabBar().setTabTextColor(ri, QColor("#c62828" if alert else "#2b2622"))
             self.update_lights(rec)
-        if getattr(self, "diag", None):
+        if getattr(self, "diag", None) and self.tabs.currentWidget() is self.diag:
             self.diag.refresh()
 
     # ───────── 명령 ─────────
+    def pause_allowed(self, cmd):
+        if not self.busy_robot():
+            return bool(self.pending)
+        d = self.node_detail
+        if d.get("status") != self.robot_state or not isinstance(d.get("paused"), bool):
+            return True  # 상세 정보가 없는 노드의 기존 조작 유지
+        return d["paused"] == (cmd == "resume")
+
     def send(self, cmd):
         """조작 버튼: (필요하면 확인 창) → /admin_cmd 발행 → 결과를 기다리는 동안 pending에 담고 시간 초과 타이머를 건다"""
         if cmd in config.CONFIRM and not confirm(self, *config.CONFIRM[cmd]):
+            return
+        if self.stop_waiting:
+            return
+        if cmd in config.ALWAYS and not self.pause_allowed(cmd):
             return
         if cmd not in config.ALWAYS and (self.busy_robot() or self.pending):   # 확인 창을 띄운 사이 바뀌었을 수 있음
             self.add_log(cmd, "fail", "로봇이 다른 일을 하는 중이라 보내지 않음")
@@ -648,9 +671,6 @@ class AdminWindow(QMainWindow):
         self.stop_waiting = QTimer(self, singleShot=True,
                                    timeout=lambda: self.on_stop_done(False, f"{config.STOP_TIMEOUT_S:g}초 안에 정지 서비스 응답 없음"))
         self.stop_waiting.start(int(config.STOP_TIMEOUT_S * 1000))
-        if self.pending:
-            self.pending["timer"].stop()
-            self.pending = None
         self.link.send_cmd("stop")       # 로봇 노드: 남은 순서 중단
         self.link.call_stop()            # 드라이버: 지금 동작 정지
         self.refresh()
@@ -661,14 +681,28 @@ class AdminWindow(QMainWindow):
             return
         self.stop_waiting.stop()
         self.stop_waiting = None
+        if ok and self.pending:
+            self.pending["timer"].stop()
+            self.pending = None
+        self.refresh()
         self.add_log("stop", "ok" if ok else "fail", msg)
         if ok:
-            self.statusBar().showMessage("정지했습니다. 주변을 확인한 뒤 '위로 올리기' → '홈 이동' 순서로 복구하세요.", 15000)
+            self.statusBar().showMessage("정지 서비스가 응답했습니다. 실제 정지 여부를 확인하세요.", 15000)
         else:
             QMessageBox.critical(self, "정지 실패", f"{msg}\n\n펜던트·비상정지 버튼을 누르세요!")
 
     # ───────── 로봇에서 온 것 ─────────
     def on_status(self, s):
+        if s != self.robot_state:
+            if s == "writing":
+                self.job_finished = False
+                self.progress_n = 0
+                self.job_strokes = None
+                self.lb["job"].setText("작성 준비 중")
+            elif self.robot_state == "writing" and not self.job_finished:
+                self.lb["job"].setText("오류" if s == "error" else "결과 미확인")
+            if self.node_detail.get("status") != s:
+                self.node_detail = {}
         self.robot_state = s
         self.status_at = time.monotonic()
         self.refresh()
@@ -694,11 +728,19 @@ class AdminWindow(QMainWindow):
         self.refresh()
 
     def on_progress(self, n):
+        if self.job_finished:
+            return
         self.progress_n = n
-        self.lb["job"].setText(f"쓰는 중 {n}글자째")
+        if not self.job_strokes:
+            self.lb["job"].setText(f"{n}글자 완료")
 
     def on_done(self, ok):
-        self.lb["job"].setText(f"끝남 ({'성공' if ok else '실패'}, {self.progress_n}글자)")
+        self.job_finished = True
+        count = f"{self.progress_n}글자"
+        if self.job_strokes:
+            done, total = self.job_strokes
+            count = f"{total if ok else done}/{total}획"
+        self.lb["job"].setText(f"{'완료' if ok else '실패'} · {count}")
         self.progress_n = 0
 
     PEN_FRESH_S = 3.0   # 낙하 신호가 이 시간 안에 왔으면 '낙하 중' (노드는 다시 집을 때까지 1초마다 보냄)
@@ -718,14 +760,38 @@ class AdminWindow(QMainWindow):
         return self.pen_dropped and time.monotonic() - self.pen_drop_at < self.PEN_FRESH_S
 
     def on_detail(self, d):
+        previous = self.node_detail
         self.node_detail = d or {}
+        if not d:
+            return
+        if not self.job_finished and d.get("status") == "writing":
+            done, total = d.get("stroke"), d.get("strokes")
+            if type(done) is int and type(total) is int and 0 <= done <= total and total > 0:
+                self.job_strokes = done, total
+                label = "일시정지" if d.get("paused") else "작성 중"
+                self.lb["job"].setText(f"{label} · {done}/{total}획")
+        if any(previous.get(k) != d.get(k) for k in ("status", "paused")):
+            self.refresh()
 
     # ───────── 기록 ─────────
+    def toggle_command_history(self, hide):
+        for row in range(self.table.rowCount()):
+            self.table.setRowHidden(row, hide)
+        self.btn_log_reset.setText("이전 기록 보기" if hide else "화면 초기화")
+        self.update_log_count()
+
+    def update_log_count(self):
+        n = self.table.rowCount()
+        visible = sum(not self.table.isRowHidden(i) for i in range(n)) if self.btn_log_reset.isChecked() else n
+        self.lb_logcount.setText(f"명령 기록 · {visible}줄"
+                                 + (f" (화면은 최근 {config.LOG_ROWS}줄, 전체는 파일)" if n >= config.LOG_ROWS else ""))
+
     def add_log(self, cmd, state, msg=""):
         label = config.LABEL.get(cmd, "알림" if cmd == "info" else cmd)
         tag, color = TAG[state]
         self.flog.info("%s %s %s", label, tag, msg)
         self.table.insertRow(0)
+        self.table.setRowHidden(0, False)
         for i, v in enumerate([time.strftime("%H:%M:%S"), label, tag, msg]):
             it = QTableWidgetItem(v)
             if i == 1:
@@ -739,8 +805,7 @@ class AdminWindow(QMainWindow):
             self.table.setItem(0, i, it)
         while self.table.rowCount() > config.LOG_ROWS:
             self.table.removeRow(self.table.rowCount() - 1)
-        self.lb_logcount.setText(f"명령 기록 · {self.table.rowCount()}줄"
-                                 + (f" (화면은 최근 {config.LOG_ROWS}줄, 전체는 파일)" if self.table.rowCount() >= config.LOG_ROWS else ""))
+        self.update_log_count()
 
     def render_preview(self):
         raw = self.edit.text()
@@ -758,18 +823,22 @@ class AdminWindow(QMainWindow):
         self.lb_info.setStyleSheet("color:#c62828; font-weight:700" if len(t) > L["max"] else "")
 
     # ───────── 머리줄 신호등 · 모드 · 획 단위 오류 ─────────
+    def server_ports(self):
+        """상태등과 개발자 진단 탭이 같은 검사 결과를 사용한다."""
+        now = time.monotonic()
+        if now >= getattr(self, "_lights_at", 0):
+            self._lights_at = now + 2.0
+            self._web, self._rb = self.diag.port_open(8000), self.diag.port_open(9090)
+        return self._web, self._rb
+
     def update_lights(self, rec=None):
-        d = self.diag
         def put(key, ok, tip):
             lb = self.lights[key]
             lb.setStyleSheet("color:%s; font-weight:700" % ("#7fd1a6" if ok else ("#ff8a80" if ok is False else "#b9ad98")))
             lb.setToolTip(tip)
-        now = time.monotonic()
-        if now >= getattr(self, "_lights_at", 0):
-            self._lights_at = now + 2.0
-            self._web, self._rb = d.port_open(8000), d.port_open(9090)
-        put("web", self._web, "localhost:8000")
-        put("rosbridge", self._rb, "localhost:9090")
+        web, rb = self.server_ports()
+        put("web", web, "localhost:8000")
+        put("rosbridge", rb, "localhost:9090")
         n = self.link.listeners()
         put("node", None if n < 0 else n > 0, f"/admin_cmd 구독 {n}")
         put("dsr", self.link.dsr_ready(), "두산 상태 서비스")
@@ -813,6 +882,8 @@ class AdminWindow(QMainWindow):
         """탭을 바꿀 때: 대시보드·기록 + 콘텐츠(문구·K-스타·예외 글자)를 서버에서 새로 받는다.
         콘텐츠는 편집 중 선택이 풀리지 않게 10초 자동 새로고침에서는 뺀다."""
         self.refresh_data()
+        if self.tabs.currentWidget() is getattr(self, "diag", None) and self.tabs.currentWidget() is not None:
+            self.diag.refresh()
         if self.tabs.currentWidget() is self.content:
             self.content.refresh()
 

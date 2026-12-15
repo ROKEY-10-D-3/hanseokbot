@@ -148,6 +148,11 @@ class DashboardPanel(QWidget):
         top.addSpacing(8)
         top.addWidget(self.updated)
         top.addStretch(1)
+        self.btn_record = QPushButton("작성 기록 확인 중")
+        self.btn_record.setEnabled(False)
+        self.btn_record.setToolTip("다음 작업부터 적용됩니다. 붓펜 횟수와 오류·조작 기록은 항상 유지합니다.")
+        self.btn_record.clicked.connect(self.toggle_recording)
+        top.addWidget(self.btn_record)
         top.addWidget(self.btn_refresh)
         top.addWidget(self.btn_reset_pen)
         lay.addLayout(top)
@@ -215,6 +220,7 @@ class DashboardPanel(QWidget):
             lock = {}
         self.last_error = ""
         self.banner.hide()
+        self.show_recording(stats.get("recording"))
         now = self.now()
         self.summary = summarize(writes, errors, now)
         pen = stats.get("pen") or {}
@@ -224,6 +230,7 @@ class DashboardPanel(QWidget):
         return True
 
     def show_error(self, msg: str):
+        self.show_recording(None)
         self.last_error = msg
         self.banner.setText(f"서버에 연결할 수 없음: {msg}")
         self.banner.show()
@@ -275,6 +282,24 @@ class DashboardPanel(QWidget):
         self.chart_daily.set_data(s["daily_labels"], s["daily"], highlight_index=6, unit="건")
         self.chart_modes.set_data([(MODE_KO.get(k, k), v, MODE_COLORS.get(k, MUTED))
                                    for k, v in s["modes"].items() if v > 0])
+
+    def show_recording(self, enabled):
+        self.recording = enabled
+        self.btn_record.setEnabled(isinstance(enabled, bool))
+        self.btn_record.setText("작성 기록 확인 불가" if enabled is None else
+                                "시연 · 작성 기록 ON" if enabled else "연습 · 작성 기록 OFF")
+        self.btn_record.setStyleSheet("color: #a33825; font-weight: bold" if enabled is False else "")
+
+    def toggle_recording(self):
+        target = not self.recording
+        action = "저장합니다" if target else "저장하지 않습니다"
+        if not self.confirm("작성 기록 변경", f"다음 작업부터 작성 문구와 통계를 {action}.\n"
+                            "다시 변경할 때까지 유지됩니다. 붓펜 횟수와 오류·조작 기록은 계속 남습니다."):
+            return
+        try:
+            self.show_recording(self.api.set_recording(target)["enabled"])
+        except ApiError as e:
+            self.show_error(str(e))
 
     # ───────── 붓펜 교체 ─────────
     def on_reset_pen(self):

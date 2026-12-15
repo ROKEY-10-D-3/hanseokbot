@@ -63,6 +63,16 @@ def test_emergency_stop_not_releasable(win):
     assert "펜던트" in r.lb_hint.text()
 
 
+def test_group_only_consecutive_identical_alarms(win):
+    r = win.recovery
+    alarm = dict(level=2, group=1, code=42, msg="test")
+    r.on_alarm(alarm)
+    r.on_alarm(alarm)
+    assert r.table.rowCount() == 1 and "2회" in r.table.item(0, 0).text()
+    r.on_alarm(dict(alarm, level=3))
+    assert r.table.rowCount() == 2
+
+
 def test_diag_rows(win):
     win.diag.next_at = 0
     win.diag.refresh()

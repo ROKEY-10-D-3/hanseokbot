@@ -11,7 +11,7 @@ HS.api = (function () {
   let serverUp = true;
 
   /** 공통 요청 함수. 실패하면 예외를 던진다. */
-  async function request(method, path, body) {
+  async function request(method, path, body, optional = false) {
     const opt = { method, headers: {} };
     if (body !== undefined) {
       opt.headers['Content-Type'] = 'application/json';
@@ -21,7 +21,9 @@ HS.api = (function () {
     try {
       res = await fetch(base() + path, opt);
     } catch (e) {
-      markDown();                         // 네트워크 오류 = 서버 꺼짐으로 판단
+      // 새로고침으로 취소된 미리보기 한 건은 서버 장애로 확정하지 않는다.
+      // 실제 장애는 주기적인 health 요청과 기록 요청에서 감지한다.
+      if (!optional) markDown();
       throw new Error('서버에 연결할 수 없습니다');
     }
     markUp();
@@ -79,11 +81,11 @@ HS.api = (function () {
     penReset:      ()          => request('POST', '/api/pen-count/reset'),
     // 기록
     logs:          (kind, limit = 200) => request('GET', `/api/logs?kind=${kind}&limit=${limit}`),
-    startLog:      (mode, text)        => request('POST', '/api/logs', { mode, text }),
+    startLog:      (mode, text)        => request('POST', '/api/write-session', { mode, text }),
     finishLog:     (id, result, detail = '') => request('PUT', '/api/logs/' + id, { result, detail }),
     csvUrl:        ()          => base() + '/api/logs.csv',
     stats:         ()          => request('GET', '/api/stats'),
-    textPreview:   (text)      => request('GET', '/api/text-preview?text=' + encodeURIComponent(text)),   // 작성 중 화면 획 단위 (로봇과 같은 계획)
+    textPreview:   (text)      => request('GET', '/api/text-preview?text=' + encodeURIComponent(text), undefined, true),
     // 붓 초상화 (portrait_api.py): 세션 = 이름 + 토큰. 사진은 웹캠(photo) 또는 휴대폰 QR로 들어온다
     portraitStatus: ()         => request('GET', '/api/portrait/status'),
     portraitLayout: (name)     => request('GET', '/api/portrait/layout?name=' + encodeURIComponent(name)),
