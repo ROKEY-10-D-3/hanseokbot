@@ -19,10 +19,11 @@ from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QColor, QFont, QFontDatabase, QKeySequence
 from PyQt5.QtWidgets import (QAbstractItemView, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
                              QLineEdit, QMainWindow, QMessageBox, QPushButton, QShortcut, QTableWidget,
-                             QTableWidgetItem, QVBoxLayout, QWidget)
+                             QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
 from . import config, paper
 from .calib import CalibPanel
+from .recovery import DiagPanel, RecoveryPanel
 
 HERE = Path(__file__).resolve().parent
 FONT_CANDIDATES = [HERE.parent / "static" / "fonts" / "ChosunGs.TTF", HERE.parent / "fonts" / "ChosunGs.TTF",
@@ -35,53 +36,70 @@ TAG = {"sent": ("보냄", "#757575"), "ok": ("완료", "#2e7d32"), "fail": ("실
 
 # 색은 웹 관리자 화면(hmi/static/css/base.css)과 맞춘다: 한지 미색 바탕, 먹색 글자, 단청 청록·붉은색 강조
 STYLE = """
-QMainWindow, QWidget#root { background: #f5efe0; }
+QMainWindow, QWidget#root { background: #f3eee3; }
 QWidget { font-family: 'Noto Sans CJK KR', 'Noto Sans KR', sans-serif; font-size: 15px; color: #2b2622; }
 QLabel { background: transparent; }
 
-QFrame#header { background: #2b2622; border-radius: 12px; }
-QLabel#logo { color: #f5efe0; font-size: 30px; font-weight: 800; font-family: 'Noto Serif CJK KR', serif; }
-QLabel#title { color: #fffdf7; font-size: 20px; font-weight: 700; }
-QLabel#subtitle { color: #d8ccb6; font-size: 13px; }
+/* 머리줄 */
+QFrame#header { background: #2b2622; border-radius: 14px; }
+QLabel#logo { color: #f5efe0; font-size: 28px; font-weight: 800; font-family: 'Noto Serif CJK KR', serif; }
+QLabel#title { color: #fffdf7; font-size: 19px; font-weight: 700; }
+QLabel#subtitle { color: #b9ad98; font-size: 12px; }
 
-QFrame#cell { background: #fffdf7; border: 1px solid #d8ccb6; border-radius: 10px; }
-QLabel.k { color: #7a6f63; font-size: 13px; }
-QLabel#val { font-size: 17px; font-weight: 600; }
+/* 상태 카드 */
+QFrame#cell { background: #fffdf8; border: 1px solid #e6dcc9; border-radius: 12px; }
+QLabel.k { color: #8a7f72; font-size: 12px; }
+QLabel#val { font-size: 16px; font-weight: 600; }
 
-QGroupBox { background: #fffdf7; border: 1px solid #d8ccb6; border-radius: 12px; margin-top: 14px;
-  padding: 18px 12px 12px 12px; font-weight: 700; }
-QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; left: 14px; padding: 0 6px;
-  color: #1f7a74; background: #f5efe0; }
+/* 정지: 작고 또렷하게 (언제나 보임) */
+QPushButton#stop { min-height: 58px; font-size: 22px; font-weight: 800; color: white; background: #b8312f;
+  border: none; border-radius: 14px; padding: 0 28px; }
+QPushButton#stop:hover { background: #c94340; }
+QPushButton#stop:pressed { background: #8e2422; }
+QLabel#warn { color: #9a3b38; font-size: 12px; }
 
-QPushButton { background: #fffdf7; border: 1px solid #d8ccb6; border-radius: 8px; padding: 8px 14px; }
-QPushButton:hover:enabled { border-color: #1f7a74; }
+/* 탭: 알약 모양 */
+QTabWidget::pane { border: none; background: transparent; top: 6px; }
+QTabBar::tab { background: transparent; color: #7a6f63; border: none; padding: 8px 22px; margin-right: 6px;
+  border-radius: 17px; font-weight: 700; font-size: 15px; }
+QTabBar::tab:hover:!selected { background: #e9e1d0; color: #2b2622; }
+QTabBar::tab:selected { background: #1f7a74; color: white; }
+
+/* 상자(카드) */
+QGroupBox { background: #fffdf8; border: 1px solid #e6dcc9; border-radius: 14px; margin-top: 22px;
+  padding: 14px 14px 12px 14px; font-weight: 700; }
+QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; left: 4px; padding: 0 2px 4px 2px;
+  color: #1f7a74; font-size: 13px; background: transparent; }
+
+/* 버튼 */
+QPushButton { background: #fffdf8; border: 1px solid #ddd2bd; border-radius: 10px; padding: 7px 14px; }
+QPushButton:hover:enabled { border-color: #1f7a74; color: #1f7a74; }
+QPushButton:disabled { color: #b8ad9e; background: #f1ebdf; border-color: #ebe3d4; }
 QPushButton:checked { background: #1f7a74; color: white; border-color: #1f7a74; }
-QPushButton.rc { min-height: 60px; font-size: 18px; font-weight: 600; border-radius: 10px;
-  background: #fffdf7; border: 1px solid #cdbf9f; }
-QPushButton.rc:hover:enabled { background: #eef6f5; border: 2px solid #1f7a74; color: #1f7a74; }
+QPushButton.rc { min-height: 50px; font-size: 16px; font-weight: 600; border-radius: 12px; }
+QPushButton.rc:hover:enabled { background: #f0f7f6; border: 2px solid #1f7a74; color: #1f7a74; }
 QPushButton.rc:pressed { background: #d7ebe9; }
-QPushButton.rc:disabled { color: #b5aa9b; background: #efe9dc; border-color: #e2d9c6; }
 QPushButton.rc[pending="true"] { background: #fbe9cf; border: 2px solid #b5772b; color: #8a5414; }
-QPushButton#stop { min-height: 96px; font-size: 30px; font-weight: 800; color: white; background: #b8312f;
-  border: none; border-bottom: 5px solid #7d1d1b; border-radius: 14px; }
-QPushButton#stop:hover { background: #c73b38; }
-QPushButton#stop:pressed { background: #7d1d1b; border-bottom: 1px solid #7d1d1b; }
-QLabel#pending { color: #b5772b; font-weight: 600; }
-QLabel#warn { color: #8e2422; background: #f8e3df; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+QPushButton[kind="primary"]:enabled { background: #1f7a74; color: white; border: none; }
+QPushButton[kind="primary"]:enabled:hover { background: #26918a; color: white; }
+QLabel#pending { color: #a86a1e; font-weight: 600; }
 
-QLineEdit { background: white; border: 1px solid #d8ccb6; border-radius: 8px; padding: 8px 10px; font-size: 16px; }
+QLineEdit { background: white; border: 1px solid #ddd2bd; border-radius: 10px; padding: 8px 12px; font-size: 16px; }
 QLineEdit:focus { border: 2px solid #1f7a74; }
 
-QTableWidget { background: #fffdf7; alternate-background-color: #f9f4e8; border: 1px solid #d8ccb6;
-  border-radius: 10px; gridline-color: transparent; selection-background-color: transparent; }
-QHeaderView::section { background: #efe7d6; color: #7a6f63; border: none; border-bottom: 1px solid #d8ccb6;
-  padding: 6px 8px; font-weight: 600; font-size: 13px; }
+/* 표 */
+QTableWidget { background: #fffdf8; alternate-background-color: #faf6ee; border: 1px solid #e6dcc9;
+  border-radius: 12px; gridline-color: transparent; selection-background-color: transparent; }
+QHeaderView::section { background: #fffdf8; color: #8a7f72; border: none; border-bottom: 1px solid #ece4d4;
+  padding: 7px 8px; font-weight: 600; font-size: 12px; }
+QGroupBox QTableWidget { border: none; border-radius: 0; }
 QStatusBar { background: #2b2622; color: #f5efe0; }
 
-QLabel#calibStatus { color: #5c5248; font-size: 13px; background: #f9f4e8; border-radius: 8px; padding: 6px 8px; }
-QPlainTextEdit#calibOut { background: #2b2622; color: #efe7d6; border-radius: 8px; font-family: 'Noto Sans Mono CJK KR', monospace;
-  font-size: 12px; padding: 4px; }
-QPushButton#calibNext:enabled { background: #1f7a74; color: white; border-color: #1f7a74; font-weight: 700; }
+/* 보정 패널 */
+QLabel#calibStatus { color: #5c5248; font-size: 13px; background: #f7f2e7; border-radius: 10px; padding: 8px 10px; }
+QPlainTextEdit#calibOut { background: #2b2622; color: #efe7d6; border-radius: 10px; font-family: 'Noto Sans Mono CJK KR', monospace;
+  font-size: 12px; padding: 6px; }
+QPushButton#calibNext:enabled { background: #1f7a74; color: white; border: none; font-weight: 700; }
 """
 
 
@@ -157,6 +175,7 @@ class AdminWindow(QMainWindow):
         self.pending = None           # {"id","cmd","t0","timer"}
         self.timed_out = set()        # 응답 없음으로 끝낸 명령 id
         self.stop_waiting = None      # 정지 서비스 응답 대기 타이머
+        self.confirm_hook = None      # 테스트용: 복구 확인 창 대신 부를 함수 (None이면 확인 창)
         self.setWindowTitle("한석봇 관리자 — 로봇 조작" + (" [시뮬레이션]" if sim else ""))
         self.setStyleSheet(STYLE)
         self._build()
@@ -167,6 +186,12 @@ class AdminWindow(QMainWindow):
         link.done.connect(self.on_done)
         link.pen.connect(self.on_pen)
         link.stop_done.connect(self.on_stop_done)
+        link.robot.connect(self.recovery.on_robot)
+        link.alarm.connect(self.recovery.on_alarm)
+        link.control_done.connect(self.recovery.on_control_done)
+        self.poll = QTimer(self, interval=int(config.DSR_POLL_S * 1000), timeout=link.poll_robot)
+        self.poll.start()
+        QTimer.singleShot(0, link.poll_robot)
         self.tick = QTimer(self, interval=500, timeout=self.refresh)
         self.tick.start()
         self.add_log("info", "info", f"시작: {link.name} · 기록 파일 {self.flog_path}")
@@ -179,16 +204,17 @@ class AdminWindow(QMainWindow):
         self.setCentralWidget(root)
         outer = QVBoxLayout(root)
         outer.setContentsMargins(18, 16, 18, 14)
-        outer.setSpacing(14)
+        outer.setSpacing(12)
 
         # 머리줄 (웹 관리자 화면의 옆 메뉴 '書 관리자'와 같은 느낌)
         head = QFrame()
         head.setObjectName("header")
         hl = QHBoxLayout(head)
-        hl.setContentsMargins(18, 10, 18, 10)
+        hl.setContentsMargins(16, 8, 16, 8)
+        hl.setSpacing(12)
         logo = QLabel("書")
         logo.setObjectName("logo")
-        pix = logo_pixmap(56)
+        pix = logo_pixmap(48)
         if pix is not None:            # 웹과 같은 한석봇 얼굴 사진 (없으면 글자 '書')
             logo.setPixmap(pix)
             logo.setObjectName("logoImg")
@@ -205,12 +231,12 @@ class AdminWindow(QMainWindow):
         hl.addStretch(1)
         outer.addWidget(head)
 
-        # 상태 줄: 항목마다 카드 한 칸
+        # 상태 줄: 항목마다 카드 한 칸 (모든 탭에서 보임)
         bar = QHBoxLayout()
         bar.setSpacing(10)
         self.lb = {}
-        for key, title in [("link", "연결"), ("state", "로봇 상태"), ("nodes", "명령 받는 노드"),
-                           ("stopsrv", "정지 서비스"), ("job", "관람객 작업")]:
+        for key, title, stretch in [("link", "연결", 1), ("state", "로봇 노드", 2), ("dsr", "두산 로봇", 2),
+                                    ("nodes", "명령 받는 노드", 1), ("stopsrv", "정지 서비스", 1), ("job", "관람객 작업", 1)]:
             cell = QFrame()
             cell.setObjectName("cell")
             cv = QVBoxLayout(cell)
@@ -223,28 +249,34 @@ class AdminWindow(QMainWindow):
             v.setTextInteractionFlags(Qt.TextSelectableByMouse)
             cv.addWidget(k)
             cv.addWidget(v)
-            bar.addWidget(cell, 2 if key == "state" else 1)
+            bar.addWidget(cell, stretch)
             self.lb[key] = v
         self.lb["link"].setText(self.link.name)
         outer.addLayout(bar)
 
-        body = QHBoxLayout()
-        body.setSpacing(16)
-        outer.addLayout(body, 1)
-
-        # 왼쪽: 정지 + 조작 버튼
-        left = QVBoxLayout()
-        body.addLayout(left, 5)
-        self.btn_stop = QPushButton("■  정지  (Esc)")
+        # 정지: 모든 탭에서 보임
+        srow = QHBoxLayout()
+        srow.setSpacing(14)
+        self.btn_stop = QPushButton("■  정지   Esc")
         self.btn_stop.setObjectName("stop")
         self.btn_stop.clicked.connect(self.stop)
-        left.addWidget(self.btn_stop)
-        warn = QLabel("소프트웨어 정지입니다. 안전 등급 비상정지가 아닙니다. 사람이 위험하면 펜던트·비상정지 버튼을 누르세요.")
+        srow.addWidget(self.btn_stop, 0)
+        warn = QLabel("⚠ 소프트웨어 정지예요 (안전 등급 아님).\n사람이 위험하면 펜던트·비상정지 버튼을 누르세요.")
         warn.setObjectName("warn")
         warn.setWordWrap(True)
-        left.addWidget(warn)
+        srow.addWidget(warn, 1)
+        outer.addLayout(srow)
         QShortcut(QKeySequence(Qt.Key_Escape), self, activated=self.stop)
 
+        self.tabs = QTabWidget()
+        outer.addWidget(self.tabs, 1)
+
+        # ① 운영: 조작 버튼 + A5 미리보기
+        op = QWidget()
+        body = QHBoxLayout(op)
+        body.setSpacing(16)
+        left = QVBoxLayout()
+        body.addLayout(left, 5)
         grp = QGroupBox("로봇 조작 (펜던트 대신)")
         gg = QGridLayout(grp)
         self.btns = {}
@@ -265,14 +297,7 @@ class AdminWindow(QMainWindow):
         self.lb_why.setWordWrap(True)
         self.lb_why.setProperty("class", "k")
         left.addWidget(self.lb_why)
-        # 작업면 보정 (calibrate.py check / workspace --heights 1, 저장 전 확인) — calib.py
-        self.calib = CalibPanel(self, sim=self.sim)
-        left.addWidget(self.calib)
-        if self.sim:
-            left.addWidget(self._sim_box())
         left.addStretch(1)
-
-        # 오른쪽: A5 미리보기
         right = QGroupBox("A5 배치 미리보기 (로봇이 쓸 칸 위치)")
         body.addWidget(right, 6)
         rv = QVBoxLayout(right)
@@ -287,6 +312,26 @@ class AdminWindow(QMainWindow):
         self.lb_info.setWordWrap(True)
         rv.addWidget(self.lb_info)
         self.render_preview()
+        self.tabs.addTab(op, "운영")
+
+        # ② 복구 (recovery.py)
+        self.recovery = RecoveryPanel(self)
+        self.tabs.addTab(self.recovery, "복구")
+
+        # ③ 작업면 보정 (calib.py: calibrate.py check / workspace --heights 1, 저장 전 확인)
+        cw = QWidget()
+        cl = QVBoxLayout(cw)
+        self.calib = CalibPanel(self, sim=self.sim)
+        cl.addWidget(self.calib)
+        cl.addStretch(1)
+        self.tabs.addTab(cw, "작업면 보정")
+
+        # ④ 진단 (recovery.py DiagPanel) + 시뮬레이션 흉내 버튼
+        self.diag = DiagPanel(self)
+        if self.sim:
+            self.diag.layout().addWidget(self._sim_box())
+        self.diag.layout().addStretch(1)
+        self.tabs.addTab(self.diag, "진단")
 
         # 아래: 기록
         self.table = QTableWidget(0, 4)
@@ -307,7 +352,7 @@ class AdminWindow(QMainWindow):
         box = QGroupBox("시뮬레이션: 로봇 상황 흉내")
         h = QHBoxLayout(box)
         L = self.link
-        for text, fn in [("쓰는 중", L.sim_writing), ("오류", L.sim_error), ("붓펜 낙하", L.sim_pen), ("정상화", L.sim_idle)]:
+        for text, fn in [("쓰는 중", L.sim_writing), ("오류", L.sim_error), ("붓펜 낙하", L.sim_pen), ("두산 보호정지", L.sim_safe_stop), ("정상화", L.sim_idle)]:
             b = QPushButton(text)
             b.clicked.connect(fn)
             h.addWidget(b)
@@ -387,6 +432,17 @@ class AdminWindow(QMainWindow):
             self.lb_pending.setText("")
         if calib:
             calib.refresh()
+        rec = getattr(self, "recovery", None)
+        if rec:
+            rec.refresh()
+            t, c = rec.state_text()
+            self.lb["dsr"].setText(t)
+            self.lb["dsr"].setStyleSheet(f"color:{c}; font-weight:700")
+            alert = rec.state in (3, 5, 6, 9, 10)
+            self.tabs.setTabText(1, "복구 ⚠" if alert else "복구")
+            self.tabs.tabBar().setTabTextColor(1, QColor("#c62828" if alert else "#2b2622"))
+        if getattr(self, "diag", None):
+            self.diag.refresh()
 
     # ───────── 명령 ─────────
     def send(self, cmd):
@@ -526,6 +582,7 @@ class AdminWindow(QMainWindow):
             return
         if self.calib.running():
             self.calib.proc.kill()
+        self.poll.stop()
         self.tick.stop()
         self.flog.info("종료")
         ev.accept()

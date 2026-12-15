@@ -10,6 +10,9 @@ SimLink  ROS 없이 화면만 확인할 때(--sim). 앱 안에서 fake_robot.py�
   result(dict)           admin_result JSON {"id","cmd","ok","msg"}
   progress(int) done(bool) pen(bool)   관람객 작업 표시용
   stop_done(bool, str)   정지 서비스 응답 (성공 여부, 설명)
+  robot(dict)            두산 로봇 상태 {"state": int, "mode": int, "pos": [x,y,z,a,b,c]} (poll_robot이 1초마다)
+  alarm(dict)            두산 알람 {"level","group","code","msg"} (/dsr01/error)
+  control_done(bool,str) 복구 명령(SetRobotControl) 결과
 """
 import itertools
 import json
@@ -30,8 +33,22 @@ class LinkBase(QObject):
     done = pyqtSignal(bool)
     pen = pyqtSignal(bool)
     stop_done = pyqtSignal(bool, str)
+    robot = pyqtSignal(dict)
+    alarm = pyqtSignal(dict)
+    control_done = pyqtSignal(bool, str)
 
     name = "?"
+
+    def poll_robot(self):
+        """두산 로봇 상태·모드·자세를 읽어 robot 시그널로 (모르면 아무것도 안 함)"""
+
+    def robot_control(self, code):
+        """SetRobotControl (2 보호정지 해제, 3 서보 켜기). 결과는 control_done으로"""
+        QTimer.singleShot(0, lambda: self.control_done.emit(False, "이 연결에서는 지원하지 않음"))
+
+    def dsr_ready(self):
+        """두산 상태 서비스가 보이는지 (모르면 None)"""
+        return None
 
     def send_cmd(self, cmd):
         """명령을 보내고 id를 돌려준다. 못 보내면 None"""
@@ -86,6 +103,24 @@ class RosLink(LinkBase):
         except ImportError as e:
             self.stop_err = f"dsr_msgs2를 못 불러옴({e}) — ws_dsr를 source한 터미널에서 앱을 실행하세요"
             n.get_logger().error(self.stop_err)
+
+        # 두산 상태·복구 (복구 탭). 없으면 표시만 '모름'
+        self.dsr, self._polling = {}, False
+        try:
+            from dsr_msgs2.msg import RobotError
+            from dsr_msgs2.srv import GetCurrentPosx, GetLastAlarm, GetRobotMode, GetRobotState, SetRobotControl
+            P = config.DSR_PREFIX
+            self.dsr = {"state": (GetRobotState, n.create_client(GetRobotState, P + "system/get_robot_state")),
+                        "mode": (GetRobotMode, n.create_client(GetRobotMode, P + "system/get_robot_mode")),
+                        "pos": (GetCurrentPosx, n.create_client(GetCurrentPosx, P + "aux_control/get_current_posx")),
+                        "control": (SetRobotControl, n.create_client(SetRobotControl, P + "system/set_robot_control")),
+                        "last_alarm": (GetLastAlarm, n.create_client(GetLastAlarm, P + "system/get_last_alarm"))}
+            self._last_alarm_done = False
+            n.create_subscription(RobotError, config.DSR_ERROR_TOPIC, lambda m: self.alarm.emit(
+                {"level": m.level, "group": m.group, "code": m.code,
+                 "msg": " / ".join(x for x in (m.msg1, m.msg2, m.msg3) if x)}), 10)
+        except ImportError:
+            pass
 
         self.executor = SingleThreadedExecutor()
         self.executor.add_node(n)
@@ -144,6 +179,69 @@ class RosLink(LinkBase):
 
     def _fail_soon(self, msg):
         QTimer.singleShot(0, lambda: self.stop_done.emit(False, msg))
+
+    def dsr_ready(self):
+        return bool(self.dsr) and self.dsr["state"][1].service_is_ready()
+
+    def poll_robot(self):
+        """상태·모드·자세를 한 번에 물어 셋 다 오면 robot 시그널 (앞 요청이 끝나기 전에는 다시 안 물음)"""
+        if self._polling or not self.dsr or not self._rclpy.ok():
+            return
+        self._read_last_alarm()
+        ready = {k: v for k, v in self.dsr.items() if k in ("state", "mode", "pos") and v[1].service_is_ready()}
+        if not ready:
+            return
+        self._polling = True
+        out, left = {}, set(ready)
+
+        def done(key, f):
+            try:
+                r = f.result()
+                out[key] = (r.robot_state if key == "state" else r.robot_mode if key == "mode"
+                            else [round(v, 2) for v in list(r.task_pos_info[0].data)[:6]])
+            except Exception:
+                out[key] = None
+            left.discard(key)
+            if not left:
+                self._polling = False
+                self.robot.emit(out)
+        for key, (typ, cli) in ready.items():
+            req = typ.Request()
+            if key == "pos":
+                req.ref = 0                       # 베이스 좌표
+            cli.call_async(req).add_done_callback(lambda f, key=key: done(key, f))
+
+    def _read_last_alarm(self):
+        """앱을 켜기 전에 난 알람도 보이게, 처음 한 번만 마지막 알람을 읽는다 (그 뒤는 /dsr01/error 토픽)"""
+        if self._last_alarm_done or not self.dsr["last_alarm"][1].service_is_ready():
+            return
+        self._last_alarm_done = True
+        typ, cli = self.dsr["last_alarm"]
+
+        def done(f):
+            try:
+                a = f.result().log_alarm
+                if a.index:
+                    self.alarm.emit({"level": a.level, "group": a.group, "code": a.index,
+                                     "msg": " / ".join(x for x in a.param if x), "last": True})
+            except Exception:
+                pass
+        cli.call_async(typ.Request()).add_done_callback(done)
+
+    def robot_control(self, code):
+        if not self.dsr or not self.dsr["control"][1].service_is_ready():
+            return QTimer.singleShot(0, lambda: self.control_done.emit(False, "set_robot_control 서비스가 보이지 않음"))
+        typ, cli = self.dsr["control"]
+        req = typ.Request()
+        req.robot_control = int(code)
+
+        def on_done(f):
+            try:
+                ok = bool(f.result().success)
+                self.control_done.emit(ok, "성공" if ok else "success=false (펜던트에서 확인)")
+            except Exception as e:
+                self.control_done.emit(False, f"오류: {e!r}")
+        cli.call_async(req).add_done_callback(on_done)
 
     def shutdown(self):
         if self._rclpy.ok():
@@ -210,6 +308,28 @@ class SimLink(LinkBase):
 
     def stop_ready(self):
         return True
+
+    # 두산 상태 흉내: 대기(1). '보호정지 흉내'로 5, 복구 명령으로 다시 1
+    dsr_state = 1
+
+    def dsr_ready(self):
+        return True
+
+    def poll_robot(self):
+        self.robot.emit({"state": self.dsr_state, "mode": 1, "pos": [367.0, 6.5, 420.0, 0.0, 180.0, 0.0]})
+
+    def robot_control(self, code):
+        def finish():
+            ok = (code == 2 and self.dsr_state in (5, 9)) or (code == 3 and self.dsr_state in (3, 10))
+            if ok:
+                self.dsr_state = 1
+            self.control_done.emit(ok, "성공 (시뮬레이션)" if ok else "지금 상태에서는 해당 없음 (시뮬레이션)")
+        QTimer.singleShot(300, finish)
+
+    def sim_safe_stop(self):
+        self._cancel(); self.dsr_state = 5
+        self.alarm.emit({"level": 3, "group": 2, "code": 3210,
+                         "msg": "Exceed safety joint limit velocity[J1] (시뮬레이션)"})
 
     def call_stop(self):
         self._cancel()

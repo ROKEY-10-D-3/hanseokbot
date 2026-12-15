@@ -22,6 +22,20 @@ STOP_SERVICE = "/dsr01/dsr_controller2/motion/move_stop"
 STOP_MODE = 1                 # DR_QSTOP
 STOP_TIMEOUT_S = 3.0          # 정지 서비스 응답을 기다리는 시간
 
+# 두산 드라이버 상태·복구 (복구 탭). 펜던트에 가지 않고 흔한 보호정지를 풀기 위함.
+#   서비스 이름 = DSR_PREFIX + 아래 이름 (2026-12-15 에뮬레이터에서 이름·응답 확인)
+DSR_PREFIX = "/dsr01/dsr_controller2/"
+DSR_ERROR_TOPIC = "/dsr01/error"          # dsr_msgs2/msg/RobotError (level, group, code, msg1~3)
+DSR_POLL_S = 1.0                          # 로봇 상태·자세를 읽는 간격
+# GetRobotState.robot_state → (화면 글자, 색). 5·9 보호정지는 앱에서 해제 가능, 3·10 안전 꺼짐은 서보 켜기, 6 비상정지는 펜던트
+DSR_STATE = {0: ("초기화 중", "#757575"), 1: ("대기", "#2e7d32"), 2: ("움직이는 중", "#1565c0"),
+             3: ("안전 꺼짐 (서보 꺼짐)", "#c62828"), 4: ("직접 교시", "#ef6c00"), 5: ("보호정지", "#c62828"),
+             6: ("비상정지", "#8e0000"), 7: ("홈 이동 중", "#1565c0"), 8: ("복구 모드", "#ef6c00"),
+             9: ("보호정지 2", "#c62828"), 10: ("안전 꺼짐 2", "#c62828"), 15: ("준비 안 됨", "#757575")}
+DSR_MODE = {0: "수동", 1: "자동", 2: "측정"}
+# SetRobotControl: 2 = 보호정지 해제(SAFE_STOP → STANDBY), 3 = 안전 꺼짐 해제 = 서보 켜기(SAFE_OFF → STANDBY)
+CONTROL = {"reset_safe_stop": (2, "보호정지 해제", (5, 9)), "servo_on": (3, "서보 켜기", (3, 10))}
+
 ADMIN_CMD_TIMEOUT_S = 90.0    # 명령을 보낸 뒤 결과가 이 시간 안에 없으면 '응답 없음' (웹과 같음)
 STATUS_STALE_S = 3.0          # robot_status가 이 시간 동안 안 오면 '수신 없음' 표시 (노드는 1초마다 보냄)
 LOG_ROWS = 50                 # 화면 기록 줄 수
