@@ -124,7 +124,8 @@ footer{font-size:13px;color:var(--sub)}
 <h3>확인된 범위</h3>
 <ul>
 <li>한글 문장 필기 실기 기록이 있습니다. 현재 기본 배치는 A5 가운데 정렬, 최대 6칸 × 3줄입니다.</li>
-<li>12/14 기존 그립에서 세로획 끝처리 D2로 ‘사’의 ㅏ 끝 갈고리가 줄었습니다.</li>
+<li>12/15 기울여 잡기 실측: 붓펜 길이 39.56 mm, 붓 0점 −0.15 mm(글씨가 흐려 실기로 조절). 세로획 끝처리 기본은 D1 현침으로 바꿨습니다(12/14 D2는 <code>--end hold</code>).</li>
+<li>로봇 노드 <code>hanseokbot_node</code>로 HMI 요청 → 붓펜 뽑기 → 쓰기 → 꽂기를 잇습니다(가상 완료, 실기 전).</li>
 <li>시작 깊이 경사 0.5 + 6 mm/s로 깊이 오차 +0.03 mm (12/13 실기)</li>
 <li>손끝 위치 로그 비교·사진 채점 도구 (오프라인)</li><li>관람객 웹과 PyQt 관리자 화면을 통합했습니다. 초상화는 가상 허공 시험까지 확인했습니다.</li>
 </ul>
@@ -142,7 +143,7 @@ footer{font-size:13px;color:var(--sub)}
 <div class="tw" style="margin-top:14px"><table>
 <tr><th>구역</th><th>지금 쓰는 것 (채택)</th><th>최신 후보</th></tr>
 <tr><td>글자 데이터</td><td>smooth_v16 · 772자(<a href="../glyph_data/outputs/smooth_v16/RESULTS.md">결과</a> · <a href="../glyph_data/outputs/smooth_v15/RESULTS.md">글자 범위</a>) · 오류 1 / 검토 0 / 통과 771 (12/15 검사기) · 표준 획순 일치 653/653 + 새 100/100 · 시연 45자 자동 통과 · 실기 전</td><td>— (남은 것: 벤 검사기 X1(폰트 모양), ㄱ 모서리 떨림은 로봇 경로 쪽)</td></tr>
-<tr><td>로봇 움직임</td><td>속도 6 mm/s 등속 요청 + 시작 깊이 경사 0.5, D2 0.8, 설정 최대 깊이 2.2 mm, 칸 25 mm</td><td>경로 v2 B2~B5 (<a href="2026-12-13/PATH_V2_PLAN.md">계획</a>)</td></tr>
+<tr><td>로봇 움직임</td><td>속도 6 mm/s 등속 요청 + 시작 깊이 경사 0.5, 세로획 끝 D1 현침 8 mm, 측정표 깊이 0~2.2 mm(누름 한계 검사는 지금 없음), 칸 25 mm</td><td>경로 v2 B2~B5 (<a href="2026-12-13/PATH_V2_PLAN.md">계획</a>)</td></tr>
 <tr><td>굵기 측정표</td><td>20 mm/s로 잰 표, 깊이 0~2.2 → 굵기 0.52~2.01 mm</td><td>6 mm/s로 다시 잴지 결정 전</td></tr>
 </table></div>
 <h3 style="margin-top:22px">일정</h3>
@@ -165,21 +166,21 @@ footer{font-size:13px;color:var(--sub)}
 <ol class="steps">
 <li><b>붓펜 넣기·빼기</b> — <code>python3 ros2_ws/tools/gripper.py open</code> / <code>close</code><br><span class="small">디지털 출력 → 펜던트 그리퍼 프로그램 (50·5 mm)</span></li>
 <li><b>종이 평면 재기</b> — <code>calibrate.py workspace</code> (붓펜 <b>없이</b> 그리퍼 손끝으로)<br><span class="small">평면 RMS 0.014 mm. 붓펜을 쥔 채 <code>calibrate.py check</code> 금지(펜이 종이를 찌름)</span></li>
-<li><b>붓펜 길이·0점 확인</b><br><span class="small">89.7 mm와 −1.1 mm는 예전 수직 그립 기록입니다. 30° 그립의 37.2 mm는 계산값이며 실제 길이·영점과 깊이 한계를 먼저 확인해야 합니다.</span></li>
+<li><b>붓펜 길이·0점 확인</b> — <code>calibrate.py pen --touch</code> / <code>zero</code><br><span class="small">30° 그립 실측(12/15): 길이 39.56 mm, 0점 −0.15 mm(<code>ros2_ws/config/workspace.json</code>). 89.7 mm·−1.1 mm는 예전 수직 그립 기록입니다. 0점 −0.15에서는 계획상 최대 2.05 mm까지 누르며 한계 검사는 빠져 있습니다(#33).</span></li>
 <li><b>배치 미리 보기</b> — <code>write_text.py "문장" --plan</code><br><span class="small">로봇 안 움직임. 배치·점 간격·글자별 검사 판정만 출력</span></li>
 <li><b>글씨 쓰기</b> — <code>write_text.py "문장" --warmup</code><br><span class="small">선택한 길들이기 선은 쓰기 영역 안에 표시(기본 1개) → 칸 25 mm, 6칸 × 3줄. 후보 데이터는 <code>--glyphs glyph_data/outputs/&lt;실행&gt;/glyphData_best.json</code></span></li>
 <li><b>결과 재기 (오프라인)</b> — <code>compare_log.py ros2_ws/logs/write_&lt;시각&gt;.csv</code> · <code>ros2_ws/tools/score_photo.py</code><br><span class="small">명령보다 더 눌린 깊이·하강 속도·xy 이탈 / 사진을 조선궁서체와 겹쳐 IoU</span></li>
 </ol>
 <div class="tw" style="margin-top:14px"><table>
 <tr><th>기본값 (write_text.py)</th><th>값</th><th>왜</th></tr>
-<tr><td>글자 데이터</td><td>stroke_order_v2 (<code>glyph_data/data/adopted.json</code>)</td><td>채택안. 후보는 <code>--glyphs</code>로</td></tr>
-<tr><td>붓펜 잡기</td><td>기울여 깊게 잡기: 그리퍼 30° (자세 90 150 90), 잡는 손끝 z 105.87, 손끝 아래 약 37.2 mm(계산값). 붓펜은 수직 그대로</td><td>위쪽을 수직으로 잡으면 붓펜이 밀림 (12/14 ②④). 12/15 모든 스크립트 기본, 예전 방식 <code>--vertical</code></td></tr>
+<tr><td>글자 데이터</td><td>smooth_v16 (<code>glyph_data/data/adopted.json</code>)</td><td>채택안. 후보는 <code>--glyphs</code>로</td></tr>
+<tr><td>붓펜 잡기</td><td>기울여 깊게 잡기: 그리퍼 30° (자세 90 150 90), 잡는 손끝 z 105.87, 손끝 아래 39.56 mm(실측, 계산값 37.2). 붓펜은 수직 그대로. 쓸 때마다 뽑고 꽂음(<code>place_after_job</code>)</td><td>위쪽을 수직으로 잡으면 붓펜이 밀림 (12/14 ②④). 12/15 모든 스크립트 기본, 예전 방식 <code>--vertical</code></td></tr>
 <tr><td>획 속도</td><td>6 mm/s 등속 요청, 가속 100 mm/s²</td><td>느린 쪽이 더 고움 (12/13 ⑫, 사용자 결정)</td></tr>
 <tr><td>시작 깊이 경사</td><td>0.5 (진입 = 첫 먹 높이 위 0.5 mm)</td><td>닿는 순간 꽂힘 방지, 깊이 오차 +0.03 mm</td></tr>
 <tr><td>굵기 → 깊이</td><td>측정표 <code>writing.lut</code> (20 mm/s로 잰 표), 깊이 0~2.2 mm</td><td>깊으면 붓펜이 기울어짐</td></tr>
 <tr><td>재분할</td><td>1.5 mm (구간 1.05 mm 이상)</td><td>1 mm 미만 구간이면 로봇이 등속 거부 (12/13 ⑤)</td></tr>
 <tr><td>칸</td><td>25 mm, 한 줄 6칸 × 3줄 = 18칸</td><td><code>robot.yaml writing.cell_mm</code>. 바꾸면 <code>export_layout.py</code>로 HMI 칸 수도</td></tr>
-<tr><td>끝처리·시험 옵션</td><td>세로획 D2 <code>--end-hold 0.8</code> 기본</td><td>끌림 보상, 역입, 기준 표식은 기본 꺼짐. <code>options.json</code>보다 실행 인자가 우선합니다.</td></tr>
+<tr><td>끝처리·시험 옵션</td><td>세로획 D1 현침 기본(<code>--end needle</code>, <code>--needle-mm 8</code>). 예전 D2는 <code>--end hold</code></td><td>끌림 보상, 역입, 기준 표식은 기본 꺼짐. <code>options.json</code>보다 실행 인자가 우선합니다.</td></tr>
 </table></div>
 <p class="small">자세한 절차: <a href="STATUS.md">STATUS.md</a> 2절 · <a href="../ros2_ws/README.md">ros2_ws/README.md</a></p>
 </div></section>
@@ -216,8 +217,9 @@ footer{font-size:13px;color:var(--sub)}
 <div class="tw"><table>
 <tr><th>시점</th><th>방식</th><th>결과</th><th>상태</th></tr>
 <tr><td>다음</td><td>새 그립 기준선 확인 후 역입과 절 검토</td><td>실기 판단 전</td><td><a href="2026-12-15/TROUBLESHOOTING.md">검증 계획</a></td></tr>
-<tr class="cur"><td>12/15</td><td>그리퍼 30° 기울여 깊게 잡기</td><td>펜은 수직, 길이·영점 재측정 필요</td><td>기본값</td></tr>
-<tr class="cur"><td>12/14</td><td>세로획 D2 끝처리 0.8</td><td>기존 그립에서 ‘사’ 기둥 끝 갈고리 개선</td><td>채택 · 새 그립 재검증</td></tr>
+<tr class="cur"><td>12/15</td><td>세로획 끝처리 D1 현침 (끝 8 mm에서 깊이를 0까지)</td><td>노드·CLI 비교 시험 같음, 실기 판정 전</td><td>기본값 (사용자 결정)</td></tr>
+<tr class="cur"><td>12/15</td><td>그리퍼 30° 기울여 깊게 잡기</td><td>펜은 수직, 길이 39.56 mm·0점 −0.15 mm 실측</td><td>기본값</td></tr>
+<tr><td>12/14</td><td>세로획 D2 끝처리 0.8</td><td>기존 그립에서 ‘사’ 기둥 끝 갈고리 개선</td><td>이전 (<code>--end hold</code>)</td></tr>
 <tr class="cur"><td>12/13 저녁</td><td><span class="best">★</span> 6 mm/s 등속 + 시작 깊이 경사 0.5</td><td>깊이 오차 +0.22 → +0.03 mm, 하강 19 → 5.5 mm/s, 4글자 획 22 → 54 s</td><td><b>채택</b></td></tr>
 <tr><td>12/13 오후</td><td>비스듬한 진입(<code>--land-mm</code>) · 역입(<code>--reverse-mm</code>)</td><td>바늘 꼬리 / 둥근 공, 깊이 오차 악화</td><td>기각</td></tr>
 <tr><td>12/13 오전</td><td>20 mm/s, 최대 깊이 2.2 mm</td><td>40 mm/s의 떨림·반동 줄임</td><td>이전</td></tr>
