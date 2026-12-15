@@ -59,7 +59,7 @@ def load_opts(log=print):
 class Writer:
     """write_text.py main()의 기본 경로 계산을 글자 단위로 나눠서 한다 (진행률을 글자마다 보내려고).
     값은 write_text CLI 기본값과 같다: 붓펜 기울여 잡기(robot.yaml tilt_grip, 12/15 #25), 속도 6 mm/s, 가속 100,
-    재분할 1.5 mm, 세로획 끝처리 hold 0.8, 시작 경사 0.5(→ 닿기 0.5 mm), lead 0.5 mm, 역입 끔, 측정표 robot.yaml
+    재분할 1.5 mm, 세로획 끝처리 needle 8 mm(D1, 12/15 기본; 예전 D2 hold 0.8), 시작 경사 0.5(→ 닿기 0.5 mm), lead 0.5 mm, 역입 끔, 측정표 robot.yaml
     writing.lut, 가운데 정렬, 최대 깊이 = 0점 max_depth_mm, 길들이기 선은 쓰기 영역 안(place_warmup), 여백 침범
     검사(ink_outside, 12/15 #24). 바꾸면 write_text도 같이 (tests/test_robot_io.py가 비교)."""
 
@@ -67,12 +67,14 @@ class Writer:
     SPEED, ACC = 6.0, 100.0
     APPROACH = (10.0, 30.0)
     LEAD, LAND, RESAMPLE, SLOPE = 0.5, 0.5, 1.5, 0.5
-    END_HOLD = 0.8                    # 세로획 끝처리 D2 (12/14 #19, write_text --end hold --end-hold 기본). 0 = 끔
+    END = 'needle'                    # 세로획 끝처리 방식 (12/15 D2 → D1 기본, write_text --end 기본)
+    NEEDLE = 8.0                      # D1 현침 길이 [mm] (write_text --needle-mm 기본)
+    END_HOLD = 0.8                    # D2 수로 K (12/14 #19, write_text --end-hold 기본, END='hold'일 때). 0 = 끔
     WARM = dict(length=20.0, top_mm=None, n=1, depth=1.6)   # top_mm None = 쓰기 영역 안 위/아래 가장자리 (12/15)
 
     def __init__(self, cfg, ws, glyphs=None, opts=None):
         """opts: options_lib 값 (None = 기본값 = write_text CLI 기본값). 노드는 load_opts()로 options.json을 넘긴다.
-        노드가 쓰는 옵션: speed acc depth_min depth_max lead_mm lift_mm start_slope end_hold resample cell_mm warmup_depth.
+        노드가 쓰는 옵션: speed acc depth_min depth_max lead_mm lift_mm start_slope end needle_mm end_hold resample cell_mm warmup_depth.
         warmup(길들이기 선 켜기)은 노드에서는 늘 켬(12/15 결정, 쓰기 영역 안에 자리가 있을 때만), vertical(잡는 방식)은
         노드가 켜질 때 정해져 바꾸려면 노드를 다시 켜야 함."""
         import options_lib as O
@@ -85,6 +87,7 @@ class Writer:
         self.SPEED, self.ACC = float(o['speed']), float(o['acc'])
         self.LEAD, self.RESAMPLE = float(o['lead_mm']), float(o['resample'])
         self.SLOPE, self.END_HOLD = float(o['start_slope']), float(o['end_hold'])
+        self.END, self.NEEDLE = str(o['end']), float(o['needle_mm'])
         # write_text: 시작 경사가 있으면 닿기(진입·이탈점 = 첫 먹 높이 위 0.5 mm), 없으면 획 첫·끝 점 위 lift_mm
         self.LAND = self.__class__.LAND if self.SLOPE > 0 else float(o['lift_mm'])
         self.WARM = {**self.__class__.WARM, 'depth': float(o['warmup_depth'])}
@@ -125,8 +128,11 @@ class Writer:
     def _proc(self, st):
         """획 점 가공 (write_text main 순서): 재분할 → 세로획 끝처리 → 시작 경사. → (점, 끝점 바로 위로 들지)"""
         st = self.WT.resample(st, self.RESAMPLE)
-        up_end = self.END_HOLD > 0 and self.WT.vertical_stroke(st, self.ws)
-        if up_end:                                             # 세로획: 끝 깊이 유지, 끝점 바로 위로 들기
+        up_end = False
+        if self.END == 'needle' and self.WT.vertical_stroke(st, self.ws):   # D1 현침: 끝을 움직이며 천천히 들기
+            st = self.WT.needle_end(st, self.offset, self.NEEDLE)
+        elif self.END == 'hold' and self.END_HOLD > 0 and self.WT.vertical_stroke(st, self.ws):
+            up_end = True                                      # D2: 끝 깊이 유지, 끝점 바로 위로 들기
             st = self.WT.hold_end(st, self.offset, self.END_HOLD)
         if self.SLOPE > 0:
             st = self.WT.start_slope(st, self.offset, self.SLOPE)
@@ -177,7 +183,8 @@ class Writer:
         경로는 draw_portrait.run과 같은 stroke_path(lead 0.5, land 0.5, 세로획이면 끝점 바로 위로)."""
         import draw_portrait as DP
         try:
-            steps = DP.plan(job, self.ws, self.cfg, glyphs=self.glyphs)
+            steps = DP.plan(job, self.ws, self.cfg, glyphs=self.glyphs, start_slope=self.SLOPE, end_hold=self.END_HOLD,
+                            end=self.END, needle_mm=self.NEEDLE)
         except (ValueError, KeyError, TypeError) as e:
             raise F.Reject(f'초상화 계획 실패: {e}')
         if not steps:

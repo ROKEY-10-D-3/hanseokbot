@@ -94,7 +94,8 @@ def name_strokes(ws, job, glyphs, press, resample=1.5):
     return out, owner
 
 
-def plan(job, ws, cfg, glyphs=None, depth_min=0.0, depth_max=None, resample=2.0, start_slope=0.5, end_hold=0.8):
+def plan(job, ws, cfg, glyphs=None, depth_min=0.0, depth_max=None, resample=2.0, start_slope=0.5, end_hold=0.8,
+         end='needle', needle_mm=8.0):
     """→ list of steps (stroke, progress_after or None, end_up). progress_after = n to publish after the stroke."""
     check_job(job, ws)
     pz = ws['pen_zero']
@@ -125,10 +126,13 @@ def plan(job, ws, cfg, glyphs=None, depth_min=0.0, depth_max=None, resample=2.0,
     if start_slope > 0:
         p_strokes = [T.start_slope(s, pz['offset_mm'], start_slope) for s in p_strokes]
     end_up = [False] * len(n_strokes)
-    if end_hold > 0:
-        for k, s in enumerate(n_strokes):
-            if T.vertical_stroke(s, ws):
-                n_strokes[k], end_up[k] = T.hold_end(s, pz['offset_mm'], end_hold), True
+    for k, s in enumerate(n_strokes):                           # 이름 세로획 끝처리 (12/15 D2 → D1 기본, write_text와 같음)
+        if not T.vertical_stroke(s, ws):
+            continue
+        if end == 'needle':
+            n_strokes[k] = T.needle_end(s, pz['offset_mm'], needle_mm)
+        elif end == 'hold' and end_hold > 0:
+            n_strokes[k], end_up[k] = T.hold_end(s, pz['offset_mm'], end_hold), True
     if start_slope > 0:
         n_strokes = [T.start_slope(s, pz['offset_mm'], start_slope) for s in n_strokes]
     steps = []

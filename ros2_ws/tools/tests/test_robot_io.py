@@ -29,11 +29,9 @@ def test_plan_groups_by_char_and_matches_write_text(writer):
     n_up = 0
     for (entry, pts, exit_), st in zip(ours, flat):
         st = WT.resample(st, 1.5)                          # write_text main 순서: 재분할 → 세로획 끝처리 → 시작 경사
-        up = WT.vertical_stroke(st, writer.ws)
-        if up:
-            st, n_up = WT.hold_end(st, writer.offset, 0.8), n_up + 1
-        ref = WT.stroke_path(WT.start_slope(st, writer.offset, 0.5), 0.5, 0.5, ink_z=writer.ink_z,
-                             exit_lead=0.0 if up else None)
+        if WT.vertical_stroke(st, writer.ws):              # 12/15 기본 D1 현침 8 mm (움직이며 들기, 보통 이탈)
+            st, n_up = WT.needle_end(st, writer.offset, 8.0), n_up + 1
+        ref = WT.stroke_path(WT.start_slope(st, writer.offset, 0.5), 0.5, 0.5, ink_z=writer.ink_z)
         assert pts == ref[1] and entry == ref[0] and exit_ == ref[2]
     assert n_up > 0                                        # ㅏ·ㅣ 기둥 같은 세로획이 있어야 함
 
@@ -43,7 +41,10 @@ def test_end_hold_default_matches_cli():
     src = (Path(WT.__file__)).read_text()
     m = re.search(r"'--end-hold', type=float, default=([0-9.]+)", src)
     assert m and float(m.group(1)) == R.Writer.END_HOLD
-    assert re.search(r"'--end', choices=\('hold', 'needle', 'off'\), default='hold'", src)   # 끝처리 방식 기본 hold
+    assert re.search(r"'--end', choices=\('hold', 'needle', 'off'\), default='needle'", src)  # 12/15 D2 → D1 기본
+    assert R.Writer.END == 'needle'
+    m = re.search(r"'--needle-mm', type=float, default=([0-9.]+)", src)
+    assert m and float(m.group(1)) == R.Writer.NEEDLE
     assert re.search(r"'--reverse-mm', type=float, default=0\.0", src)                      # 역입 기본 끔
     for k, v in (('speed', R.Writer.SPEED), ('acc', R.Writer.ACC), ('lead-mm', R.Writer.LEAD),
                  ('start-slope', R.Writer.SLOPE), ('resample', R.Writer.RESAMPLE),
@@ -592,3 +593,18 @@ def test_place_flips_like_pen_station(writer, monkeypatch):  # #31: place 돌려
     assert turned and msg.startswith('돌려') and ('insert', True) in moves
     assert turned[-1][1][:2] == pytest.approx((500.0 + fo[0], 0.0 + fo[1]))
     assert io.st.ori == [90.0, 150.0, 90.0] and PST.load_side()['side'] == 'back'
+
+
+# ------------------------------------------------ 세로획 끝처리 (12/15 D2 → D1 기본, options.json end·needle_mm)
+def test_writer_end_modes_from_options(writer):
+    import write_text as WT
+    cfg, ws = R.load_setup()
+    st = WT.resample(WT.plan_text(writer.ws, writer.glyphs, '가', writer.cell, writer.pmin, writer.pmax,
+                                  press=writer.press, places=WT.center_places(writer.ws, '가', writer.cell, writer.line)[0])[1], 1.5)
+    assert WT.vertical_stroke(st, writer.ws)                    # '가'의 ㅏ 기둥
+    for end, ref_st, exit_lead in (('needle', WT.needle_end(st, writer.offset, 5.0), None),
+                                   ('hold', WT.hold_end(st, writer.offset, 0.8), 0.0),
+                                   ('off', st, None)):
+        w = R.Writer(cfg, ws, glyphs=writer.glyphs, opts={'end': end, 'needle_mm': 5.0})
+        ref = WT.stroke_path(WT.start_slope(ref_st, w.offset, 0.5), 0.5, 0.5, ink_z=w.ink_z, exit_lead=exit_lead)
+        assert w.plan('가').chars[0][1][1] == ref, end

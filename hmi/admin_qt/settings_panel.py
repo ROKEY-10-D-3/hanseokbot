@@ -10,7 +10,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from PyQt5.QtWidgets import (QCheckBox, QDoubleSpinBox, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QMessageBox,
+from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QMessageBox,
                              QPushButton, QVBoxLayout, QWidget)
 
 _TOOLS = Path(__file__).resolve().parents[2] / "ros2_ws" / "tools"
@@ -59,6 +59,9 @@ class OptionsPanel(QWidget):
             lab.setToolTip(note)
             if kind == "bool":
                 w = QCheckBox("켬")
+            elif kind == "choice":                          # lo = 고를 수 있는 값 (세로획 끝처리 needle/hold/off, 12/15)
+                w = QComboBox()
+                w.addItems(list(lo))
             else:
                 w = QDoubleSpinBox()
                 w.setDecimals(2)
@@ -115,6 +118,8 @@ class OptionsPanel(QWidget):
         w = self.inputs[k]
         if isinstance(w, QCheckBox):
             w.setChecked(bool(val))
+        elif isinstance(w, QComboBox):
+            w.setCurrentText(str(val))
         elif val is None:
             w.setValue(w.minimum())
         else:
@@ -125,6 +130,8 @@ class OptionsPanel(QWidget):
         for k, w in self.inputs.items():
             if isinstance(w, QCheckBox):
                 out[k] = w.isChecked()
+            elif isinstance(w, QComboBox):
+                out[k] = w.currentText()
             elif O.SCHEMA[k][0] == "float_or_none" and w.value() <= w.minimum():
                 out[k] = None
             else:

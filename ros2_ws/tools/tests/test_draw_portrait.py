@@ -30,7 +30,9 @@ def test_progress_counts_strokes_then_name_chars():
     steps = D.plan(job(), ws(), CFG, glyphs=GLYPHS)
     marks = [n for _, n, _ in steps if n is not None]
     assert marks == [1, 2, 3, 4]                         # 2 portrait strokes, then 가, 나
-    assert any(up for _, _, up in steps)                 # 가's vertical stroke gets the 세로획 끝처리
+    assert not any(up for _, _, up in steps)             # 12/15 기본 D1 현침: 움직이며 들기 (끝점 바로 위로 안 듦)
+    hold = D.plan(job(), ws(), CFG, glyphs=GLYPHS, end='hold')
+    assert any(up for _, _, up in hold)                  # 예전 D2(hold): 가's vertical stroke lifts straight up
 
 
 def test_paper_mapping_and_depth_limits():

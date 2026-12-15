@@ -292,12 +292,15 @@ def test_hold_end_keeps_the_tail_deep_and_z_follows():
     assert T.hold_end(st, off, 0) == st
 
 
-def test_end_hold_default_on_and_lifts_straight_up_in_plan():
+def test_end_default_needle_and_hold_still_available():
     import subprocess
     r = subprocess.run([sys.executable, str(Path(T.__file__)), '사', '--plan'], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
-    assert '세로획 끝처리(D2): 1/4획' in r.stdout and r.stdout.count('[세로획 끝처리]') == 1
-    r = subprocess.run([sys.executable, str(Path(T.__file__)), '사', '--plan', '--end-hold', '0'], capture_output=True, text=True)
+    assert '세로획 끝처리(D1 현침): 1/4획' in r.stdout                  # 12/15 D2 → D1 기본
+    r = subprocess.run([sys.executable, str(Path(T.__file__)), '사', '--plan', '--end', 'hold'], capture_output=True, text=True)
+    assert '세로획 끝처리(D2): 1/4획' in r.stdout and r.stdout.count('[세로획 끝처리]') == 1   # 예전 D2는 --end hold
+    r = subprocess.run([sys.executable, str(Path(T.__file__)), '사', '--plan', '--end', 'hold', '--end-hold', '0'],
+                       capture_output=True, text=True)
     assert '[세로획 끝처리]' not in r.stdout
 
 

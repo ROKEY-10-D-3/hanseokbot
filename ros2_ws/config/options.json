@@ -11,6 +11,8 @@
   "lead_mm": 0.5,
   "lift_mm": 3.0,
   "start_slope": 0.5,
+  "end": "needle",
+  "needle_mm": 8.0,
   "end_hold": 0.8,
   "resample": 1.5,
   "cell_mm": null,

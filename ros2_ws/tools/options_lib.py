@@ -28,7 +28,10 @@ SCHEMA = {
     'lead_mm':      ('float', 0.0, 3.0, 0.5, '공중 진입·이탈 거리 [mm]', ''),
     'lift_mm':      ('float', 1.0, 10.0, 3.0, '진입·이탈점 높이 [mm]', ''),
     'start_slope':  ('float', 0.0, 2.0, 0.5, '시작 깊이 경사 [mm/mm]', '0 = 끔'),
-    'end_hold':     ('float', 0.0, 1.0, 0.8, '세로획 끝처리 K', '0 = 끔'),
+    'end':          ('choice', ('needle', 'hold', 'off'), None, 'needle', '세로획 끝처리 방식',
+                     'needle = D1 현침(기본, 12/15) · hold = D2 수로(예전 기본) · off = 끔'),
+    'needle_mm':    ('float', 2.0, 15.0, 8.0, 'D1 현침 길이 [mm]', '끝에서 깊이를 0까지 줄이는 길이 (짧은 획은 길이의 절반)'),
+    'end_hold':     ('float', 0.0, 1.0, 0.8, 'D2 수로 K', 'hold일 때만: 끝 쪽 최대 깊이 × K 유지 (0 = 끔)'),
     'resample':     ('float', 0.5, 5.0, 1.5, '점 재분할 간격 [mm]', ''),
     'cell_mm':      ('float_or_none', 15.0, 40.0, None, '글자 칸 크기 [mm]', '비우면 robot.yaml writing.cell_mm'),
     'warmup':       ('bool', None, None, False, '길들이기 선 긋기', '쓰기 전 쓰기 영역 안에 짧은 선'),
@@ -46,6 +49,10 @@ def check(name, value):
     if name not in SCHEMA:
         return None, f'모르는 옵션 {name}'
     kind, lo, hi, _, label, _ = SCHEMA[name]
+    if kind == 'choice':                           # lo = 고를 수 있는 값들
+        if value in lo:
+            return value, None
+        return None, f"{label}: {value!r}는 {'/'.join(lo)} 중 하나가 아님"
     if kind == 'bool':
         if isinstance(value, bool):
             return value, None

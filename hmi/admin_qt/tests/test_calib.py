@@ -151,3 +151,14 @@ def test_blocked_in_sim_and_without_workspace(setup):
     w.robot_state = "writing"
     real.write_text(json.dumps(WS))
     assert "다른 일" in w.calib.blocked()
+
+
+def test_options_panel_end_choice(tmp_path):
+    """세로획 끝처리 방식(end: needle/hold/off)을 콤보로 고르고 needle_mm와 함께 options.json에 들어감 (12/15 D2 → D1 기본)"""
+    from admin_qt.settings_panel import OptionsPanel
+    p = OptionsPanel(options_path=tmp_path / "options.json", ws_path=tmp_path / "ws.json")
+    w = p.inputs["end"]
+    assert isinstance(w, QtWidgets.QComboBox) and w.currentText() == "needle"
+    w.setCurrentText("hold")
+    v = p.values()
+    assert v["end"] == "hold" and v["needle_mm"] == 8.0
