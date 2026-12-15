@@ -102,6 +102,11 @@ class Pipeline:
             p.thresh = t if not self.video else 0.8 * p.thresh + 0.2 * t
         mask = (self.resp < p.thresh).astype(np.uint8) * 255
         mask[cv2.dilate(outside.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0] = 0  # 화면 끝 경계선 제거
+        if p.remove_bg:
+            # 배경 선 지우기 (12/15 실기: 미리보기·로봇 모두 배경 물건 선이 그려짐). 배경을 흰색으로 섞어도 사람 확률이
+            # 어중간한 곳(0.1~0.5)은 흐린 무늬가 남아 XDoG 선이 됨 → 사람 영역(조금 넓혀서, 머리카락 끝·외곽선 포함) 밖 선은 버림
+            near = cv2.dilate(person.astype(np.uint8), np.ones((15, 15), np.uint8)) > 0
+            mask[~near] = 0
         mask = clean(mask)
         return {"crop": crop, "src": src, "mask": mask, "lm": lm_c, "person": sil_mask}
 
