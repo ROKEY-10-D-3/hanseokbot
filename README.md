@@ -38,7 +38,7 @@ AGENTS.md     LLM 에이전트 작업 지침
 glyph_data/   글자 데이터 (오프라인): 폰트 → 획 위치·굵기·순서 → glyph_db
 brush_lut/    붓펜 측정 (오프라인): 누름 깊이 ↔ 굵기 측정표(LUT)
 ros2_ws/      로봇 실행 (ROS 2): 궤적 계획, 작업 진행·예외, 그리퍼·안전
-hmi/          관람객 화면 + 관리자 페이지 (웹앱, rosbridge로 로봇과 통신)
+hmi/          관람객 화면 + 관리자 입구 (웹앱, rosbridge로 로봇과 통신) + PyQt 관리자 앱 (admin_qt/)
 docs/         팀 제출물 원본: 아키텍처, 순서도, 인터페이스 정의서, 발표 자료 등
 ```
 각 폴더의 README에 무엇을 넣는지 적어 두었습니다. 로봇 브링업 단축 명령(`sod`, `sodvir`, `sodreal`)은 [ros2_ws/README.md](ros2_ws/README.md#실행-단축-명령-sod--sodvir--sodreal). 세부 구조는 작업하면서 그 폴더 안에서 정합니다.

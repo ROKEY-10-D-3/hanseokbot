@@ -18,12 +18,19 @@ from pathlib import Path
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QColor, QFont, QFontDatabase, QKeySequence
 from PyQt5.QtWidgets import (QAbstractItemView, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
-                             QLineEdit, QMainWindow, QMessageBox, QPushButton, QShortcut, QTableWidget,
+                             QLineEdit, QMainWindow, QMessageBox, QPushButton, QScrollArea, QShortcut, QSplitter, QTableWidget,
                              QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
 from . import config, paper
 from .calib import CalibPanel
 from .recovery import DiagPanel, RecoveryPanel
+from .robot_view import RobotView
+from .settings_panel import OptionsPanel
+from .faults import FaultTracker, describe
+from .api_client import ApiClient
+from .dashboard import DashboardPanel
+from .content import ContentPanel
+from .logs_tab import LogsPanel
 
 HERE = Path(__file__).resolve().parent
 FONT_CANDIDATES = [HERE.parent / "static" / "fonts" / "ChosunGs.TTF", HERE.parent / "fonts" / "ChosunGs.TTF",
@@ -93,6 +100,9 @@ QTableWidget { background: #fffdf8; alternate-background-color: #faf6ee; border:
 QHeaderView::section { background: #fffdf8; color: #8a7f72; border: none; border-bottom: 1px solid #ece4d4;
   padding: 7px 8px; font-weight: 600; font-size: 12px; }
 QGroupBox QTableWidget { border: none; border-radius: 0; }
+QLabel#light { color: #b9ad98; font-size: 12px; padding: 0 4px; }
+QPushButton#modeBtn { background: transparent; color: #d8ccb6; border: 1px solid #5c5248; border-radius: 14px; padding: 5px 14px; }
+QPushButton#modeBtn[dev="true"] { background: #b5772b; color: white; border: none; }
 QStatusBar { background: #2b2622; color: #f5efe0; }
 
 /* 보정 패널 */
@@ -162,6 +172,34 @@ def confirm(parent, title, text, ok_text):
     return box.clickedButton() is ok
 
 
+class ScrollTabs(QTabWidget):
+    """탭마다 스크롤: 내용이 길어도(진단·복구 등) 창이 화면 밖으로 커지지 않고 탭 안에서 내려 본다.
+    indexOf·currentWidget·setCurrentWidget은 스크롤 안쪽 위젯 기준으로 그대로 쓸 수 있다."""
+
+    def addTab(self, w, title):
+        sa = QScrollArea()
+        sa.setWidgetResizable(True)
+        sa.setFrameShape(QFrame.NoFrame)
+        sa.setWidget(w)
+        sa.inner = w
+        return super().addTab(sa, title)
+
+    def indexOf(self, w):
+        for i in range(self.count()):
+            if self.widget(i) is w or getattr(self.widget(i), "inner", None) is w:
+                return i
+        return -1
+
+    def currentWidget(self):
+        sa = super().currentWidget()
+        return getattr(sa, "inner", sa)
+
+    def setCurrentWidget(self, w):
+        i = self.indexOf(w)
+        if i >= 0:
+            self.setCurrentIndex(i)
+
+
 class AdminWindow(QMainWindow):
     def __init__(self, link, sim=False):
         super().__init__()
@@ -176,7 +214,7 @@ class AdminWindow(QMainWindow):
         self.timed_out = set()        # 응답 없음으로 끝낸 명령 id
         self.stop_waiting = None      # 정지 서비스 응답 대기 타이머
         self.confirm_hook = None      # 테스트용: 복구 확인 창 대신 부를 함수 (None이면 확인 창)
-        self.setWindowTitle("한석봇 관리자 — 로봇 조작" + (" [시뮬레이션]" if sim else ""))
+        self.setWindowTitle("한석봇 관리자" + (" [시뮬레이션]" if sim else ""))
         self.setStyleSheet(STYLE)
         self._build()
 
@@ -189,6 +227,12 @@ class AdminWindow(QMainWindow):
         link.robot.connect(self.recovery.on_robot)
         link.alarm.connect(self.recovery.on_alarm)
         link.control_done.connect(self.recovery.on_control_done)
+        link.robot.connect(self.robot_view.on_robot)
+        link.joints.connect(self.robot_view.on_joints)
+        link.detail.connect(self.faults.feed)
+        self.slow = QTimer(self, interval=10000, timeout=self.refresh_data)   # 대시보드·기록 10초마다
+        self.slow.start()
+        QTimer.singleShot(300, self.refresh_data)
         self.poll = QTimer(self, interval=int(config.DSR_POLL_S * 1000), timeout=link.poll_robot)
         self.poll.start()
         QTimer.singleShot(0, link.poll_robot)
@@ -221,14 +265,25 @@ class AdminWindow(QMainWindow):
         hl.addWidget(logo)
         tv = QVBoxLayout()
         tv.setSpacing(0)
-        t1 = QLabel("한석봇 관리자 · 로봇 조작" + ("  [시뮬레이션]" if self.sim else ""))
+        t1 = QLabel("한석봇 관리자" + ("  [시뮬레이션]" if self.sim else ""))
         t1.setObjectName("title")
-        t2 = QLabel("웹 관리자 페이지에 들어가면 켜지고, 나가면 닫힙니다")
+        t2 = QLabel("통계 · 로봇 · 복구 · 작업면 · 콘텐츠 · 기록 — 웹 관리자 페이지에 들어가면 켜지고, 나가면 닫힙니다")
         t2.setObjectName("subtitle")
         tv.addWidget(t1)
         tv.addWidget(t2)
         hl.addLayout(tv)
         hl.addStretch(1)
+        self.lights = {}
+        for key, name in (("web", "웹 서버"), ("rosbridge", "rosbridge"), ("node", "로봇 노드"), ("dsr", "두산 드라이버")):
+            lb = QLabel(f"● {name}")
+            lb.setObjectName("light")
+            self.lights[key] = lb
+            hl.addWidget(lb)
+        self.btn_mode = QPushButton("관리자 모드")
+        self.btn_mode.setObjectName("modeBtn")
+        self.btn_mode.setToolTip("개발자 모드: 옵션·오프셋 편집, 진단 탭")
+        self.btn_mode.clicked.connect(self.toggle_dev)
+        hl.addWidget(self.btn_mode)
         outer.addWidget(head)
 
         # 상태 줄: 항목마다 카드 한 칸 (모든 탭에서 보임)
@@ -268,70 +323,84 @@ class AdminWindow(QMainWindow):
         outer.addLayout(srow)
         QShortcut(QKeySequence(Qt.Key_Escape), self, activated=self.stop)
 
-        self.tabs = QTabWidget()
-        outer.addWidget(self.tabs, 1)
+        self.tabs = ScrollTabs()
+        # 탭 | 명령 기록 사이 경계를 끌어 크기 조절 (작은 화면에서 탭을 넓게)
+        self.split = QSplitter(Qt.Vertical)
+        self.split.setChildrenCollapsible(False)
+        self.split.addWidget(self.tabs)
+        outer.addWidget(self.split, 1)
 
-        # ① 운영: 조작 버튼 + A5 미리보기
-        op = QWidget()
-        body = QHBoxLayout(op)
-        body.setSpacing(16)
-        left = QVBoxLayout()
-        body.addLayout(left, 5)
-        grp = QGroupBox("로봇 조작 (펜던트 대신)")
-        gg = QGridLayout(grp)
+        # 조작 버튼·안내 줄 (로봇 탭에 배치)
         self.btns = {}
-        order = [["home", "lift"], ["pen_pick", "pen_place"], ["grip_open", "grip_close"], ["pause", "resume"]]
-        for r, row in enumerate(order):
-            for c, cmd in enumerate(row):
-                b = QPushButton(config.LABEL[cmd])
-                b.setProperty("class", "rc")
-                b.clicked.connect(lambda _=False, cmd=cmd: self.send(cmd))
-                gg.addWidget(b, r, c)
-                self.btns[cmd] = b
-        left.addWidget(grp)
+        for cmd in ("home", "lift", "pen_pick", "pen_place", "grip_open", "grip_close", "pause", "resume"):
+            b = QPushButton(config.LABEL[cmd])
+            b.setProperty("class", "rc")
+            b.clicked.connect(lambda _=False, cmd=cmd: self.send(cmd))
+            self.btns[cmd] = b
         self.lb_pending = QLabel("")
         self.lb_pending.setObjectName("pending")
         self.lb_pending.setWordWrap(True)
-        left.addWidget(self.lb_pending)
         self.lb_why = QLabel("")
         self.lb_why.setWordWrap(True)
         self.lb_why.setProperty("class", "k")
-        left.addWidget(self.lb_why)
-        left.addStretch(1)
-        right = QGroupBox("A5 배치 미리보기 (로봇이 쓸 칸 위치)")
-        body.addWidget(right, 6)
-        rv = QVBoxLayout(right)
+
+        api = ApiClient()
+        self.api = api
+        # ① 대시보드: 통계·그래프 (dashboard.py)
+        self.dashboard = DashboardPanel(api, pen_replace_at=config.PEN_REPLACE_AT)
+        self.tabs.addTab(self.dashboard, "대시보드")
+        # ② 로봇: J1~J6·XYZABC + 조작 (robot_view.py)
+        self.robot_view = RobotView(self)
+        self.tabs.addTab(self.robot_view, "로봇")
+        # ③ 복구 (recovery.py)
+        self.recovery = RecoveryPanel(self)
+        self.tabs.addTab(self.recovery, "복구")
+        # ④ 작업면·설정: 보정(calib.py) + 옵션·오프셋 JSON (settings_panel.py, 개발자 모드)
+        cw = QWidget()
+        cl = QVBoxLayout(cw)
+        self.calib = CalibPanel(self, sim=self.sim)
+        cl.addWidget(self.calib)
+        self.options = OptionsPanel(self)
+        cl.addWidget(self.options)
+        # 관리자 모드에서는 옵션·오프셋이 숨겨지므로 어디서 고치는지 알려 준다
+        self.lb_opt_hint = QLabel("글씨 옵션(속도·깊이 등)과 붓펜 오프셋은 <b>개발자 모드</b>에서 고칩니다 "
+                                  "(위쪽 '관리자 모드' 버튼 → 비밀번호). 잘못 바꾸면 글씨가 망가질 수 있어 숨겨 두었어요.")
+        self.lb_opt_hint.setWordWrap(True)
+        self.lb_opt_hint.setProperty("role", "hint")
+        cl.addWidget(self.lb_opt_hint)
+        cl.addStretch(1)
+        self.tabs.addTab(cw, "작업면·설정")
+        # ⑤ 콘텐츠: 추천 문구·K-스타·예외 글자 (content.py)
+        self.content = ContentPanel(api)
+        self.tabs.addTab(self.content, "콘텐츠")
+        # ⑥ 기록: 작성·오류·로봇 오류(획 단위) (logs_tab.py)
+        self.logs = LogsPanel(api, self.flog_path.parent)
+        self.tabs.addTab(self.logs, "기록")
+        # ⑦ 진단 (개발자): 연결 점검 + A5 배치 미리보기 + 시뮬레이션 흉내
+        self.diag = DiagPanel(self)
+        prev = QGroupBox("A5 배치 미리보기 (로봇이 쓸 칸 위치)")
+        rv = QVBoxLayout(prev)
         self.edit = QLineEdit()
         self.edit.setPlaceholderText("미리 볼 글자 (완성형 한글·띄어쓰기만)")
         self.edit.textChanged.connect(self.render_preview)
         rv.addWidget(self.edit)
         self.paper = paper.PaperView()
         self.paper.font_family = load_font()
+        self.paper.setMinimumHeight(260)
         rv.addWidget(self.paper, 1)
         self.lb_info = QLabel("")
         self.lb_info.setWordWrap(True)
         rv.addWidget(self.lb_info)
         self.render_preview()
-        self.tabs.addTab(op, "운영")
-
-        # ② 복구 (recovery.py)
-        self.recovery = RecoveryPanel(self)
-        self.tabs.addTab(self.recovery, "복구")
-
-        # ③ 작업면 보정 (calib.py: calibrate.py check / workspace --heights 1, 저장 전 확인)
-        cw = QWidget()
-        cl = QVBoxLayout(cw)
-        self.calib = CalibPanel(self, sim=self.sim)
-        cl.addWidget(self.calib)
-        cl.addStretch(1)
-        self.tabs.addTab(cw, "작업면 보정")
-
-        # ④ 진단 (recovery.py DiagPanel) + 시뮬레이션 흉내 버튼
-        self.diag = DiagPanel(self)
+        self.diag.layout().addWidget(prev, 1)
         if self.sim:
             self.diag.layout().addWidget(self._sim_box())
-        self.diag.layout().addStretch(1)
         self.tabs.addTab(self.diag, "진단")
+        # 로봇 오류 → '어느 글자 몇 번째 획' (faults.py)
+        self.faults = FaultTracker(self.on_fault)
+        self.dev = False
+        self.set_dev(False)
+        self.tabs.currentChanged.connect(self.on_tab)
 
         # 아래: 기록
         self.table = QTableWidget(0, 4)
@@ -345,8 +414,10 @@ class AdminWindow(QMainWindow):
         for i in range(3):
             h.setSectionResizeMode(i, QHeaderView.ResizeToContents)
         h.setStretchLastSection(True)
-        self.table.setMinimumHeight(170)
-        outer.addWidget(self.table)
+        self.table.setMinimumHeight(90)
+        self.split.addWidget(self.table)
+        self.split.setStretchFactor(0, 4)
+        self.split.setStretchFactor(1, 1)
 
     def _sim_box(self):
         box = QGroupBox("시뮬레이션: 로봇 상황 흉내")
@@ -439,8 +510,10 @@ class AdminWindow(QMainWindow):
             self.lb["dsr"].setText(t)
             self.lb["dsr"].setStyleSheet(f"color:{c}; font-weight:700")
             alert = rec.state in (3, 5, 6, 9, 10)
-            self.tabs.setTabText(1, "복구 ⚠" if alert else "복구")
-            self.tabs.tabBar().setTabTextColor(1, QColor("#c62828" if alert else "#2b2622"))
+            ri = self.tabs.indexOf(self.recovery)
+            self.tabs.setTabText(ri, "복구 ⚠" if alert else "복구")
+            self.tabs.tabBar().setTabTextColor(ri, QColor("#c62828" if alert else "#2b2622"))
+            self.update_lights(rec)
         if getattr(self, "diag", None):
             self.diag.refresh()
 
@@ -574,6 +647,69 @@ class AdminWindow(QMainWindow):
         self.lb_info.setText(paper.info_text(t, L))
         self.lb_info.setStyleSheet("color:#c62828; font-weight:700" if len(t) > L["max"] else "")
 
+    # ───────── 머리줄 신호등 · 모드 · 획 단위 오류 ─────────
+    def update_lights(self, rec=None):
+        d = self.diag
+        def put(key, ok, tip):
+            lb = self.lights[key]
+            lb.setStyleSheet("color:%s; font-weight:700" % ("#7fd1a6" if ok else ("#ff8a80" if ok is False else "#b9ad98")))
+            lb.setToolTip(tip)
+        now = time.monotonic()
+        if now >= getattr(self, "_lights_at", 0):
+            self._lights_at = now + 2.0
+            self._web, self._rb = d.port_open(8000), d.port_open(9090)
+        put("web", self._web, "localhost:8000")
+        put("rosbridge", self._rb, "localhost:9090")
+        n = self.link.listeners()
+        put("node", None if n < 0 else n > 0, f"/admin_cmd 구독 {n}")
+        put("dsr", self.link.dsr_ready(), "두산 상태 서비스")
+
+    def toggle_dev(self):
+        if self.dev:
+            self.set_dev(False)
+            return
+        from PyQt5.QtWidgets import QInputDialog, QLineEdit as _LE
+        pw, ok = QInputDialog.getText(self, "개발자 모드", "관리자 비밀번호 (웹 관리자와 같음)", _LE.Password)
+        if ok and config.dev_password_ok(pw):
+            self.set_dev(True)
+        elif ok:
+            self.add_log("info", "fail", "개발자 비밀번호가 맞지 않음")
+
+    def set_dev(self, on: bool):
+        """개발자 모드: 옵션·오프셋 편집, 진단 탭 (관리자 모드에서는 숨김)"""
+        self.dev = bool(on)
+        self.options.setVisible(self.dev)
+        self.lb_opt_hint.setVisible(not self.dev)
+        self.tabs.setTabVisible(self.tabs.indexOf(self.diag), self.dev)
+        self.btn_mode.setText("개발자 모드 ✓" if self.dev else "관리자 모드")
+        self.btn_mode.setProperty("dev", self.dev)
+        self.btn_mode.style().unpolish(self.btn_mode)
+        self.btn_mode.style().polish(self.btn_mode)
+
+    def on_fault(self, f):
+        text = describe(f)
+        self.add_log("info", "fail", "로봇 오류 " + text[:160])
+        self.logs.add_robot_fault(f)
+        # 다른 탭을 보고 있어도 놓치지 않게: 창 아래 상태 줄(1분) + 복구 탭 맨 위 + 복구 탭 표시
+        self.statusBar().showMessage(f"⚠ 로봇 오류 {f.get('time', '')[11:]}  {text[:180]}", 60000)
+        self.recovery.lb_fault.setText(f"⚠ 마지막 로봇 오류 ({f.get('time', '')}): {text}")
+        self.recovery.lb_fault.show()
+
+    def on_tab(self, _i=None):
+        """탭을 바꿀 때: 대시보드·기록 + 콘텐츠(문구·K-스타·예외 글자)를 서버에서 새로 받는다.
+        콘텐츠는 편집 중 선택이 풀리지 않게 10초 자동 새로고침에서는 뺀다."""
+        self.refresh_data()
+        if self.tabs.currentWidget() is self.content:
+            self.content.refresh()
+
+    def refresh_data(self):
+        """대시보드·기록은 서버(DB)에서 10초마다 (탭을 보고 있을 때만)"""
+        w = self.tabs.currentWidget()
+        if w is self.dashboard:
+            self.dashboard.refresh()
+        elif w is self.logs:
+            self.logs.refresh()
+
     def closeEvent(self, ev):
         if self.pending and QMessageBox.question(
                 self, "닫을까요?", f"'{config.LABEL.get(self.pending['cmd'])}' 결과를 기다리는 중입니다. 그래도 닫을까요?\n"
@@ -583,6 +719,7 @@ class AdminWindow(QMainWindow):
         if self.calib.running():
             self.calib.proc.kill()
         self.poll.stop()
+        self.slow.stop()
         self.tick.stop()
         self.flog.info("종료")
         ev.accept()

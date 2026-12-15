@@ -35,6 +35,8 @@ class LinkBase(QObject):
     stop_done = pyqtSignal(bool, str)
     robot = pyqtSignal(dict)
     alarm = pyqtSignal(dict)
+    joints = pyqtSignal(list)          # 관절 각 [rad] ×6 (로봇 탭 J1~J6)
+    detail = pyqtSignal(dict)          # 로봇 노드 상세 상태 JSON (글자·획·오류)
     control_done = pyqtSignal(bool, str)
 
     name = "?"
@@ -93,6 +95,14 @@ class RosLink(LinkBase):
         n.create_subscription(Int32, T["WRITE_PROGRESS"], lambda m: self.progress.emit(m.data), 10)
         n.create_subscription(Bool, T["WRITE_DONE"], lambda m: self.done.emit(m.data), 10)
         n.create_subscription(Bool, T["PEN_DROPPED"], lambda m: self.pen.emit(m.data), 10)
+        if T.get("ROBOT_DETAIL"):
+            n.create_subscription(String, T["ROBOT_DETAIL"], self._on_detail, 10)
+        try:                                   # 관절 각 (두산 드라이버) → 로봇 탭 J1~J6. 10 Hz로 줄여서 보냄
+            from sensor_msgs.msg import JointState
+            self._jt = 0.0
+            n.create_subscription(JointState, config.DSR_JOINT_TOPIC, self._on_joints, 10)
+        except ImportError:
+            pass
 
         # 정지 서비스: dsr_msgs2가 없으면(ws_dsr를 source 안 함) 앱은 켜고 정지만 못 한다고 알린다
         self.MoveStop, self.stop_client, self.stop_err = None, None, ""
@@ -133,6 +143,27 @@ class RosLink(LinkBase):
         except Exception as e:  # shutdown 중 나오는 예외는 무시 (ExternalShutdownException 등)
             if self._rclpy.ok():
                 self.node.get_logger().error(f"spin 중단: {e!r}")
+
+    def _on_detail(self, msg):
+        try:
+            d = json.loads(msg.data)
+            if isinstance(d, dict):
+                self.detail.emit(d)
+        except ValueError:
+            pass
+
+    def _on_joints(self, m):
+        now = time.monotonic()
+        if now - self._jt < 0.1:
+            return
+        self._jt = now
+        names = list(m.name)
+        try:
+            q = [m.position[names.index(f"joint_{i}")] for i in range(1, 7)]
+        except ValueError:
+            q = list(m.position[:6])
+        if len(q) == 6:
+            self.joints.emit([float(x) for x in q])
 
     def _on_result(self, msg):
         try:
@@ -264,6 +295,9 @@ class SimLink(LinkBase):
         self.silent = False        # True면 결과를 안 보냄 (응답 없음 시험)
         self.beat = QTimer(self, interval=1000, timeout=lambda: self.status.emit(self.state))
         self.beat.start()
+        self._sim_job = None
+        self.jbeat = QTimer(self, interval=300, timeout=self._sim_tick)
+        self.jbeat.start()
         QTimer.singleShot(0, lambda: self.status.emit(self.state))
 
     def _set(self, s):
@@ -337,11 +371,35 @@ class SimLink(LinkBase):
         QTimer.singleShot(200, lambda: self.stop_done.emit(True, "정지 서비스 응답: 성공 (시뮬레이션)"))
 
     # 시뮬레이션 전용: 이상 상황 흉내 (메뉴에서 부름)
+    HOME_Q = [0.0, 0.0, 1.5708, 0.0, 1.5708, 0.0]
+
+    def _sim_tick(self):
+        """가짜 관절 각 (쓰는 중·동작 중이면 조금씩 흔들림) + 쓰는 중 상세 상태"""
+        import math
+        t = time.monotonic()
+        q = list(self.HOME_Q)
+        if self.state in ("writing", "busy"):
+            q[0] += 0.25 * math.sin(t * 0.8)
+            q[1] += 0.20 * math.sin(t * 0.6)
+            q[4] += 0.15 * math.sin(t * 0.9)
+        self.joints.emit(q)
+        if self.state == "writing" and self._sim_job:
+            j = self._sim_job
+            j["stroke"] = min(j["strokes"], j["stroke"] + 1)
+            self.detail.emit({"state": "WRITE", "status": "writing", "text": j["text"], "stroke": j["stroke"],
+                              "strokes": j["strokes"], "chars": j["stroke"] // 4, "error": "", "paused": False})
+
     def sim_writing(self):
         self._cancel(); self._set("writing")
+        self._sim_job = {"text": "사랑해", "stroke": 0, "strokes": 12}
 
     def sim_error(self):
-        self._cancel(); self._set("error")
+        self._cancel()
+        if self._sim_job:
+            self.detail.emit({"state": "ERROR", "status": "error", "text": "", "stroke": 0, "strokes": 0, "chars": 0,
+                              "error": "E9 획 끝 들기: 목표에서 493.5 mm 떨어져 멈춤 (시뮬레이션)", "paused": False})
+        self._sim_job = None
+        self._set("error")
 
     def sim_idle(self):
         self._set("idle"); self.pen.emit(False)

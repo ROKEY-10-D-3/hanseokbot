@@ -119,3 +119,40 @@ def test_stop_immediate_failure_shows_real_reason(win, monkeypatch):
     assert not stops[0][3].startswith("늦은")
     wait(config.STOP_TIMEOUT_S + 0.3)
     assert len(shown) == 1                                                 # 3초 뒤 시간 초과 창이 또 뜨지 않음
+
+
+def test_content_tab_loads_on_open(win, monkeypatch):
+    """콘텐츠 탭을 열면 서버에서 문구·K-스타·예외 글자를 불러온다 (전에는 새로고침 버튼을 눌러야 보였음)"""
+    calls = []
+    monkeypatch.setattr(win.content, "refresh", lambda: calls.append(1) or True)
+    win.tabs.setCurrentWidget(win.content)
+    wait(0.05)
+    assert calls
+
+
+def test_options_hint_only_in_admin_mode(win):
+    """관리자 모드: 옵션 숨김 + '개발자 모드에서 고침' 안내 / 개발자 모드: 옵션 보임 + 안내 숨김"""
+    win.set_dev(False)
+    assert win.options.isHidden() and not win.lb_opt_hint.isHidden()
+    win.set_dev(True)
+    assert not win.options.isHidden() and win.lb_opt_hint.isHidden()
+
+
+def test_dev_password_is_admin_and_hangul_layout_ok():
+    """개발자 모드 비밀번호 = 웹 관리자와 같은 admin, 한/영 상태로 친 'ㅁ으ㅑㅜ'도 통과"""
+    assert config.DEV_PASSWORD == "admin" or os.environ.get("HANSEOKBOT_DEV_PASSWORD")
+    assert config.dev_password_ok(config.DEV_PASSWORD)
+    assert config.hangul_to_keys("ㅁ으ㅑㅜ") == "admin"
+    assert config.dev_password_ok("ㅁ으ㅑㅜ")
+    assert not config.dev_password_ok("") and not config.dev_password_ok("dev")
+
+
+def test_tabs_scroll_and_window_fits_small_screen(win):
+    """긴 탭(진단·복구)도 스크롤 안에 있어 창이 노트북 화면(1366×768)보다 커지지 않는다"""
+    win.set_dev(True)
+    assert win.minimumSizeHint().height() < 700
+    win.resize(1340, 720)
+    wait(0.05)
+    assert win.height() <= 720
+    win.tabs.setCurrentWidget(win.diag)
+    assert win.tabs.currentWidget() is win.diag and win.tabs.indexOf(win.diag) >= 0

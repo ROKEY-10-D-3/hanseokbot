@@ -163,6 +163,8 @@ HS.app = (function () {
     $('#adminView').hidden = true;
     $('#userView').hidden = false;
     await reloadData();
+    // 붓펜 교체(횟수 0)는 PyQt 대시보드에서 하므로, 돌아올 때 톱니 옆 붓펜 점을 새로 고친다 (웹 대시보드를 뺀 뒤 12/15 QA)
+    try { updatePenIndicator((await HS.api.penCount()).count); } catch (_) {}
     // 관리자 화면에 있는 동안 작성이 끝났으면(완성 화면 시간 안) 관람객이 볼 수 있게 완성 화면으로
     const d = HS.writing.recentDone();
     if (d && Date.now() - d.at < C().DONE_HOME_MS) go('done', d.job);
