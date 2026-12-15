@@ -117,6 +117,10 @@
 .pt-preview-ko { font-size: 40px; margin-top: 10px; }
 .pt-btns { display: flex; gap: 16px; }
 .pt-btns .btn { flex: 1; }
+.pt-btns #ptDraw { flex: 1.4; }                  /* 주 버튼을 더 넓게 */
+.btn-2l { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; line-height: 1.2; white-space: nowrap; }
+.btn-2l .b-ko { font-size: 28px; }
+.btn-2l .b-en { font-size: 17px; font-weight: 500; opacity: .85; }
 .btn-sub { background: #fff !important; color: var(--teal) !important; border: 2px solid var(--teal); }
 .pt-view { position: relative; width: 100%; max-width: 710px; align-self: center; }
 .pt-view .paper { width: 100%; }
