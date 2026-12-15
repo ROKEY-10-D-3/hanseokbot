@@ -191,26 +191,40 @@ def name_cells(name: str, direction: str | None = None) -> list[dict]:
 
 
 _writer = None
+_wlock = threading.Lock()     # 로봇 계획기(Writer) 한 번에 하나
+
+
+def _robot_writer():
+    """로봇 노드와 같은 robot_io.Writer (옵션이 바뀌면 따라감, 글자 데이터는 한 번만 읽음)."""
+    global _writer
+    tools = Path(__file__).resolve().parent.parent / "ros2_ws" / "tools"
+    if str(tools) not in sys.path:
+        sys.path.insert(0, str(tools))
+    import robot_io as RIO
+    cfg, ws = RIO.load_setup()
+    _writer = RIO.Writer(cfg, ws, glyphs=_writer.glyphs if _writer is not None else None,
+                         opts=RIO.load_opts(lambda m: None))
+    return _writer
 
 
 def robot_preview(job: dict):
     """로봇 노드와 같은 계획(robot_io.Writer.portrait_preview: 붓펜 측정표·시작 경사·이름 획·세로획 끝처리)으로
     종이에 남을 먹. 화면 미리보기가 실제로 그려지는 것과 같게 (12/15). 못 만들면 None (화면은 예전처럼 job 획으로 그림)."""
-    global _writer
     try:
-        tools = Path(__file__).resolve().parent.parent / "ros2_ws" / "tools"
-        if str(tools) not in sys.path:
-            sys.path.insert(0, str(tools))
-        import robot_io as RIO
-        if _writer is None:
-            cfg, ws = RIO.load_setup()
-            _writer = RIO.Writer(cfg, ws, opts=RIO.load_opts(lambda m: None))
-        else:                                    # 옵션(끝처리 등)이 바뀌었으면 따라감 (글자 데이터는 다시 안 읽음)
-            cfg, ws = RIO.load_setup()
-            _writer = RIO.Writer(cfg, ws, glyphs=_writer.glyphs, opts=RIO.load_opts(lambda m: None))
-        return _writer.portrait_preview(job)
+        with _wlock:
+            return _robot_writer().portrait_preview(job)
     except Exception as e:                       # noqa: BLE001 - 미리보기는 없어도 됨
         print(f"[portrait] 실제 먹 미리보기 못 만듦 (job 획으로 그림): {type(e).__name__}: {e}")
+        return None
+
+
+def text_preview(text: str):
+    """글씨 작성 중 화면용: 로봇이 쓸 글자별·획별 먹 (robot_io.Writer.text_preview). 못 만들면 None (화면은 글꼴로)."""
+    try:
+        with _wlock:
+            return _robot_writer().text_preview(text)
+    except Exception as e:                       # noqa: BLE001
+        print(f"[text] 획 미리보기 못 만듦 (글꼴로 그림): {type(e).__name__}: {e}")
         return None
 
 

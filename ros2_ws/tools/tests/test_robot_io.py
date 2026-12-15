@@ -701,3 +701,13 @@ def test_portrait_preview_matches_robot_plan(writer):        # 12/15: 화면 미
     xs = [p for st in pv[0] for p in st]
     assert xs[0][2] == 0.0 and max(p[2] for p in xs) <= 2.02  # 닿기 전 폭 0, 측정표 최대 폭 이하
     assert abs(xs[0][0] - 60) < 0.5 and abs(xs[0][1] - 50) < 0.5   # 종이 좌표로 되돌아옴
+
+
+def test_text_preview_strokes_match_plan(writer):          # 12/15: 작성 중 화면 획 단위 = 로봇 계획 획 수와 같음
+    pv = writer.text_preview('한 봇')
+    plan = writer.plan('한 봇')
+    assert len(pv) == len(plan.chars) == 2                   # 공백 뺀 글자
+    assert [len(c) for c in pv] == [len(s) for _, s in plan.chars]   # robot_detail 획 번호와 맞음
+    pts = [p for c in pv for st in c for p in st]
+    assert all(0 <= p[0] <= 210 and 0 <= p[1] <= 148 for p in pts)
+    assert max(p[2] for p in pts) > 0.5
