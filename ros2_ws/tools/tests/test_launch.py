@@ -89,7 +89,7 @@ def test_virtual_host_and_fake_robot(monkeypatch):
     p = run(load(monkeypatch), mode='virtual')
     assert 'host:=127.0.0.1' in p['dsr_driver'][0].kw['cmd']
     p = run(load(monkeypatch), fake_robot='true')
-    assert 'fake_robot' in p and p['fake_robot'][0].kw['cmd'][1].endswith('hmi/tools/fake_robot.py')
+    assert 'fake_robot' in p and Path(p['fake_robot'][0].kw['cmd'][1]).as_posix().endswith('hmi/tools/fake_robot.py')
 
 
 def test_bad_mode(monkeypatch):
@@ -109,3 +109,10 @@ def test_kiosk_skipped_when_browser_missing(monkeypatch):
     mod = load(monkeypatch)
     monkeypatch.setattr(mod.shutil, 'which', lambda b: None)
     assert 'kiosk' not in run(mod, mode='real')                         # 경고만, 나머지는 계속
+
+
+def test_smooth_air_opt_in(monkeypatch):
+    mod = load(monkeypatch)
+    assert 'smooth_air:=false' in run(mod, mode='real')['hanseokbot_node'][0].kw['cmd']
+    p = run(mod, mode='virtual', smooth_air='true')
+    assert 'smooth_air:=true' in p['hanseokbot_node'][0].kw['cmd']

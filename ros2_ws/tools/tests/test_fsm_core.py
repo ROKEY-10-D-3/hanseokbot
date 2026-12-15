@@ -414,6 +414,7 @@ def pjob(total=None):
 
 def test_portrait_progress_marks_and_done():
     fsm, io, r = make()
+    io.smooth_air = True  # 초상화에는 글씨 전용 인자를 보내지 않는다
     fsm.submit_portrait(pjob(total=5))
     assert fsm.run_once(0)
     assert r.of('progress') == [1, 2, 3, 5]               # 마지막은 job total까지 채움
@@ -495,3 +496,60 @@ def test_admin_place_refused_when_empty():
     fsm.submit_admin(1, 'pen_place'); fsm.run_once(0)
     (cid, cmd, ok, msg), = r.of('admin')
     assert ok is False and 'place' not in io.calls and fsm.state == F.State.IDLE
+
+
+def test_smooth_air_only_links_strokes_in_same_text_job():
+    fsm, io, r = make()
+    io.smooth_air = True
+    calls = []
+    io.write_stroke = lambda stroke, check, previous, lift: calls.append((stroke, previous, lift))
+    for _ in range(2):
+        fsm.submit_text('봇')
+        fsm.run_once(0)
+    assert calls == [('봇1', None, False), ('봇2', '봇1', True)] * 2
+    assert r.of('done') == [True, True]
+
+
+def test_smooth_air_stop_before_next_stroke():
+    fsm, io, r = make(hand=True)
+    io.smooth_air = True
+    written = []
+
+    def write(stroke, check, previous, lift):
+        if previous is not None:
+            fsm.submit_admin(17, 'stop')
+            check()
+        written.append(stroke)
+
+    io.write_stroke = write
+    fsm.submit_text('사랑')
+    fsm.run_once(0)
+    assert written == ['사1'] and fsm.state == F.State.ERROR
+    assert 'stop_motion' in io.calls and 'lift_if_touching' not in io.calls
+    assert r.of('done') == [False] and fsm.error_msg.startswith('E17')
+    assert (17, 'stop', True, '남은 동작 버림') in r.of('admin')
+
+
+def test_stop_during_pause_never_resumes():
+    fsm, io, r = make(hand=True)
+    io.stroke_hook = lambda s: fsm.submit_admin(1, 'pause')
+
+    def pause():
+        io.calls.append('pause_motion')
+        fsm.submit_admin(2, 'stop')
+
+    io.pause_motion = pause
+    fsm.submit_text('봇')
+    fsm.run_once(0)
+    assert 'resume_motion' not in io.calls and 'stop_motion' in io.calls
+    assert fsm.state == F.State.ERROR and r.of('done') == [False]
+    assert io.calls.count('stroke') == 1 and 'place' not in io.calls
+
+
+def test_stop_as_home_finishes_blocks_done_and_place():
+    fsm, io, r = make(hand=True)
+    io.home = lambda check: fsm.submit_admin(3, 'stop')
+    fsm.submit_text('봇')
+    fsm.run_once(0)
+    assert r.of('done') == [False] and 'place' not in io.calls
+    assert fsm.state == F.State.ERROR and 'stop_motion' in io.calls

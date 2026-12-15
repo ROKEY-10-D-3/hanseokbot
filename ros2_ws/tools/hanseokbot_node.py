@@ -184,6 +184,7 @@ def main(argv=None):
     rclpy.init(args=argv, signal_handler_options=SignalHandlerOptions.NO)
     node = Node('hanseokbot_node')
     node.declare_parameter('robot', 'sim')               # sim / real
+    node.declare_parameter('smooth_air', False)
     node.declare_parameter('char_sec', 1.5)              # sim: 글자당 초 (fake_robot과 같음)
     node.declare_parameter('place_after_job', True)      # 쓸 때마다 뽑고 꽂기 (12/15 사용자 결정). false면 쥔 채 홈 대기
     node.declare_parameter('reject_topic', True)         # 거절 전용 토픽 /hanseokbot/write_rejected (2026-12-14 결정). false면 write_done(false)
@@ -215,6 +216,8 @@ def main(argv=None):
                 node.get_logger().warning(m)
         grip_check['t'] = node.create_timer(T.GRIP_WATCH_CHECK_S, _check_grip_watch)
         io = robot_io.RealIO(log=log, watcher=watch)
+        io.smooth_air = node.get_parameter('smooth_air').value is True
+        log(f'글씨 획 사이 부드러운 이동: {io.smooth_air}')
     elif robot == 'sim':
         import sim_io
         io = sim_io.SimIO(char_sec=float(node.get_parameter('char_sec').value), log=log)

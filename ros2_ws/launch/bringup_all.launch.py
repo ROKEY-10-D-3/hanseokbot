@@ -36,7 +36,7 @@ HOSTS = {'real': '192.168.1.100', 'virtual': '127.0.0.1'}   # 인계 문서 5-1
 
 def _setup(context):
     a = {k: LaunchConfiguration(k).perform(context) for k in
-         ('mode', 'host', 'port', 'model', 'rosbridge_port', 'kiosk', 'browser', 'fake_robot', 'char_sec',
+         ('mode', 'host', 'port', 'model', 'rosbridge_port', 'kiosk', 'browser', 'fake_robot', 'char_sec', 'smooth_air',
           'node_delay')}
     mode = a['mode']
     if mode not in ('real', 'virtual', 'fake'):
@@ -75,7 +75,7 @@ def _setup(context):
         robot = 'sim' if mode == 'fake' else 'real'
         node = ExecuteProcess(
             cmd=['python3', str(TOOLS / 'hanseokbot_node.py'), '--ros-args', '-p', f'robot:={robot}',
-                 '-p', f"char_sec:={a['char_sec']}"],
+                 '-p', f"char_sec:={a['char_sec']}", '-p', f"smooth_air:={a['smooth_air']}"],
             name='hanseokbot_node', output='screen', respawn=False, sigterm_timeout='5')
     if mode == 'fake':
         out.append(node)
@@ -110,6 +110,7 @@ def generate_launch_description():
                               description='true면 브라우저 키오스크(전체 화면). 비우면 mode real은 켬, fake·virtual은 끔'),
         DeclareLaunchArgument('browser', default_value='chromium', description='키오스크 브라우저 실행 파일'),
         DeclareLaunchArgument('fake_robot', default_value='false', description='mode fake에서 예전 fake_robot.py'),
+        DeclareLaunchArgument('smooth_air', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('char_sec', default_value='1.5', description='mode fake: 글자당 초'),
         DeclareLaunchArgument('node_delay', default_value='8.0', description='드라이버 뒤 노드 시작까지 초'),
     ]

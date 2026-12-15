@@ -302,6 +302,7 @@ def _fault(e, code='E9'):
 
 
 class RealIO:
+    smooth_air = False
     force_guard = None                              # (limit N, hold s): connect가 robot.yaml force_guard로 채움 (E5)
     pen_range = (6.5, 13.0)                         # 쥔 붓펜 폭 범위: connect가 robot.yaml gripper.pen_gap_mm로 채움
 
@@ -334,6 +335,9 @@ class RealIO:
             rcfg = {**self.cfg['robot'], 'orientation': gp['ori']}   # 쥔 동안 이 자세 (pen_station·write_text와 같음)
             self.cfg = {**self.cfg, 'robot': rcfg}
             self.r = Robot(rcfg, 'hanseokbot_dsr', tcps=self.cfg.get('tcps'))
+            if self.smooth_air and not all(callable(getattr(self.r.D, name, None))
+                                           for name in ('amoveb', 'check_motion')):
+                raise RuntimeError('smooth_air: amoveb/check_motion 설치 확인 필요')
             self.st = PS.Station.from_robot(self.r, self.cfg, self.ps['home_speed'])
             self.PS = PS
             hp = PS.holder_pose(self.ws)
@@ -396,14 +400,14 @@ class RealIO:
 
     ARRIVE_MM = 2.0                                   # 이동이 끝났다고 돌아왔을 때 목표와 이만큼 넘게 다르면 이상
 
-    def _arrived(self, target, what):
+    def _arrived(self, target, what, tolerance=None):
         """이동 함수가 돌아온 뒤 실제로 목표에 있는지 본다 (PR #20 2차 QA).
         - 노드 밖(펜던트·다른 프로그램)에서 move_stop하면 movel·movejx가 예외 없이 일찍 돌아온다 → 다음 획을 쓰러 감
         - 컨트롤러 안전 감시(J1 속도 3210·특이점 3205)로 엉뚱한 곳에서 멈춰도 다음 동작을 보냄
         목표와 ARRIVE_MM 넘게 다르면 정지하고 can_move=False로 ERROR (자동 들기도 안 함, 관리자가 확인)."""
         p = self.r.current()
         d = math.dist(p, target)
-        if d <= self.ARRIVE_MM:
+        if d <= (self.ARRIVE_MM if tolerance is None else tolerance):
             return
         try:
             self.stop_motion()
@@ -437,15 +441,20 @@ class RealIO:
             lim, speed = self.OFF_TRAVEL_MM, 20.0
         if ret is not None and ret < 0:
             raise self.robot_state_fault() or F.RobotFault('E9', f'{what}: {name} 실패 (ret={ret})')
-        timeout = 3 * math.dist(start, target) / max(speed, 1.0) + 10
+        self._monitor_path((start, target), check, what, lim, speed)
+
+    def _monitor_path(self, path, check, what, lim, speed, require_busy=False):
+        r, D = self.r, self.r.D
+        edges = list(zip(path, path[1:]))
+        timeout = 3 * sum(math.dist(a, b) for a, b in edges) / max(speed, 1.0) + 10
         t0, busy = time.monotonic(), False
         while True:
             c0 = time.monotonic()
             check()                                        # 일시정지면 여기서 기다림 → 그 시간은 시간 초과에서 뺌
             t0 += time.monotonic() - c0
             p = r.current()
-            off = _off_segment(p, start, target)
-            if off > lim:
+            off = min(_off_segment(p, a, b) for a, b in edges)
+            if not math.isfinite(off) or off > lim:
                 try:
                     self.stop_motion()
                 except Exception:  # noqa: BLE001
@@ -453,9 +462,12 @@ class RealIO:
                 raise self.robot_state_fault() or F.RobotFault(
                     'E9', f'{what}: 이동 중 경로에서 {off:.1f} mm 벗어나 바로 멈춤 (이상 이동, 알람 확인, '
                           f'현재 {tuple(round(c, 1) for c in p)})', can_move=False)
-            if D.check_motion() != 0:
+            motion = D.check_motion()
+            if require_busy and (motion is None or motion < 0):
+                raise RuntimeError(f'check_motion 실패 ({motion})')
+            if motion != 0:
                 busy = True
-            elif busy or time.monotonic() - t0 > 0.5:
+            elif busy or (not require_busy and time.monotonic() - t0 > 0.5):
                 break
             if time.monotonic() - t0 > timeout:
                 self.stop_motion()
@@ -621,8 +633,34 @@ class RealIO:
         for s in self.writer.warmup_path():
             self.write_stroke(s, check, guard=False)           # 길들이기 선은 E5 감시 안 함 (write_text_tilt와 같음)
 
-    def write_stroke(self, stroke, check, guard=True):
-        """write_text main()의 획 하나와 같은 순서: 공중 이동 → 내리기 → 스플라인(폴링) → 들기."""
+    def _smooth_transfer(self, start, entry, check):
+        r = self.r
+        try:
+            self._arrived(start, '공중 이동 시작', r.AIR_ARRIVE_MM)
+            segments, path = r.air_segments(start, entry, self.writer.safe)
+            check()
+            # 두산 Humble 공개 래퍼 기준. 실습 PC 설치본의 시그니처·반환값 확인 필요.
+            ret = r.D.amoveb(segments, vel=30.0, acc=100.0, ref=r.D.DR_BASE)
+            if ret != 0:
+                raise RuntimeError(f'amoveb 실패 (ret={ret})')
+            # 두 끝점이 가까워도 이동 시작과 종료를 모두 확인한다.
+            self._monitor_path(path, check, '공중 이동', self.OFF_LINE_MM, 30.0, require_busy=True)
+            self._arrived(entry, '공중 이동', r.AIR_ARRIVE_MM)
+            check()
+        except Exception as e:
+            if isinstance(e, F.RobotFault) and not e.can_move:
+                raise
+            try:
+                self.stop_motion()
+            except Exception:
+                pass
+            if isinstance(e, F.RobotFault):
+                e.can_move = False
+                raise
+            raise F.RobotFault('E9', f'공중 이동 실패: {e}', can_move=False) from e
+
+    def write_stroke(self, stroke, check, guard=True, *, previous=None, lift=True):
+        """글씨 연속 이동은 이전 획 이탈점에서 진입하고 마지막 획에서만 수직으로 든다."""
         entry, pts, exit_ = stroke
         r, w = self.r, self.writer
         av, aa = w.APPROACH
@@ -633,11 +671,14 @@ class RealIO:
         above = (entry[0], entry[1], entry[2] + w.safe)
         up = (exit_[0], exit_[1], exit_[2] + w.safe)
         try:
-            self._watched('travel', above, check, '공중 이동')
-            self._arrived(above, '공중 이동')
-            check()
-            self._watched('line', entry, check, '내리기', vel=av, acc=aa)
-            self._arrived(entry, '내리기')
+            if previous is not None:
+                self._smooth_transfer(previous[2], entry, check)
+            else:
+                self._watched('travel', above, check, '공중 이동')
+                self._arrived(above, '공중 이동')
+                check()
+                self._watched('line', entry, check, '내리기', vel=av, acc=aa)
+                self._arrived(entry, '내리기')
         except F.RobotFault:
             raise
         except Exception as e:  # noqa: BLE001
@@ -652,6 +693,9 @@ class RealIO:
                 self.log('경고: 공중 기준 힘을 못 읽음 → 이 획은 과도한 누름 감시 안 함')
         self._spline(pts + [exit_], check, fg)
         self._arrived(exit_, '획 끝')
+        check()
+        if not lift:
+            return
         try:
             self._watched('line', up, check, '획 끝 들기', vel=av, acc=aa)
             self._arrived(up, '획 끝 들기')
@@ -666,6 +710,7 @@ class RealIO:
         for i in range(0, len(pts), 100):
             part = pts[i:i + 100]
             chunk = [r._posx(x, y, z, *r.ori) for x, y, z in part]
+            check()  # 첫 구간과 100점 경계 모두 전송 직전에 확인
             if len(chunk) == 1:
                 r.line(*part[0], vel=w.SPEED, acc=w.ACC)
                 continue
@@ -713,7 +758,9 @@ class RealIO:
             self.lift_if_touching()
             check()
             held = bool(self.pen_in_hand())
+            check()
             self.st.home(held=held)                       # 쥐었으면 붓펜 쥔 홈 (robot.home_pen_posj, 12/15)
+            check()
             self._home_arrived(held)
             self._home_sol()
         except F.RobotFault:
@@ -750,6 +797,7 @@ class RealIO:
                   f'movel(+{mm:g} mm)')
         # 12/15 가상 QA: 올리는 중 관리자 정지(move_stop)로 7 mm에서 멈췄는데 '100 mm 올림'으로 보고하고 IDLE이 됨.
         # 또 팔이 이미 높아(가상 시작 자세 z 1035) 목표에 못 가면 movel이 움직이지 않고 0을 돌려줌 → 그때는 오류가 아니라 안내
+        check()
         p1 = self.r.current()
         if math.dist(p0, p1) < 0.5 and p1[2] >= self.writer.ink_z(p1[0], p1[1]) + self.writer.safe:
             return f'이미 높아서 더 올리지 않음 (z {p1[2]:.0f} mm)'

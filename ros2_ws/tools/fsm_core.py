@@ -414,27 +414,27 @@ class HanseokFSM:
             self.out.done(False)        # 지금 규약: 화면이 잠김 (FSM_DESIGN 5-1, 미정)
 
     # ------------------------------------------------ FSM 스레드
-    def check(self):
-        """긴 동작의 폴링 사이마다 (FSM 스레드). 정지·감시 깃발이면 예외, 일시정지면 여기서 기다린다."""
+    def _check_abort(self):
         if self._stop.is_set():
             raise StopRequested()
         with self._lock:
             f, self._fault = self._fault, None     # 한 번만 처리 (큐에 넣은 'fault' 일은 빈손으로 끝남)
         if f is not None:
             raise f
+
+    def check(self):
+        """긴 동작의 폴링 사이마다 (FSM 스레드). 정지·감시 깃발이면 예외, 일시정지면 여기서 기다린다."""
+        self._check_abort()
         if self._pause.is_set():
             self.io.pause_motion()
             cid, self._pause_req = self._pause_req, None
             self.out.admin_result(cid, 'pause', True, '일시정지')
             t0 = self.clock()
             while self._pause.is_set():
-                if self._stop.is_set():
-                    raise StopRequested()
-                with self._lock:
-                    f, self._fault = self._fault, None
-                if f is not None:
-                    raise f
+                self._check_abort()
                 time.sleep(0.05)
+            # stop도 대기를 풀기 위해 pause를 지우므로, 재개 전에 이유를 다시 확인한다.
+            self._check_abort()
             self.io.resume_motion()
             cid, self._resume_req = self._resume_req, None
             self.out.admin_result(cid, 'resume', True, f'재개 ({self.clock() - t0:.0f}초 멈춤)')
@@ -528,6 +528,7 @@ class HanseokFSM:
                 self._last_ink = self.clock()
             self._write(plan, rec)
             self.io.home(self.check)            # 홈으로 (꽂기도 홈에서 시작)
+            self._check_abort()
             rec.status = 'done'                 # 종이는 다 씀 → 꽂기 전에 완료를 알림 (꽂기 실패가 손님 작품을 실패로 만들지 않게)
             self.on_record(rec)
             self.out.done(True)
@@ -578,13 +579,21 @@ class HanseokFSM:
         for ci, (_, strokes) in enumerate(plan.chars):
             k += len(strokes)
             ends[k] = plan.mark(ci)     # 이 획까지 끝나면 보낼 진행률 (글씨: ci+1 글자)
+        smooth = plan.kind == 'text' and getattr(self.io, 'smooth_air', False)
+        previous = None   # 작업 시작·재개 시 위에서 접근
         i = rec.done_strokes
         while i < len(flat):
             self._at = self._stroke_at(plan, flat, i, rec.text)
             self.check()
             try:
-                self.io.write_stroke(flat[i][1], self.check)
+                stroke = flat[i][1]
+                if smooth:
+                    self.io.write_stroke(stroke, self.check, previous=previous, lift=i == len(flat) - 1)
+                    previous = stroke
+                else:
+                    self.io.write_stroke(stroke, self.check)
             except CommLost as e:
+                previous = None
                 self._paused(e)         # 다시 붙으면 같은 획 처음부터 (FSM_DESIGN 2절)
                 continue
             i += 1

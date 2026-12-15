@@ -780,3 +780,58 @@ def test_warmup_on_practice_pad(writer, tmp_path, monkeypatch):
     for x, y, z in w[0][1]:
         u, v = W.base_to_paper(writer.ws, x, y)
         assert -210 + 15 - 1e-6 <= u <= -210 + 100 and v <= 148 - 15 + 1e-6
+
+
+@pytest.mark.parametrize('case', ['ok', 'reject', 'short', 'deviation', 'stop', 'bad_status'])
+def test_smooth_air_between_strokes(writer, monkeypatch, case):
+    from types import SimpleNamespace
+    from dsr_robot import Robot
+    monkeypatch.setitem(sys.modules, 'DR_common2', SimpleNamespace(posb=lambda kind, p, radius: (p, radius)))
+    d = FakeD([2, 0, -1 if case == 'bad_status' else 2, 0, 2, 0])
+    io = real_io(d, writer)
+    d.DR_LINE, d.DR_BASE = 1, 0
+    io.r.air_segments = Robot.air_segments.__get__(io.r)
+    io.r.AIR_ARRIVE_MM = Robot.AIR_ARRIVE_MM
+    first = ((0, 0, 1), [(1, 0, 0)], (2, 0, 1))
+    second = ((12, 0, 1), [(13, 0, 0)], (14, 0, 1))
+    io.write_stroke(first, lambda: None, lift=False)
+    assert io.r.pos == first[2]
+    sent = []
+
+    def air(segments, **kw):
+        sent.append(segments)
+        io.r.pos = {'short': (11, 0, 1), 'deviation': (12, 20, 1)}.get(case, second[0])
+        return -1 if case == 'reject' else 0
+
+    def check():
+        if sent and case == 'stop':
+            raise F.StopRequested()
+
+    d.amoveb = air
+    if case == 'ok':
+        io.write_stroke(second, check, previous=first)
+        assert io.r.pos == (14, 0, 1 + writer.safe)
+        assert len(io.r.lines) == 3
+    else:
+        with pytest.raises(F.RobotFault) as exc:
+            io.write_stroke(second, check, previous=first)
+        assert not exc.value.can_move
+        if case == 'stop':
+            assert isinstance(exc.value, F.StopRequested)  # FSM._to_error가 stop_motion을 호출
+        else:
+            assert 'stop' in d.calls
+        assert d.calls.count(('amovesx', 2)) == 1
+    assert [p[:3] for p, radius in sent[0]] == [(2, 0, 1 + writer.safe), (12, 0, 1 + writer.safe), second[0]]
+
+
+def test_stop_between_spline_chunks_blocks_final_point(writer):
+    d = FakeD([2, 0])
+    io = real_io(d, writer)
+
+    def check():
+        if not d.motion:
+            raise F.StopRequested()
+
+    with pytest.raises(F.StopRequested):
+        io._spline([(i, 0, 0) for i in range(101)], check)
+    assert not io.r.lines and d.calls == [('amovesx', 100)]

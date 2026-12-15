@@ -237,14 +237,7 @@ class Robot:
         v, a = self.speeds['travel_j']
         self.D.movejx(self._posx(x, y, z, *self.ori), vel=v, acc=a, ref=self.D.DR_BASE, sol=self.sol)
 
-    AIR_ARRIVE_MM = 0.5                                # 공중 이동 뒤 끝점과 이만큼 넘게 다르면 이상
-
-    def air(self, start, end, up_mm, vel, acc, radius=2.0):
-        """부드러운 공중 이동 (--smooth-air, 12/15): from start (just lifted off a stroke) up by up_mm, across to above
-        end, down to end — ONE moveb with blended corners (posb DR_LINE, radius mm), so the arm does not stop at the
-        top corners (movel up + movejx + movel down stopped three times). The blend cuts only the inside of the two
-        top corners: the path stays >= up_mm − radius above start/end. Same orientation (self.ori) throughout.
-        vel/acc: task speed [mm/s, mm/s²]. Returns the moveb result (0 = ok, installed DSR_ROBOT2.py)."""
+    def air_segments(self, start, end, up_mm, radius=2.0):
         from DR_common2 import posb
         D = self.D
         r = max(0.0, min(float(radius), up_mm / 2.0))
@@ -253,6 +246,18 @@ class Robot:
         segs = [posb(D.DR_LINE, self._posx(*top0, *self.ori), radius=r),
                 posb(D.DR_LINE, self._posx(*top1, *self.ori), radius=r),
                 posb(D.DR_LINE, self._posx(*end, *self.ori), radius=0.0)]
+        return segs, (start, top0, top1, end)
+
+    AIR_ARRIVE_MM = 0.5                                # 공중 이동 뒤 끝점과 이만큼 넘게 다르면 이상
+
+    def air(self, start, end, up_mm, vel, acc, radius=2.0):
+        """부드러운 공중 이동 (--smooth-air, 12/15): from start (just lifted off a stroke) up by up_mm, across to above
+        end, down to end — ONE moveb with blended corners (posb DR_LINE, radius mm), so the arm does not stop at the
+        top corners (movel up + movejx + movel down stopped three times). The blend cuts only the inside of the two
+        top corners: the path stays >= up_mm − radius above start/end. Same orientation (self.ori) throughout.
+        vel/acc: task speed [mm/s, mm/s²]. Returns the moveb result (0 = ok, installed DSR_ROBOT2.py)."""
+        D = self.D
+        segs, _ = self.air_segments(start, end, up_mm, radius)
         ret = D.moveb(segs, vel=vel, acc=acc, ref=D.DR_BASE)
         if ret is not None and ret != 0:
             return ret
