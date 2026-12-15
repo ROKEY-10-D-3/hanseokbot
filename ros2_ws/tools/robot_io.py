@@ -281,9 +281,10 @@ class RealIO:
             self.PS = PS
             hp = PS.holder_pose(self.ws)
             PS.check_tcp(hp.get('tcp_at_measure'), self.cfg['robot']['tcp'])
-            self.grip = PS.grip_xyz(self.ws)
+            # 이름이 grip이면 아래 grip() 메서드를 덮어써서 관리자 '그리퍼 열기·닫기'가 'list' object is not callable로 실패함 (12/15)
+            self.grip_xyz = PS.grip_xyz(self.ws)
             if gp['mode'] == 'tilt':                           # x y는 가르친 값, z는 기울여 잡는 높이 (pen_station main과 같음)
-                self.grip = [self.grip[0], self.grip[1], gp['grip_z']]
+                self.grip_xyz = [self.grip_xyz[0], self.grip_xyz[1], gp['grip_z']]
         except BaseException as e:  # noqa: BLE001 - SystemExit 포함
             raise _fault(e, 'E11')
         self._make_clients()
@@ -482,7 +483,7 @@ class RealIO:
             self.watcher.held_gap = g
 
     def pick(self, check):
-        self._move_steps(self.PS.plan('pick', self.grip, self.ps), check)
+        self._move_steps(self.PS.plan('pick', self.grip_xyz, self.ps), check)
 
     def place(self, check):
         """pen_station.py place와 같음 (#31): robot.yaml flip_on_place면 180° 돌려 꽂기(flip_offset_mm 보정),
@@ -490,12 +491,17 @@ class RealIO:
         import pen_state as PST
         PS, ps = self.PS, self.ps
         ori = list(self.cfg['robot']['orientation'])
-        g, flip = list(self.grip), None
+        g, flip = list(self.grip_xyz), None
         if ps.get('flip_on_place'):
             flip = ori
             fo = [float(v) for v in (ps.get('flip_offset_mm') or (0.0, 0.0))]
             g = [g[0] + fo[0], g[1] + fo[1], g[2]]
         rc = dict(ps.get('recover') or {})
+        # 꽂을 때는 누른 채 그리퍼를 일부러 연다 → 폭이 붓펜 범위를 벗어나 낙하(E6)로 잘못 뜸 (12/15 실기: 꽂혀 있는데 '붓펜 낙하').
+        # 꽂는 동안은 낙하 감시를 끄고, 꽂기에 실패해 아직 쥐고 있으면 다시 켠다.
+        held = self.watcher.held_gap if self.watcher else None
+        if self.watcher:
+            self.watcher.held_gap = None
         try:
             if rc.get('enabled'):
                 check()
@@ -507,6 +513,10 @@ class RealIO:
                 self._home_sol()
             else:
                 self._move_steps(PS.plan('place', g, ps, flip=flip), check)
+        except BaseException:
+            if self.watcher and held is not None and PST.load()['state'] == 'held':
+                self.watcher.held_gap = held
+            raise
         finally:
             self.st.ori = ori                                  # 다음 이동은 다시 잡는 자세
         if flip is not None:
@@ -667,7 +677,8 @@ class RealIO:
         if close:
             time.sleep(0.3)
             g = self.gap()
-            if self.watcher and g is not None and g >= self.no_pen_gap_mm:
+            # 붓펜 범위 안일 때만 감시 시작 (예전 기준 4 mm는 범위 6.5~13과 달라, 4~6.5 mm로 닫히면 바로 낙하로 뜸)
+            if self.watcher and g is not None and self.pen_range[0] <= g <= self.pen_range[1]:
                 self.watcher.held_gap = g
 
     def stop_motion(self):
@@ -702,6 +713,8 @@ class Watcher:
     - 드라이버 끊김 토픽: 받으면 disconnected = True (FSM은 다음 동작 실패로 E3을 만남) [토픽 이름·타입 확인 필요]
     """
     pen_range = None                       # RealIO.connect가 robot.yaml gripper.pen_gap_mm로 채움 (범위 밖 = 빠짐, #31)
+    drop_hold_s = 0.3                      # 낙하 조건이 이 시간 넘게 이어질 때만 E6 (폭 토픽 한 번 튄 값으로 멈추지 않게, 12/15)
+    _bad_since = None
 
     def __init__(self, node, drop_mm=1.5, joint_topic='/onrobot_joint_states',
                  disconnect_topic=f'{T.DSR_NS}/robot_disconnection'):
@@ -746,20 +759,30 @@ class Watcher:
             self._w, self._t = w, time.monotonic()
         self.check_drop(w)
 
-    def check_drop(self, w, pad=5.0):
+    def check_drop(self, w, pad=5.0, now=None):
         fsm, held = self.fsm, self.held_gap
         if fsm is None or held is None or fsm.pen_at != F.PenAt.HAND or fsm.pen_dropped:
+            self._bad_since = None
             return
         g = w - 2 * pad
         out = self.pen_range is not None and not (self.pen_range[0] <= g <= self.pen_range[1])   # #31 pen_state.dropped
-        if g < held - self.drop_mm or out:
-            self.held_gap = None
-            try:
-                import pen_state as PST
-                PST.save('empty', 'hanseokbot_node', f'붓펜 빠짐: 폭 {held:.1f} → {g:.1f} mm')
-            except Exception:  # noqa: BLE001
-                pass
-            fsm.raise_fault(F.RobotFault('E6', f'붓펜 낙하 (폭 {held:.1f} → {g:.1f} mm)'))
+        if not (g < held - self.drop_mm or out):
+            self._bad_since = None
+            return
+        now = time.monotonic() if now is None else now
+        if self._bad_since is None:                        # 처음 본 이상한 값: 이어지는지 본다
+            self._bad_since = now
+            return
+        if now - self._bad_since < self.drop_hold_s:
+            return
+        self._bad_since = None
+        self.held_gap = None
+        try:
+            import pen_state as PST
+            PST.save('empty', 'hanseokbot_node', f'붓펜 빠짐: 폭 {held:.1f} → {g:.1f} mm')
+        except Exception:  # noqa: BLE001
+            pass
+        fsm.raise_fault(F.RobotFault('E6', f'붓펜 낙하 (폭 {held:.1f} → {g:.1f} mm)'))
 
     def _on_disc(self, msg):
         self.disconnected = True

@@ -83,6 +83,7 @@ HS.writing = (function () {
   function startTimeout(ms) {
     clearTimeout(timeoutTimer);
     const limit = timeoutOf(job);
+    if (!limit) return;                // 0 = 시간 초과 잠금 끔 (12/15 사용자 결정: 끝 판단은 로봇의 write_done·연결 끊김으로)
     timeoutTimer = setTimeout(() => HS.lock.lock('timeout', `${limit / 1000}초 안에 완료 신호 없음`), ms);
   }
 
@@ -148,7 +149,8 @@ HS.writing = (function () {
   function resume() {
     const saved = loadJob();
     if (!saved || !saved.job) return false;
-    const left = timeoutOf(saved.job) - (Date.now() - saved.startedAt);
+    const limit = timeoutOf(saved.job);
+    const left = limit ? limit - (Date.now() - saved.startedAt) : Infinity;   // 0 = 시간 초과 끔
     job = saved.job;
     logId = saved.logId;
     total = totalOf(job);

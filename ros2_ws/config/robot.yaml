@@ -141,8 +141,8 @@ pen_station:                       # 붓펜 거치대에서 집기·꽂기 (tool
                                    #   붓 끝이 2d 옮겨 감 (12/15 실기: 보정 없이 돌려 꽂기 5번 모두 입구 3.5 mm 위에 걸림).
                                    #   place --trial --flip --offset DX,DY로 들어가는 위치를 찾아 여기에 (--offset은 이 위에 더해짐)
                                    #   12/15 13:00: (−0.5, +4.0)에서 1회 들어감 → 잠정값 (중심 기준 시험용, 반복 확인 전)
-  recover:                         # B 꽂기 복구: 걸리면 스스로 찾아 들어가기 (place --recover, 2026-12-15, 실기 전이라 기본 꺼짐)
-    enabled: false                 #   근거: 12/15 꽂기 시험 28회 (logs/place_trials.csv, docs/2026-12-15/figures/2_*)
+  recover:                         # B 꽂기 복구: 걸리면 스스로 찾아 들어가기 (place --recover, 2026-12-15, 기본 켬 — 끄려면 place --no-recover 또는 false)
+    enabled: true                  #   12/15 사용자 결정으로 기본 켬. 근거: 12/15 꽂기 시험 28회 (logs/place_trials.csv, docs/2026-12-15/figures/2_*)
     tries: 4                       # 한 판에 꽂기 시도 수 (첫 시도 포함). 못 넣으면 홈 갔다가 다음 판
     rounds: 2                      # 판 수 (사용자 결정 12/15: 4번 × 2판, 그래도 못 넣으면 쥔 채 홈에서 사람 확인)
     lift_mm: 5                     # 다시 넣기 전 꽂기 시작 높이(잡는 z + 18)보다 이만큼 위로 올라가 옆으로 옮김

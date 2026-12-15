@@ -100,6 +100,7 @@ QTableWidget { background: #fffdf8; alternate-background-color: #faf6ee; border:
 QHeaderView::section { background: #fffdf8; color: #8a7f72; border: none; border-bottom: 1px solid #ece4d4;
   padding: 7px 8px; font-weight: 600; font-size: 12px; }
 QGroupBox QTableWidget { border: none; border-radius: 0; }
+QTableWidget#cmdLog { font-size: 15px; }
 QLabel#light { color: #b9ad98; font-size: 12px; padding: 0 4px; }
 QPushButton#modeBtn { background: transparent; color: #d8ccb6; border: 1px solid #5c5248; border-radius: 14px; padding: 5px 14px; }
 QPushButton#modeBtn[dev="true"] { background: #b5772b; color: white; border: none; }
@@ -414,10 +415,15 @@ class AdminWindow(QMainWindow):
         for i in range(3):
             h.setSectionResizeMode(i, QHeaderView.ResizeToContents)
         h.setStretchLastSection(True)
-        self.table.setMinimumHeight(90)
+        # 12/15 사용자: 아래 기록 칸이 너무 작아 보기 힘듦 → 기본 높이를 키우고(위:아래 = 3:2), 긴 메모는 줄바꿈해 다 보이게
+        self.table.setObjectName("cmdLog")
+        self.table.setWordWrap(True)
+        self.table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.table.setMinimumHeight(260)
         self.split.addWidget(self.table)
-        self.split.setStretchFactor(0, 4)
-        self.split.setStretchFactor(1, 1)
+        self.split.setStretchFactor(0, 3)
+        self.split.setStretchFactor(1, 2)
+        self.split.setSizes([600, 400])
 
     def _sim_box(self):
         box = QGroupBox("시뮬레이션: 로봇 상황 흉내")
@@ -628,6 +634,8 @@ class AdminWindow(QMainWindow):
                 it.setFont(f)
             if i == 2:
                 it.setForeground(QColor(color))
+            if i == 3:
+                it.setToolTip(v)
             self.table.setItem(0, i, it)
         while self.table.rowCount() > config.LOG_ROWS:
             self.table.removeRow(self.table.rowCount() - 1)

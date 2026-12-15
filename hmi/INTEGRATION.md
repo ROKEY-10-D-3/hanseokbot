@@ -32,7 +32,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 | 6 | 쓸 수 없는 글자 [각주 1] | `static/available_chars.json`·`static/blocked_chars.json`(생성 파일, `glyph_data/scripts/export_available_chars.py`·`export_blocked_chars.py`) + PyQt `콘텐츠 > 예외 글자`(DB) | 672자 중 검사기 오류 1자(벤) 막음 (smooth_v13) | 채택안이 바뀌면 두 스크립트 다시 실행 (README '쓸 수 없는 글자 막기') |
 | 7 | 보내는 글자 형식 확인 | `static/js/screens/writing.js:113` | String에 한글 그대로 | 로봇 노드 담당 |
 | 8 | (선택) 관리자 비밀번호 | `static/js/config.js:60` | `admin` | 운영 전 |
-| 9 | (선택) 작성 타임아웃 | `static/js/config.js:78` | 5분 | 가장 긴 문구(18칸) 작성 시간 + 여유 |
+| 9 | (선택) 작성 타임아웃 | `static/js/config.js` `WRITE_TIMEOUT_MS` | 0 = 끔 (12/15 사용자 결정) | 켜려면 ms로 (예전 5분). 쓸 때마다 집기·꽂기·꽂기 복구 시간까지 넉넉히 |
 | 10 | 로봇 응답 없음 잠금 | `static/js/config.js` `ROBOT_STATUS_STALE_MS` | `5000` (12/14 켬) | 로봇 노드가 `robot_status`를 1초마다 보냄(hanseokbot_node). 화면을 켠 뒤 상태를 한 번 받은 다음부터 잼. 끄려면 `null` |
 
 > 토픽명을 바꾸면 **1번과 2번을 같이** 바꿔야 가짜 로봇 도구도 계속 쓸 수 있습니다.
@@ -56,7 +56,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
    (웹은 받은 숫자 n만큼 앞에서부터 채웁니다. 숫자를 건너뛰어도 괜찮지만 줄어들면 안 됩니다.)
 2. 받은 문자열은 **완성형 한글(가~힣)과 공백(' ')만**, **띄어쓰기 포함 18칸 이하**(A5·여백 25 mm·칸 25 mm → 6칸 × 3줄)로 들어옵니다. 웹은 앞뒤 공백 제거·연속 공백은 하나로 줄여서 보냅니다. 웹 미리보기는 `ros2_ws/tools/paper_layout.py arrange(mode='center')`와 같은 **가운데 정렬**(어절 단위 줄 나눔, 줄마다 가로 가운데, 덩어리 세로 가운데)로 그립니다. 로봇 `write_text.py`도 기본이 가운데 정렬이라 옵션 없이 쓰면 같은 자리입니다(예전 방식 `--align top_left`로 돌리면 `config.js` `PAPER.ALIGN`도 `'top_left'`로). 배치 규칙을 바꾸면 `static/js/paper.js`도 같이 바꾸고 `hmi/tests/test_paper_js_matches_python.py`를 돌려 주세요.
 3. 한 번에 **작업 하나**입니다. 웹은 `write_done`을 받기 전에는 다음 글자를 보내지 않습니다.
-4. 쓰다가 멈추게 되면 `write_done(false)`나 `robot_status("error")`를 보내 주세요. 아무것도 안 보내면 **5분 뒤 타임아웃 잠금**이 걸립니다.
+4. 쓰다가 멈추게 되면 `write_done(false)`나 `robot_status("error")`를 보내 주세요. (작성 타임아웃은 12/15부터 기본 꺼짐: 아무것도 안 보내면 화면은 계속 '작성 중'. 노드가 죽은 경우는 `ROBOT_STATUS_STALE_MS` 잠금이 잡음)
 5. glyph_db에 없는 글자를 받으면 `write_rejected`(이유)를 보내 주세요(2026-12-14 결정. 예전에는 `write_done(false)`라 화면이 잠겼음. 웹이 `available_chars.json`으로 미리 막지만 목록과 glyph_db가 어긋날 수 있으니 로봇 쪽 검사도 유지). 목록에 있는데 못 쓰는 글자는 그 글자를 관리자 화면 **예외 글자**에 추가하면 다음부터 웹이 미리 막습니다.
 6. ⚠ **`robot_status`는 반드시 1초마다 다시 보냅니다** (12/14부터 필수). 화면은 `config.js`의 `ROBOT_STATUS_STALE_MS`(`5000`, 사용자 결정) 동안 상태가 안 오면 `로봇 응답 없음`으로 잠급니다(화면을 켠 뒤 첫 상태를 받은 다음부터 잼). **노드를 고치다가 1초 발행을 지우거나 주기를 늘리면 화면이 계속 잠깁니다.** 그럴 때는 `ROBOT_STATUS_STALE_MS`도 같이 바꾸세요. hanseokbot_node는 FSM과 따로 도는 타이머(`StatusBeat`, 주기 `hmi_topics.STATUS_PERIOD_S`)로 보내고, 간격이 2.5초를 넘으면 노드 로그에 경고를 남깁니다. `ros2_ws/tools/tests/test_hanseokbot_node.py`의 `test_status_period_*`·`test_heartbeat_*`가 이 약속을 지키는지 봅니다. `tools/fake_robot.py`와 `tools/mock_rosbridge.py`도 1초마다 보냅니다.
 7. **붓펜 낙하는 한 번만 보내면 놓칠 수 있습니다**(그 순간 rosbridge가 재연결 중이면 사라짐). 붓펜을 다시 꽂을 때까지 `pen_dropped(true)`를 1초마다 보내고, 같이 `robot_status("error")`도 보내 주세요. 웹은 둘 중 하나만 받아도 잠급니다.
@@ -107,7 +107,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 
 - `job`은 `hmi/portrait.py convert()` 결과입니다. 종이 mm(왼쪽 위 원점, y 아래) 좌표의 초상화 획 `portrait.strokes = [[[x, y, 굵기mm], …], …]`(그리는 순서)과 글 칸 `name.cells = [{ch, x, y, size}]`(세로쓰기 20 mm, 한 열 4자·어절마다 왼쪽으로 열 바꿈, 최대 2열, 오른쪽 끝·아래쪽 맞춤). '이대로 그리기'를 누르면 같은 내용이 `hmi/portraits/<시각>_<토큰>.json`에도 남습니다(다시 찍은 사진·원본 사진은 저장 안 함).
 - 로봇 노드(`ros2_ws/tools/hanseokbot_node.py`)가 이 토픽을 받습니다(12/15, `Bridge.on_draw_portrait` → FSM `submit_portrait`, 글씨와 같은 펜 집기·길들이기·홈 순서, 기울여 잡은 붓펜 길이). 실기 확인 전입니다. 노드 밖에서 손으로 돌릴 때는 `ros2_ws/tools/draw_portrait.py`의 `plan(job, ws, cfg)` → `run(robot, steps, ws, on_progress=…, should_stop=…)`를 부르면 됩니다. `on_progress(n)`이 위 진행률 숫자를 그대로 줍니다. 손으로 돌리기: `python3 ros2_ws/tools/draw_portrait.py hmi/portraits/<파일>.json --plan`(계획만) / `--hover-mm 30`(허공).
-- 글씨와 같은 약속(§2 약속 3·4·8: 한 번에 하나, 쓰는 동안 `writing` 유지, 실패면 `write_done(false)`)을 지킵니다. 초상화 타임아웃은 `config.js PORTRAIT.TIMEOUT_MS`(20분)입니다.
+- 글씨와 같은 약속(§2 약속 3·4·8: 한 번에 하나, 쓰는 동안 `writing` 유지, 실패면 `write_done(false)`)을 지킵니다. 초상화 타임아웃은 `config.js PORTRAIT.TIMEOUT_MS`(12/15부터 0 = 끔)입니다.
 - 글자 데이터에 없는 글자가 오면 `plan()`이 `ValueError`(글자 데이터에 없음)를 내니 `write_done(false)`를 보내 주세요.
 
 ### 로봇 노드 최소 예시 (rclpy, 구조 설명용. 실제 노드는 `ros2_ws/tools/hanseokbot_node.py`)
