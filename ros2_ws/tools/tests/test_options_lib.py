@@ -8,8 +8,9 @@ import options_lib as O  # noqa: E402
 
 
 def _write_text_parser():
-    """write_text.main()의 argparse 부분만 꺼내 기본값을 본다 (로봇·설정 파일 없이)"""
-    src = (Path(__file__).resolve().parents[1] / 'write_text.py').read_text(encoding='utf-8')
+    """write_text.main()의 argparse 부분만 꺼내 기본값을 본다 (로봇·설정 파일 없이).
+    본체는 write_text_tilt.py (write_text.py는 같은 모듈을 가리키는 호환용 별칭, 12/15)"""
+    src = (Path(__file__).resolve().parents[1] / 'write_text_tilt.py').read_text(encoding='utf-8')
     i, j = src.index('def main():'), src.index('    # 기본값 = config/options.json')
     ns = {}
     exec('import argparse\n__doc__ = ""\n' + src[i:j].replace('def main():', 'def _mk():') + '    return ap\n', ns)

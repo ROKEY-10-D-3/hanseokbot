@@ -56,7 +56,7 @@ def title_of(path: Path) -> str:
 
 
 def main() -> None:
-    files = subprocess.check_output(['git', 'ls-files', '*.md', '*.html'], cwd=ROOT, text=True).splitlines()
+    files = subprocess.check_output(['git', 'ls-files', '-z', '*.md', '*.html'], cwd=ROOT, text=True).rstrip('\0').split('\0')
     files = sorted(f for f in files if f not in SKIP)
     groups: dict[str, list[tuple[str, str]]] = {name: [] for name, _ in AREAS}
     for f in files:

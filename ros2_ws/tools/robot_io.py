@@ -238,6 +238,9 @@ def _fault(e, code='E9'):
 
 
 class RealIO:
+    force_guard = None                              # (limit N, hold s): connect가 robot.yaml force_guard로 채움 (E5)
+    pen_range = (6.5, 13.0)                         # 쥔 붓펜 폭 범위: connect가 robot.yaml gripper.pen_gap_mm로 채움
+
     def __init__(self, log=print, watcher=None, no_pen_gap_mm=4.0):
         self.log = log
         self.watcher = watcher
@@ -254,6 +257,11 @@ class RealIO:
             self.cfg, self.ws = load_setup()
             self.ps = self.cfg['pen_station']
             self.pad = float((self.cfg.get('gripper') or {}).get('pad_mm', 5))
+            self.pen_range = tuple((self.cfg.get('gripper') or {}).get('pen_gap_mm', (6.5, 13.0)))   # 쥔 붓펜 폭 (pen_state, #31)
+            fg = self.cfg.get('force_guard') or {}
+            self.force_guard = (float(fg.get('limit_n', 1.2)), float(fg.get('hold_s', 0.1)))     # E5 (write_text_tilt와 같은 값)
+            if self.watcher:
+                self.watcher.pen_range = self.pen_range
             self.writer = Writer(self.cfg, self.ws, opts=load_opts(self.log))
             self._log_opts(self.writer)
             gp = self.writer.grip                              # 붓펜 잡는 방식 (12/15 기본 = 기울여 깊게 잡기, robot.yaml tilt_grip)
@@ -403,10 +411,11 @@ class RealIO:
         return None if w is None else w - 2 * self.pad
 
     def pen_in_hand(self):
-        g = self.gap()
-        if g is None:
-            return None
-        return self.no_pen_gap_mm <= g < 40.0      # 열려 있으면(≈50 mm) 안 쥠
+        """붓펜을 쥐었는지 (#31 pen_state와 같은 판단): 폭을 읽으면 robot.yaml gripper.pen_gap_mm 안이면 쥠,
+        못 읽으면 기록 파일 ros2_ws/state/pen_state.json (pen_station·write_text_tilt가 남김). 기록도 모르면 None."""
+        import pen_state as PST
+        state, _ = PST.decide(self.gap(), getattr(self, 'pen_range', (6.5, 13.0)), PST.load())
+        return {'held': True, 'empty': False}.get(state)
 
     # ------------------------------------------------ 동작 (모두 FSM 스레드)
     def _move_steps(self, steps, check):
@@ -427,8 +436,12 @@ class RealIO:
                     xyz, sp = arg
                     self.st.move(xyz, *speeds[sp])
                     self._arrived(xyz, note)
+                elif act == 'turn':                            # 돌려 꽂기 (#31): 제자리에서 자세만 바꿔 그 자세를 유지
+                    xyz, ori = arg
+                    self.st.ori = list(ori)
+                    self.st.move(xyz, self.PS.TURN_VEL, self.PS.TURN_ACC)
                 elif act == 'insert':
-                    self.PS.place_insert(self.st, arg, self.ps)
+                    self.PS.place_insert(self.st, arg, self.ps, record=True)   # 꽂고 열면 pen_state = empty
             except F.RobotFault:
                 raise
             except BaseException as e:  # noqa: BLE001 - pen_station은 SystemExit로 알림
@@ -449,11 +462,15 @@ class RealIO:
     def _after_close(self):
         time.sleep(0.3)                                    # 폭 토픽이 따라올 시간 [확인 필요]
         g = self.gap()
+        import pen_state as PST
         if g is None:
             self.log('그리퍼 폭을 못 읽음 → 파지 확인 못 함 (FSM_DESIGN 3절 확인할 것 1)')
+            PST.save('held', 'hanseokbot_node pick', '그리퍼 닫음 (폭 못 읽음)')
             return
-        if g < self.no_pen_gap_mm:
-            raise F.NoPen(f'거치대에 붓펜 없음 (닫은 폭 {g:.1f} mm)')
+        if PST.from_gap(g, self.pen_range) != 'held':          # #31 pen_station run과 같은 판단 (E2)
+            PST.save('empty', 'hanseokbot_node pick', f'닫은 뒤 폭 {g:.1f} mm: 빈손으로 닫힘')
+            raise F.NoPen(f'거치대에 붓펜 없음 (닫은 폭 {g:.1f} mm, 붓펜 범위 {self.pen_range[0]:g}~{self.pen_range[1]:g})')
+        PST.save('held', 'hanseokbot_node pick', f'그리퍼 닫음 (폭 {g:.1f} mm)')
         if self.watcher:
             self.watcher.held_gap = g
 
@@ -461,10 +478,35 @@ class RealIO:
         self._move_steps(self.PS.plan('pick', self.grip, self.ps), check)
 
     def place(self, check):
-        self._move_steps(self.PS.plan('place', self.grip, self.ps), check)
+        """pen_station.py place와 같음 (#31): robot.yaml flip_on_place면 180° 돌려 꽂기(flip_offset_mm 보정),
+        recover.enabled면 걸렸을 때 찾아 들어가기(place_with_recovery, 단계 사이 check 없음 — 정지는 move_stop으로)."""
+        import pen_state as PST
+        PS, ps = self.PS, self.ps
+        ori = list(self.cfg['robot']['orientation'])
+        g, flip = list(self.grip), None
+        if ps.get('flip_on_place'):
+            flip = ori
+            fo = [float(v) for v in (ps.get('flip_offset_mm') or (0.0, 0.0))]
+            g = [g[0] + fo[0], g[1] + fo[1], g[2]]
+        rc = dict(ps.get('recover') or {})
+        try:
+            if rc.get('enabled'):
+                check()
+                try:
+                    PS.place_with_recovery(self.st, g, ps, ori, flip is not None,
+                                           {'pad': self.pad, 'range': self.pen_range}, rc)
+                except BaseException as e:  # noqa: BLE001 - SystemExit
+                    raise self.robot_state_fault() or F.PlaceFailed(str(e))
+                self._home_sol()
+            else:
+                self._move_steps(PS.plan('place', g, ps, flip=flip), check)
+        finally:
+            self.st.ori = ori                                  # 다음 이동은 다시 잡는 자세
+        if flip is not None:
+            PST.flip_side('hanseokbot_node place')
         if self.watcher:
             self.watcher.held_gap = None
-        return '꽂음 (판정값: ros2_ws/logs/place_*.csv)'
+        return ('돌려 ' if flip is not None else '') + '꽂음 (판정값: ros2_ws/logs/place_*.csv)'
 
     # ------------------------------------------------ 설정 다시 읽기 (12/15: PyQt에서 저장하면 다음 글씨부터)
     def _log_opts(self, w):
@@ -501,9 +543,9 @@ class RealIO:
 
     def warmup(self, check):
         for s in self.writer.warmup_path():
-            self.write_stroke(s, check)
+            self.write_stroke(s, check, guard=False)           # 길들이기 선은 E5 감시 안 함 (write_text_tilt와 같음)
 
-    def write_stroke(self, stroke, check):
+    def write_stroke(self, stroke, check, guard=True):
         """write_text main()의 획 하나와 같은 순서: 공중 이동 → 내리기 → 스플라인(폴링) → 들기."""
         entry, pts, exit_ = stroke
         r, w = self.r, self.writer
@@ -524,7 +566,15 @@ class RealIO:
             raise
         except Exception as e:  # noqa: BLE001
             raise self.robot_state_fault() or _fault(e)
-        self._spline(pts + [exit_], check)
+        fg = None
+        if guard and self.force_guard:                     # E5 (#31): 진입점(공중)에 멈춘 채 기준 힘 → 쓰는 중 ΔFz 감시
+            from dsr_robot import ForceGuard
+            base, _ = r.force_still()
+            if math.isfinite(base[2]):
+                fg = ForceGuard(base[2], self.force_guard[0], self.force_guard[1], '획')
+            else:
+                self.log('경고: 공중 기준 힘을 못 읽음 → 이 획은 과도한 누름 감시 안 함')
+        self._spline(pts + [exit_], check, fg)
         self._arrived(exit_, '획 끝')
         try:
             self._watched('line', up, check, '획 끝 들기', vel=av, acc=aa)
@@ -534,7 +584,7 @@ class RealIO:
         except Exception as e:  # noqa: BLE001
             raise self.robot_state_fault() or _fault(e)
 
-    def _spline(self, pts, check):
+    def _spline(self, pts, check, guard=None):
         """Robot._movesx_logged와 같은 폴링에 check()와 로봇 상태 확인을 더함 (인계 4절 첫 위험)."""
         D, r, w = self.r.D, self.r, self.writer
         for i in range(0, len(pts), 100):
@@ -553,6 +603,13 @@ class RealIO:
                 c0 = time.monotonic()
                 check()                                    # 정지·일시정지·감시 깃발 (일시정지면 여기서 기다림)
                 t0 += time.monotonic() - c0                # 일시정지한 시간은 시간 초과에서 뺌
+                if guard is not None:                      # E5: write_text_tilt(dsr_robot._movesx_logged)와 같은 판정
+                    from dsr_robot import OverPress
+                    try:
+                        guard.check(time.monotonic(), r.force_or_nan()[2], r.current())
+                    except OverPress as e:
+                        self.stop_motion()
+                        raise F.RobotFault('E5', str(e))   # can_move=True → FSM이 들어 올림 (공통 규칙 1)
                 if D.check_motion() != 0:
                     busy = True
                 elif busy or time.monotonic() - t0 > 0.5:
@@ -637,6 +694,7 @@ class Watcher:
     - /onrobot_joint_states: 그리퍼 폭 (구독 하나를 계속 둠). 쥔 폭보다 drop_mm 넘게 줄면 붓펜 낙하(E6)
     - 드라이버 끊김 토픽: 받으면 disconnected = True (FSM은 다음 동작 실패로 E3을 만남) [토픽 이름·타입 확인 필요]
     """
+    pen_range = None                       # RealIO.connect가 robot.yaml gripper.pen_gap_mm로 채움 (범위 밖 = 빠짐, #31)
 
     def __init__(self, node, drop_mm=1.5, joint_topic='/onrobot_joint_states',
                  disconnect_topic=f'{T.DSR_NS}/robot_disconnection'):
@@ -685,9 +743,16 @@ class Watcher:
         fsm, held = self.fsm, self.held_gap
         if fsm is None or held is None or fsm.pen_at != F.PenAt.HAND or fsm.pen_dropped:
             return
-        if w - 2 * pad < held - self.drop_mm:
+        g = w - 2 * pad
+        out = self.pen_range is not None and not (self.pen_range[0] <= g <= self.pen_range[1])   # #31 pen_state.dropped
+        if g < held - self.drop_mm or out:
             self.held_gap = None
-            fsm.raise_fault(F.RobotFault('E6', f'붓펜 낙하 (폭 {held:.1f} → {w - 2 * pad:.1f} mm)'))
+            try:
+                import pen_state as PST
+                PST.save('empty', 'hanseokbot_node', f'붓펜 빠짐: 폭 {held:.1f} → {g:.1f} mm')
+            except Exception:  # noqa: BLE001
+                pass
+            fsm.raise_fault(F.RobotFault('E6', f'붓펜 낙하 (폭 {held:.1f} → {g:.1f} mm)'))
 
     def _on_disc(self, msg):
         self.disconnected = True

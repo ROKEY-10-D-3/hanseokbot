@@ -479,3 +479,116 @@ def test_watched_stop_request_during_move(writer):
 def test_off_segment():
     assert R._off_segment((5, 3, 0), (0, 0, 0), (10, 0, 0)) == pytest.approx(3)
     assert R._off_segment((-4, 3, 0), (0, 0, 0), (10, 0, 0)) == pytest.approx(5)
+
+
+# ------------------------------------------------ main #31 (예외 처리·write_text_tilt·돌려 꽂기)에 맞춤
+def test_writer_uses_measured_tilt_calibration(writer):      # 12/15 실측: 기울여 잡은 붓펜 39.56 mm, 0점 −0.6 mm (grip tilt)
+    cfg, ws = R.load_setup()
+    t = (ws.get('pen') or {}).get('tilt') or {}
+    if t.get('length_mm') is None or (ws.get('pen_zero') or {}).get('grip') != 'tilt':
+        pytest.skip('이 저장소의 workspace.json에 기울여 잡기 실측값 없음')
+    assert writer.ws['pen']['length_mm'] == t['length_mm']
+    assert writer.offset == ws['pen_zero']['offset_mm']
+    assert not [m for m in writer.grip_msgs if m.startswith('경고')]   # 길이·0점 경고 없음 (실측)
+
+
+def test_pen_in_hand_uses_record_when_width_unknown():      # pen_state 기록 (pen_station·write_text_tilt와 같음)
+    import pen_state as PST
+    io = R.RealIO(log=lambda m: None, watcher=W(None))
+    io.pad = 5.0
+    assert io.pen_in_hand() is None                         # 기록 없음 → 모름
+    PST.save('held', 'test')
+    assert io.pen_in_hand() is True
+    PST.save('empty', 'test')
+    assert io.pen_in_hand() is False
+    io.watcher = W(9.4 + 10)                                # 폭을 읽으면 폭이 이김 (기울여 잡은 붓펜 9.4 mm)
+    assert io.pen_in_hand() is True
+    io.watcher = W(5.0 + 10)                                # 붓펜 범위(6.5~13) 밖
+    assert io.pen_in_hand() is False
+
+
+def test_after_close_checks_pen_range_and_records():
+    import pen_state as PST
+    io = R.RealIO(log=lambda m: None, watcher=W(2.7 + 10))
+    io.pad = 5.0
+    with pytest.raises(F.NoPen):
+        io._after_close()
+    assert PST.load()['state'] == 'empty'
+    io.watcher = W(9.4 + 10)
+    io._after_close()
+    assert PST.load()['state'] == 'held' and io.watcher.held_gap == pytest.approx(9.4)
+
+
+def test_watcher_out_of_pen_range_is_drop():                 # #31 pen_state.dropped: 붓펜 범위 밖이면 빠짐
+    import pen_state as PST
+    w = R.Watcher.__new__(R.Watcher)
+    w.drop_mm, w.held_gap, w.fsm, w.pen_range = 5.0, 9.4, FakeFSM(), (6.5, 13.0)
+    w.check_drop(14.0 + 10)                                 # 열림 쪽으로 범위 밖
+    assert [f.code for f in w.fsm.faults] == ['E6'] and PST.load()['state'] == 'empty'
+
+
+class ForceD(FakeD):
+    def __init__(self, fz):
+        super().__init__([2] * 50)
+        self.fz = list(fz)
+
+
+class ForceRobot(FakeRobot):
+    def force_or_nan(self):
+        return [0.0, 0.0, self.D.fz.pop(0) if self.D.fz else 0.0, 0, 0, 0]
+
+    def force_still(self):
+        return [0.0, 0.0, 0.0], 0.01
+
+
+def test_spline_force_guard_e5(writer):                      # E5 과도한 누름: write_text_tilt와 같은 ForceGuard
+    from dsr_robot import ForceGuard
+    D = ForceD([0.2] * 3 + [2.0] * 20)
+    io = real_io(D, writer)
+    io.r = ForceRobot(D)
+    with pytest.raises(F.RobotFault) as e:
+        io._spline([(0, 0, 0), (1, 0, 0)], lambda: None, ForceGuard(0.0, 1.2, 0.05, '획'))
+    assert e.value.code == 'E5' and e.value.can_move is True and 'stop' in D.calls
+
+
+def test_write_stroke_guard_only_on_strokes(writer):         # 길들이기 선은 감시 안 함, 획은 진입점에서 기준 힘
+    D = FakeD([2, 0] * 4)
+    io = real_io(D, writer)
+    io.r = ForceRobot(D)
+    io.force_guard = (1.2, 0.1)
+    seen = []
+    orig = io._spline
+    io._spline = lambda pts, check, guard=None: (seen.append(guard), orig(pts, check))[1]
+    st = ((0, 0, 1), [(0, 0, 0), (1, 0, 0)], (2, 0, 1))
+    io.write_stroke(st, lambda: None)
+    io.write_stroke(st, lambda: None, guard=False)
+    assert seen[0] is not None and seen[0].limit == 1.2 and seen[1] is None
+
+
+def test_place_flips_like_pen_station(writer, monkeypatch):  # #31: place 돌려 꽂기 기본 (robot.yaml flip_on_place)
+    import pen_station as PS
+    import pen_state as PST
+    D = FakeD([])
+    io = real_io(D, writer)
+    cfg, _ = R.load_setup()
+    io.PS, io.ps, io.grip = PS, dict(cfg['pen_station']), [500.0, 0.0, 105.87]
+    io.ps['recover'] = {'enabled': False}
+    io.cfg = {'robot': {'orientation': [90.0, 150.0, 90.0]}}
+    moves = []
+
+    class St:
+        ori = [90.0, 150.0, 90.0]
+        def home(self): moves.append(('home',))
+        def gripper(self, close): moves.append(('grip', close))
+        def move(self, xyz, v, a): moves.append(('move', tuple(xyz), tuple(self.ori)))
+    io.st = St()
+    io._arrived = lambda *a: None
+    io._home_sol = lambda: None
+    monkeypatch.setattr(PS, 'place_insert', lambda st, z, ps, old=False, record=False: moves.append(('insert', record)))
+    io.ps['flip_on_place'] = True
+    msg = io.place(lambda: None)
+    turned = [m for m in moves if m[0] == 'move' and m[2] != (90.0, 150.0, 90.0)]
+    fo = io.ps.get('flip_offset_mm') or (0, 0)
+    assert turned and msg.startswith('돌려') and ('insert', True) in moves
+    assert turned[-1][1][:2] == pytest.approx((500.0 + fo[0], 0.0 + fo[1]))
+    assert io.st.ori == [90.0, 150.0, 90.0] and PST.load_side()['side'] == 'back'

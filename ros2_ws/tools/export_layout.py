@@ -19,7 +19,7 @@ ROOT = HERE.parents[1]
 import sys  # noqa: E402
 
 sys.path.insert(0, str(HERE))
-import write_text as T  # noqa: E402
+import write_text_tilt as T  # noqa: E402
 
 
 def layout_info(cfg, cell=None):

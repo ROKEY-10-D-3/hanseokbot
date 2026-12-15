@@ -11,6 +11,40 @@ import math
 import time
 
 
+class OverPress(RuntimeError):
+    """E5 과도한 누름: 획을 쓰는 중 누른 힘(ΔFz = Fz − 획 시작 전 공중 기준)이 문턱을 hold_s 넘게 넘음."""
+
+    def __init__(self, dfz, limit, hold_s, where, pos):
+        super().__init__(f'과도한 누름 (E5, {where}): ΔFz {dfz:+.2f} N > 문턱 {limit:g} N이 {hold_s:g} s 넘게 '
+                         f'(손끝 {pos[0]:.1f}, {pos[1]:.1f}, {pos[2]:.2f})')
+        self.dfz, self.limit, self.where, self.pos = dfz, limit, where, pos
+
+
+class ForceGuard:
+    """Watches one stroke (E5, 12/15). base = Fz read standing still in the air at the entry point (force_still).
+    Pressing makes Fz go + (12/15 step tests: +0.8~1.5 N at 2 mm, +2.5~3.8 at 3 mm, +4.5~4.7 at 3.5 mm, standing still).
+    While moving, joint friction shifts the estimate by about −1.5 N (−4 ~ +0.7 N in the air, 12/15 writing log), so
+    only the + side is watched, and only when it stays above the limit for hold_s (the estimate updates ~every 30 ms)."""
+
+    def __init__(self, base_fz, limit, hold_s, where):
+        self.base, self.limit, self.hold, self.where = base_fz, limit, hold_s, where
+        self.since = None
+        self.peak = -math.inf
+
+    def check(self, t, fz, pos):
+        if not math.isfinite(fz):
+            return
+        d = fz - self.base
+        self.peak = max(self.peak, d)
+        if d <= self.limit:
+            self.since = None
+            return
+        if self.since is None:
+            self.since = t
+        if t - self.since >= self.hold:
+            raise OverPress(d, self.limit, self.hold, self.where, pos)
+
+
 class Robot:
     def __init__(self, rcfg, node_name='hanseokbot_tool', tcps=None):
         import rclpy
@@ -70,9 +104,13 @@ class Robot:
         that much (movel) so the joint path does not start next to the paper."""
         if lift_mm:
             x, y, z = self.current()
-            self.line(x, y, z + lift_mm)
+            ret = self.line(x, y, z + lift_mm)
+            if ret is not None and ret != 0:
+                raise RuntimeError(f'위로 {lift_mm:g} mm 이동 거부 (movel ret={ret})')
         v, a = self.speeds['travel_j']
-        self.D.movej(self._posj(*self.home_j), vel=v, acc=a)
+        ret = self.D.movej(self._posj(*self.home_j), vel=v, acc=a)
+        if ret is not None and ret != 0:
+            raise RuntimeError(f'홈 이동 거부 (movej ret={ret})')
         self.sol = self.D.get_current_solution_space()  # arm configuration at home, used by movejx
         if self.sol == -1:
             raise RuntimeError('get_current_solution_space failed')
@@ -80,11 +118,63 @@ class Robot:
     def end(self, lift_mm=50.0):
         """Finish a run: lift, go home, disconnect. Home failure is reported, the connection still closes."""
         try:
-            self.home(lift_mm)
+            if self.D.check_motion() != 0:              # 아직 움직이는 중(멈춤 직후 등)이면 먼저 멈춤 확인
+                self.stop_motion()
+            try:
+                self.home(lift_mm)
+            except Exception as e:                      # 한 번 더: 멈춘 직후 첫 명령이 거부될 수 있음 (12/15)
+                print(f'home 복귀 1차 실패: {e} — 1초 뒤 다시')
+                time.sleep(1.0)
+                self.home(lift_mm)
         except Exception as e:                          # e.g. after a controller error: report, don't mask
-            print(f'home 복귀 실패: {e} — 펜던트에서 확인')
+            print(f'home 복귀 실패: {e} — 펜던트에서 확인 (pen_station.py home --mm 50)')
         finally:
             self.close()
+
+    # ---------- 이동 멈추기 (12/15) ----------
+    def stop_motion(self, mode=1, wait_idle=5.0):
+        """Stop the current motion: service <ns>/dsr_controller2/motion/move_stop (dsr_msgs2/MoveStop, stop_mode 1 =
+        DR_QSTOP, the same call the HMI stop button uses — hmi/INTEGRATION.md, 0.2 s 성공 12/14). The installed
+        DSR_ROBOT2.py has NO stop() (12/15: the E6 test printed the error but the stroke went on, so the following
+        home commands were refused and the arm stayed put). Then waits until check_motion() is idle. → True if the
+        service answered success."""
+        import rclpy
+        from dsr_msgs2.srv import MoveStop
+        if not hasattr(self, '_stop_cli'):
+            self._stop_cli = self.node.create_client(MoveStop, 'dsr_controller2/motion/move_stop')
+        ok = False
+        if self._stop_cli.wait_for_service(timeout_sec=2.0):
+            fut = self._stop_cli.call_async(MoveStop.Request(stop_mode=int(mode)))
+            rclpy.spin_until_future_complete(self.node, fut, timeout_sec=2.0)
+            ok = bool(fut.result() is not None and fut.result().success)
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < wait_idle and self.D.check_motion() != 0:
+            time.sleep(0.05)
+        print(f"  이동 멈춤 요청 {'성공' if ok else '실패(서비스 없음·응답 없음)'}, "
+              f"{'정지 확인' if self.D.check_motion() == 0 else '아직 움직이는 중'}")
+        return ok
+
+    # ---------- E6 붓펜 낙하 감시 (12/15) ----------
+    def watch_pen(self, pad_mm, pen_gap_mm, wait=2.0):
+        """Start watching the gripper gap while the pen is held. → first gap [mm], or None when the OnRobot driver
+        does not publish (then nothing is watched)."""
+        import gripper as G
+        self._gap = G.GapWatch(self.node, pad_mm)
+        self._pen_range = tuple(pen_gap_mm)
+        g = self._gap.read(wait=wait)
+        if g is None:
+            self._gap = None
+        return g
+
+    def pen_check(self, where):
+        """Raise pen_state.PenDropped if the watched gap says the pen is gone (no watch / no fresh reading → no check)."""
+        g = getattr(self, '_gap', None)
+        if g is None:
+            return
+        import pen_state as PST
+        gap = g.read()
+        if PST.dropped(gap, self._pen_range):
+            raise PST.PenDropped(gap, where)
 
     def travel(self, x, y, z):
         """Air move with joint interpolation (movejx, robot.yaml speed.travel_j [deg/s, deg/s²]).
@@ -96,15 +186,18 @@ class Robot:
     def line(self, x, y, z, vel=None, acc=None):
         """Straight move (movel). Default robot.yaml speed.fine_l [mm/s, mm/s²]; strokes pass their own vel/acc."""
         v, a = self.speeds['fine_l']
-        self.D.movel(self._posx(x, y, z, *self.ori), vel=vel or v, acc=acc or a, ref=self.D.DR_BASE)
+        return self.D.movel(self._posx(x, y, z, *self.ori), vel=vel or v, acc=acc or a, ref=self.D.DR_BASE)
 
-    def spline(self, pts, vel, acc, const_vel=False, log=None):
+    def spline(self, pts, vel, acc, const_vel=False, log=None, flog=None):
         """Smooth path through [(x, y, z), ...] with the vertical orientation (movesx, base frame).
         The installed DSR_ROBOT2.movesx takes a list of posx; at most 100 points per call (split here, the robot
         stops between chunks). const_vel: vel_opt=DR_MVS_VEL_CONST (installed wrapper: DR_MVS_VEL_NONE 0,
         DR_MVS_VEL_CONST 1; constant speed along the path, real-robot behaviour 확인 필요).
         log: a list → the move runs asynchronously (amovesx) and (t, x, y, z) samples of the current TCP are
-        appended while it runs (speed check, 2026-12-12: strokes were seen not to keep constant speed)."""
+        appended while it runs (speed check, 2026-12-12: strokes were seen not to keep constant speed).
+        flog: a list too (needs log) → each sample also reads get_tool_force: (t, x, y, z, fx, fy, fz) [N, base frame]
+        (E5 과도한 누름, 12/15). One more service call per sample. With self.force_guard (ForceGuard) set, each force
+        reading is checked → OverPress after stopping the robot."""
         opt = self.D.DR_MVS_VEL_CONST if const_vel else self.D.DR_MVS_VEL_NONE
         for i in range(0, len(pts), 100):
             chunk = [self._posx(x, y, z, *self.ori) for x, y, z in pts[i:i + 100]]
@@ -114,9 +207,9 @@ class Robot:
                 self.D.movesx(chunk, vel=vel, acc=acc, ref=self.D.DR_BASE, vel_opt=opt)
             else:
                 plen = sum(math.dist(a, b) for a, b in zip(pts[i:i + 100], pts[i + 1:i + 100]))
-                self._movesx_logged(chunk, vel, acc, opt, log, timeout_s=3 * plen / vel + 10)
+                self._movesx_logged(chunk, vel, acc, opt, log, timeout_s=3 * plen / vel + 10, flog=flog)
 
-    def _movesx_logged(self, chunk, vel, acc, opt, log, timeout_s):
+    def _movesx_logged(self, chunk, vel, acc, opt, log, timeout_s, flog=None):
         """amovesx (returns at once) + poll get_current_posx until check_motion() is idle again.
         Manual: check_motion → 0 DR_STATE_IDLE, 1 INIT, 2 BUSY; amovesx = movesx without waiting (확인 필요: installed
         DSR_ROBOT2.py, 실기). The sample rate is whatever one service round trip allows (printed in the summary).
@@ -136,14 +229,24 @@ class Robot:
         busy = False
         while True:
             t = time.monotonic()
-            log.append((t, *self.current()))
+            pos = self.current()
+            log.append((t, *pos))
+            try:
+                if flog is not None:
+                    f = self.force_or_nan()
+                    flog.append((t, *pos, *f[:3]))
+                    if getattr(self, 'force_guard', None) is not None:
+                        self.force_guard.check(t, f[2], pos)    # E5: 너무 세게 누르면 바로 멈춤
+                self.pen_check('획을 쓰는 중')                  # E6: 쓰는 중 붓펜이 빠지면 바로 멈춤
+            except Exception:
+                self.stop_motion()
+                raise
             if D.check_motion() != 0:
                 busy = True
             elif busy or t - t0 > 0.5:
                 break
             if t - t0 > timeout_s:
-                if hasattr(D, 'stop') and hasattr(D, 'DR_SSTOP'):
-                    D.stop(D.DR_SSTOP)
+                self.stop_motion()
                 raise RuntimeError(f'스플라인이 {timeout_s:.0f} s 안에 끝나지 않음 (멈춤 요청함)')
         if hasattr(D, 'mwait'):
             D.mwait()
@@ -190,6 +293,28 @@ class Robot:
         if not isinstance(f, (list, tuple)) or len(f) != 6 or not all(math.isfinite(v) for v in f):
             raise RuntimeError('get_tool_force failed')
         return [float(v) for v in f]
+
+    def force_or_nan(self):
+        """force() for logging: a failed read gives NaNs instead of stopping the stroke."""
+        try:
+            return self.force()
+        except Exception:
+            return [math.nan] * 6
+
+    def force_still(self, n=8, gap_s=0.02):
+        """Mean and spread of n force readings while the robot stands still (air baseline before a stroke)
+        → ([fx, fy, fz] mean, fz standard deviation). NaN readings are skipped; all failed → NaNs."""
+        fs = []
+        for _ in range(n):
+            f = self.force_or_nan()
+            if all(math.isfinite(v) for v in f[:3]):
+                fs.append(f[:3])
+            time.sleep(gap_s)
+        if not fs:
+            return [math.nan] * 3, math.nan
+        mean = [sum(c) / len(fs) for c in zip(*fs)]
+        sd = math.sqrt(sum((f[2] - mean[2]) ** 2 for f in fs) / len(fs))
+        return mean, sd
 
     # ---------- force probing ----------
     def touch_down(self, t):

@@ -54,6 +54,7 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
 - 시험: `python3 -m pytest ros2_ws/tools/tests -q` (FSM·노드 연결·실제 동작 판정·launch 구조, 로봇 없이). 화면까지: `hmi/TESTING.md` A절 `--fsm`.
 
 - 12/15 main(#22~#27) 반영: 노드도 **기울여 깊게 잡기**(robot.yaml `tilt_grip`, 자세 A 90 B 150 C 90, 거치대 잡는 z `grip_z_mm`)로 집고 씀(`robot_io.Writer`가 `workspace_lib.setup_grip`을 write_text와 같이 부름). 여백 25 mm 침범 검사·길들이기 선 쓰기 영역 안도 같음. 관리자 조작은 PyQt 앱(`hmi/admin_qt`)이 `/hanseokbot/admin_cmd`로 보냄(웹 로봇 조작 없음). 붓 초상화 `/hanseokbot/draw_portrait`도 노드가 받음(12/15, 아래)
+- 12/15 main #31(예외 처리·`write_text_tilt.py` 본체·돌려 꽂기) 반영: 노드 경로는 `write_text_tilt`와 같음(`write_text`는 별칭, 시험이 비교), 보정값은 workspace.json 실측(기울여 잡은 붓펜 39.56 mm, 0점 −0.6 mm). 붓펜을 쥐었는지는 `gripper.pen_gap_mm`(6.5~13 mm) 범위로, 폭을 못 읽으면 `ros2_ws/state/pen_state.json` 기록으로 판단하고, 집기·꽂기·빠짐 때 기록을 남김(pen_station·write_text_tilt와 같은 파일). 획마다 진입점에서 공중 기준 힘을 읽어 쓰는 중 ΔFz가 `force_guard.limit_n`(1.2 N)을 0.1 s 넘게 넘으면 멈춤(E5, 길들이기 선은 감시 안 함). 관리자 `pen_place`는 `flip_on_place`면 180° 돌려 꽂음(`flip_offset_mm` 보정, `recover.enabled`면 찾아 들어가기). 시험은 붓펜 상태 기록을 임시 폴더에 씀(`tests/conftest.py`). **실기 확인 전**
 - 12/15 6차 QA 뒤: 획 쓰기의 공중 이동·내리기·들기를 비동기(`amovel`·`amovejx`)로 보내고 20 ms마다 지켜봄(`RealIO._watched`). 직선 이동이 선분에서 5 mm(공중 이동은 60 mm) 넘게 벗어나면 끝나기를 기다리지 않고 바로 정지 → ERROR(can_move=False). 예전엔 movel이 끝난 뒤에야 알아서 3210 알람부터 ERROR까지 1~1.8초. **가상·실기 확인 전**
 - 12/15 붓 초상화: 노드가 `/hanseokbot/draw_portrait`(JSON `{"id","name","total","job"}`)를 받아 글씨와 같은 순서(CHECK → 펜 집기 → 길들이기 선 → 그리기 → 홈)로 그림. 경로 = `draw_portrait.plan()`(기울여 잡은 붓펜 길이), 진행률 = 초상화 획·이름 글자마다 1 … `total`, 실패·거절은 글씨와 같음(`write_rejected` 또는 `write_done(false)`). 손으로 돌리는 `draw_portrait.py` CLI는 아직 수직 잡기 자세라 노드와 다름. **실기 확인 전**
 **ROS PC·실기에서 확인할 것** (12/14 1차 ROS PC QA: fake 6/8, virtual 4/7, real 안 함 → 아래 1·2·3 고침, 다시 확인)
@@ -116,6 +117,7 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
 순서: `sod` → (다른 터미널) `sodvir` 또는 `sodreal` → `python3 ros2_ws/tools/calibrate.py ...`
 1. **준비**: 종이를 작업대 인서트(구멍)를 피해 로봇 축과 평행하게 놓고, 밑에 2~3장을 깝니다. 테이프는 각 변 가운데에(측정점은 모서리 20 mm 안쪽).
 2. **`workspace`** (붓펜 없이, 그리퍼 **완전히 닫음**(`probe_grip_width_mm: 0`), TCP `GripperDA_v1`):
+   **시작 전 그리퍼 확인(12/15, `check`도 같음):** 그리퍼 폭을 읽어 붓펜을 쥐고 있으면(고무 사이 `pen_gap_mm` 6.5~13 mm) `pen_station.py place`로 먼저 꽂고, 열려 있으면 닫은 뒤 시작합니다. 붓펜 범위도 빈 닫힘(≤4 mm)·열림(≥40 mm)도 아니면 다른 물체로 보고 멈춥니다. 꽂기가 실패하면 매핑을 시작하지 않습니다. 폭을 못 읽으면(OnRobot 드라이버 없음) 붓펜 상태 기록(`ros2_ws/state/pen_state.json`)이 쥐고 있음이면 꽂고, 그 밖엔 눈으로 확인하라고 묻습니다. 끝나면 기록을 '안 쥐고 있음'으로. 기준값 `robot.yaml` `gripper.pen_gap_mm`·`closed_empty_max_mm`·`open_min_mm`, 건너뛰기 `--skip-grip-check`.
    그리퍼를 수직으로 세워 **기준점 TL** 위로 수평 이동 → 종이 위 5~10 mm까지 내리고 Enter. 이때 자세(x y z rx ry rz)를 기록합니다.
    로봇이 5점을 차례로 찾아가 아래로 10 N을 목표로 밀며 내려가다 Fz가 5 N 늘면 접촉으로 기록하고 물러납니다.
    이동은 세 가지로 나눕니다: 공중 이동은 `movejx`(관절 보간, `speed.travel_j`), 종이 근처 내리기·올리기는 `movel`(직선, `speed.fine_l`),
@@ -125,7 +127,7 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
    - 경고: 평면 잔차 RMS 0.3 mm 초과, 가운데가 모서리 평면에서 0.2 mm 넘게 벗어남(판이 휨·종이 뜸), 기울기 1° 초과.
    - `--heights 1`: 저장된 xy·기울기 그대로 가운데 1점만 찍어 높이만 갱신 (종이 장수가 바뀌었을 때 등). `--heights 3`/`4`/`5`는 기울기까지 다시.
    - `--plan`: 로봇 없이 찍을 점만 출력.
-3. **`check`**: 그리퍼 손끝을 5점의 종이 위 2 mm에 띄워 지나갑니다. 간격이 고르면 통과. **붓펜을 쥔 채로 하면 안 됩니다**(붓이 종이에 박힘).
+3. **`check`**: 그리퍼 손끝을 5점의 종이 위 2 mm에 띄워 지나갑니다. 간격이 고르면 통과. **붓펜을 쥔 채로 하면 안 됩니다**(붓이 종이에 박힘) → 12/15부터 시작 전에 확인해서 쥐고 있으면 꽂고 시작.
 4. **붓펜을 집고**(`pen_station.py pick` = 기울여 잡기, 붓펜 길이는 기울여 잡은 채로 `pen --touch`. 수직이면 89.7 mm) → **`zero`**(같은 잡기 자세로 움직임): 평면 위 2 mm(`zero.start_mm` −2.0)부터 평면 아래 2.0 mm(`zero.end_mm`, 12/12 저녁 3.6 → 2.0)까지
    0.1 mm(`zero.step_mm`) 간격 짧은 선을 **묻지 않고 쭉** 긋습니다(왼쪽 위부터 오른쪽, 22칸마다 아래 줄, 41줄 = 한 장).
    먹이 보이면 **`q`**(Enter 없이) → 지금 줄을 마치고 멈춤. 끝나면 먹이 처음 묻은 offset을 한 번 입력(나중에 `zero --set V`도 됨).

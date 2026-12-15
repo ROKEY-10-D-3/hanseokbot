@@ -30,6 +30,7 @@ Run after `sod` and a bringup (`sodvir` first, then `sodreal`):  python3 ros2_ws
 from __future__ import annotations
 
 import argparse
+import subprocess
 import math
 import sys
 import time
@@ -59,6 +60,93 @@ def grip_of(cfg, a):
         return W.grip(cfg, getattr(a, 'vertical', False), getattr(a, 'tilt', None), getattr(a, 'grip_z', None))
     except ValueError as e:
         raise SystemExit(str(e))
+
+
+# ---------- 매핑 전 그리퍼 확인 (E18, 2026-12-15) ----------
+# 매핑(workspace 높이 측정·check)은 붓펜 없이 그리퍼를 완전히 닫은 손끝으로 종이를 찍는다. 붓펜을 쥔 채 시작하면
+# 손끝 아래 붓펜(약 37~90 mm)이 종이를 찌른다. 그래서 시작 전에 그리퍼 폭으로 상태를 보고:
+#   붓펜을 쥠 → pen_station.py place로 거치대에 꽂은 뒤 → 닫고 시작 / 열림 → 닫고 시작 / 빈 채 닫힘 → 바로 시작.
+#   붓펜 범위(gripper.pen_gap_mm)도 빈 닫힘·열림도 아닌 폭 → 다른 물체로 보고 멈춤 (붓펜이 아닌 걸 거치대에 꽂지 않음).
+#   폭을 못 읽으면(OnRobot 드라이버 없음) 붓펜 상태 기록(pen_state.py)을 보고, 기록이 쥐고 있음이면 꽂고, 그 밖엔 사람에게 물음.
+
+
+def grip_state(gap, cfg):
+    """Gap between the pads [mm] → 'closed_empty' | 'holding' (a pen: gripper.pen_gap_mm) | 'other' | 'open' |
+    'unknown' (gap None). closed_empty_max_mm / open_min_mm / pen_gap_mm from robot.yaml gripper
+    (empty close 2.7, open 51.4~52.1, tilted pen 9.3~9.4 mm, 12/12·12/15)."""
+    if gap is None:
+        return 'unknown'
+    g = cfg.get('gripper') or {}
+    lo, hi = g.get('pen_gap_mm', (6.5, 13.0))
+    if gap <= g.get('closed_empty_max_mm', 4.0):
+        return 'closed_empty'
+    if gap >= g.get('open_min_mm', 40.0):
+        return 'open'
+    return 'holding' if lo <= gap <= hi else 'other'
+
+
+def read_gap(cfg):
+    """Current gap between the pads [mm] via gripper.width_now (own process: its own rclpy), or None."""
+    code = ("import sys, time, rclpy; sys.path.insert(0, %r); import gripper as G; rclpy.init(); "
+            "n = rclpy.create_node('hanseokbot_grip_check'); time.sleep(2.0); w = G.width_now(n); "
+            "print('GAP', 'None' if w is None else w); n.destroy_node(); rclpy.shutdown()") % str(HERE)
+    try:
+        out = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    for line in out.splitlines():
+        if line.startswith('GAP '):
+            v = line.split()[1]
+            return None if v == 'None' else float(v) - 2 * (cfg.get('gripper') or {}).get('pad_mm', 0.0)
+    return None
+
+
+def run_tool(args):
+    """Run another tool script (pen_station.py, gripper.py) in its own process → return code (output shown)."""
+    return subprocess.run([sys.executable, str(HERE / args[0])] + list(args[1:])).returncode
+
+
+def ensure_empty_gripper(cfg, a, read=read_gap, run=run_tool, ask_fn=input, record=None, save=None):
+    """Before mapping: make sure the gripper holds nothing and is closed. Holding the pen → place it first (same grip
+    as picked: --vertical passed on) → close → start. Open → close. Something else → stop. Width unreadable → the pen
+    state record (pen_state.py) decides: held → place; otherwise the person checks. Ends by recording 'empty'.
+    → final state ('closed_empty' or 'unknown' when the width never could be read)."""
+    import pen_state as PST
+    record = record or PST.load
+    save = save or PST.save
+    vert = ['--vertical'] if getattr(a, 'vertical', False) else []
+    gap = read(cfg)
+    st = grip_state(gap, cfg)
+    if st == 'other':
+        g = cfg.get('gripper') or {}
+        raise SystemExit(f"그리퍼 폭 {gap:.1f} mm: 붓펜({g.get('pen_gap_mm', (6.5, 13.0))[0]:g}~{g.get('pen_gap_mm', (6.5, 13.0))[1]:g} mm)도, "
+                         f"빈 닫힘(≤{g.get('closed_empty_max_mm', 4.0):g})도, 열림(≥{g.get('open_min_mm', 40.0):g})도 아님 → "
+                         '붓펜이 아닌 물체를 쥐었거나 덜 닫힘. 매핑을 시작하지 않음 (눈으로 보고 정리: gripper.py open/close)')
+    if st == 'unknown':
+        rec = record()
+        print(f"그리퍼 폭을 읽지 못함 (/onrobot_joint_states) → 붓펜 상태 기록: {rec['state']} "
+              f"({rec.get('time') or '-'} {rec.get('by') or ''})".rstrip())
+        if rec['state'] == 'held':
+            st = 'holding'
+        else:
+            ask_fn('붓펜을 쥐고 있지 않은지 눈으로 확인 후 Enter (쥐고 있으면 Ctrl+C → pen_station.py place): ')
+    if st == 'holding':
+        print('그리퍼가 붓펜을 쥐고 있음 → 매핑 전에 거치대에 꽂습니다: pen_station.py place' + (' --vertical' if vert else ''))
+        if run(['pen_station.py', 'place'] + vert) != 0:
+            raise SystemExit('꽂기 실패 → 매핑을 시작하지 않음 (붓펜 상태를 확인하고 pen_station.py home --mm 100 등으로 정리)')
+        st = grip_state(read(cfg), cfg)
+        if st in ('holding', 'other'):
+            raise SystemExit('꽂은 뒤에도 그리퍼가 쥐고 있음 → 매핑을 시작하지 않음')
+    if st in ('open', 'unknown'):
+        print('그리퍼 닫기 (매핑은 완전히 닫은 손끝으로 잼)')
+        if run(['gripper.py', 'close']) != 0:
+            raise SystemExit('그리퍼 닫기 실패 → 매핑을 시작하지 않음')
+        st = grip_state(read(cfg), cfg)
+        if st in ('holding', 'other', 'open'):
+            raise SystemExit('닫았는데 빈 채로 닫힌 폭이 아님 → 무언가 쥐고 있음. 매핑을 시작하지 않음')
+    save('empty', 'calibrate 매핑 전 확인', '빈 채로 닫음' + ('' if st == 'closed_empty' else ' (폭 못 읽음, 사람·기록 확인)'))
+    print(f"그리퍼 확인: {'빈 채로 닫힘' if st == 'closed_empty' else '폭을 읽지 못함 (닫기 명령은 보냄)'} → 매핑 시작")
+    return st
 
 
 def cmd_show(ws, cfg):
@@ -228,6 +316,8 @@ def cmd_workspace(ws, cfg, a):
         raise SystemExit('--plan 은 --anchor X Y (또는 --heights) 가 필요')
     else:
         frame = None
+    if not a.plan and not a.skip_grip_check:
+        ensure_empty_gripper(cfg, a)                     # 쥐고 있으면 place 후, 닫고 시작 (2026-12-15)
     robot = None if a.plan else connect(cfg)
     if robot:
         robot.home()                                    # every test run starts and ends at home
@@ -322,6 +412,8 @@ def need_workspace(ws):
 def cmd_check(ws, cfg, a):
     need_workspace(ws)
     w = ws['workspace']
+    if not a.plan and not a.skip_grip_check:
+        ensure_empty_gripper(cfg, a)                     # check도 빈 손끝으로 (붓펜을 쥐면 종이를 찌름)
     robot = None if a.plan else connect(cfg)
     if robot:
         robot.home()                                    # every test run starts and ends at home
@@ -527,6 +619,8 @@ def main():
     ap.add_argument('--col', type=int, default=0, help='zero: 이 칸부터 긋기 (같은 종이에 이어 그을 때, 앞 선과 겹치지 않게)')
     ap.add_argument('--set', type=float, help='zero: 종이에서 읽은 0점 offset 저장 (로봇 안 움직임)')
     ap.add_argument('--ask', action='store_true', help='확인마다 Enter 대기 (기본은 바로 진행, 경고가 있어도 저장하고 이전 값은 history에)')
+    ap.add_argument('--skip-grip-check', action='store_true',
+                    help='workspace·check: 시작 전 그리퍼 확인(쥐고 있으면 place 후, 닫고 시작)을 건너뜀')
     ap.add_argument('--vertical', action='store_true',
                     help='pen·zero: 예전 수직 잡기로 (기본은 기울여 깊게 잡기, robot.yaml tilt_grip — pen_station.py pick과 같게)')
     ap.add_argument('--tilt', type=float, help='pen·zero: 기울기 [deg] (기본 robot.yaml tilt_grip.tilt_deg)')

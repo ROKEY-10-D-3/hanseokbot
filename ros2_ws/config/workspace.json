@@ -1,6 +1,6 @@
 {
- "version": 19,
- "updated": "2026-12-13T15:16:56",
+ "version": 25,
+ "updated": "2026-12-15T15:57:10",
  "workspace": {
   "origin": [
    463.64,
@@ -182,12 +182,14 @@
   }
  },
  "pen_zero": {
-  "offset_mm": -1.1,
+  "offset_mm": -0.6,
   "max_depth_mm": 2.2,
-  "max_press_mm": 1.1,
-  "measured": "2026-12-13 15:16",
+  "max_press_mm": 1.6,
+  "measured": "2026-12-15 15:57",
   "tcp_at_measure": "GripperDA_v1",
-  "pen_length_mm": 89.7
+  "pen_length_mm": 39.56,
+  "grip": "tilt",
+  "note": "12/15 15:58 사용자 판단 가장 나은 글씨 = 0점 0.0 + hover 0.6 (write_20261215_155809) → hover를 0점에 합쳐 −0.6 (같은 높이)"
  },
  "remeasure": {
   "pen": "붓펜 교체·잡는 위치 변경 → pen 다음 zero",
@@ -227,6 +229,13 @@
  "pen": {
   "length_mm": 89.7,
   "measured": "2026-12-12 17:09",
-  "source": "터치 측정 89.30 (BR, 0.2 mm 스텝) + q 약 1초 늦음 보정 +0.4 (스텝당 약 0.45 s = 0.3 s 멈춤 + 이동, 추정)"
+  "source": "터치 측정 89.30 (BR, 0.2 mm 스텝) + q 약 1초 늦음 보정 +0.4 (스텝당 약 0.45 s = 0.3 s 멈춤 + 이동, 추정)",
+  "tilt": {
+   "length_mm": 39.56,
+   "tilt_deg": 30.0,
+   "grip_z_mm": 105.87,
+   "measured": "2026-12-15 15:20",
+   "source": "터치 측정 (BR, 0.2 mm 스텝)"
+  }
  }
 }
