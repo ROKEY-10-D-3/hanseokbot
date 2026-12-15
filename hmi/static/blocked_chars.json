@@ -1,14 +1,12 @@
 {
  "note": "로봇 글자 데이터는 있지만 자동 검사기가 오류로 본 글자(획 수·방향이 틀림). HMI가 \"아직 쓸 수 없는 글자\"로 막는다. review는 사람이 봐야 하는 글자로 막지 않는다. glyph_data/scripts/export_blocked_chars.py가 만든 파일이니 직접 고치지 말 것. 현장에서 손으로 막을 글자는 관리자 문구 관리 > 예외 글자(DB)에.",
- "adopted": "smooth_v13 (smooth_v12 + ㅅ 머리를 삐침 앞으로 20자·기둥/받침 ㄱ·겹받침·ㅁ·ㅂ 등 손 편집 28자, 672자)",
- "source": "glyph_data/outputs/smooth_v13/scores/smooth_v13.csv",
- "source_sha256": "bd30fd4249e1962a41f7815857e477217671860669b955109904aa9b3ddbd602",
+ "adopted": "smooth_v15 (smooth_v14 + 자주 쓰는 글자 100자, 새 글자 ㅅ 머리 규칙까지, 772자)",
+ "source": "glyph_data/outputs/smooth_v15/scores/smooth_v15.csv",
+ "source_sha256": "dd8d8b3251d427e44d4af035b76075fb16081bd19376b71fdec1988679f0f675",
  "count": 1,
  "chars": "벤",
  "reasons": {
   "벤": "R2 3획 거꾸로(-32°) | X1 3획 ↗ 거꾸로 삐침"
  },
- "review": {
-  "웃": "R7 3-4획 불필요한 들기"
- }
+ "review": {}
 }

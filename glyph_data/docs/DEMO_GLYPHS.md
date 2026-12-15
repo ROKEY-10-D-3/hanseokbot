@@ -1,7 +1,7 @@
 # 시연 글자 상태
 
-자동 생성 문서 — 고치지 말고 `python3 scripts/demo_status.py`로 다시 만든다. 갱신: 2026-12-14
-채택안: `smooth_v14 (smooth_v13 + 웃 받침 ㅅ을 것처럼, 672자)` (레퍼런스 `data/references/hanseokbot-best-ext.strokes.json`, 커밋 10e1b6c). 시연 목록: `data/demo/demo_words.txt` (Notion "UI 초기 디자인"), 육안 확인: `data/demo/confirmed.txt`.
+자동 생성 문서 — 고치지 말고 `python3 scripts/demo_status.py`로 다시 만든다. 갱신: 2026-12-15
+채택안: `smooth_v15 (smooth_v14 + 자주 쓰는 글자 100자, 새 글자 ㅅ 머리 규칙까지, 772자)` (레퍼런스 `data/references/hanseokbot-best-ext.strokes.json`, 커밋 8e61d6b). 시연 목록: `data/demo/demo_words.txt` (Notion "UI 초기 디자인"), 육안 확인: `data/demo/confirmed.txt`.
 
 정식 사용 조건: 자동 검사 오류 0 + 육안 확인 (docs/EVALUATION.md §5). 자동 통과도 육안 확인 전에는 미확정.
 

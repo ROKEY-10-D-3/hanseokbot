@@ -1,10 +1,10 @@
 {
-  "note": "현재 채택안. 교체할 때 이 파일을 고치고 scripts/demo_status.py로 docs/DEMO_GLYPHS.md를, scripts/export_available_chars.py로 hmi/static/available_chars.json을 다시 만든다.",
-  "name": "smooth_v14 (smooth_v13 + 웃 받침 ㅅ을 것처럼, 672자)",
+  "note": "현재 채택안. 교체할 때 이 파일을 고치고 scripts/demo_status.py로 docs/DEMO_GLYPHS.md를, scripts/export_available_chars.py로 hmi/static/available_chars.json을, scripts/export_blocked_chars.py로 hmi/static/blocked_chars.json을 다시 만든다.",
+  "name": "smooth_v15 (smooth_v14 + 자주 쓰는 글자 100자, 새 글자 ㅅ 머리 규칙까지, 772자)",
   "reference": "data/references/hanseokbot-best-ext.strokes.json",
-  "glyphs": "outputs/smooth_v14/glyphData_best_hangul.json",
-  "robot_glyphs": "outputs/smooth_v14/glyphData_best.json",
-  "scores": "outputs/smooth_v14/scores/smooth_v14.csv",
-  "previous": "smooth_v13 (outputs/smooth_v13/glyphData_best.json, ad58f43)",
-  "commit": "10e1b6c"
+  "glyphs": "outputs/smooth_v15/glyphData_best_hangul.json",
+  "robot_glyphs": "outputs/smooth_v15/glyphData_best.json",
+  "scores": "outputs/smooth_v15/scores/smooth_v15.csv",
+  "previous": "smooth_v14 (outputs/smooth_v14/glyphData_best.json, 10e1b6c)",
+  "commit": "8e61d6b"
 }

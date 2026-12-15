@@ -2,15 +2,17 @@
 
 glyph_data(글자 데이터)의 현재 상태 요약. LLM은 glyph_data 작업 때만 필요한 절을 읽는다. 방식·단계는 `DEVELOPMENT_PLAN.md`, 평가 기준은 `EVALUATION.md`.
 경로는 `glyph_data/` 기준. 저장소: https://github.com/ROKEY-10-D-3/hanseokbot (공개, 프로젝트명 한석봇/HANSEOKBOT)
-마지막 갱신: 2026-12-14 (채택안 smooth_v14로 교체, 실기 전). 저장소 전체 상태는 `docs/STATUS.md`.
+마지막 갱신: 2026-12-15 (채택안 smooth_v15로 교체 — 새 100자, 실기 전). 저장소 전체 상태는 `docs/STATUS.md`.
 
 ## 범위
 - 상위 프로젝트: 한석봇(HANSEOKBOT). 두산 M0609 + RG2 + 카트리지 붓펜으로 조선궁서체 한글 쓰기 (ROS 2, 1주, Notion 제출).
 - `glyph_data/`: **오프라인 획 데이터 생성·검증**까지. 로봇 실행·mm 변환은 `ros2_ws/`, 누름 깊이 LUT는 `brush_lut/`(둘 다 범위 밖).
 - 측정하지 않은 Z·힘·자세를 만들지 않는다. width는 잉크 폭이지 압력이 아니다.
 
-## 현재 채택안 (2026-12-14 교체)
-- **`smooth_v14`** (2026-12-14, 사용자 결정, `data/adopted.json`): smooth_v13 + 웃 받침 ㅅ을 것처럼(혹 = 삐침 머리, 파임은 삐침 중간에서, `scripts/fix_manual_v14.py`) → 로봇 입력 `outputs/smooth_v14/glyphData_best.json`. 오류 1(벤) / 검토 0 / 통과 671, IoU 0.959902. `outputs/smooth_v14/RESULTS.md`.
+## 현재 채택안 (2026-12-15 교체)
+- **`smooth_v15`** (2026-12-15, 사용자 결정, `data/adopted.json`): smooth_v14 + 자주 쓰는 글자 100자(일상 단어 = 드라마·영화 대사 음절 빈도 상위, KS X 1001 안) → 772자, 로봇 입력 `outputs/smooth_v15/glyphData_best.json`(902항목). 만든 방법 `outputs/ext_v2/`(smooth_v14 획순 조합 레퍼런스 → Tegaki → 채택안과 같은 후처리 → 82자 자동·18자 손 편집 → ㅅ 머리 규칙 7자). 새 100자 검사기·표준 획순·자모 정답 모두 맞음, 그림 확인. 772자 오류 1(벤) / 통과 771, IoU 0.959679. 쓸 수 있는 일상 단어 88.2→97.6%, 사람 이름 99.0→99.2%. `outputs/smooth_v15/RESULTS.md`.
+  - 교훈: 고르기(pick.py)가 IoU가 조금 높은 ㅅ 머리 규칙 전 단계를 고르면 머리가 파임에 붙는다(셨, 사용자 지적). 검사기·표준·자모가 못 잡으므로 글자를 추가할 때는 마지막에 siot_heads를 다시 건다(`ext_v2/tools/assemble.py`).
+- 바탕 **`smooth_v14`** (2026-12-14, 이전 채택): smooth_v13 + 웃 받침 ㅅ을 것처럼(혹 = 삐침 머리, 파임은 삐침 중간에서, `scripts/fix_manual_v14.py`) → 로봇 입력 `outputs/smooth_v14/glyphData_best.json`. 오류 1(벤) / 검토 0 / 통과 671, IoU 0.959902. `outputs/smooth_v14/RESULTS.md`.
 - 바탕 **`smooth_v13`** (2026-12-14, 이전 채택): smooth_v12 + ㅅ·ㅈ·ㅊ 머리를 삐침 앞으로(규칙 20자: 쓰 갔 있 갖 찾 …) + 손 편집 28자(기둥/받침 ㄱ 나누기 렉 젝 텍 학 확 획 먹, 겹받침 값 없 않 밖, 룹 품 홈, 면 보 캠 웹 됨, 료 또 욕 용 졌 쳐 준 쪽 탑) → 로봇 입력 `outputs/smooth_v13/glyphData_best.json`(802항목, 한글 672). `scripts/fix_manual_v13.py`.
   - 12/14 검사기: 오류 1(벤: 폰트 ㅂ 가로 −32°, 획순은 표준과 같음) / 검토 1(웃 R7, v14에서 고침) / 통과 670, IoU 0.95990, 표준 획순 일치 653/653, 자모 정답 671/672(퇴: 폰트 ㅗ 모양). 표준 없는 19자는 그림으로 확인. 실기 전. `outputs/smooth_v13/RESULTS.md`, 정리 `../docs/2026-12-14/V13_SUMMARY.html`.
   - 남은 것: ㄱ 모서리 떨림(데이터 모서리 지그재그 86자, 로봇 경로 쪽에서 다듬기 — 확인 필요), 실기 확인.
