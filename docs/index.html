@@ -180,7 +180,7 @@ footer{font-size:13px;color:var(--sub)}
 <tr><td>굵기 → 깊이</td><td>측정표 <code>writing.lut</code> (20 mm/s로 잰 표), 깊이 0~2.2 mm</td><td>깊으면 붓펜이 기울어짐</td></tr>
 <tr><td>재분할</td><td><code>options.json</code> <code>write_text.resample</code> (구간 1.05 mm 이상)</td><td>1 mm 미만 구간이면 로봇이 등속 거부 (12/13 ⑤)</td></tr>
 <tr><td>칸</td><td>25 mm, 한 줄 6칸 × 3줄 = 18칸</td><td><code>robot.yaml writing.cell_mm</code>. 바꾸면 <code>export_layout.py</code>로 HMI 칸 수도</td></tr>
-<tr><td>끝처리·시험 옵션</td><td>세로획 D1 현침 기본(<code>options.json</code> <code>end: needle</code>, 길이 <code>needle_mm</code>). 예전 D2는 <code>--end hold</code></td><td>끌림 보상, 역입, 기준 표식, 길들이기 선(<code>warmup</code>)은 기본 꺼짐. <code>options.json</code>보다 실행 인자가 우선합니다.</td></tr>
+<tr><td>끝처리·시험 옵션</td><td>세로획 D1 현침 기본(<code>options.json</code> <code>end: needle</code>, 길이 <code>needle_mm</code>). 예전 D2는 <code>--end hold</code></td><td>끌림 보상, 역입, 기준 표식은 기본 꺼짐. 길들이기 선(<code>warmup</code>, 왼쪽 연습지 <code>robot.yaml</code> <code>warmup_pad</code>)과 곡선 누름 줄이기(<code>curve_k</code>)는 12/15부터 켬. <code>options.json</code>보다 실행 인자가 우선합니다.</td></tr>
 <tr><td>실행·화면 (<code>run_hanseokbot.sh</code>)</td><td><code>mode:=real</code>은 키오스크 전체 화면 기본(<code>kiosk:=false</code>로 끔). HMI 작성·초상화 타임아웃 끔(<code>hmi/static/js/config.js</code>)</td><td>노드가 죽으면 <code>ROBOT_STATUS_STALE_MS</code>로 화면 잠금. 붓 초상화 설치는 선택(<a href="../README.md">README</a> 체크리스트)</td></tr>
 </table></div>
 <p class="small">자세한 절차: <a href="STATUS.md">STATUS.md</a> 2절 · <a href="../ros2_ws/README.md">ros2_ws/README.md</a></p>
