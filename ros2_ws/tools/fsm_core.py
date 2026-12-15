@@ -261,6 +261,7 @@ class HanseokFSM:
         self.pen_dropped = False
         self.error_msg = ''
         self.record: Optional[JobRecord] = None
+        self._at = self._fault_at = None    # 쓰는 획 자리 / 오류 난 획 자리 (robot_detail)
         self._job_seq = 0
         self._last_ink = 0.0
 
@@ -284,7 +285,8 @@ class HanseokFSM:
         return {'state': self._state.value, 'status': hmi_status(self._state), 'pen': self.pen_at.value,
                 'error': self.error_msg, 'text': r.text if running else '',
                 'stroke': r.done_strokes if running else 0, 'strokes': r.n_strokes if running else 0,
-                'chars': r.done_chars if running else 0, 'paused': self._pause.is_set()}
+                'chars': r.done_chars if running else 0, 'paused': self._pause.is_set(),
+                **(self._fault_at if self._fault_at and self._state in (State.ERROR, State.RECOVER) else {})}
 
     def _detail(self):
         if self.out.detail is not None:
@@ -504,6 +506,7 @@ class HanseokFSM:
             return self._to_error(e, job=False)
 
         self._job_seq += 1
+        self._at = self._fault_at = None
         rec = self.record = JobRecord(self._job_seq, text, n_strokes=plan.n_strokes, pen_at=self.pen_at.value)
         self.on_record(rec)
         try:
@@ -524,6 +527,7 @@ class HanseokFSM:
             self.out.done(True)
             self._set(State.IDLE, '완료')
         except Exception as e:  # noqa: BLE001
+            self._fault_at = self._at       # 쓰던 획이 있으면 그 자리 (PyQt 획 단위 오류 기록, #29 요청)
             rec.status = 'failed'
             self.on_record(rec)
             self.out.done(False)            # 진행 중이던 주문 → write_done(false) 한 번
@@ -561,6 +565,7 @@ class HanseokFSM:
             ends[k] = plan.mark(ci)     # 이 획까지 끝나면 보낼 진행률 (글씨: ci+1 글자)
         i = rec.done_strokes
         while i < len(flat):
+            self._at = self._stroke_at(plan, flat, i, rec.text)
             self.check()
             try:
                 self.io.write_stroke(flat[i][1], self.check)
@@ -575,10 +580,20 @@ class HanseokFSM:
                 self.out.progress(rec.done_chars)    # 공백 뺀 글자 수, 줄어들지 않음
             self.on_record(rec)
             self._detail()
+        self._at = None                 # 다 씀: 이 뒤(홈 등) 오류는 획 자리 없음
         # 획이 없는 묶음은 없지만, 혹시 있으면 진행률을 끝까지 채운다 (초상화: job total)
         if rec.done_chars < plan.total:
             rec.done_chars = plan.total
             self.out.progress(rec.done_chars)
+
+    @staticmethod
+    def _stroke_at(plan: Plan, flat, i, text):
+        """i번째(0부터) 획의 정확한 자리. 오류가 나면 robot_detail에 붙여 보낸다
+        (hmi/admin_qt/faults.py: char·char_index(0부터)·char_stroke(1부터)·char_strokes·stroke(1부터)·strokes)."""
+        ci = flat[i][0]
+        first = next(j for j, (c, _) in enumerate(flat) if c == ci)
+        return {'text': text, 'char': plan.chars[ci][0], 'char_index': ci, 'char_stroke': i - first + 1,
+                'char_strokes': len(plan.chars[ci][1]), 'stroke': i + 1, 'strokes': len(flat)}
 
     def _paused(self, why: RobotFault):
         """PAUSED: 붓이 종이 위에 있을 때 통신 끊김 (E3). 재연결 → 들기 → 오래 멈췄으면 길들이기 선."""
@@ -608,6 +623,7 @@ class HanseokFSM:
             return self._set(State.ERROR, '조작 끝, 오류 유지')
         if from_state in (State.ERROR, State.RECOVER):
             self.error_msg = ''
+            self._fault_at = None
         self._set(State.IDLE)
 
     def _do_admin(self, cmd) -> str:

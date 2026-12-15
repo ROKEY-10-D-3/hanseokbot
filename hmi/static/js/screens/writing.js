@@ -280,11 +280,15 @@ HS.writing = (function () {
       build(j);
       $('#scr-writing .writing-ko').textContent = isPortrait(j) ? '로봇이 붓으로 얼굴을 그리고 있어요' : '로봇이 한 획씩 쓰고 있어요';
       $('#scr-writing .writing-en').textContent = isPortrait(j) ? 'The robot is drawing your portrait with a brush' : 'The robot is writing, stroke by stroke';
-      const hasProverb = j.mode === 'word' && j.proverb;   // 추천 문구일 때만
-      $('#writeProverb').hidden = !hasProverb;
-      $('#writeProverbKo').textContent = hasProverb ? `“${j.proverb}”` : '';
-      $('#writeProverbEn').textContent = hasProverb ? j.proverbEn : '';
-      $('#writeProverbKind').textContent = hasProverb ? HS.ui.proverbKindLabel(j.proverbKind) : '';
+      // 추천 문구면 속담, 그 밖에는 한글 이야기를 무작위로 (hangul_stories.js). 완성 화면도 같은 이야기
+      const hasProverb = j.mode === 'word' && j.proverb;
+      if (!hasProverb && !j.story && HS.stories) j.story = HS.stories.pick();
+      const st = hasProverb ? null : j.story;
+      $('#writeProverb').hidden = !hasProverb && !st;
+      $('#writeProverbKo').textContent = hasProverb ? `“${j.proverb}”` : (st ? st.ko : '');
+      $('#writeProverbEn').textContent = hasProverb ? j.proverbEn : (st ? st.en : '');
+      $('#writeProverbKind').textContent = hasProverb ? HS.ui.proverbKindLabel(j.proverbKind) : (st ? '— 한글 이야기 · About Hangul' : '');
+      $('#writeProverb').classList.toggle('story', !hasProverb && !!st);
       requestAnimationFrame(() => render(0));
     },
     // 쓰는 중에는 Enter/Esc 모두 무시 (onEnter/onEsc 없음)

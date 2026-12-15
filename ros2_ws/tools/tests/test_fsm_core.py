@@ -427,3 +427,21 @@ def test_portrait_stop_goes_error():
     io.stroke_hook = lambda s: s == 'p0a' and fsm.submit_admin(5, 'stop')
     fsm.run_once(0)
     assert fsm.state == F.State.ERROR and r.of('done') == [False] and io.calls.count('stroke') == 1
+
+
+def test_detail_has_exact_stroke_on_fault():                # #29 요청: PyQt 획 단위 오류 = 노드가 정확한 자리를 보냄
+    fsm, io, r = make(hand=True, faults={'stroke': [None, None, None, F.RobotFault('E9', '목표에서 3 mm 떨어져 멈춤')]})
+    fsm.submit_text('사랑')
+    fsm.run_once(0)
+    d = fsm.detail()
+    assert fsm.state == F.State.ERROR and d['error'].startswith('E9')
+    assert (d['char'], d['char_index'], d['char_stroke'], d['char_strokes'], d['stroke'], d['strokes']) == \
+        ('랑', 1, 2, 2, 4, 4)
+    fsm.submit_admin(1, 'home'); fsm.run_once(0)
+    assert fsm.state == F.State.IDLE and 'char' not in fsm.detail()
+
+
+def test_detail_no_stroke_when_fault_before_writing():
+    fsm, io, r = make(faults={'pick': [F.NoPen()]})
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert fsm.state == F.State.ERROR and 'char_stroke' not in fsm.detail()

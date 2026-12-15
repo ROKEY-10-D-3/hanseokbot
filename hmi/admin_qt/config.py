@@ -13,6 +13,7 @@ TOPICS = {
     "WRITE_PROGRESS": "/hanseokbot/write_progress",  # 로봇 → 앱: std_msgs/Int32 (표시만)
     "WRITE_DONE": "/hanseokbot/write_done",        # 로봇 → 앱: std_msgs/Bool (표시만)
     "PEN_DROPPED": "/hanseokbot/pen_dropped",      # 로봇 → 앱: std_msgs/Bool (표시만)
+    "ROBOT_DETAIL": "/hanseokbot/robot_detail",    # 로봇 → 앱: std_msgs/String JSON 상세 상태(글자·획 k/N·오류) — 노드가 보냄. 획 단위 오류 기록용
 }
 
 # 정지 버튼: 로봇 노드를 거치지 않고 두산 드라이버 서비스를 바로 부른다.
@@ -25,7 +26,8 @@ STOP_TIMEOUT_S = 3.0          # 정지 서비스 응답을 기다리는 시간
 # 두산 드라이버 상태·복구 (복구 탭). 펜던트에 가지 않고 흔한 보호정지를 풀기 위함.
 #   서비스 이름 = DSR_PREFIX + 아래 이름 (2026-12-15 에뮬레이터에서 이름·응답 확인)
 DSR_PREFIX = "/dsr01/dsr_controller2/"
-DSR_ERROR_TOPIC = "/dsr01/error"          # dsr_msgs2/msg/RobotError (level, group, code, msg1~3)
+DSR_ERROR_TOPIC = "/dsr01/error"
+DSR_JOINT_TOPIC = "/dsr01/joint_states"   # sensor_msgs/JointState (rad) — 로봇 탭 J1~J6          # dsr_msgs2/msg/RobotError (level, group, code, msg1~3)
 DSR_POLL_S = 1.0                          # 로봇 상태·자세를 읽는 간격
 # GetRobotState.robot_state → (화면 글자, 색). 5·9 보호정지는 앱에서 해제 가능, 3·10 안전 꺼짐은 서보 켜기, 6 비상정지는 펜던트
 DSR_STATE = {0: ("초기화 중", "#757575"), 1: ("대기", "#2e7d32"), 2: ("움직이는 중", "#1565c0"),
@@ -88,3 +90,36 @@ CONFIRM = {
     "home": ("홈 자세로 이동할까요?",
              "붓이 종이에 닿아 있으면 먼저 \"위로 올리기\"를 하세요. 주변에 사람이 없는지 확인하세요.", "이동"),
 }
+
+# 관리자 / 개발자 모드 (2026-12-15): 개발자 모드에서만 옵션 편집·진단 탭이 보임
+# 개발자 모드 비밀번호: 웹 관리자 입구(static/js/config.js ADMIN_PASSWORD)와 같은 'admin'. 운영 PC에서는 환경변수로 바꿈
+DEV_PASSWORD = __import__("os").environ.get("HANSEOKBOT_DEV_PASSWORD", "admin")
+
+# 한/영 상태로 'admin'을 치면 'ㅁ으ㅑㅜ'처럼 들어오므로 두벌식 자판 위치대로 영문으로 되돌려 비교 (웹 lock.js와 같음)
+_JAMO_KEY = dict(zip("ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔㅁㄴㅇㄹㅎㅗㅓㅏㅣㅋㅌㅊㅍㅠㅜㅡㅃㅉㄸㄲㅆㅒㅖ",
+                     "qwertyuiopasdfghjklzxcvbnmQWERTOP"))
+_JAMO_KEY.update({"ㅘ": "hk", "ㅙ": "ho", "ㅚ": "hl", "ㅝ": "nj", "ㅞ": "np", "ㅟ": "nl", "ㅢ": "ml",
+                  "ㄳ": "rt", "ㄵ": "sw", "ㄶ": "sg", "ㄺ": "fr", "ㄻ": "fa", "ㄼ": "fq", "ㄽ": "ft",
+                  "ㄾ": "fx", "ㄿ": "fv", "ㅀ": "fg", "ㅄ": "qt"})
+_CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
+_JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"
+_JONG = ["", "ㄱ", "ㄲ", "ㄳ", "ㄴ", "ㄵ", "ㄶ", "ㄷ", "ㄹ", "ㄺ", "ㄻ", "ㄼ", "ㄽ", "ㄾ", "ㄿ", "ㅀ",
+         "ㅁ", "ㅂ", "ㅄ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"]
+
+
+def hangul_to_keys(s: str) -> str:
+    """'ㅁ으ㅑㅜ' → 'admin' (완성형 글자는 초·중·종성으로 풀어서)"""
+    out = []
+    for ch in s:
+        c = ord(ch) - 0xAC00
+        if 0 <= c < 11172:
+            jamo = [_CHO[c // 588], _JUNG[(c % 588) // 28], _JONG[c % 28]]
+        else:
+            jamo = [ch]
+        out.extend(_JAMO_KEY.get(j, j) for j in jamo if j)
+    return "".join(out)
+
+
+def dev_password_ok(pw: str) -> bool:
+    return bool(pw) and (pw == DEV_PASSWORD or hangul_to_keys(pw) == DEV_PASSWORD)
+PEN_REPLACE_AT = None         # 붓펜 교체 기준 횟수 (웹 config.js PEN_REPLACE_X와 같게, None = 아직 안 정함)

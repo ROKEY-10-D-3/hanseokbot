@@ -124,8 +124,8 @@ cd hmi && python3 server.py          # 기본 --admin-qt ros
 - [ ] 실기 허공 → 종이: `write_text.py 홍길동`(여백 25 mm 자로 재기), `draw_portrait.py <파일> --hover-mm 30` → 종이
 - [ ] **초상화 시간 추정 맞추기:** 화면은 "약 2분"인데 가상 로봇 실측은 **약 14분**(획 13 + 글 7자)
   - 추정식(`portrait/claude/vectorize.py stats`)에 글자 시간이 빠져 있고, 이동·펜 오르내림 값이 가정치예요.
-- [ ] 로봇 노드가 `/TEMP_draw_portrait`를 받아 `draw_portrait.plan()/run()`을 부르게 연결(아직 없음)
-- [ ] 토픽 이름 `TEMP_` 확정(INTEGRATION.md §2)
+- [x] 로봇 노드가 `/hanseokbot/draw_portrait`를 받음 (PR #20, 실기 전)
+- [x] 토픽 이름 `/hanseokbot/` 확정 (PR #20, INTEGRATION.md §2)
 - [ ] 관리자 "사용 종료 / 사용 시작" 화면(제안 단계, 아직 없음)
 - [ ] 복구 탭 실기 확인: 에뮬레이터는 알람 3210 뒤에도 '대기'로 남아 보호정지 해제는 시뮬레이션으로만 확인. 실기에서 보호정지 → '보호정지 해제'가 펜던트 없이 되는지 확인
 - [ ] 작업면 보정 패널 실기 확인: 높이 확인(2 mm) → 가운데 높이 다시 재기 → 저장/저장 안 함 (가상 로봇은 종이가 없어 접촉 실패 경로만 확인)
