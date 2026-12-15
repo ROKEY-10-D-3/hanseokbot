@@ -41,6 +41,7 @@ LABEL = {
     "home": "홈 이동", "lift": "위로 올리기", "pen_pick": "펜 들기", "pen_place": "펜 꽂기",
     "grip_open": "그리퍼 열기", "grip_close": "그리퍼 닫기",
     "pause": "일시정지", "resume": "재개", "stop": "정지",
+    "calib": "작업면 보정",
 }
 ALWAYS = ("pause", "resume")  # 쓰는 중에도 보낼 수 있는 명령 (결과를 기다리지 않음)
 

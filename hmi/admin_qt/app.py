@@ -22,6 +22,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QFrame, QGridLayout, QGroupBox, 
                              QTableWidgetItem, QVBoxLayout, QWidget)
 
 from . import config, paper
+from .calib import CalibPanel
 
 HERE = Path(__file__).resolve().parent
 FONT_CANDIDATES = [HERE.parent / "static" / "fonts" / "ChosunGs.TTF", HERE.parent / "fonts" / "ChosunGs.TTF",
@@ -76,6 +77,11 @@ QTableWidget { background: #fffdf7; alternate-background-color: #f9f4e8; border:
 QHeaderView::section { background: #efe7d6; color: #7a6f63; border: none; border-bottom: 1px solid #d8ccb6;
   padding: 6px 8px; font-weight: 600; font-size: 13px; }
 QStatusBar { background: #2b2622; color: #f5efe0; }
+
+QLabel#calibStatus { color: #5c5248; font-size: 13px; background: #f9f4e8; border-radius: 8px; padding: 6px 8px; }
+QPlainTextEdit#calibOut { background: #2b2622; color: #efe7d6; border-radius: 8px; font-family: 'Noto Sans Mono CJK KR', monospace;
+  font-size: 12px; padding: 4px; }
+QPushButton#calibNext:enabled { background: #1f7a74; color: white; border-color: #1f7a74; font-weight: 700; }
 """
 
 
@@ -229,6 +235,9 @@ class AdminWindow(QMainWindow):
         self.lb_why.setWordWrap(True)
         self.lb_why.setProperty("class", "k")
         left.addWidget(self.lb_why)
+        # 작업면 보정 (calibrate.py check / workspace --heights 1, 저장 전 확인) — calib.py
+        self.calib = CalibPanel(self, sim=self.sim)
+        left.addWidget(self.calib)
         if self.sim:
             left.addWidget(self._sim_box())
         left.addStretch(1)
@@ -325,11 +334,16 @@ class AdminWindow(QMainWindow):
         if self.pending:
             why.append("앞 명령의 결과를 기다리는 중입니다")
         self.lb_why.setText(" · ".join(why))
+        calib = getattr(self, "calib", None)
+        calibrating = bool(calib and calib.running())
+        if calibrating:
+            why.append("작업면 보정 중입니다 (멈추려면 정지)")
+            self.lb_why.setText(" · ".join(why))
         for cmd, b in self.btns.items():
             if cmd in config.ALWAYS:
-                b.setEnabled(n != 0)
+                b.setEnabled(n != 0 and not calibrating)
             else:
-                b.setEnabled(n != 0 and not self.busy_robot() and not self.pending)
+                b.setEnabled(n != 0 and not self.busy_robot() and not self.pending and not calibrating)
             mark = bool(self.pending and self.pending["cmd"] == cmd)
             if b.property("pending") != mark:
                 b.setProperty("pending", mark)
@@ -341,6 +355,8 @@ class AdminWindow(QMainWindow):
                                     f"({el}초 / {int(config.ADMIN_CMD_TIMEOUT_S)}초)")
         else:
             self.lb_pending.setText("")
+        if calib:
+            calib.refresh()
 
     # ───────── 명령 ─────────
     def send(self, cmd):
@@ -375,6 +391,7 @@ class AdminWindow(QMainWindow):
         """정지 버튼(Esc): 로봇 노드에 stop + 두산 정지 서비스 직접 호출. STOP_TIMEOUT_S 안에 성공 응답이 없으면 빨간 경고 창"""
         # 기록·기다림 타이머를 서비스 호출보다 먼저 만든다: 링크가 실패를 그 자리에서 바로 알려도
         # (서비스 안 보임·dsr_msgs2 없음) on_stop_done이 '늦은 응답'으로 빠지지 않고 즉시 빨간 창을 띄우게.
+        self.calib.abort()               # 작업면 보정이 도는 중이면 바로 끝냄 (보정값은 그대로)
         self.add_log("stop", "sent", "정지 서비스 호출 + 로봇 노드에 stop")
         if self.stop_waiting:
             self.stop_waiting.stop()
@@ -477,6 +494,8 @@ class AdminWindow(QMainWindow):
                 "(로봇은 동작을 계속합니다. 멈추려면 정지를 누르세요)") != QMessageBox.Yes:
             ev.ignore()
             return
+        if self.calib.running():
+            self.calib.proc.kill()
         self.tick.stop()
         self.flog.info("종료")
         ev.accept()
