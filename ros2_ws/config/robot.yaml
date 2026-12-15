@@ -82,7 +82,9 @@ poses:                             # calibrate.py pose NAME 으로 가르칠 위
   paper_pick: "판 밖으로 내민 종이 끝을 집는 자세"
   handover: "관람객에게 종이를 건네는 자세"
 
-tilt_grip:                         # 기울여 깊게 집기 (pen_station_tilt.py·write_text_tilt.py 기본값, 2026-12-14)
+tilt_grip:                         # 기울여 깊게 잡기 — 2026-12-15부터 붓펜을 쥐는 모든 스크립트의 기본 (pen_station, write_text,
+                                   #   write_text_vtest, calibrate pen·zero, brush_lut/draw_lines). 각 스크립트 --vertical = 예전 수직 잡기
+  default: true                    # false면 모든 스크립트가 예전처럼 수직으로 잡음 (robot.orientation)
   tilt_deg: 30                     # 그리퍼 기울기: 자세 A 90, B 180 − tilt, C 90 (손가락이 닫히는 축 둘레, 비틀림 0)
                                    #   붓펜을 쥔 동안 이 자세 유지 → 붓펜은 수직(쓸 때 기울기 φ = 0). sodvir 시험용 값
   grip_z_mm: 105.87                # 잡는 손끝(TCP) z. 12/14 펜던트에서 31.7°로 잡은 높이 → 손끝 아래 붓펜 약 37 mm

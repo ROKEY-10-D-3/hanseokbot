@@ -188,6 +188,9 @@ def main():
     cfg = yaml.safe_load((HERE.parent / 'config/robot.yaml').read_text())
     ws = W.load(HERE.parent / 'config/workspace.json')
     meta, logs = read_log(a.log)
+    if meta.get('pen_length_mm') not in (None, '', 'None'):     # tilted grip (12/14~): the log's own pen length
+        ws = {**ws, 'pen': {**(ws.get('pen') or {}), 'length_mm': float(meta['pen_length_mm'])}}
+        print(f"붓펜 길이 {float(meta['pen_length_mm']):.2f} mm (기록 머리, 잡기 {meta.get('grip') or 'tilt'})")
     measured = ws['pen_zero'].get('measured', '')
     if measured and meta.get('time', '') and measured.replace(' ', 'T') > meta['time']:
         print(f"경고: pen_zero를 로그({meta['time']}) 뒤에 다시 잼({measured}) — 명령 경로가 그때와 다를 수 있음")

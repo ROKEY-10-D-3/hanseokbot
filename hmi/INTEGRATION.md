@@ -74,8 +74,8 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 |---|---|---|---|
 | `home` | 홈 이동 | `dsr_robot.Robot.home()` (movej `home_posj`) | 붓이 종이에 닿아 있으면 먼저 들기 |
 | `lift` | 위로 올리기 | `pen_station.py up --mm 100` (`move_up`) | |
-| `pen_pick` | 펜 들기 (거치대에서 집기) | `pen_station.py pick` | |
-| `pen_place` | 펜 꽂기 (거치대에 넣기) | `pen_station.py place` | 실기 성공 1회뿐 → 결과 msg에 바닥 판정값 |
+| `pen_pick` | 펜 들기 (거치대에서 집기) | `pen_station.py pick` (기본 = 기울여 깊게 잡기, 12/15) | 집은 방식과 글씨·꽂기의 잡는 방식이 같아야 함 (`write_text`·`place`도 기본 그대로, `--vertical`을 섞지 않음) |
+| `pen_place` | 펜 꽂기 (거치대에 넣기) | `pen_station.py place` (기본 = 기울여 깊게 잡기) | 기울여 잡기 실기 성공 1회(12/14) → 결과 msg에 바닥 판정값 |
 | `grip_open` / `grip_close` | 그리퍼 열기·닫기 | `gripper.py open/close` (DO1·DO2) | 열면 쥔 펜이 떨어짐 (화면이 확인 창을 띄움) |
 | `pause` / `resume` | 일시정지·재개 | `motion/move_pause`·`move_resume` 서비스 | 쓰는 중에도 받음 |
 | `stop` | 정지 버튼 (서비스와 함께 옴) | — | 남은 동작 순서를 버리고 ERROR. **스스로 다시 움직이지 않음** |

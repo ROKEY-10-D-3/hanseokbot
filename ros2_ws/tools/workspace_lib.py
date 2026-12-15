@@ -8,7 +8,7 @@ paper's top-left corner), + the known paper size. The four margin corners and th
 (TL, BL, BR, TR, C); the robot probes their heights itself and stores them for other scripts (`point(ws, 'TL')`).
 Heights: one TCP for everything (robot.yaml robot.tcp = the gripper fingertips, GripperDA_v1). `plane` is the z
 where the fingertips touch; the pen tip hangs `pen.length_mm` below the fingertips (calibrate.py pen) — valid only
-because the tool always points straight down (robot.yaml orientation). `pen_zero.offset_mm` is the extra press
+because the pen always hangs straight down (vertical grip, or the tilted grip of robot.yaml tilt_grip — only the gripper is tilted). `pen_zero.offset_mm` is the extra press
 until ink appears; depth is measured from there, positive downward. pen_z() returns the TCP (fingertip) z.
 """
 from __future__ import annotations
@@ -152,6 +152,94 @@ def pen_length(ws):
     if v is None:
         raise ValueError('붓펜 길이 미입력: calibrate.py pen --length <그리퍼 손끝→붓 끝 mm>')
     return float(v)
+
+
+def grip(cfg, vertical=False, tilt=None, grip_z=None):
+    """How the pen is held (2026-12-15: tilted grip is the default, robot.yaml tilt_grip.default).
+    → {'mode': 'tilt'|'vertical', 'tilt': deg, 'ori': [A, B, C], 'grip_z': fingertip z at the holder or None}.
+    tilt: gripper turned about the finger-closing axis (A 90, B 180 − tilt, C 90, no twist); the pen still hangs
+    straight down, so tip heights are computed as before and only the length below the fingertips changes.
+    vertical=True (or tilt 0, or tilt_grip.default false) → the old straight-down grip (robot.orientation)."""
+    tg = cfg.get('tilt_grip') or {}
+    if tilt is None and not vertical and tg.get('default', False):
+        tilt = float(tg.get('tilt_deg', 30.0))
+    if vertical or not tilt:
+        return {'mode': 'vertical', 'tilt': 0.0, 'ori': [float(v) for v in cfg['robot']['orientation']], 'grip_z': None}
+    tilt = float(tilt)
+    if not 0.0 < tilt <= 45.0:
+        raise ValueError(f'기울기 {tilt}°: 0~45° 사이여야 함')
+    gz = float(tg.get('grip_z_mm', 105.87)) if grip_z is None else float(grip_z)
+    return {'mode': 'tilt', 'tilt': tilt, 'ori': [90.0, 180.0 - tilt, 90.0], 'grip_z': gz}
+
+
+def vertical_length(ws):
+    """Fingertips → pen tip with the VERTICAL grip (pen.length_mm, measured with calibrate.py pen --vertical)."""
+    return pen_length(ws)
+
+
+def holder_tip_z(ws):
+    """Height of the capped pen's tip in the holder = vertical grip z (poses.pen_holder) − vertical length."""
+    hp = (ws.get('poses') or {}).get('pen_holder')
+    if not hp:
+        raise ValueError('workspace.json에 poses.pen_holder 없음: calibrate.py pose pen_holder 먼저')
+    return float(hp['posx'][2]) - vertical_length(ws)
+
+
+def grip_length(ws, g, min_len=20.0):
+    """→ (fingertips → pen tip [mm] for grip g, source). Tilted grip: the length measured with that grip
+    (pen.tilt, calibrate.py pen --touch while holding it tilted) when its tilt and grip z match, otherwise
+    computed = grip z − holder tip z (not measured: 'computed'). Refuses lengths outside min_len … vertical length."""
+    if g['mode'] == 'vertical':
+        return vertical_length(ws), 'measured'
+    t = (ws.get('pen') or {}).get('tilt') or {}
+    if (t.get('length_mm') is not None and abs(float(t.get('tilt_deg', -1)) - g['tilt']) < 0.05
+            and abs(float(t.get('grip_z_mm', -1e9)) - g['grip_z']) < 0.05):
+        L, src = float(t['length_mm']), 'measured'
+    else:
+        L, src = g['grip_z'] - holder_tip_z(ws), 'computed'
+    if not min_len <= L <= vertical_length(ws) + 1e-6:
+        raise ValueError(f'기울여 잡은 손끝 아래 붓펜 {L:.1f} mm: {min_len:g} ~ 수직 길이 {vertical_length(ws):.1f} mm 사이여야 함')
+    return L, src
+
+
+def with_grip(ws, g):
+    """Copy of ws whose pen.length_mm is the length for grip g (pen_z then works unchanged) → (ws, length, source)."""
+    L, src = grip_length(ws, g)
+    return {**ws, 'pen': {**(ws.get('pen') or {}), 'length_mm': L}}, L, src
+
+
+def zero_matches(ws, g):
+    """True when pen_zero was measured with this grip (old records without 'grip' were vertical)."""
+    pz = ws.get('pen_zero') or {}
+    return (pz.get('grip') or 'vertical') == g['mode']
+
+
+def setup_grip(ws, cfg, vertical=False, tilt=None, grip_z=None, length=None):
+    """For scripts that move while HOLDING the pen (write_text, write_text_vtest, draw_lines, calibrate zero):
+    → (ws with the grip's pen length, grip dict, length, message lines). length overrides the length.
+    Messages warn when the length is only computed or pen_zero was measured with the other grip."""
+    g = grip(cfg, vertical, tilt, grip_z)
+    if length is not None:
+        if not 20.0 <= length <= vertical_length(ws) + 1e-6:
+            raise ValueError(f'손끝 아래 붓펜 {length:.1f} mm: 20 ~ {vertical_length(ws):.1f} mm 사이여야 함')
+        L, src = float(length), 'given'
+    else:
+        L, src = grip_length(ws, g)
+    out = {**ws, 'pen': {**(ws.get('pen') or {}), 'length_mm': L}}
+    msg = []
+    if g['mode'] == 'tilt':
+        how = {'measured': '기울여 잡고 잰 값', 'given': '직접 준 값',
+               'computed': f"계산값 = 잡는 손끝 z {g['grip_z']:.2f} − 거치대 붓 끝 {holder_tip_z(ws):.1f}"}[src]
+        msg.append(f"기울여 잡은 붓펜: 기울기 {g['tilt']:g}° (A B C = {g['ori']}), 손끝 아래 붓펜 {L:.1f} mm ({how})"
+                   ' — 예전 수직 잡기는 --vertical')
+        if src == 'computed':
+            msg.append('경고: 기울여 잡은 붓펜 길이를 아직 안 잼 → calibrate.py pen --touch → zero (기울여 잡은 채로)')
+    else:
+        msg.append(f'수직으로 잡은 붓펜 (--vertical): 손끝 아래 붓펜 {L:.1f} mm')
+    if ws.get('pen_zero') and not zero_matches(ws, g):
+        msg.append(f"경고: 0점(pen_zero)은 {(ws['pen_zero'].get('grip') or 'vertical')} 잡기로 잰 값 → 지금 잡는 방식"
+                   f"({g['mode']})으로 calibrate.py zero 다시 권장")
+    return out, g, L, msg
 
 
 def pen_z(ws, x, y, depth):
