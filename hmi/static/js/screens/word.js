@@ -27,6 +27,25 @@ HS.screens.word = (function () {
     return HS.data.phrases.find((p) => p.text === text) || null;
   }
 
+  /** '아무거나' 문구(hangul_stories.js)와 같으면 그 문구 (뜻만 있고 속담은 없음) */
+  function randomMatched(text) {
+    return HS.stories ? HS.stories.find(text) : null;
+  }
+
+  /** 로봇이 쓸 수 있고(글자 데이터·예외 검사 통과) 띄어쓰기 포함 최대 칸 수 이하인지 */
+  function writable(t) {
+    const max = H.maxCells();
+    return (!max || [...t].length <= max) && H.validate(t, HS.data.exceptions, HS.data.available).ok;
+  }
+
+  /** 🎲 아무거나: 쓸 수 있는 짧은 문구를 무작위로 넣는다 (지금 문구와 다른 것) */
+  function randomFill() {
+    const r = HS.stories && HS.stories.randomPhrase(writable, text());
+    if (!r) { HS.ui.toast('지금 쓸 수 있는 무작위 문구가 없어요 · No random phrase available', 'warn'); return; }
+    $('#wordInput').value = r.text;
+    onInput();
+  }
+
   /**
    * 한글만 남긴다: 영어·숫자·기호는 입력하는 즉시 지우고 안내를 깜빡인다.
    * 한글 조합 중(자음·모음 단독)은 그대로 두고, 남으면 확인 버튼에서 검사로 막힌다.
@@ -133,7 +152,8 @@ HS.screens.word = (function () {
     HS.ui.setPaper($('#wordPaper'), t, { bad: v.bad.filter(H.isSyllable) });   // 쓸 수 없는 글자는 빨간색 (조합 중인 자모는 제외)
     // 추천 문구면 DB의 발음(예: haeng-bok → haeng · bok), 아니면 자동 변환
     $('#wordPron').textContent = !t ? '' : p && p.roman ? p.roman.split('-').join(' · ') : (v.ok ? H.romanize(t) : '');
-    $('#wordMeaning').textContent = english ? englishText() : (p ? p.meaning : '');
+    const rp = p ? null : randomMatched(t);
+    $('#wordMeaning').textContent = english ? englishText() : (p ? p.meaning : (rp ? rp.meaning : ''));
     HS.ui.$$('#wordSuggest .sug').forEach((b) => b.classList.toggle('on', HS.data.phrases[b.dataset.i] === p));
   }
 
@@ -145,7 +165,7 @@ HS.screens.word = (function () {
       mode: 'word',
       text: t,
       pron: $('#wordPron').textContent,
-      meaning: english ? englishText() : (p ? p.meaning : ''),   // 영어로 쓴 원문
+      meaning: english ? englishText() : (p ? p.meaning : ((randomMatched(t) || {}).meaning || '')),   // 영어로 쓴 원문
       proverb: p ? p.proverb : '',          // 추천 문구일 때만 작성 중 화면에 속담 표시
       proverbEn: p ? p.proverb_en : '',
       proverbKind: p ? (p.kind || '속담') : '',   // 속담 / 사자성어 (속담 아래 출처 줄)
@@ -170,6 +190,7 @@ HS.screens.word = (function () {
         scheduleTranslate(0);
       });
       $('#wordOk').addEventListener('click', confirm);
+      $('#wordRandom').addEventListener('click', randomFill);
       $('#wordSuggest').addEventListener('click', (e) => {
         const b = e.target.closest('.sug');
         if (!b) return;
