@@ -39,8 +39,8 @@ scripts/run_hanseokbot.sh mode:=fake domain:=99         # 로봇 없이 (가짜 
 
 ```bash
 # 필수 (sudo 비밀번호 때문에 일반 터미널에서)
-sudo apt install -y ros-jazzy-rosbridge-suite python3-fastapi python3-uvicorn python3-websockets python3-pyqt5 python3-qrcode
-pip3 install --user --break-system-packages "pymodbus>=3"   # ws_dsr의 OnRobot 드라이버가 pymodbus.client를 씀 (아래 설명)
+sudo apt install -y ros-jazzy-rosbridge-suite python3-fastapi python3-uvicorn python3-websockets python3-pyqt5
+pip3 install --user --break-system-packages "pymodbus==3.6.9"   # 그리퍼 드라이버 (12/15 실기 PC에서 확인한 버전, 아래 설명)
 # 확인: 아래 표와 같은 값이 나오면 됨
 python3 -c "import fastapi,uvicorn,websockets,pymodbus;from PyQt5.QtCore import PYQT_VERSION_STR as q;print(fastapi.__version__,uvicorn.__version__,websockets.__version__,pymodbus.__version__,q)"
 ls /opt/ros/jazzy/share | grep -x rosbridge_server
@@ -55,32 +55,45 @@ ls /opt/ros/jazzy/share | grep -x rosbridge_server
 | pymodbus | 3.6.9 (pip) | 그리퍼 드라이버 |
 | numpy · PyYAML · pytest | 1.26.4 · 6.0.1 · 7.4.4 (Ubuntu 기본) | |
 | 브라우저 | Google Chrome 159 | launch 기본은 `chromium`. Chrome만 있으면 `browser:=google-chrome` |
-| 선택 | opencv 4.6.0 있음 · mediapipe 없음 · ctranslate2 없음 | 없으면 초상화·번역 메뉴만 꺼짐 |
+| 선택 — 붓 초상화 | opencv 4.6.0 (Ubuntu 기본, `cv2.ximgproc` 있음) · mediapipe 1.4.0 (pip, `--no-deps`) · numpy 1.26.4 유지 | 없으면 초상화 메뉴만 꺼짐 |
+| 선택 — 번역 | ctranslate2 없음 | 없으면 번역만 꺼짐 |
 | 테스트 전용 | node.js 없음 | 없으면 웹·로봇 배치 비교 30개가 skip (`hmi/TESTING.md`) |
 
 - [ ] 두산 드라이버 워크스페이스(ws_dsr, `m0609_rg2_bringup`·`dsr_msgs2` 포함) 빌드. 위치가 `~/ws_cobot_pjt/ws_dsr`가 아니면 실행 때 `WS_DSR=경로 scripts/run_hanseokbot.sh …`
 - [ ] rosbridge: `sudo apt install ros-jazzy-rosbridge-suite`
 - [ ] 웹 서버: `sudo apt install python3-fastapi python3-uvicorn python3-websockets` (또는 `pip install -r hmi/requirements.txt`)
 - [ ] PyQt 관리자 앱: `sudo apt install python3-pyqt5` (pip로 깔지 말 것, ROS rqt와 충돌)
-- [ ] **그리퍼 드라이버용 `pymodbus`** — 없으면 OnRobot 드라이버가 죽어 붓펜 낙하 감시(E6)가 꺼짐(12/15 8차 실기). 버전은 드라이버가 쓰는 import로 고릅니다:
+- [ ] **그리퍼 드라이버용 `pymodbus`** — 없으면 OnRobot 드라이버가 죽어(`No module named 'pymodbus'`) 붓펜 낙하 감시(E6)가 꺼짐. 12/15 실기 PC에서 확인한 명령:
   ```bash
-  grep -rn "from pymodbus" ~/ws_cobot_pjt/ws_dsr/src | head -3   # ws_dsr 위치에 맞게
-  #   pymodbus.client.sync 가 보이면 → pip3 install --user "pymodbus<3"
-  #   pymodbus.client      만 보이면 → pip3 install --user "pymodbus>=3"   (또는 sudo apt install python3-pymodbus)
-  #   pip가 externally-managed-environment로 막으면 --break-system-packages 추가
-  python3 -c "import pymodbus; print(pymodbus.__version__)"       # 확인
+  pip3 install --user --break-system-packages "pymodbus==3.6.9"
+  python3 -c "import pymodbus; print(pymodbus.__version__)"       # 3.6.9
+  ros2 topic echo /onrobot_joint_states --once                    # 로봇을 켠 상태에서 값이 나오면 됨
   ```
+  드라이버가 예전 판(`grep -rn "from pymodbus" <ws_dsr>/src`에 `pymodbus.client.sync`)이면 `"pymodbus<3"`
   자세한 것: [ros2_ws/README.md](ros2_ws/README.md) "그리퍼 드라이버(pymodbus)"
 - [ ] 전체 화면(키오스크) 브라우저: `sudo snap install chromium` — `mode:=real`은 기본으로 전체 화면을 띄움(끄려면 `kiosk:=false`). 다른 브라우저면 `browser:=실행파일`. 없으면 경고만 내고 나머지는 켜짐
-- [ ] 선택 — 붓 초상화 (안 하면 화면에 "지금은 붓 초상화를 쓸 수 없어요"가 뜨고 그 메뉴만 막힘). 저장소 폴더에서:
+- [ ] 선택 — **붓 초상화** (안 하면 화면에 "지금은 붓 초상화를 쓸 수 없어요"가 뜨고 그 메뉴만 막힘). 12/15 실기 PC에서 확인한 방법, **저장소 맨 위 폴더에서**:
   ```bash
-  pip install opencv-contrib-python mediapipe      # 그냥 opencv-python이 아니라 contrib판 (cv2.ximgproc). externally-managed면 --break-system-packages
-  sudo apt install python3-qrcode                  # 휴대폰 사진 올리기 QR (없어도 초상화는 됨)
-  mkdir -p portrait/claude/models                  # 모델 2개는 저장소에 없음 → PC마다 받기
+  # 1) opencv: Ubuntu 기본 opencv에 cv2.ximgproc가 있는지 먼저 확인 (있으면 opencv는 설치하지 않음)
+  python3 -c "import cv2; cv2.ximgproc; print(cv2.__version__)"
+  # 2-a) 있으면 (실기 PC: 4.6.0) → mediapipe만, --no-deps로 (numpy 1.26.4를 그대로 둬야 ROS·PyQt가 안 깨짐)
+  pip3 install --user --break-system-packages --no-deps \
+    "mediapipe==1.4.0" "absl-py==2.5.1" "flatbuffers==25.12.19" "sounddevice==0.5.6"
+  # 2-b) 없으면 → 버전을 묶어서 (설치 미리보기로만 확인)
+  #   pip3 install --user --break-system-packages "numpy<2" "opencv-contrib-python<4.12" mediapipe
+  # 3) 모델 2개 (저장소에 없음, PC마다). 홈 폴더에서 하면 ~/portrait/...에 받아져 안 쓰임
+  mkdir -p portrait/claude/models
   wget -P portrait/claude/models https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
   wget -P portrait/claude/models https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite
+  # 4) 확인
+  python3 -c "import cv2, mediapipe, numpy; cv2.ximgproc; print(cv2.__version__, mediapipe.__version__, numpy.__version__)"   # 4.6.0 1.4.0 1.26.4
+  source /opt/ros/jazzy/setup.bash && python3 -c "import rclpy, PyQt5.QtWidgets; print('ok')"                       # ROS·PyQt 그대로인지
   ```
-  설치 뒤 **웹 서버를 다시 켜기**(준비 검사는 서버가 켜질 때 한 번만 함). 확인: `curl -s localhost:8000/api/portrait/status` → `"ok":true`, 아니면 `reason`에 빠진 것이 나옴
+  - 설치 뒤 **웹 서버를 다시 켜기** (준비 검사는 서버가 켜질 때 한 번만 함, 전체를 껐다 켜는 게 가장 간단). 확인: `curl -s localhost:8000/api/portrait/status` → `"ok":true`, 아니면 `reason`에 빠진 것이 나옴 (`No module named 'mediapipe'` → 위 설치 / `모델 파일 없음` → 모델 위치)
+  - 서버가 안 꺼지면(일반 종료 신호로 안 꺼진 적 있음): `pgrep -f "python3 server.py"`로 PID를 찾아 `kill -KILL <PID>` → launch가 자동으로 다시 띄움
+  - 휴대폰 사진 올리기 QR은 라이브러리 없이 화면이 직접 그림(`python3-qrcode`는 이제 선택). QR 주소가 휴대폰이 닿지 않는 주소(도커 172.x 등)로 나오면 PC의 와이파이 주소를 직접 줌:
+    `hostname -I` → `HANSEOKBOT_LAN_HOST=192.168.x.x scripts/run_hanseokbot.sh mode:=real` (휴대폰과 PC가 같은 와이파이)
+  - 되돌리기: `pip3 uninstall --break-system-packages mediapipe absl-py flatbuffers sounddevice`
 - [ ] 선택 — 영→한 번역: 인터넷 될 때 `bash hmi/tools/setup_translate.sh` 한 번. 없으면 번역만 꺼짐
 - [ ] 선택 — 붓글씨 글꼴 `hmi/fonts/ChosunGs.TTF` (저장소에 없음, 따로 받기. 없으면 미리보기만 다른 글꼴)
 
@@ -100,7 +113,7 @@ ls /opt/ros/jazzy/share | grep -x rosbridge_server
 
 **문서 사이트:** https://rokey-10-d-3.github.io/hanseokbot/docs/ (프로젝트 허브 · 아키텍처 · 개발 기록 · 트러블슈팅. main에 push하면 1~2분 뒤 반영)
 
-- 로봇: 두산 M0609, OnRobot RG2 그리퍼, 카트리지식 붓펜 (스프링 홀더, 수직 고정)
+- 로봇: 두산 M0609, OnRobot RG2 그리퍼, 카트리지식 붓펜 (거치대에서 그리퍼가 기울여 깊게 잡아 씀, 쓸 때마다 뽑고 꽂음)
 - 소프트웨어: ROS 2 (doosan-robot2 / dsr_control2), Python, Tegaki(폰트 → 획 데이터)
 
 ## 어떻게 쓰나
@@ -111,7 +124,7 @@ ls /opt/ros/jazzy/share | grep -x rosbridge_server
 | 누르는 깊이 | 붓펜 실험 — 깊이 ↔ 굵기 측정표(LUT) |
 | 속도 | 등속 |
 
-붓 기울임·비틀기·속도 리듬처럼 서예가의 붓놀림은 재현하지 않습니다(붓펜 수직 고정 구조).
+붓 비틀기·속도 리듬처럼 서예가의 붓놀림은 재현하지 않습니다(붓펜은 한 자세로 잡고 깊이만 바꿈).
 
 ```
 [오프라인]  조선궁서체 TTF ─► Tegaki + 획순 레퍼런스 ─► 검사·후처리 ─► 채택 glyphData (glyph_db, glyph_data/)
@@ -133,7 +146,7 @@ docs/         팀 제출물 원본: 아키텍처, 순서도, 인터페이스 정
 
 **[진행 상황과 다음 작업](docs/STATUS.md)** · **[프로젝트 허브](docs/index.html)** · **[12월 15일 팀 브리핑](https://rokey-10-d-3.github.io/hanseokbot/docs/2026-12-15/TEAM_BRIEFING.html)**
 
-12월 15일 현재 글자 데이터는 `smooth_v16`(한글 772자)입니다. 이전 버전에서 한글 문장 필기를 확인했습니다. 새 그립의 붓펜 길이와 영점을 다시 측정하고 v16과 통합한 실기 결과를 확인해야 합니다.
+12월 15일 현재 글자 데이터는 `smooth_v16`(한글 772자)입니다. 12/15 밤 실기에서 로봇 노드로 종이에 '봇'을 끝까지 썼고(52초, 정지·꽂기 포함), 종이 비교로 붓 0점 **−0.15 mm**·세로획 끝처리 **D1(현침)** 을 정했습니다(기울여 잡은 붓펜 길이 39.56 mm). 남은 것: v16 글자와 붓 초상화의 실기 확인, 실기 일시정지·보호정지 확인.
 
 ## 역할 분담 (2026-12-11 기준, 잠정)
 | 역할 | 담당 | 구역 | 주요 일 |
