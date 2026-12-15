@@ -15,7 +15,7 @@ TOPICS = {
     'admin_cmd': (f'{NS}/admin_cmd', 'std_msgs/String'),           # 화면 → 로봇, JSON {"id","cmd"}
     'admin_result': (f'{NS}/admin_result', 'std_msgs/String'),     # 로봇 → 화면, JSON {"id","cmd","ok","msg"}
     'write_rejected': (f'{NS}/write_rejected', 'std_msgs/String'), # 로봇 → 화면, 움직이기 전 거절 이유 (화면은 잠그지 않음)
-    'robot_detail': (f'{NS}/robot_detail', 'std_msgs/String'),     # 로봇 → (관리자), JSON 상세 상태. 화면 표시는 나중
+    'robot_detail': (f'{NS}/robot_detail', 'std_msgs/String'),     # 로봇 → 관리자·관람객 화면, JSON 상세 상태 (관람객 작성 중 화면이 획 단위 진행에 씀: stroke·strokes·cur_char_*)
     'draw_portrait': (f'{NS}/draw_portrait', 'std_msgs/String'),   # 화면 → 로봇, JSON {"id","name","total","job"} (12/15 #27). 노드가 받음 (Bridge.on_draw_portrait)
 }
 

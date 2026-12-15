@@ -470,3 +470,11 @@ def test_detail_no_stroke_when_fault_before_writing():
     fsm, io, r = make(faults={'pick': [F.NoPen()]})
     fsm.submit_text('봇'); fsm.run_once(0)
     assert fsm.state == F.State.ERROR and 'char_stroke' not in fsm.detail()
+
+
+def test_detail_has_stroke_progress_per_char():             # 12/15: 관람객 화면 획별 진행 (robot_detail cur_char_*)
+    f = F.HanseokFSM.__new__(F.HanseokFSM)
+    f._char_strokes = [3, 2]
+    assert f._char_progress(0) == {'cur_char': 0, 'cur_char_stroke': 0, 'cur_char_strokes': 3}
+    assert f._char_progress(4) == {'cur_char': 1, 'cur_char_stroke': 1, 'cur_char_strokes': 2}
+    assert f._char_progress(5) == {}

@@ -8,6 +8,7 @@
  * 이벤트 이름
  *   'status'   (state)  연결 상태: 'connected' | 'disconnected' | 'reconnecting'
  *   'progress' (n)      /write_progress — 완료한 글자 수 (공백 제외)
+ *   'detail' (obj)      /robot_detail — 로봇 상세 상태 JSON (획 수 stroke/strokes, 쓰는 글자 cur_char_*)
  *   'done'     (ok)     /write_done     — 쓰기 끝 (true 성공 / false 실패)
  *   'rejected' (why)    /write_rejected — 움직이기 전에 거절 (잠그지 않음)
  *   'pen'      (bool)   /pen_dropped    — true면 붓펜 낙하
@@ -84,6 +85,11 @@ HS.ros = (function () {
     if (T.WRITE_REJECTED) {                              // 로봇이 움직이기 전에 거절 (글자 데이터 없음, 관리자 동작 중 등)
       topics.rejected = mk(T.WRITE_REJECTED);
       topics.rejected.subscribe((m) => emit('rejected', String(m.data)));
+    }
+
+    if (T.ROBOT_DETAIL) {                                // 획 단위 진행 (없거나 JSON이 깨지면 글자 단위 진행만 씀)
+      topics.detail = mk(T.ROBOT_DETAIL);
+      topics.detail.subscribe((m) => { try { emit('detail', JSON.parse(m.data)); } catch (e) { /* 무시 */ } });
     }
 
     topics.pen = mk(T.PEN_DROPPED);

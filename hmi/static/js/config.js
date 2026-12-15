@@ -32,6 +32,8 @@ HS.CONFIG = {
     WRITE_REJECTED: { name: '/hanseokbot/write_rejected', type: 'std_msgs/String' }, // 로봇 → 웹: 쓰지 않고 거절(이유). 잠그지 않고 안내 후 첫 화면 (2026-12-14)
     // 붓 초상화 (INTEGRATION.md §2-2). data는 JSON 문자열 {"id", "name", "total", "job"} — 진행률·완료는 위 WRITE_PROGRESS·WRITE_DONE을 같이 씀
     DRAW_PORTRAIT:  { name: '/hanseokbot/draw_portrait',  type: 'std_msgs/String' }, // 웹 → 로봇: 초상화 작업 (로봇 노드가 받음, 12/15)
+    // 로봇 → 웹: JSON 상세 상태 (획마다 + 1초마다). 작성 중 화면이 획 단위로 채우는 데 씀 (stroke·strokes·chars·cur_char_*, 12/15)
+    ROBOT_DETAIL:   { name: '/hanseokbot/robot_detail',   type: 'std_msgs/String' },
     // 관리자 '로봇 조작'(/hanseokbot/admin_cmd·/hanseokbot/admin_result·정지 서비스)은 PyQt 앱이 쓴다 → hmi/admin_qt/config.py
   },
 
