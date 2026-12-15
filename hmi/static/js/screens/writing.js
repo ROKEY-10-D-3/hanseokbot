@@ -23,6 +23,7 @@ HS.writing = (function () {
   let busy = false;
   let logId = null;
   let total = 0;
+  let strokeView = null;               // 마지막 robot_detail (획 단위 표시). null = 글자 단위
   let timeoutTimer = null;
   let orphan = null;                 // 잠금으로 끊긴 작업 {logId}. 로봇이 나중에 write_done을 보내면 붓펜 횟수만 센다.
   let lastDone = null;               // 마지막으로 완료한 작업 {job, at} — 관리자에서 돌아올 때 완성 화면을 보여 주려고
@@ -83,6 +84,7 @@ HS.writing = (function () {
   function startTimeout(ms) {
     clearTimeout(timeoutTimer);
     const limit = timeoutOf(job);
+    if (!limit) return;                // 0 = 시간 초과 잠금 끔 (12/15 사용자 결정: 끝 판단은 로봇의 write_done·연결 끊김으로)
     timeoutTimer = setTimeout(() => HS.lock.lock('timeout', `${limit / 1000}초 안에 완료 신호 없음`), ms);
   }
 
@@ -105,6 +107,7 @@ HS.writing = (function () {
       return;
     }
     busy = true;
+    strokeView = null;                 // 새 작업: 상세가 오기 전까지 글자 단위
     job = j;
     total = totalOf(j);
     logId = null;
@@ -148,11 +151,13 @@ HS.writing = (function () {
   function resume() {
     const saved = loadJob();
     if (!saved || !saved.job) return false;
-    const left = timeoutOf(saved.job) - (Date.now() - saved.startedAt);
+    const limit = timeoutOf(saved.job);
+    const left = limit ? limit - (Date.now() - saved.startedAt) : Infinity;   // 0 = 시간 초과 끔
     job = saved.job;
     logId = saved.logId;
     total = totalOf(job);
     busy = true;
+    strokeView = null;                 // 새 작업: 상세가 오기 전까지 글자 단위
     if (left <= 0 || HS.lock.isLocked()) {
       HS.lock.isLocked() ? abort(HS.lock.state()) : HS.lock.lock('timeout', '새로고침 후 완료 신호 없음');
       return false;
@@ -199,6 +204,16 @@ HS.writing = (function () {
     if (!busy) return;
     resumed = false;                   // 진행률이 오면 아직 쓰는 중
     render(Math.max(0, Math.min(total, n | 0)));
+  }
+
+  /** /robot_detail 수신: 글씨를 쓰는 중이면 획 단위로 채운다 (12/15 사용자 요청: 글자별 → 획별).
+   *  같은 문구의 상세만 쓴다. 상세가 안 오면(가짜 로봇 등) 예전처럼 글자 단위. */
+  function onDetail(d) {
+    if (!busy || !job || isPortrait(job) || !d || !(d.strokes > 0)) return;
+    const strip = (t) => String(t || '').split(' ').join('');
+    if (strip(d.text) !== strip(job.text)) return;
+    strokeView = d;
+    render(Math.max(0, Math.min(total, d.chars | 0)));
   }
 
   /** /write_done 수신 */
@@ -267,7 +282,20 @@ HS.writing = (function () {
   function render(n) {
     // 초상화: 획(.pst) 다음 이름 글자(.ch) 순서 = 로봇 진행률 순서
     const els = $$('#writePaper .pst, #writePaper .ch');
-    els.forEach((el, i) => el.classList.toggle('inked', i < n));
+    const d = !isPortrait(job) ? strokeView : null;
+    if (d) n = Math.max(n, d.chars | 0);
+    els.forEach((el, i) => {
+      el.classList.toggle('inked', i < n);
+      // 쓰는 중인 글자: 끝낸 획 비율만큼 진하게 (획마다 한 단계씩)
+      const part = d && i === d.cur_char && i >= n && d.cur_char_strokes > 0 ? d.cur_char_stroke / d.cur_char_strokes : 0;
+      el.style.fill = part > 0 ? `rgba(29, 26, 23, ${(0.09 + 0.91 * part).toFixed(3)})` : '';
+    });
+    if (d) {
+      const s = Math.max(0, Math.min(d.strokes, d.stroke | 0));
+      $('#writeBar').style.width = (s / d.strokes) * 100 + '%';
+      $('#writeCount').textContent = `${s} / ${d.strokes} 획 · 잠시만 기다려 주세요 · Please wait`;
+      return;
+    }
     $('#writeBar').style.width = total ? (n / total) * 100 + '%' : '0%';
     $('#writeCount').textContent = isPortrait(job)
       ? `${n} / ${total} 획 · 잠시만 기다려 주세요 · Please wait`
@@ -296,6 +324,7 @@ HS.writing = (function () {
 
   // ROS 이벤트 연결
   HS.ros.on('progress', onProgress);
+  HS.ros.on('detail', onDetail);
   HS.ros.on('done', onDone);
   HS.ros.on('rejected', onRejected);
   HS.ros.on('robot', onRobotStatus);

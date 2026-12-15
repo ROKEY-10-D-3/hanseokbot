@@ -335,7 +335,7 @@ def test_recovery_does_not_retry_when_pen_slid(monkeypatch):
 
 
 def test_recover_settings_are_sane():
-    assert RC['tries'] >= 1 and RC['rounds'] >= 1 and RC['enabled'] is False      # 실기 확인 전엔 꺼 둠
+    assert RC['tries'] >= 1 and RC['rounds'] >= 1 and RC['enabled'] is True       # 12/15 사용자 결정: 기본 켬
     assert RC['top_dz_mm'] > RC['rim_dz_mm'] > PS_CFG['seat_above_mm']
     assert RC['step_min_mm'] <= RC['step_mm'] <= RC['max_mm'] and 5 <= RC['probe_force_n'] < PS_CFG['place_force_n']
     assert RC['lift_mm'] > 0

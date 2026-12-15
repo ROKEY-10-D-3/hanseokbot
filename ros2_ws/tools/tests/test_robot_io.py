@@ -320,7 +320,9 @@ def test_watcher_drop():
     w.drop_mm, w.held_gap, w.fsm = 1.5, 10.0, FakeFSM()
     w.check_drop(10.0 + 10 - 1.0)                          # 1 mm 줄어듦: 낙하 아님
     assert w.fsm.faults == []
-    w.check_drop(10.0 + 10 - 3.0)
+    w.check_drop(10.0 + 10 - 3.0, now=0.0)                 # 처음 본 값: 아직 아님 (0.3초 이어져야)
+    assert w.fsm.faults == []
+    w.check_drop(10.0 + 10 - 3.0, now=0.4)
     assert [f.code for f in w.fsm.faults] == ['E6'] and w.held_gap is None
     w.check_drop(0)                                        # 한 번만
     assert len(w.fsm.faults) == 1
@@ -524,7 +526,8 @@ def test_watcher_out_of_pen_range_is_drop():                 # #31 pen_state.dro
     import pen_state as PST
     w = R.Watcher.__new__(R.Watcher)
     w.drop_mm, w.held_gap, w.fsm, w.pen_range = 5.0, 9.4, FakeFSM(), (6.5, 13.0)
-    w.check_drop(14.0 + 10)                                 # 열림 쪽으로 범위 밖
+    w.check_drop(14.0 + 10, now=0.0)                        # 열림 쪽으로 범위 밖
+    w.check_drop(14.0 + 10, now=0.4)
     assert [f.code for f in w.fsm.faults] == ['E6'] and PST.load()['state'] == 'empty'
 
 
@@ -572,7 +575,7 @@ def test_place_flips_like_pen_station(writer, monkeypatch):  # #31: place 돌려
     D = FakeD([])
     io = real_io(D, writer)
     cfg, _ = R.load_setup()
-    io.PS, io.ps, io.grip = PS, dict(cfg['pen_station']), [500.0, 0.0, 105.87]
+    io.PS, io.ps, io.grip_xyz = PS, dict(cfg['pen_station']), [500.0, 0.0, 105.87]
     io.ps['recover'] = {'enabled': False}
     io.cfg = {'robot': {'orientation': [90.0, 150.0, 90.0]}}
     moves = []
@@ -608,3 +611,75 @@ def test_writer_end_modes_from_options(writer):
         w = R.Writer(cfg, ws, glyphs=writer.glyphs, opts={'end': end, 'needle_mm': 5.0})
         ref = WT.stroke_path(WT.start_slope(ref_st, w.offset, 0.5), 0.5, 0.5, ink_z=w.ink_z, exit_lead=exit_lead)
         assert w.plan('가').chars[0][1][1] == ref, end
+
+
+def test_watcher_ignores_one_noisy_sample():               # 12/15: 폭 한 번 튄 값으로 E6 안 냄
+    w = R.Watcher.__new__(R.Watcher)
+    w.drop_mm, w.held_gap, w.fsm, w.pen_range = 1.5, 9.4, FakeFSM(), (6.5, 13.0)
+    w.check_drop(2.0 + 10, now=0.0)                         # 튐
+    w.check_drop(9.4 + 10, now=0.05)                        # 바로 정상
+    w.check_drop(2.0 + 10, now=0.5)                         # 다시 튐: 새로 셈
+    assert w.fsm.faults == []
+
+
+def test_realio_grip_is_callable():                         # 12/15: self.grip(목록)이 grip()을 덮어써 'list' object is not callable
+    io = R.RealIO(log=lambda m: None)
+    io.grip_xyz = [500.0, 0.0, 105.0]
+    assert callable(io.grip)
+
+
+def test_place_pauses_drop_watch():                         # 12/15: 꽂을 때 그리퍼를 여니 꽂혀 있는데 '붓펜 낙하'로 뜸
+    import pen_state as PST
+    seen = []
+
+    class St:
+        ori = [0, 0, 0]
+
+    io = R.RealIO(log=lambda m: None, watcher=W(9.4 + 10))
+    io.watcher.held_gap = 9.4
+    io.st, io.cfg, io.grip_xyz = St(), {'robot': {'orientation': [0, 0, 0]}}, [500.0, 0.0, 105.0]
+    io.ps = {'flip_on_place': False, 'recover': {'enabled': False}}
+
+    class PS:
+        @staticmethod
+        def plan(step, g, ps, flip=None):
+            return []
+
+    io.PS = PS
+    io._move_steps = lambda steps, check: seen.append(io.watcher.held_gap)
+    io.place(lambda: None)
+    assert seen == [None] and io.watcher.held_gap is None
+
+    PST.save('held', 'test')                                # 꽂기 실패: 아직 쥠 → 감시 다시 켬
+    io.watcher.held_gap = 9.4
+
+    def fail(steps, check):
+        raise F.PlaceFailed('걸림')
+    io._move_steps = fail
+    with pytest.raises(F.PlaceFailed):
+        io.place(lambda: None)
+    assert io.watcher.held_gap == 9.4
+
+
+def test_watcher_small_shift_in_range_is_not_drop():         # 12/15: 쥔 채 폭이 1.5 mm 넘게 줄어도 붓펜 범위 안이면 낙하 아님
+    w = R.Watcher.__new__(R.Watcher)
+    w.drop_mm, w.held_gap, w.fsm, w.pen_range = 1.5, 9.4, FakeFSM(), (6.5, 13.0)
+    w.check_drop(7.0 + 10, now=0.0)
+    w.check_drop(7.0 + 10, now=1.0)
+    assert w.fsm.faults == []
+
+
+def test_admin_grip_open_stops_drop_watch_and_records_empty():
+    import pen_state as PST
+    seen = []
+
+    class St:
+        def gripper(self, close):
+            seen.append(io.watcher.held_gap)
+
+    io = R.RealIO(log=lambda m: None, watcher=W(52.0 + 10))
+    io.watcher.held_gap = 9.4
+    io.st = St()
+    PST.save('held', 'test')
+    io.grip(False)
+    assert seen == [None] and PST.load()['state'] == 'empty'

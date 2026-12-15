@@ -286,7 +286,18 @@ class HanseokFSM:
                 'error': self.error_msg, 'text': r.text if running else '',
                 'stroke': r.done_strokes if running else 0, 'strokes': r.n_strokes if running else 0,
                 'chars': r.done_chars if running else 0, 'paused': self._pause.is_set(),
+                **(self._char_progress(r.done_strokes) if running else {}),
                 **(self._fault_at if self._fault_at and self._state in (State.ERROR, State.RECOVER) else {})}
+
+    def _char_progress(self, done):
+        """쓰는 중인 글자와 그 글자 안에서 끝낸 획 수 (관람객 화면이 획마다 채우게, 12/15 사용자 요청).
+        → {'cur_char': 글자 순서(0부터, 공백 뺀), 'cur_char_stroke': 이 글자에서 끝낸 획, 'cur_char_strokes': 이 글자 획 수}"""
+        start = 0
+        for ci, n in enumerate(getattr(self, '_char_strokes', None) or ()):
+            if done < start + n:
+                return {'cur_char': ci, 'cur_char_stroke': done - start, 'cur_char_strokes': n}
+            start += n
+        return {}
 
     def _detail(self):
         if self.out.detail is not None:
@@ -561,6 +572,7 @@ class HanseokFSM:
     def _write(self, plan: Plan, rec: JobRecord):
         self._set(State.WRITE)
         flat = [(ci, s) for ci, (_, strokes) in enumerate(plan.chars) for s in strokes]
+        self._char_strokes = [len(strokes) for _, strokes in plan.chars]   # robot_detail cur_char_* (획별 진행 표시)
         ends = {}
         k = 0
         for ci, (_, strokes) in enumerate(plan.chars):
@@ -617,6 +629,9 @@ class HanseokFSM:
         self._set(State.MAINT, cmd)
         try:
             msg = self._do_admin(cmd)
+        except Reject as e:                     # 움직이지 않고 거절: 오류 상태로 가지 않음
+            self.out.admin_result(cid, cmd, False, str(e))
+            return self._set(from_state if from_state in (State.ERROR, State.RECOVER) else State.IDLE, '거절')
         except Exception as e:  # noqa: BLE001
             self.out.admin_result(cid, cmd, False, str(e) or type(e).__name__)
             return self._to_error(e, job=False, cid_cmd=(cid, cmd))
@@ -636,6 +651,12 @@ class HanseokFSM:
         if cmd == 'lift':
             self.io.lift(self.cfg.lift_mm, self.check)
             return f'{self.cfg.lift_mm:.0f} mm 올림'
+        if cmd in ('pen_pick', 'pen_place'):            # E2 이중 동작: 움직이기 전에 거절 (pen_station.py와 같은 규칙, 12/15)
+            hand = self.io.pen_in_hand()
+            if cmd == 'pen_pick' and hand is True:
+                raise Reject('이미 붓펜을 쥐고 있음 — 펜 들기 안 함 (열면 붓펜이 떨어짐). 먼저 펜 꽂기')
+            if cmd == 'pen_place' and hand is False:
+                raise Reject('붓펜을 안 쥐고 있음 — 펜 꽂기 안 함. 먼저 펜 들기')
         if cmd == 'pen_pick':
             self._retry_once(lambda: self.io.pick(self.check), GraspFailed)
             self.pen_at = PenAt.HAND
