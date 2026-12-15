@@ -1,0 +1,5 @@
+실행: smooth_v15 (2026-12-15 11:17, 커밋 4689fd7)
+입력: outputs/smooth_v14/glyphData_best.json sha256 63f59649f4e75165… + outputs/ext_v2 (새 100자: picked.json sha256 0ab446438d6837f8…, hand.json sha256 75dd1efae4a46444…)
+명령: python3 outputs/ext_v2/tools/assemble.py outputs/smooth_v15
+설정: 새 글자 100자 죠좀돼뭐잖봐찮괜떻냥얘넌줘놈겁봤뭔깐닥빨짓럴밤싫랬맙뇨셨걱멋똑꺼앉찍쩌쁜씀곧듣랐꼭끔쉬몸걔잃멈줬낼옷멍삶딨잊엇쁘쎄늦딱춰놔닙넣쓸밌멀맘녁뛰즐빼렴씬닐짝쨌훌맛옆큼륭벗됩랄튼읽섹꼬훨쉽넨냄떡딘땅묻엉밥옳랭 (손 편집 18자 냥섹쁘쨌뭔뭐돼쉬찍짝빼뛰봤줬빨싫잃옳, ㅅ·ㅈ·ㅊ 머리 규칙 7자 좀셨씀잊늦춰즐), 기존 802항목은 그대로
+출력: glyphData_best.json sha256 490a8e265858006e… (902항목, 한글 772)
