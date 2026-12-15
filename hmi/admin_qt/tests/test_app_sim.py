@@ -145,3 +145,14 @@ def test_dev_password_is_admin_and_hangul_layout_ok():
     assert config.hangul_to_keys("ㅁ으ㅑㅜ") == "admin"
     assert config.dev_password_ok("ㅁ으ㅑㅜ")
     assert not config.dev_password_ok("") and not config.dev_password_ok("dev")
+
+
+def test_tabs_scroll_and_window_fits_small_screen(win):
+    """긴 탭(진단·복구)도 스크롤 안에 있어 창이 노트북 화면(1366×768)보다 커지지 않는다"""
+    win.set_dev(True)
+    assert win.minimumSizeHint().height() < 700
+    win.resize(1340, 720)
+    wait(0.05)
+    assert win.height() <= 720
+    win.tabs.setCurrentWidget(win.diag)
+    assert win.tabs.currentWidget() is win.diag and win.tabs.indexOf(win.diag) >= 0

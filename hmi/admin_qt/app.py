@@ -18,7 +18,7 @@ from pathlib import Path
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QColor, QFont, QFontDatabase, QKeySequence
 from PyQt5.QtWidgets import (QAbstractItemView, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
-                             QLineEdit, QMainWindow, QMessageBox, QPushButton, QScrollArea, QShortcut, QTableWidget,
+                             QLineEdit, QMainWindow, QMessageBox, QPushButton, QScrollArea, QShortcut, QSplitter, QTableWidget,
                              QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
 from . import config, paper
@@ -172,6 +172,34 @@ def confirm(parent, title, text, ok_text):
     return box.clickedButton() is ok
 
 
+class ScrollTabs(QTabWidget):
+    """탭마다 스크롤: 내용이 길어도(진단·복구 등) 창이 화면 밖으로 커지지 않고 탭 안에서 내려 본다.
+    indexOf·currentWidget·setCurrentWidget은 스크롤 안쪽 위젯 기준으로 그대로 쓸 수 있다."""
+
+    def addTab(self, w, title):
+        sa = QScrollArea()
+        sa.setWidgetResizable(True)
+        sa.setFrameShape(QFrame.NoFrame)
+        sa.setWidget(w)
+        sa.inner = w
+        return super().addTab(sa, title)
+
+    def indexOf(self, w):
+        for i in range(self.count()):
+            if self.widget(i) is w or getattr(self.widget(i), "inner", None) is w:
+                return i
+        return -1
+
+    def currentWidget(self):
+        sa = super().currentWidget()
+        return getattr(sa, "inner", sa)
+
+    def setCurrentWidget(self, w):
+        i = self.indexOf(w)
+        if i >= 0:
+            self.setCurrentIndex(i)
+
+
 class AdminWindow(QMainWindow):
     def __init__(self, link, sim=False):
         super().__init__()
@@ -295,8 +323,12 @@ class AdminWindow(QMainWindow):
         outer.addLayout(srow)
         QShortcut(QKeySequence(Qt.Key_Escape), self, activated=self.stop)
 
-        self.tabs = QTabWidget()
-        outer.addWidget(self.tabs, 1)
+        self.tabs = ScrollTabs()
+        # 탭 | 명령 기록 사이 경계를 끌어 크기 조절 (작은 화면에서 탭을 넓게)
+        self.split = QSplitter(Qt.Vertical)
+        self.split.setChildrenCollapsible(False)
+        self.split.addWidget(self.tabs)
+        outer.addWidget(self.split, 1)
 
         # 조작 버튼·안내 줄 (로봇 탭에 배치)
         self.btns = {}
@@ -337,11 +369,7 @@ class AdminWindow(QMainWindow):
         self.lb_opt_hint.setProperty("role", "hint")
         cl.addWidget(self.lb_opt_hint)
         cl.addStretch(1)
-        sa = QScrollArea()                       # 보정 + 옵션이 길어서 창이 작으면 스크롤
-        sa.setWidgetResizable(True)
-        sa.setFrameShape(QFrame.NoFrame)
-        sa.setWidget(cw)
-        self.tabs.addTab(sa, "작업면·설정")
+        self.tabs.addTab(cw, "작업면·설정")
         # ⑤ 콘텐츠: 추천 문구·K-스타·예외 글자 (content.py)
         self.content = ContentPanel(api)
         self.tabs.addTab(self.content, "콘텐츠")
@@ -386,8 +414,10 @@ class AdminWindow(QMainWindow):
         for i in range(3):
             h.setSectionResizeMode(i, QHeaderView.ResizeToContents)
         h.setStretchLastSection(True)
-        self.table.setMinimumHeight(170)
-        outer.addWidget(self.table)
+        self.table.setMinimumHeight(90)
+        self.split.addWidget(self.table)
+        self.split.setStretchFactor(0, 4)
+        self.split.setStretchFactor(1, 1)
 
     def _sim_box(self):
         box = QGroupBox("시뮬레이션: 로봇 상황 흉내")
