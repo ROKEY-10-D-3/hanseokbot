@@ -63,6 +63,8 @@ NAME_DIR = "vertical"
 # 선 굵기: 선화 px 굵기(1~4 px, 384 px 크롭) × 이 값 = 붓 굵기 mm.
 # 붓펜 측정표(brush_lut 2026-12-13_v20) 범위 0.52~2.0 mm에 맞춤: 1 px → 0.5 mm, 4 px → 2.0 mm
 WIDTH_MM_PER_PX = 0.5
+MAX_W_MM = 2.0               # 가장 굵은 선 [mm]
+INK_PAD = MAX_W_MM / 2       # 초상화 칸 안쪽 여유: 굵은 선의 반폭도 여백에 닿지 않게
 MIN_STROKE_MM = 3.0          # 이보다 짧은 획은 버림 (붓 점만 찍힘)
 MAX_SIDE_PX = 1280           # 입력 사진 긴 변 (휴대폰 원본 12 MP → 줄여서 빠르게)
 HANGUL_NAME_RE = re.compile(r"[가-힣 ]+")   # 이름: 완성형 한글과 띄어쓰기만 (server.py HANGUL_RE와 같은 규칙)
@@ -210,15 +212,16 @@ def convert(data: bytes, name: str, direction: str | None = None) -> dict:
     if r is None:
         raise PortraitError("얼굴을 찾지 못했어요. 정면을 보고 다시 찍어 주세요 · No face found, please try again")
     strokes = m["make_strokes"]("hybrid", r["mask"], r["lm"], params.min_len_px, params.outer_min_len_px, r["person"])
-    mm_px = PORTRAIT_SIDE / params.size
+    mm_px = (PORTRAIT_SIDE - 2 * INK_PAD) / params.size
     x0, y0 = lay["box"][0], lay["box"][1]
+    ox, oy = x0 + INK_PAD, y0 + INK_PAD
     out = []
     for st in strokes:
         if st.length() * mm_px < MIN_STROKE_MM:
             continue
         wd = st.width if st.width is not None else np.full(len(st.pts), 1.5)
-        out.append([[round(x0 + float(x) * mm_px, 2), round(y0 + float(y) * mm_px, 2),
-                     round(float(np.clip(wk * WIDTH_MM_PER_PX, 0.5, 2.0)), 2)]
+        out.append([[round(ox + float(x) * mm_px, 2), round(oy + float(y) * mm_px, 2),
+                     round(float(np.clip(wk * WIDTH_MM_PER_PX, 0.5, MAX_W_MM)), 2)]
                     for (x, y), wk in zip(st.pts, wd)])
     if not out:
         raise PortraitError("선을 찾지 못했어요. 밝은 곳에서 다시 찍어 주세요 · No lines found, please retry")

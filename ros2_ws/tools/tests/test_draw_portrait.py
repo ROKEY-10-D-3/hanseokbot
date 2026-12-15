@@ -45,7 +45,7 @@ def test_paper_mapping_and_depth_limits():
 
 
 def test_long_stroke_is_split_and_progress_once():
-    long_ = [[20 + i * 0.5, 50, 1.0] for i in range(300)]   # 150 mm line → ~75 pts at 2 mm, 300 at 0.5 mm
+    long_ = [[21 + i * 0.5, 50, 1.0] for i in range(300)]   # 150 mm line → ~75 pts at 2 mm, 300 at 0.5 mm
     steps = D.plan(job([long_], []), ws(), CFG, glyphs=GLYPHS, resample=0.5)
     assert len(steps) > 1 and all(len(s) <= D.MAX_PTS for s, _, _ in steps)
     assert [n for _, n, _ in steps] == [None] * (len(steps) - 1) + [1]
@@ -53,8 +53,10 @@ def test_long_stroke_is_split_and_progress_once():
 
 
 def test_rejects_outside_area_and_missing_glyph():
-    with pytest.raises(ValueError, match='쓰기 영역 밖'):
+    with pytest.raises(ValueError, match='여백에 닿음'):
         D.plan(job([[[5, 5, 1.0], [30, 30, 1.0]]]), ws(), CFG, glyphs=GLYPHS)
+    with pytest.raises(ValueError, match='여백에 닿음'):        # 점은 안이지만 2 mm 선의 반폭이 여백(20)으로 나감
+        D.plan(job([[[20.5, 50, 2.0], [30, 50, 2.0]]]), ws(), CFG, glyphs=GLYPHS)
     with pytest.raises(ValueError, match='글자 데이터에 없음'):
         D.plan(job(cells=[{'ch': '똠', 'x': 160.0, 'y': 112.7, 'size': 15.0}]), ws(), CFG, glyphs=GLYPHS)
 

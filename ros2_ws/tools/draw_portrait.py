@@ -43,9 +43,10 @@ def check_job(job, ws):
     if abs(jp.get('w', pw) - pw) > 0.5 or abs(jp.get('h', ph) - ph) > 0.5:
         raise ValueError(f"작업 종이 {jp.get('w')}×{jp.get('h')} mm ≠ 보정한 종이 {pw}×{ph} mm")
     for k, st in enumerate(job['portrait']['strokes'], 1):
-        for x, y, _ in st:
-            if not (m - EPS <= x <= pw - m + EPS and m - EPS <= y <= ph - m + EPS):
-                raise ValueError(f'초상화 획 {k}의 점 ({x:.1f}, {y:.1f})이 쓰기 영역 밖')
+        for x, y, wmm in st:
+            r = wmm / 2                                              # 먹 반폭까지 쓰기 영역 안이어야 함
+            if not (m - EPS <= x - r and x + r <= pw - m + EPS and m - EPS <= y - r and y + r <= ph - m + EPS):
+                raise ValueError(f'초상화 획 {k}의 점 ({x:.1f}, {y:.1f}, 굵기 {wmm} mm)이 여백에 닿음')
     for c in job['name']['cells']:
         if c['x'] < m - EPS or c['x'] + c['size'] > pw - m + EPS or c['y'] + T.INK_BOTTOM * c['size'] > ph - m + EPS:
             raise ValueError(f"이름 글자 '{c['ch']}'이 쓰기 영역 밖")
