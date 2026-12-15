@@ -95,3 +95,24 @@ def test_stroke_fault_goes_to_logs(win, tmp_path):
     wait(0.2)
     rows = [win.table.item(r, 3).text() for r in range(win.table.rowCount())]
     assert any("'랑' 3/6획" in r for r in rows)
+
+
+def test_fault_after_writing_is_not_guessed():                 # PR #20 6차 QA: 다 쓴 뒤(홈 가는 중) 정지
+    from admin_qt import faults as F
+    got = []
+    t = F.FaultTracker(got.append)
+    t.feed({"status": "writing", "text": "봇", "stroke": 3, "strokes": 3, "chars": 1, "error": ""})
+    t.feed({"status": "error", "text": "", "stroke": 0, "error": "E17 관리자 정지"})
+    assert got[0]["after_write"] and got[0]["char_stroke"] is None
+    assert F.describe(got[0]) == "'봇' 쓰기 끝난 뒤 — E17 관리자 정지"
+
+
+def test_fault_guess_skips_char_stroke_when_counts_differ():   # 글자 데이터 8획 ≠ 노드 계획 3획 → 글자 안 획은 모름
+    from admin_qt import faults as F
+    got = []
+    t = F.FaultTracker(got.append)
+    t.feed({"status": "writing", "text": "봇", "stroke": 1, "strokes": 99, "chars": 0, "error": ""})
+    t.feed({"status": "error", "text": "", "error": "E9 x"})
+    f = got[0]
+    assert f["char"] == "봇" and f["char_stroke"] is None and f["stroke"] == 2
+    assert F.describe(f) == "'봇' (전체 2/99) — E9 x (추정)"

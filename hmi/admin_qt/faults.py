@@ -88,10 +88,17 @@ class FaultTracker:
                 out[k] = d.get(k)
             out["exact"] = True
             return out
+        if base.get("text") and base.get("strokes") and int(base.get("stroke") or 0) >= int(base["strokes"]):
+            out["after_write"] = True                              # 획을 다 쓴 뒤(홈 가는 중 등) 오류: 짐작하지 않음 (6차 QA)
+            out["exact"] = True
+            return out
         if base.get("text") and base.get("strokes"):
             n = int(base.get("stroke") or 0) + 1                    # 끝낸 획 다음 획에서 오류 (추정)
             out["stroke"], out["strokes"] = min(n, int(base["strokes"])), int(base["strokes"])
-            ci, ch, ks, kn = locate(base["text"], out["stroke"])
+            counts = stroke_counts(base["text"])
+            if counts and sum(counts) != out["strokes"]:           # 글자 데이터 획 수 ≠ 노드 계획 획 수 → 글자 안 획은 모름
+                counts = None
+            ci, ch, ks, kn = locate(base["text"], out["stroke"], counts) if counts else (None,) * 4
             if ch is None:                                         # 글자 데이터 없음 → 끝낸 글자 수로만
                 chars = [c for c in base["text"] if not c.isspace()]
                 ci = min(int(base.get("chars") or 0), len(chars) - 1) if chars else None
@@ -103,6 +110,8 @@ class FaultTracker:
 def describe(f: dict) -> str:
     """'봇' 3/8획 (전체 3/8) — E9 … (추정)"""
     where = ""
+    if f.get("after_write"):
+        return (f"'{f['text']}' " if f.get("text") else "") + "쓰기 끝난 뒤 — " + (f.get("msg") or "")
     if f.get("char"):
         where = f"'{f['char']}'"
         if f.get("char_stroke"):

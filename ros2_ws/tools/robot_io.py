@@ -222,6 +222,14 @@ class Writer:
 
 # ---------------------------------------------------------------- 실제 로봇 동작
 
+def _off_segment(p, a, b):
+    """점 p가 선분 a→b에서 떨어진 거리 (mm)"""
+    ab = [bb - aa for aa, bb in zip(a, b)]
+    L2 = sum(c * c for c in ab)
+    t = 0.0 if L2 == 0 else max(0.0, min(1.0, sum((pp - aa) * c for pp, aa, c in zip(p, a, ab)) / L2))
+    return math.dist(p, [aa + t * c for aa, c in zip(a, ab)])
+
+
 def _fault(e, code='E9'):
     """기존 스크립트가 던지는 SystemExit·RuntimeError를 FSM 예외로."""
     if isinstance(e, F.RobotFault):
@@ -331,6 +339,58 @@ class RealIO:
         f = self.robot_state_fault()
         raise f or F.RobotFault('E9', f'{what}: 목표에서 {d:.1f} mm 떨어져 멈춤 (밖에서 정지했거나 이상 이동, '
                                       f'현재 {tuple(round(v, 1) for v in p)})', can_move=False)
+
+    OFF_LINE_MM = 5.0        # 직선 이동(movel) 중 시작→목표 선분에서 이만큼 벗어나면 이상 이동 (6차 QA: 3210 J1 속도)
+    OFF_TRAVEL_MM = 60.0     # 관절 보간 공중 이동(movejx)은 직선이 아니라 넉넉히: 선분에서 이만큼 벗어나면 이상
+
+    def _watched(self, kind, target, check, what, vel=None, acc=None):
+        """이동을 비동기(amovel·amovejx)로 보내고 끝날 때까지 지켜본다 (PR #20 6차 QA FIX_REQUEST_detect_during_motion).
+        movel은 블로킹이라 이동 중 3210(J1 속도)·3205(특이점)로 엉뚱하게 가도 끝난 뒤에야 알았다(1.06~1.8초).
+        여기서는 20 ms마다 check()(정지·일시정지), 로봇 상태(보호정지), 현재 위치가 시작→목표 선분에서 벗어났는지 본다.
+        벗어나면 바로 move_stop → can_move=False ERROR. 래퍼에 amovel/amovejx/check_motion이 없으면 예전처럼 블로킹."""
+        r, D = self.r, self.r.D
+        name = 'amovel' if kind == 'line' else 'amovejx'
+        if not (hasattr(D, name) and hasattr(D, 'check_motion')):
+            return (r.line(*target, vel=vel, acc=acc) if kind == 'line' else r.travel(*target))
+        start = tuple(r.current())
+        pose = r._posx(*target, *r.ori)
+        if kind == 'line':
+            v, a = r.speeds['fine_l']
+            ret = D.amovel(pose, vel=vel or v, acc=acc or a, ref=D.DR_BASE)
+            lim, speed = self.OFF_LINE_MM, vel or v
+        else:
+            v, a = r.speeds['travel_j']
+            ret = D.amovejx(pose, vel=v, acc=a, ref=D.DR_BASE, sol=r.sol)
+            lim, speed = self.OFF_TRAVEL_MM, 20.0
+        if ret is not None and ret < 0:
+            raise self.robot_state_fault() or F.RobotFault('E9', f'{what}: {name} 실패 (ret={ret})')
+        timeout = 3 * math.dist(start, target) / max(speed, 1.0) + 10
+        t0, busy = time.monotonic(), False
+        while True:
+            c0 = time.monotonic()
+            check()                                        # 일시정지면 여기서 기다림 → 그 시간은 시간 초과에서 뺌
+            t0 += time.monotonic() - c0
+            p = r.current()
+            off = _off_segment(p, start, target)
+            if off > lim:
+                try:
+                    self.stop_motion()
+                except Exception:  # noqa: BLE001
+                    pass
+                raise self.robot_state_fault() or F.RobotFault(
+                    'E9', f'{what}: 이동 중 경로에서 {off:.1f} mm 벗어나 바로 멈춤 (이상 이동, 알람 확인, '
+                          f'현재 {tuple(round(c, 1) for c in p)})', can_move=False)
+            if D.check_motion() != 0:
+                busy = True
+            elif busy or time.monotonic() - t0 > 0.5:
+                break
+            if time.monotonic() - t0 > timeout:
+                self.stop_motion()
+                raise F.RobotFault('E9', f'{what}: {timeout:.0f} s 안에 안 끝남 (정지함)', can_move=False)
+            time.sleep(0.02)
+        f = self.robot_state_fault()
+        if f:
+            raise f
 
     def _ret(self, ret, what):
         if ret is not None and ret != 0 and ret is not True:
@@ -455,10 +515,10 @@ class RealIO:
         above = (entry[0], entry[1], entry[2] + w.safe)
         up = (exit_[0], exit_[1], exit_[2] + w.safe)
         try:
-            r.travel(*above)
+            self._watched('travel', above, check, '공중 이동')
             self._arrived(above, '공중 이동')
             check()
-            r.line(*entry, vel=av, acc=aa)
+            self._watched('line', entry, check, '내리기', vel=av, acc=aa)
             self._arrived(entry, '내리기')
         except F.RobotFault:
             raise
@@ -467,7 +527,7 @@ class RealIO:
         self._spline(pts + [exit_], check)
         self._arrived(exit_, '획 끝')
         try:
-            r.line(*up, vel=av, acc=aa)
+            self._watched('line', up, check, '획 끝 들기', vel=av, acc=aa)
             self._arrived(up, '획 끝 들기')
         except F.RobotFault:
             raise
@@ -490,7 +550,9 @@ class RealIO:
                 raise self.robot_state_fault() or F.RobotFault('E9', f'amovesx 실패 (ret={ret})')
             t0, busy = time.monotonic(), False
             while True:
+                c0 = time.monotonic()
                 check()                                    # 정지·일시정지·감시 깃발 (일시정지면 여기서 기다림)
+                t0 += time.monotonic() - c0                # 일시정지한 시간은 시간 초과에서 뺌
                 if D.check_motion() != 0:
                     busy = True
                 elif busy or time.monotonic() - t0 > 0.5:

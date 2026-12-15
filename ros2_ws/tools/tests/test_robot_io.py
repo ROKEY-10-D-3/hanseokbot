@@ -407,3 +407,75 @@ def test_reload_keeps_old_on_broken_files(writer, monkeypatch):
     monkeypatch.setattr(R, 'load_setup', boom)
     io = _io_with(writer, logs)
     assert io.plan('가').text == '가' and io.writer is writer and any('예전 값' in m for m in logs)
+
+
+class AsyncD(FakeD):
+    """amovel·amovejx가 있는 래퍼: 이동 중 위치를 path(진행 비율 → 위치)로 흉내."""
+
+    def __init__(self, path, polls=5, state=1):
+        super().__init__([], state)
+        self.path, self.polls, self.k, self.n = path, polls, 0, None
+
+    def amovel(self, pose, **kw):
+        self.calls.append(('amovel', tuple(pose[:3])))
+        self.k, self.n = 0, self.polls
+        return 0
+
+    def amovejx(self, pose, **kw):
+        self.calls.append(('amovejx', tuple(pose[:3])))
+        self.k, self.n = 0, self.polls
+        return 0
+
+    def check_motion(self):
+        return 2 if self.n and self.k < self.n else 0
+
+
+class AsyncRobot(FakeRobot):
+    speeds = {'fine_l': [50, 100], 'travel_j': [30, 60]}
+    sol = 2
+
+    def current(self):
+        D = self.D
+        if D.n:
+            D.k += 1
+            return list(D.path(min(D.k / D.n, 1.0), D.calls[-1][1]))
+        return list(self.pos)
+
+
+def async_io(path, writer, **kw):
+    D = AsyncD(path, **kw)
+    io = real_io(D, writer)
+    io.r = AsyncRobot(D)
+    return io, D
+
+
+def test_watched_move_ok(writer):                            # 6차 QA: 이동을 비동기로 보내고 지켜봄
+    io, D = async_io(lambda t, goal: [t * g for g in goal], writer)
+    io._watched('line', (0.0, 0.0, 30.0), lambda: None, '획 끝 들기', vel=20, acc=40)
+    assert D.calls[0] == ('amovel', (0.0, 0.0, 30.0)) and 'stop' not in D.calls
+
+
+def test_watched_move_off_path_stops_at_once(writer):        # 3210 J1 속도: 직선 이동 중 옆으로 튐 → 끝나기 전에 멈춤
+    io, D = async_io(lambda t, goal: [t * goal[0] + (40.0 if t >= 0.4 else 0.0), 0.0, t * goal[2]], writer, polls=50)
+    with pytest.raises(F.RobotFault) as e:
+        io._watched('line', (0.0, 0.0, 30.0), lambda: None, '획 끝 들기')
+    assert e.value.can_move is False and '벗어나' in e.value.msg and 'stop' in D.calls
+    assert D.k <= 21                                         # 50번 중 20번째쯤(벗어난 바로 그때) 멈춤, 끝까지 안 기다림
+
+
+def test_watched_travel_allows_joint_curve(writer):          # 공중 이동(movejx)은 직선이 아니어도 됨
+    io, D = async_io(lambda t, goal: [t * goal[0], 30.0 * (1 - abs(2 * t - 1)), t * goal[2]], writer)
+    io._watched('travel', (100.0, 0.0, 50.0), lambda: None, '공중 이동')
+    assert D.calls[0][0] == 'amovejx' and 'stop' not in D.calls
+
+
+def test_watched_stop_request_during_move(writer):
+    io, D = async_io(lambda t, goal: [t * g for g in goal], writer, polls=100)
+    with pytest.raises(F.StopRequested):
+        io._watched('line', (0.0, 0.0, 30.0), lambda: (_ for _ in ()).throw(F.StopRequested()) if D.k > 3 else None,
+                    '내리기')
+
+
+def test_off_segment():
+    assert R._off_segment((5, 3, 0), (0, 0, 0), (10, 0, 0)) == pytest.approx(3)
+    assert R._off_segment((-4, 3, 0), (0, 0, 0), (10, 0, 0)) == pytest.approx(5)
