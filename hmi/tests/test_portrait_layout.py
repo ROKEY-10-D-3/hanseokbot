@@ -1,4 +1,4 @@
-"""붓 초상화 배치 (hmi/portrait.py layout): 글 칸 15 mm 고정·줄 바꿈, 쓰기 영역 안, 초상화 칸과 겹치지 않음."""
+"""붓 초상화 배치 (hmi/portrait.py layout): 글 칸 20 mm 고정·줄 바꿈, 쓰기 영역 안, 초상화 칸과 겹치지 않음."""
 import sys
 from pathlib import Path
 
@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import portrait as P  # noqa: E402
 
 AREA = (P.MARGIN, P.MARGIN, P.PAPER_W - P.MARGIN, P.PAPER_H - P.MARGIN)
-TEXTS = ['손', '홍길동', '김 철수', '사랑해 대한민국', '가나다라마바사', '무궁화 삼천리 화려강산', '돌다리도 두들겨 보고 건너라']
+TEXTS = ['손', '홍길동', '김 철수', '사랑해 대한민국', '가나다라마바사', '무궁화 삼천리', '가나다라마바사아']
 
 
 def inside(c):
@@ -56,4 +56,4 @@ def test_too_long_is_refused():
     with pytest.raises(P.PortraitError):
         P.layout('가' * (P.NAME_MAX + 1))
     with pytest.raises(P.PortraitError):
-        P.layout('가나다 라마바 사아자 차카타')                  # 어절마다 한 열 → 4열
+        P.layout('가나다 라마바 사아자')                        # 어절마다 한 열 → 3열

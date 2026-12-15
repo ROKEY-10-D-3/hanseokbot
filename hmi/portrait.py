@@ -51,12 +51,12 @@ PAPER_W, PAPER_H, MARGIN = _paper_from_layout()
 INK_BOTTOM = 1.02            # 글자 먹이 칸 아래로 내려오는 정도 (write_text.py INK_BOTTOM)
 PORTRAIT_SIDE = PAPER_H - 2 * MARGIN          # 98 mm (여백 25): 쓰기 영역 세로 전체 (정사각 크롭) = layout()의 box
 NAME_GAP = 5.0               # 초상화 칸과 이름 사이 최소 간격 [mm]
-NAME_CELL = 15.0             # 글 칸 [mm] (고정: 붓펜으로 더 작게는 어려움, 2026-12-15 사용자 판단 → 줄이지 않고 줄 바꿈)
+NAME_CELL = 20.0             # 글 칸 [mm] (2026-12-15 사용자 결정: 15 mm는 붓펜 2.14 mm 굵기에 비해 작음 → 20 mm 절충, 실기 확인 필요)
 NAME_PITCH = 1.05            # 줄 안 글자 간격 = 칸 × 이 값 (먹이 닿지 않게)
 NAME_LINE = 1.15             # 줄(세로쓰기면 열) 간격 = 칸 × 이 값 (글씨 write_text line_ratio와 같음)
 NAME_SPACE = 0.5             # 줄 안 띄어쓰기 = 반 칸
-NAME_MAX_LINES = 3           # 최대 줄(열) 수 (세로 3열이면 초상화 남은 폭 110 mm ≥ 98 mm)
-NAME_MAX = 12                # 최대 글자 수 (공백 제외, 어절 줄 바꿈 때문에 3열 × 6칸보다 작게). 세로 98 mm에 15 mm 칸이 6자 (여백 25 mm)
+NAME_MAX_LINES = 2           # 최대 줄(열) 수 (세로 2열이면 초상화 남은 폭 112 mm ≥ 98 mm, 3열은 89 mm라 안 됨)
+NAME_MAX = 8                 # 최대 글자 수 (공백 제외) = 세로 98 mm에 20 mm 칸 4자 × 2열
 # 이름 방향 (2026-12-15): 'vertical' = 오른쪽 끝에 위→아래 세로쓰기(서예 낙관처럼), 넘치면 왼쪽으로 다음 열, 아래쪽 맞춤 (기본)
 #                         'horizontal' = 오른쪽 아래 가로쓰기, 넘치면 다음 줄, 오른쪽·아래쪽 맞춤
 NAME_DIR = "vertical"
@@ -131,7 +131,7 @@ def _wrap(text: str, per_line: int) -> list[str]:
 
 def layout(name: str, direction: str | None = None) -> dict:
     """글 칸과 초상화 칸(정사각) 배치 → {"dir", "lines", "box": [x, y, side], "cells": [{ch, x, y, size}]}
-    (종이 왼쪽 위 원점 mm, 칸 = 글자 왼쪽 위). 글 칸은 15 mm 고정, 넘치면 줄(열)을 바꾼다(최대 3줄).
+    (종이 왼쪽 위 원점 mm, 칸 = 글자 왼쪽 위). 글 칸은 NAME_CELL(20 mm) 고정, 넘치면 줄(열)을 바꾼다(최대 2줄).
     세로: 첫 열이 쓰기 영역 오른쪽 끝, 다음 열은 왼쪽으로(줄 간격 1.15칸). 열은 위를 맞추고 글 덩어리 아래끝 = 쓰기 영역 아래.
           초상화 칸 = 쓰기 영역 세로(98 mm), 글 덩어리 왼쪽 5 mm까지 남은 폭 가운데.
     가로: 줄마다 오른쪽 맞춤, 덩어리 아래끝 = 쓰기 영역 아래. 초상화는 왼쪽 여백에 붙이고 글 덩어리 위·왼쪽과 겹치면 거절."""
@@ -146,7 +146,7 @@ def layout(name: str, direction: str | None = None) -> dict:
     size, pitch, line = NAME_CELL, NAME_CELL * NAME_PITCH, NAME_CELL * NAME_LINE
     adv = lambda c: (NAME_SPACE if c == " " else 1.0) * pitch
     if direction == "vertical":
-        per = int((area_h - INK_BOTTOM * size) // pitch) + 1            # 한 열 글자 수 (98 mm → 6)
+        per = int((area_h - INK_BOTTOM * size) // pitch) + 1            # 한 열 글자 수 (98 mm, 20 mm 칸 → 4)
     elif direction == "horizontal":
         per = int(area_w // size)
     else:
