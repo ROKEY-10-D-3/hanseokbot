@@ -54,6 +54,7 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
 - 시험: `python3 -m pytest ros2_ws/tools/tests -q` (FSM·노드 연결·실제 동작 판정·launch 구조, 로봇 없이). 화면까지: `hmi/TESTING.md` A절 `--fsm`.
 
 - 12/15 main(#22~#27) 반영: 노드도 **기울여 깊게 잡기**(robot.yaml `tilt_grip`, 자세 A 90 B 150 C 90, 거치대 잡는 z `grip_z_mm`)로 집고 씀(`robot_io.Writer`가 `workspace_lib.setup_grip`을 write_text와 같이 부름). 여백 25 mm 침범 검사·길들이기 선 쓰기 영역 안도 같음. 관리자 조작은 PyQt 앱(`hmi/admin_qt`)이 `/hanseokbot/admin_cmd`로 보냄(웹 로봇 조작 없음). 붓 초상화 `/hanseokbot/draw_portrait`도 노드가 받음(12/15, 아래)
+- 12/15 8차 실기 뒤: **누름 한계** — 0점을 내리면(−0.6 → −0.4) 가장 굵은 획이 평면 아래 1.8 mm로 `pen_zero.max_press_mm`(1.6)를 넘었는데 아무도 막지 않았음 → `workspace_lib.press_range`가 깊은 쪽을 1.6 mm에서 자름(굵기 배율은 그대로, 가장 굵은 획만 더 안 굵어짐). `write_text_tilt.py`·`draw_portrait.py`·노드 모두 같고, 잘리면 CLI 출력·노드 로그에 `누름 한계 … 자름`. 노드는 계획 뒤 평면 기준 1.6 mm를 넘는 점이 있으면 거절(E12 이중 확인). **그리퍼 드라이버** — real 노드가 시작 때 `pymodbus`가 없으면, 10초 동안 `/onrobot_joint_states`가 안 오면 로그 경고(E6 감시 꺼짐). 설치는 아래 "그리퍼 드라이버(pymodbus)"
 - 12/15 8차 실기(0c84d5a): CLI 허공 `봇`(알람 0), 노드 real 종이 `봇`(52초, E5·이탈 0), PyQt 쓰는 중 정지(획 위치 정확), 돌려 꽂기, Ctrl+C 통과. 첫 시작에서 노드가 INIT에 멈춤(드라이버 첫 요청 응답 없음) → `dsr_robot.wait_dsr_clients`가 첫 DSR 호출 전 서비스를 기다림(30초 넘으면 E11), INIT 20초 넘으면 노드 로그 경고. 실기 그리퍼 노드는 `pymodbus`가 없으면 죽어 `/onrobot_joint_states`가 안 나옴(폭 감시·E6 꺼짐, 펜 상태는 기록 파일로)
 - 12/15 main #31(예외 처리·`write_text_tilt.py` 본체·돌려 꽂기) 반영: 노드 경로는 `write_text_tilt`와 같음(`write_text`는 별칭, 시험이 비교), 보정값은 workspace.json 실측(기울여 잡은 붓펜 39.56 mm, 0점 −0.6 mm). 붓펜을 쥐었는지는 `gripper.pen_gap_mm`(6.5~13 mm) 범위로, 폭을 못 읽으면 `ros2_ws/state/pen_state.json` 기록으로 판단하고, 집기·꽂기·빠짐 때 기록을 남김(pen_station·write_text_tilt와 같은 파일). 획마다 진입점에서 공중 기준 힘을 읽어 쓰는 중 ΔFz가 `force_guard.limit_n`(1.2 N)을 0.1 s 넘게 넘으면 멈춤(E5, 길들이기 선은 감시 안 함). 관리자 `pen_place`는 `flip_on_place`면 180° 돌려 꽂음(`flip_offset_mm` 보정, `recover.enabled`면 찾아 들어가기). 시험은 붓펜 상태 기록을 임시 폴더에 씀(`tests/conftest.py`). **실기 확인 전**
 - 12/15 6차 QA 뒤: 획 쓰기의 공중 이동·내리기·들기를 비동기(`amovel`·`amovejx`)로 보내고 20 ms마다 지켜봄(`RealIO._watched`). 직선 이동이 선분에서 5 mm(공중 이동은 60 mm) 넘게 벗어나면 끝나기를 기다리지 않고 바로 정지 → ERROR(can_move=False). 예전엔 movel이 끝난 뒤에야 알아서 3210 알람부터 ERROR까지 1~1.8초. **가상·실기 확인 전**
@@ -71,6 +72,19 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
 5. `mode:=real`: 먼저 `write_text.py --plan`·`--hover-mm 30`으로 경로를 본 뒤, 펜 들기 → `봇` 한 글자. 보호정지(손으로 막기, 낮은 속도)를 걸어 `error`·`write_done(false)`가 나오는지
 6. Ctrl+C 뒤 정지 서비스가 실제로 불리는지 (노드 로그 `Ctrl+C: 하던 동작이 있으면 정지하고 끝냄`)
 7. 기준값: 펜 없음 판정 폭 `no_pen_gap_mm` 4.0, 낙하 판정 `drop_mm` 1.5 (`robot_io.py`, 지름 재고 정함)
+
+## 그리퍼 드라이버(pymodbus) (2026-12-15)
+
+OnRobot RG2 드라이버(브링업의 `onrobot` 노드, 폭 토픽 `/onrobot_joint_states`·`/onrobot/sendCommand`)는 Modbus 라이브러리 `pymodbus`가 필요합니다. 없으면 드라이버가 바로 죽고, 붓펜 낙하 감시(E6)와 폭 읽기(`gripper.py mm`·`width`)가 꺼집니다. 버전은 드라이버가 쓰는 import로 정합니다.
+
+```bash
+grep -rn "from pymodbus" ~/ros2_ws/src 2>/dev/null | head -3   # 드라이버 import 확인 (경로는 브링업 위치에 맞게)
+# from pymodbus.client.sync import …  → 2.x:  pip3 install --user "pymodbus<3"
+# from pymodbus.client import …       → 3.x:  pip3 install --user "pymodbus>=3"
+python3 -c "import pymodbus; print(pymodbus.__version__)"        # 설치 확인
+```
+
+Ubuntu 24.04(Jazzy)에서 pip가 `externally-managed-environment`로 막으면 `--break-system-packages`를 붙이거나 `sudo apt install python3-pymodbus`(3.x)를 씁니다. 설치 뒤 브링업을 다시 켜고 `ros2 topic echo /onrobot_joint_states --once`로 확인합니다.
 
 ## TCP는 하나 (2026-12-12 통일)
 모든 스크립트(높이 측정·0점·글씨·붓펜 집기·pose)가 **그리퍼 손끝 TCP `GripperDA_v1`**(펜던트 등록, z 208.4 mm) 하나만 씁니다.

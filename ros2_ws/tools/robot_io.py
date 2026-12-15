@@ -108,14 +108,20 @@ class Writer:
         if not 0 <= dmin <= dmax <= dlim + 1e-9:                # write_text main과 같은 검사
             raise F.RobotFault('E11', f'깊이 {dmin}~{dmax} mm가 올바르지 않음 (0점 기준, 한계 {dlim} mm): options.json 확인')
         self.dmax = dlim                                       # E12 깊이 한계 검사는 측정 한계로
-        self.pmin, self.pmax = self.offset + dmin, self.offset + dmax
+        try:                                                   # write_text_tilt와 같은 누름 범위 (깊은 쪽 max_press_mm에서 자름)
+            self.pmin, self.pmax, capped = W.press_range(pz, dmin, dmax)
+        except ValueError as e:
+            raise F.RobotFault('E11', str(e))
+        self.max_press = pz.get('max_press_mm')
+        self.press_note = (f"누름 한계: 0점 {self.offset:+g} + 깊이 {dmax:g} > max_press_mm {self.max_press:g} → "
+                           f"가장 굵은 획을 {self.pmax:g} mm에서 자름") if capped else ''
         self.glyphs = glyphs if glyphs is not None else WT.load_glyphs()
         self.press = self.lut_rows = None
         lut = w.get('lut')
         if lut and lut != 'none':
             lp = Path(lut) if Path(lut).is_absolute() else ROOT / lut
             self.lut_rows = json.loads(lp.read_text())['h']
-            self.press = WT.lut_press(self.lut_rows, self.offset, dmin, dmax, None)
+            self.press = WT.lut_press(self.lut_rows, self.offset, dmin, dmax, None, cap=self.pmax if capped else None)
         flat = {**ws, 'pen_zero': None}
         self.ink_z = lambda x, y: W.pen_z(flat, x, y, self.offset)     # 붓 끝이 첫 먹 높이일 때 TCP z
         self.safe = cfg['robot']['safe_height']
@@ -163,13 +169,20 @@ class Writer:
         if bad:                                                # 여백에는 붓펜이 닿으면 안 됨 (12/15 #24)
             n_, k_, u_, v_, o_ = bad[0]
             raise F.Reject(f'여백 침범 {len(bad)}점 ({n_} {k_}번째 획, 여백으로 {o_:.2f} mm)')
-        for _, sts in chars:                                   # E12: 경로가 너무 깊으면 거절 (pen_z가 한계로 자르지만 이중 확인)
+        self._check_depth(chars)
+        self._warm = [self._path(s) for s in (warm or [])]
+        return F.Plan(text, chars)
+
+    def _check_depth(self, groups):
+        """E12 이중 확인: 0점 기준 최대 깊이(dmax)와 평면 기준 누름 한계(max_press_mm)를 넘는 점이 있으면 거절."""
+        flat = {**self.ws, 'pen_zero': None}
+        for _, sts in groups:
             for entry, pts, exit_ in sts:
                 for x, y, z in pts:
                     if z < self.ink_z(x, y) - self.dmax - 0.05:
                         raise F.Reject(f'최대 깊이 {self.dmax} mm보다 깊은 점')
-        self._warm = [self._path(s) for s in (warm or [])]
-        return F.Plan(text, chars)
+                    if self.max_press is not None and self.W.pen_z(flat, x, y, 0.0) - z > self.max_press + 0.05:
+                        raise F.Reject(f'누름 한계 {self.max_press} mm(평면 기준)보다 깊은 점')
 
     def plan_portrait(self, job) -> F.Plan:
         """붓 초상화 (12/15 #27): draw_portrait.plan()을 기울여 잡은 붓펜 길이(self.ws)로 부르고, 진행률 묶음으로 나눈다.
@@ -199,11 +212,7 @@ class Writer:
         total = int(job.get('total') or marks[-1])
         if marks[-1] < total:
             marks[-1] = total                                  # 화면은 total까지 차야 완료로 봄
-        for _, sts in groups:                                  # E12 이중 확인 (글씨와 같음)
-            for entry, pts, exit_ in sts:
-                for x, y, z in pts:
-                    if z < self.ink_z(x, y) - self.dmax - 0.05:
-                        raise F.Reject(f'최대 깊이 {self.dmax} mm보다 깊은 점')
+        self._check_depth(groups)                              # E12 이중 확인 (글씨와 같음)
         d = self.WARM                                          # 길들이기 선: 초상화·이름과 떨어진 쓰기 영역 안
         try:
             warm, top, gap = self.WT.place_warmup(self.ws, raw, self.offset + d['depth'], d['length'], d['n'], d['top_mm'])
@@ -514,6 +523,8 @@ class RealIO:
         ch = O.changed(w.opts)
         self.log('글씨 옵션: ' + (', '.join(f'{k}={v}' for k, v in ch.items()) if ch else '기본값')
                  + f' · 붓 0점 {w.offset:+.2f} mm')
+        if w.press_note:                                       # 0점을 내려 가장 굵은 획이 max_press_mm를 넘을 때 (8차 실기 뒤)
+            self.log('⚠ ' + w.press_note)
 
     def reload_writer(self):
         """글씨·초상화 계획 직전에 options.json과 workspace.json을 다시 읽는다 (노드를 다시 켜지 않아도 다음 글씨부터 적용).

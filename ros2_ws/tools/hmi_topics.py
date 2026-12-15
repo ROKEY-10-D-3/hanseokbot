@@ -26,6 +26,7 @@ ADMIN_KEYS = ('admin_cmd', 'admin_result')
 #   2026-12-14 사용자 결정) 동안 안 오면 '로봇 응답 없음'으로 잠근다. 이 주기를 늘리거나 발행을 없애면 화면이
 #   계속 잠긴다 → 그때는 config.js 값도 같이 바꿀 것. 시험: tests/test_hanseokbot_node.py test_status_period_*
 STATUS_PERIOD_S = 1.0
+GRIP_WATCH_CHECK_S = 10.0         # real 시작 뒤 이 시간에 그리퍼 폭(/onrobot_joint_states)이 안 오면 경고 (8차 실기: pymodbus 없음)
 INIT_WARN_S = 20.0               # 노드가 INIT(드라이버 연결)에 이보다 오래 있으면 로그 경고 (12/15 실기: 첫 시작 멈춤)
 STATUS_GAP_WARN_S = 2.5          # 실제 발행 간격이 이보다 길면 노드 로그에 경고 (잠금 5초의 절반)
 

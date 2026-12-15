@@ -281,3 +281,24 @@ def test_status_beat_warns_once_when_stuck_in_init():       # 12/15 실기: 첫 
         b()
     hits = [w for w in warns if 'INIT' in w]
     assert len(hits) == 1 and '노드만 다시 켜세요' in hits[0]
+
+
+# ------------------------------------------------ 그리퍼 폭 감시 경고 (8차 실기 12/15: pymodbus 없음 → 폭 토픽 없음, 노드는 조용했음)
+class _W:
+    def __init__(self, w):
+        self.w = w
+
+    def width(self, max_age=2.0):
+        return self.w
+
+
+def test_grip_watch_warns_without_pymodbus():
+    import hanseokbot_node as N
+    assert any('pymodbus 없음' in m for m in N.gripper_watch_warnings(None, find_spec=lambda name: None))
+    assert N.gripper_watch_warnings(None, find_spec=lambda name: object()) == []
+
+
+def test_grip_watch_warns_when_no_width_topic():
+    import hanseokbot_node as N
+    assert any('/onrobot_joint_states 안 옴' in m for m in N.gripper_watch_warnings(_W(None)))
+    assert N.gripper_watch_warnings(_W(30.0)) == []

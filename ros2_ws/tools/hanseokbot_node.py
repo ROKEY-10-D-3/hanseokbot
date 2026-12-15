@@ -154,6 +154,22 @@ class StatusBeat:
             self.warn(f'상태 발행 실패: {e!r}')
 
 
+def gripper_watch_warnings(watch, find_spec=None):
+    """그리퍼 폭 감시가 꺼져 있는지 알리는 문장들 (8차 실기 12/15: OnRobot 드라이버가 pymodbus 없이 죽어
+    /onrobot_joint_states가 안 나왔는데 노드는 조용했음). watch=None이면 시작 때 검사(pymodbus 설치 여부)만."""
+    import importlib.util
+    find_spec = find_spec or importlib.util.find_spec
+    out = []
+    if watch is None:
+        if find_spec('pymodbus') is None:
+            out.append('pymodbus 없음: OnRobot 그리퍼 드라이버가 시작 못 해 /onrobot_joint_states가 안 나올 수 있음 '
+                       '→ 붓펜 낙하 감시(E6) 꺼짐. 설치 방법: ros2_ws/README.md "그리퍼 드라이버(pymodbus)"')
+    elif watch.width(max_age=float('inf')) is None:
+        out.append(f'{T.GRIP_WATCH_CHECK_S:g}초 동안 /onrobot_joint_states 안 옴 → 그리퍼 폭·붓펜 낙하 감시(E6) 꺼짐, '
+                   '펜 위치는 기록 파일(ros2_ws/state/pen_state.json)로 판단. 드라이버 로그에서 pymodbus 오류 확인')
+    return out
+
+
 def main(argv=None):
     import rclpy
     from rclpy.executors import SingleThreadedExecutor
@@ -189,6 +205,15 @@ def main(argv=None):
     if robot == 'real':
         import robot_io                                   # 3단계: 실제 로봇 동작 (DSR 노드는 따로 만든다)
         watch = robot_io.Watcher(node)                    # 그리퍼 폭·드라이버 끊김 토픽 → 깃발 (받는 일꾼 스레드에서 콜백)
+        for m in gripper_watch_warnings(None):
+            node.get_logger().warning(m)
+        grip_check = {}
+
+        def _check_grip_watch():                          # 한 번만: 폭이 안 오면 경고
+            grip_check['t'].cancel()
+            for m in gripper_watch_warnings(watch):
+                node.get_logger().warning(m)
+        grip_check['t'] = node.create_timer(T.GRIP_WATCH_CHECK_S, _check_grip_watch)
         io = robot_io.RealIO(log=log, watcher=watch)
     elif robot == 'sim':
         import sim_io

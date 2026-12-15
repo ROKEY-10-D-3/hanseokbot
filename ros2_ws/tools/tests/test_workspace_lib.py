@@ -131,3 +131,13 @@ def test_zero_slots_wrap_rows_and_refuse_overflow():
     assert W.zero_slots(SIZE, 20, 8, 20, 1, start=22)[0][:2] == (1, 0)
     with pytest.raises(ValueError):
         W.zero_slots(SIZE, 20, 8, 20, 67)
+
+
+def test_press_range_caps_deep_end():
+    import workspace_lib as W
+    assert W.press_range({'offset_mm': -0.6, 'max_press_mm': 1.6}, 0.0, 2.2) == (pytest.approx(-0.6), pytest.approx(1.6), False)
+    pmin, pmax, capped = W.press_range({'offset_mm': -0.4, 'max_press_mm': 1.6}, 0.0, 2.2)
+    assert capped and pmax == 1.6 and pmin == pytest.approx(-0.4)
+    assert W.press_range({'offset_mm': 0.0}, 0.0, 2.2) == (0.0, 2.2, False)      # 한계 없으면 그대로
+    with pytest.raises(ValueError):
+        W.press_range({'offset_mm': 1.0, 'max_press_mm': 1.6}, 1.0, 2.0)          # 가장 얕은 누름도 넘음

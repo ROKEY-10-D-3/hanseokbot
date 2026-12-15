@@ -70,7 +70,7 @@ def press_of(w, pmin, pmax, w_full):
     return pmin + (pmax - pmin) * min(1.0, max(0.0, w / w_full))
 
 
-def lut_press(lut, offset, dmin, dmax, mm_per_unit=None, w_full=110.0):
+def lut_press(lut, offset, dmin, dmax, mm_per_unit=None, w_full=110.0, cap=None):
     """Width → press through the measured depth↔width table (brush_lut lut.json, one direction's points).
 
     A point's width in mm is width × mm_per_unit; the depth that draws it is read back from the table
@@ -78,6 +78,8 @@ def lut_press(lut, offset, dmin, dmax, mm_per_unit=None, w_full=110.0):
     stroke = the pen's widest line W at dmax; cell/1000 would put 60 % of the points at dmax)
     (linear interpolation, widths made non-decreasing) and clipped to [dmin, dmax]. Returns press = offset + depth.
     Widths outside the pen's range are clipped: f.clipped counts (thinner, thicker) points.
+    cap: plane-relative press ceiling (press_range's pmax when max_press_mm cut the deep end); the width scale is
+    unchanged, only the thickest points stop at the cap.
     """
     d = [p['depth_mm'] for p in lut]
     wd = list(np.maximum.accumulate([p['width_mm'] for p in lut]))
@@ -88,7 +90,8 @@ def lut_press(lut, offset, dmin, dmax, mm_per_unit=None, w_full=110.0):
         target = w * mm_per_unit
         f.clipped[0] += target < lo
         f.clipped[1] += target > hi
-        return offset + min(dmax, max(dmin, float(np.interp(target, wd, d))))
+        p = offset + min(dmax, max(dmin, float(np.interp(target, wd, d))))
+        return p if cap is None else min(p, cap)
     f.range, f.clipped, f.mm_per_unit = (lo, hi), [0, 0], mm_per_unit
     return f
 
@@ -807,7 +810,13 @@ def main():
         raise SystemExit(f'깊이 {a.depth_min}~{dmax} mm가 올바르지 않음 (0점 기준, 한계 {dlim} mm)')
     if a.force_steps:
         return force_steps(a, cfg, ws, dlim)
-    pmin, pmax = pz['offset_mm'] + a.depth_min, pz['offset_mm'] + dmax          # plane-relative press for plan_text
+    try:                                                   # plane-relative press for plan_text, deep end ≤ max_press_mm
+        pmin, pmax, capped = W.press_range(pz, a.depth_min, dmax)
+    except ValueError as e:
+        raise SystemExit(str(e))
+    if capped:
+        print(f"누름 한계: 0점 {pz['offset_mm']:+g} + 깊이 {dmax:g} = {pz['offset_mm'] + dmax:.2f} mm > "
+              f"max_press_mm {pz['max_press_mm']:g} → 가장 굵은 획을 {pmax:g} mm에서 자름")
     glyphs = load_glyphs(a.glyphs)
     if not a.text.strip():
         raise SystemExit('문구가 비어 있음')
@@ -821,7 +830,7 @@ def main():
         lp = Path(lut_path) if Path(lut_path).is_absolute() else ROOT / lut_path
         lut_rows = json.loads(lp.read_text())['h']
         press = lut_press(lut_rows, pz['offset_mm'], a.depth_min, dmax,
-                          a.cell_mm / EM if a.true_width else None)
+                          a.cell_mm / EM if a.true_width else None, cap=pmax if capped else None)
         print(f'측정표 {lp.relative_to(ROOT) if lp.is_relative_to(ROOT) else lp}: 획 굵기 = 폭 × {press.mm_per_unit:.4f} mm '
               f'→ 깊이 (붓 굵기 {press.range[0]:.2f}~{press.range[1]:.2f} mm'
               + (', 칸과 같은 배율)' if a.true_width else ', 가장 굵은 획 110 단위 = 최대 굵기)'))
