@@ -5,7 +5,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import compare_log as C  # noqa: E402
-import write_text as T  # noqa: E402
+import write_text_tilt as T  # noqa: E402
 from test_write_text import ws as _ws  # noqa: E402
 
 

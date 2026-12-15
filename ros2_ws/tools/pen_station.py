@@ -41,6 +41,7 @@ import yaml
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import workspace_lib as W  # noqa: E402
+import pen_state as PST  # noqa: E402
 
 CONFIG = HERE.parent / 'config'
 
@@ -210,6 +211,12 @@ class Station:
             raise SystemExit('get_tool_force 실패')
         return [float(v) for v in f]
 
+    def gap(self, pad_mm, timeout=2.0):
+        """Gap between the rubber pads [mm] from the OnRobot driver, None if it does not publish."""
+        import gripper as G
+        w = G.width_now(self.node, timeout)
+        return None if w is None else w - 2 * pad_mm
+
     def close(self):
         import rclpy
         self.node.destroy_node()
@@ -284,9 +291,12 @@ def write_place_log(rows, z_seat, ps, old, logdir=None):
     return path
 
 
-def run(st, steps, g, ps, old=False):
+def run(st, steps, g, ps, old=False, pen=None):
+    """pen = {'pad': pad mm, 'range': (lo, hi)} → the pen state record follows what the gripper does (pick: 'held'
+    right after the fingers close; place: 'empty' right after they open on a seated pen)."""
     x, y, z = g
     speeds = {'move_speed': ps['move_speed'], 'pick_speed': ps['pick_speed']}
+    holding = pen is not None and not any(act == 'close' for act, _, _ in steps)   # place: 쥔 채 시작
     for act, arg, note in steps:
         print(f'- {note}')
         if act == 'home':
@@ -295,15 +305,30 @@ def run(st, steps, g, ps, old=False):
             st.gripper(close=False)
         elif act == 'close':
             st.gripper(close=True)
+            if pen is not None:
+                gap = st.gap(pen['pad'])
+                if gap is not None and PST.from_gap(gap, pen['range']) != 'held':
+                    PST.save('empty', 'pen_station pick', f'닫은 뒤 폭 {gap:.1f} mm: 빈손으로 닫힘')
+                    raise SystemExit(f'집기 실패 (E2 펜 없음): 닫은 뒤 고무 사이 {gap:.1f} mm — 붓펜 범위 '
+                                     f'{pen["range"][0]:g}~{pen["range"][1]:g} mm 밖. 거치대에 붓펜이 있는지 확인')
+                PST.save('held', 'pen_station pick', '그리퍼 닫음' + ('' if gap is None else f' (폭 {gap:.1f} mm)'))
+                holding = True
         elif act == 'move':
             xyz, sp = arg
             st.move(xyz, *speeds[sp])
         elif act == 'insert':
-            place_insert(st, arg, ps, old)
+            place_insert(st, arg, ps, old, record=pen is not None)
+            holding = False                               # 꽂고 엶 (실패면 위에서 SystemExit)
+        if holding and act in ('move', 'home'):          # E6 (12/15): 쥔 채 움직인 뒤마다 붓펜이 그대로인지
+            gap = st.gap(pen['pad'], timeout=1.0)
+            if PST.dropped(gap, pen['range']):
+                PST.save('empty', 'pen_station', f'붓펜 빠짐: {note} 뒤 폭 {gap:.1f} mm')
+                raise SystemExit(f'붓펜이 빠짐 (E6): "{note}" 뒤 고무 사이 {gap:.1f} mm — 붓펜 범위 '
+                                 f'{pen["range"][0]:g}~{pen["range"][1]:g} mm 밖. 여기서 멈춤 (거치대·책상 확인)')
         print(f'  지금 {st.where()}')
 
 
-def place_insert(st, z_seat, ps, old=False):
+def place_insert(st, z_seat, ps, old=False, record=False):
     """insert (force still on) → (seated) open the gripper WHILE PRESSED, then release the force / (failed) keep
     holding, release the force slowly → back off 3 mm → release compliance.
     old=True (place --old, for before/after videos): the 12/13 code — ±2 mm rule, release the force at once
@@ -324,9 +349,13 @@ def place_insert(st, z_seat, ps, old=False):
         if old:
             if ok:
                 st.gripper(close=False)
+                if record:
+                    PST.save('empty', 'pen_station place', '꽂고 그리퍼 엶')
         else:
             if ok:
                 st.gripper(close=False, wait_s=ps['place_open_wait_s'])      # still pressed: the pen stays seated
+                if record:
+                    PST.save('empty', 'pen_station place', '꽂고 그리퍼 엶')
                 print(f"  누른 채 그리퍼 열고 {ps['place_open_wait_s']:g}초 대기 → 힘 해제")
             st._ok(D.release_force(time=ps['release_force_s']), 'release_force')   # time ≤ 1 s (installed wrapper)
             force_on = False
@@ -387,7 +416,9 @@ def go_home(cfg, ps, lift_mm=None, plan_only=False):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('step', choices=['pick', 'place', 'up', 'home'])
+    ap.add_argument('step', choices=['pick', 'place', 'up', 'home', 'state'])
+    ap.add_argument('value', nargs='?', choices=list(PST.STATES),
+                    help='state 뒤에: held(붓펜을 쥐고 있음) / empty(안 쥐고 있음) / unknown — 사람이 보고 정함. 빼면 지금 기록만 보여 줌')
     ap.add_argument('--mm', type=float, default=None,
                     help='up: 위로 올릴 거리 [mm] (기본 100) / home: 홈 가기 전에 먼저 위로 올릴 거리 (기본 안 올림)')
     ap.add_argument('--plan', action='store_true', help='로봇을 움직이지 않고 순서·좌표만 출력')
@@ -402,6 +433,17 @@ def main():
     ap.add_argument('--grip-z', type=float, default=None,
                     help='기울여 잡는 손끝(TCP) z [mm] (기본 robot.yaml tilt_grip.grip_z_mm = 105.87)')
     a = ap.parse_args()
+    if a.step == 'state':                         # 붓펜 상태 보기·정하기 (로봇 안 움직임, 12/15 예외 처리)
+        if a.value:
+            d = PST.save(a.value, 'state 명령(사람)', '사람이 보고 정함')
+            print(f"붓펜 상태를 '{a.value}'({PST.LABEL[a.value]})로 기록 ({d['time']}, {PST.STATE_FILE})")
+        else:
+            d = PST.load()
+            print(f"붓펜 상태: {d['state']} ({PST.LABEL[d['state']]}) — {d.get('time') or '-'} {d.get('by') or ''} "
+                  f"{d.get('note') or ''}".rstrip())
+        return
+    if a.value:
+        raise SystemExit('held/empty/unknown 값은 state 명령에만 씁니다')
     if a.old and a.step != 'place':
         raise SystemExit('--old 는 place에만 씁니다')
     cfg = yaml.safe_load((CONFIG / 'robot.yaml').read_text())
@@ -433,15 +475,25 @@ def main():
     steps = plan(a.step, g, ps, a.old)
     print(f"{a.step}{' (--old: 12/13 이전 방식)' if a.old else ''}: BASE 좌표, TCP {tcp}, "
           f"잡는 자세 ({g[0]:.1f}, {g[1]:.1f}, {g[2]:.1f}), 자세 A B C = {cfg['robot']['orientation']}")
+    gcfg = cfg.get('gripper') or {}
+    pen = {'pad': float(gcfg.get('pad_mm', 0.0)), 'range': tuple(gcfg.get('pen_gap_mm', (5.0, 30.0)))}
     if a.plan:
+        state, src = PST.decide(None, pen['range'], PST.load())
+        err = PST.check(a.step, state, src)
+        print(f"붓펜 상태: {state} ({PST.LABEL[state]}, {src})" + (f'\n※ 실제로 하면 거부됨: {err}' if err else ''))
         for act, arg, note in steps:
             where = f" → ({arg[0][0]:.1f}, {arg[0][1]:.1f}, {arg[0][2]:.1f})" if act == 'move' else ''
             print(f'- {note}{where}')
         return
     st = Station(cfg, tcp, ps['home_speed'])
     try:
+        state, src = PST.decide(st.gap(pen['pad']), pen['range'], PST.load())   # 12/15 예외 처리
+        err = PST.check(a.step, state, src)
+        if err:
+            raise SystemExit(err)
+        print(f"붓펜 상태: {state} ({PST.LABEL[state]}, {src})")
         print(f'지금 {st.where()}')
-        run(st, steps, g, ps, a.old)
+        run(st, steps, g, ps, a.old, pen=pen)
         print('완료')
     finally:
         st.close()                                       # no auto-home: after a failure, look first

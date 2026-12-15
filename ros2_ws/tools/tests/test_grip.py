@@ -7,7 +7,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import workspace_lib as W  # noqa: E402
-import write_text as T  # noqa: E402
+import write_text_tilt as T  # noqa: E402
 
 CFG = yaml.safe_load((Path(__file__).resolve().parents[2] / 'config/robot.yaml').read_text())
 
