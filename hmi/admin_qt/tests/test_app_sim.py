@@ -119,3 +119,20 @@ def test_stop_immediate_failure_shows_real_reason(win, monkeypatch):
     assert not stops[0][3].startswith("늦은")
     wait(config.STOP_TIMEOUT_S + 0.3)
     assert len(shown) == 1                                                 # 3초 뒤 시간 초과 창이 또 뜨지 않음
+
+
+def test_content_tab_loads_on_open(win, monkeypatch):
+    """콘텐츠 탭을 열면 서버에서 문구·K-스타·예외 글자를 불러온다 (전에는 새로고침 버튼을 눌러야 보였음)"""
+    calls = []
+    monkeypatch.setattr(win.content, "refresh", lambda: calls.append(1) or True)
+    win.tabs.setCurrentWidget(win.content)
+    wait(0.05)
+    assert calls
+
+
+def test_options_hint_only_in_admin_mode(win):
+    """관리자 모드: 옵션 숨김 + '개발자 모드에서 고침' 안내 / 개발자 모드: 옵션 보임 + 안내 숨김"""
+    win.set_dev(False)
+    assert win.options.isHidden() and not win.lb_opt_hint.isHidden()
+    win.set_dev(True)
+    assert not win.options.isHidden() and win.lb_opt_hint.isHidden()

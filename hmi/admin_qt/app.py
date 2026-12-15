@@ -18,7 +18,7 @@ from pathlib import Path
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QColor, QFont, QFontDatabase, QKeySequence
 from PyQt5.QtWidgets import (QAbstractItemView, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
-                             QLineEdit, QMainWindow, QMessageBox, QPushButton, QShortcut, QTableWidget,
+                             QLineEdit, QMainWindow, QMessageBox, QPushButton, QScrollArea, QShortcut, QTableWidget,
                              QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
 
 from . import config, paper
@@ -330,8 +330,18 @@ class AdminWindow(QMainWindow):
         cl.addWidget(self.calib)
         self.options = OptionsPanel(self)
         cl.addWidget(self.options)
+        # 관리자 모드에서는 옵션·오프셋이 숨겨지므로 어디서 고치는지 알려 준다
+        self.lb_opt_hint = QLabel("글씨 옵션(속도·깊이 등)과 붓펜 오프셋은 <b>개발자 모드</b>에서 고칩니다 "
+                                  "(위쪽 '관리자 모드' 버튼 → 비밀번호). 잘못 바꾸면 글씨가 망가질 수 있어 숨겨 두었어요.")
+        self.lb_opt_hint.setWordWrap(True)
+        self.lb_opt_hint.setProperty("role", "hint")
+        cl.addWidget(self.lb_opt_hint)
         cl.addStretch(1)
-        self.tabs.addTab(cw, "작업면·설정")
+        sa = QScrollArea()                       # 보정 + 옵션이 길어서 창이 작으면 스크롤
+        sa.setWidgetResizable(True)
+        sa.setFrameShape(QFrame.NoFrame)
+        sa.setWidget(cw)
+        self.tabs.addTab(sa, "작업면·설정")
         # ⑤ 콘텐츠: 추천 문구·K-스타·예외 글자 (content.py)
         self.content = ContentPanel(api)
         self.tabs.addTab(self.content, "콘텐츠")
@@ -362,7 +372,7 @@ class AdminWindow(QMainWindow):
         self.faults = FaultTracker(self.on_fault)
         self.dev = False
         self.set_dev(False)
-        self.tabs.currentChanged.connect(lambda _i: self.refresh_data())
+        self.tabs.currentChanged.connect(self.on_tab)
 
         # 아래: 기록
         self.table = QTableWidget(0, 4)
@@ -639,6 +649,7 @@ class AdminWindow(QMainWindow):
         """개발자 모드: 옵션·오프셋 편집, 진단 탭 (관리자 모드에서는 숨김)"""
         self.dev = bool(on)
         self.options.setVisible(self.dev)
+        self.lb_opt_hint.setVisible(not self.dev)
         self.tabs.setTabVisible(self.tabs.indexOf(self.diag), self.dev)
         self.btn_mode.setText("개발자 모드 ✓" if self.dev else "관리자 모드")
         self.btn_mode.setProperty("dev", self.dev)
@@ -653,6 +664,13 @@ class AdminWindow(QMainWindow):
         self.statusBar().showMessage(f"⚠ 로봇 오류 {f.get('time', '')[11:]}  {text[:180]}", 60000)
         self.recovery.lb_fault.setText(f"⚠ 마지막 로봇 오류 ({f.get('time', '')}): {text}")
         self.recovery.lb_fault.show()
+
+    def on_tab(self, _i=None):
+        """탭을 바꿀 때: 대시보드·기록 + 콘텐츠(문구·K-스타·예외 글자)를 서버에서 새로 받는다.
+        콘텐츠는 편집 중 선택이 풀리지 않게 10초 자동 새로고침에서는 뺀다."""
+        self.refresh_data()
+        if self.tabs.currentWidget() is self.content:
+            self.content.refresh()
 
     def refresh_data(self):
         """대시보드·기록은 서버(DB)에서 10초마다 (탭을 보고 있을 때만)"""
