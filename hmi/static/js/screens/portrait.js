@@ -146,12 +146,27 @@ HS.screens.portrait = (function () {
 
   /* ── 2) 사진 ── */
   function showPhoto() {
-    $('#ptQr').innerHTML = session.qr_svg || '';           // 서버가 만든 SVG (qrcode 패키지, 우리 서버 출력)
-    $('#ptQr').hidden = !session.qr_svg;
+    const svg = session.qr_svg || qrSvg(session.url);      // 서버 SVG(python qrcode)가 없으면 브라우저에서 그림 (vendor/qrcode.js)
+    $('#ptQr').innerHTML = svg || '';
+    $('#ptQr').hidden = !svg;
     $('#ptUrl').textContent = session.url;
     msg('');
     startCamera();
     startPoll();
+  }
+
+  /** 주소 → QR SVG 문자열 (vendor/qrcode.js). 라이브러리가 없으면 '' (화면은 주소 글자만) */
+  function qrSvg(text) {
+    if (!text || typeof window.qrcode !== 'function') return '';
+    try {
+      const q = window.qrcode(0, 'M');
+      q.addData(text);
+      q.make();
+      return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    } catch (e) {
+      console.error(e);
+      return '';
+    }
   }
 
   function msg(t, err) { const m = $('#ptPhotoMsg'); m.textContent = t; m.classList.toggle('err', !!err); }

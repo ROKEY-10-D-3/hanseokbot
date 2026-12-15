@@ -51,11 +51,45 @@ class SessionIn(BaseModel):
     name: str
 
 
+_SKIP_IFACE = ("lo", "docker", "br-", "veth", "virbr", "tun", "tap", "wg", "zt", "tailscale", "cni", "flannel", "vmnet", "vbox")
+
+
+def _iface_addrs() -> list[tuple[str, str]]:
+    """[(인터페이스, IPv4)] — `ip -4 -o addr` (리눅스). 못 읽으면 빈 목록."""
+    import subprocess
+    try:
+        out = subprocess.run(["ip", "-4", "-o", "addr", "show"], capture_output=True, text=True, timeout=2).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    res = []
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) >= 4 and parts[2] == "inet":
+            res.append((parts[1], parts[3].split("/")[0]))
+    return res
+
+
+def pick_lan(addrs: list[tuple[str, str]]) -> str | None:
+    """휴대폰이 닿을 만한 주소 고르기 (12/15: 도커·VPN 주소 172.x가 QR에 들어가던 것).
+    도커·가상·VPN 인터페이스는 빼고, 와이파이(wl*) → 유선(en*/eth*) → 그 밖, 같은 순위면 192.168 → 10 → 172 순."""
+    def rank(item):
+        name, ip = item
+        kind = 0 if name.startswith("wl") else 1 if name.startswith(("en", "eth")) else 2
+        net = 0 if ip.startswith("192.168.") else 1 if ip.startswith("10.") else 2
+        return kind, net
+    ok = [(n, ip) for n, ip in addrs if not n.startswith(_SKIP_IFACE) and not ip.startswith(("127.", "169.254."))]
+    return min(ok, key=rank)[1] if ok else None
+
+
 def lan_host() -> str:
-    """휴대폰이 접속할 이 PC의 주소. HANSEOKBOT_LAN_HOST가 있으면 그것, 없으면 기본 경로의 IP(패킷은 안 보냄)."""
+    """휴대폰이 접속할 이 PC의 주소. HANSEOKBOT_LAN_HOST가 있으면 그것, 없으면 와이파이·유선 인터페이스 주소(pick_lan),
+    그것도 없으면 기본 경로의 IP(패킷은 안 보냄)."""
     env = os.environ.get("HANSEOKBOT_LAN_HOST")
     if env:
         return env
+    ip = pick_lan(_iface_addrs())
+    if ip:
+        return ip
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         s.connect(("10.255.255.255", 1))          # UDP connect: 라우팅만 정하고 아무것도 보내지 않음
@@ -71,7 +105,7 @@ def upload_url(token: str) -> str:
 
 
 def qr_svg(text: str) -> str | None:
-    """QR 코드 SVG 문자열. qrcode 패키지가 없으면 None (화면은 주소 글자만 보여 줌)."""
+    """QR 코드 SVG 문자열. qrcode 패키지가 없으면 None (화면이 vendor/qrcode.js로 직접 그림, 12/15)."""
     try:
         import qrcode
         import qrcode.image.svg
