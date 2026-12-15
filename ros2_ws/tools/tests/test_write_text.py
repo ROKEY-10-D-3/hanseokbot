@@ -206,15 +206,17 @@ def test_mark_strokes_inward_L_at_writing_area_corners():
     w = ws()
     import workspace_lib as W
     marks, corners = T.mark_strokes(w, 3.0, arm=4.0)
-    assert corners == [(20, 128.0), (190.0, 128.0), (190.0, 20), (20, 20)]
+    k = 20 + W.MARK_INSET_MM                                     # 12/15~: 꼭짓점이 여백선(20)보다 조금 안쪽 → 먹이 여백에 안 닿음
+    assert corners == pytest.approx([(k, 148 - k), (210 - k, 148 - k), (210 - k, k), (k, k)])
     for st in marks:
         assert all(p[3] == 3.0 for p in st)
         segs = [math.dist(a[:2], b[:2]) for a, b in zip(st, st[1:])]
         assert min(segs) >= T.MIN_SEG_MM and sum(segs) == pytest.approx(8.0)
-    want = {0: [(20, 124.0), (20, 128.0), (24, 128.0)], 1: [(190.0, 124.0), (190.0, 128.0), (186.0, 128.0)],
-            2: [(190.0, 24.0), (190.0, 20.0), (186.0, 20.0)], 3: [(20, 24.0), (20, 20.0), (24.0, 20.0)]}
-    for k, (start, corner, end) in want.items():                 # arms point inward: never into the 20 mm margin
-        st = marks[k]
+    t, b, r, l_ = 148 - k, k, 210 - k, k
+    want = {0: [(l_, t - 4), (l_, t), (l_ + 4, t)], 1: [(r, t - 4), (r, t), (r - 4, t)],
+            2: [(r, b + 4), (r, b), (r - 4, b)], 3: [(l_, b + 4), (l_, b), (l_ + 4, b)]}
+    for k_, (start, corner, end) in want.items():                # arms point inward: never into the margin
+        st = marks[k_]
         assert st[0][:2] == pytest.approx(W.paper_to_base(w, *start))
         assert st[2][:2] == pytest.approx(W.paper_to_base(w, *corner))
         assert st[-1][:2] == pytest.approx(W.paper_to_base(w, *end))
@@ -256,7 +258,7 @@ def test_cli_default_is_center_and_top_left_keeps_old_grid():
         assert r.returncode == 0, r.stderr
         return [l for l in r.stdout.splitlines() if l.startswith("  '봇'")][0]
     assert '오른쪽 92.5 mm' in plan()                              # 가운데: (210 − 25) / 2
-    assert '오른쪽 20.0 mm, 아래 20.0 mm' in plan('--align', 'top_left')   # 예전: 왼쪽 위 칸
+    assert '오른쪽 25.0 mm, 아래 25.0 mm' in plan('--align', 'top_left')   # 예전: 왼쪽 위 칸 (여백 25, 12/15~)
     r = subprocess.run([sys.executable, str(Path(T.__file__)), '봇', '--plan', '--row', '2'], capture_output=True, text=True)
     assert r.returncode != 0 and 'top_left' in r.stderr
 
@@ -297,3 +299,40 @@ def test_end_hold_default_on_and_lifts_straight_up_in_plan():
     assert '세로획 끝처리(D2): 1/4획' in r.stdout and r.stdout.count('[세로획 끝처리]') == 1
     r = subprocess.run([sys.executable, str(Path(T.__file__)), '사', '--plan', '--end-hold', '0'], capture_output=True, text=True)
     assert '[세로획 끝처리]' not in r.stdout
+
+
+def _ws25():
+    w = ws()
+    w['workspace']['margin_mm'] = 25.0                           # 기준점은 20 mm 안쪽, 쓰기 여백은 25 (12/15)
+    return w
+
+
+def test_base_to_paper_inverts_paper_to_base_and_writing_area():
+    w = _ws25()
+    for u, v in ((0, 0), (25, 123), (185, 25), (105, 74)):
+        assert W.base_to_paper(w, *W.paper_to_base(w, u, v)) == pytest.approx((u, v))
+    assert W.writing_area(w) == (25.0, 25.0, 185.0, 123.0)
+
+
+def test_ink_outside_flags_only_inked_points_in_the_margin():
+    w, off = _ws25(), -1.1
+    pt = lambda u, v, d: (*W.paper_to_base(w, u, v), 0.0, off + d)              # noqa: E731
+    inside = [[pt(30, 100, 1.0), pt(40, 100, 1.5)]]
+    assert T.ink_outside(w, {'글자': inside}, off) == []
+    edge = [[pt(25.3, 100, 1.0)]]                                               # centre inside, ink disc (0.6) over the line
+    bad = T.ink_outside(w, {'글자': edge}, off)
+    assert len(bad) == 1 and bad[0][4] == pytest.approx(0.3, abs=1e-6)
+    air = [[pt(20, 100, 0.0), pt(10, 100, -0.5)]]                               # not pressed (depth <= 0): no ink, no flag
+    assert T.ink_outside(w, {'진입': air}, off) == []
+
+
+def test_warmup_goes_inside_the_area_top_then_bottom_never_the_margin():
+    w, off = _ws25(), -1.1
+    warm, top, gap = T.place_warmup(w, [], off + 1.6, 20.0, 1)
+    assert top == pytest.approx(25 + T.WARMUP_EDGE_MM)                          # 위쪽 가장자리 2 mm 안
+    assert T.ink_outside(w, {'길들이기': warm}, off) == []
+    row1 = [[(*W.paper_to_base(w, u, 148 - 27.5), 0.0, off + 1.0) for u in (60, 80, 100, 120, 140)]]
+    warm, top, gap = T.place_warmup(w, row1, off + 1.6, 20.0, 1)                # 첫 줄 글자가 가까우면 아래쪽 가장자리
+    assert top == pytest.approx(148 - 25 - T.WARMUP_EDGE_MM) and gap >= T.WARMUP_CLEAR_MM
+    with pytest.raises(SystemExit):
+        T.place_warmup(w, [], off + 1.6, 20.0, 1, top_mm=15.0)                 # 여백 안 위치는 거부

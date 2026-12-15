@@ -26,7 +26,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 | 2 | 토픽명 (테스트 도구에도 같은 값) | `tools/fake_robot.py:36-42`, `tools/mock_rosbridge.py:40-46` | 위와 같음 | 1번과 같이 |
 | 3 | rosbridge 주소 | `static/js/config.js:14` | `ws://localhost:9090` | 화면과 로봇 PC가 다르면 로봇 PC IP |
 | 4 | 붓펜 교체 기준 횟수 X [각주 2] | `static/js/config.js:63` | `null` (미정) | 붓펜 실험 후 |
-| 5 | 종이·글자 칸 [각주 4] | `static/js/config.js:49` `PAPER` | **A5 210×148, 여백 20, 칸 25 mm → 최대 18칸(띄어쓰기 포함)**. `static/layout.json`(`ros2_ws/tools/export_layout.py`가 robot.yaml로 만듦)이 있으면 그 값 우선. `MAX_CHARS`(:70)는 더 줄일 때만 | 로봇 `robot.yaml` `writing.cell_mm`·`paper`와 같게 |
+| 5 | 종이·글자 칸 [각주 4] | `static/js/config.js:49` `PAPER` | **A5 210×148, 여백 25(12/15 20 → 25), 칸 25 mm → 최대 18칸(띄어쓰기 포함)**. `static/layout.json`(`ros2_ws/tools/export_layout.py`가 robot.yaml로 만듦)이 있으면 그 값 우선. `MAX_CHARS`(:70)는 더 줄일 때만 | 로봇 `robot.yaml` `writing.cell_mm`·`paper`와 같게 |
 | 5-1 | 정지 서비스 | `static/js/config.js:41` `STOP_SERVICE` | `/dsr01/dsr_controller2/motion/move_stop`, `stop_mode: 1` | 로봇 PC에서 `ros2 interface show`로 확인 |
 | 6 | 쓸 수 없는 글자 [각주 1] | `static/available_chars.json`·`static/blocked_chars.json`(생성 파일, `glyph_data/scripts/export_available_chars.py`·`export_blocked_chars.py`) + 관리자 `문구 관리 > 예외 글자`(DB) | 672자 중 검사기 오류 1자(벤) 막음 (smooth_v13) | 채택안이 바뀌면 두 스크립트 다시 실행 (README '쓸 수 없는 글자 막기') |
 | 7 | 보내는 글자 형식 확인 | `static/js/screens/writing.js:113` | String에 한글 그대로 | 로봇 노드 담당 |
@@ -51,7 +51,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 ### 로봇 노드와의 약속 (꼭 지켜 주세요)
 1. **진행률은 공백을 뺀 글자 수**입니다. `"사랑해요 여러분"`은 7글자 → `1, 2, … 7`을 보낸 뒤 `write_done(true)`.
    (웹은 받은 숫자 n만큼 앞에서부터 채웁니다. 숫자를 건너뛰어도 괜찮지만 줄어들면 안 됩니다.)
-2. 받은 문자열은 **완성형 한글(가~힣)과 공백(' ')만**, **띄어쓰기 포함 18칸 이하**(A5·여백 20 mm·칸 25 mm → 6칸 × 3줄)로 들어옵니다. 웹은 앞뒤 공백 제거·연속 공백은 하나로 줄여서 보냅니다. 웹 미리보기는 `ros2_ws/tools/paper_layout.py arrange(mode='center')`와 같은 **가운데 정렬**(어절 단위 줄 나눔, 줄마다 가로 가운데, 덩어리 세로 가운데)로 그립니다. 로봇 `write_text.py`도 기본이 가운데 정렬이라 옵션 없이 쓰면 같은 자리입니다(예전 방식 `--align top_left`로 돌리면 `config.js` `PAPER.ALIGN`도 `'top_left'`로). 배치 규칙을 바꾸면 `static/js/paper.js`도 같이 바꾸고 `hmi/tests/test_paper_js_matches_python.py`를 돌려 주세요.
+2. 받은 문자열은 **완성형 한글(가~힣)과 공백(' ')만**, **띄어쓰기 포함 18칸 이하**(A5·여백 25 mm·칸 25 mm → 6칸 × 3줄)로 들어옵니다. 웹은 앞뒤 공백 제거·연속 공백은 하나로 줄여서 보냅니다. 웹 미리보기는 `ros2_ws/tools/paper_layout.py arrange(mode='center')`와 같은 **가운데 정렬**(어절 단위 줄 나눔, 줄마다 가로 가운데, 덩어리 세로 가운데)로 그립니다. 로봇 `write_text.py`도 기본이 가운데 정렬이라 옵션 없이 쓰면 같은 자리입니다(예전 방식 `--align top_left`로 돌리면 `config.js` `PAPER.ALIGN`도 `'top_left'`로). 배치 규칙을 바꾸면 `static/js/paper.js`도 같이 바꾸고 `hmi/tests/test_paper_js_matches_python.py`를 돌려 주세요.
 3. 한 번에 **작업 하나**입니다. 웹은 `write_done`을 받기 전에는 다음 글자를 보내지 않습니다.
 4. 쓰다가 멈추게 되면 `write_done(false)`나 `robot_status("error")`를 보내 주세요. 아무것도 안 보내면 **5분 뒤 타임아웃 잠금**이 걸립니다.
 5. glyph_db에 없는 글자를 받으면 `write_done(false)`를 보내 주세요(웹이 `available_chars.json`으로 미리 막지만 목록과 glyph_db가 어긋날 수 있으니 로봇 쪽 검사도 유지). 목록에 있는데 못 쓰는 글자는 그 글자를 관리자 화면 **예외 글자**에 추가하면 다음부터 웹이 미리 막습니다.
@@ -216,7 +216,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
      5분 동안 완료 없음 ─▶ 기록 result=timeout ─▶ 잠금(작성 시간 초과)
 ```
 - **DB 서버가 꺼진 사이 작업이 끝나면** 기록 마무리(`result=done` 등)와 붓펜 +1을 버리지 않고 브라우저 `localStorage`의 `hanseokbot.pending` 대기열에 쌓습니다. 서버가 다시 살아나면(10초마다 확인), 화면을 새로 켤 때, 다음 작업을 시작하기 전에 순서대로 보냅니다. 한 항목이 성공하면 바로 지우므로 두 번 반영되지 않습니다. 다음 작업 전에 먼저 보내기 때문에, 끝난 작업이 '완료 신호 없이 다음 작업 시작'(실패)으로 잘못 바뀌지 않습니다.
-- 화선지(미리보기·작성 중·완성)는 **A5 종이(210×148 mm)를 mm 단위 SVG로** 그립니다(`static/js/paper.js`). 여백 20 mm 안쪽에 25 mm 칸 6 × 3줄 안내선을 그리고, 글자는 로봇이 쓸 칸에 25 mm 크기로 놓습니다(글꼴 기준선 = 칸 위 + 0.88 × 칸, 로봇 획 데이터 em −880 = 칸 위). 화면 글꼴과 로봇 획은 굵기가 달라 위치는 근사치입니다.
+- 화선지(미리보기·작성 중·완성)는 **A5 종이(210×148 mm)를 mm 단위 SVG로** 그립니다(`static/js/paper.js`). 여백 25 mm 안쪽에 25 mm 칸 6 × 3줄 안내선을 그리고, 글자는 로봇이 쓸 칸에 25 mm 크기로 놓습니다(글꼴 기준선 = 칸 위 + 0.88 × 칸, 로봇 획 데이터 em −880 = 칸 위). 화면 글꼴과 로봇 획은 굵기가 달라 위치는 근사치입니다.
 코드 위치: `static/js/screens/writing.js` (`start` → `onProgress` → `onDone`)
 
 ---

@@ -20,7 +20,8 @@ within ±--search mm that overlaps best (reported separately as position error),
   miss       font not inked, / font area (thin ends, gaps)
   width      along the glyph centreline: 2 × distance-transform maximum within 1 mm, ink ÷ font (median, per stroke)
 Writes score.csv (per character), strokes.csv (per stroke width) and overlay.png (red = font outline) to --out.
-Mark corners: (margin, H − margin), (W − margin, H − margin), (W − margin, margin), (margin, margin) in paper mm.
+Mark corners: (k, H − k), (W − k, H − k), (W − k, k), (k, k) in paper mm, k = margin + MARK_INSET_MM (0.75, 12/15~;
+photos with marks drawn before 12/15 were at k = margin).
 Paper corners are only as good as the paper's placement (it can sit 1–2 mm off the robot frame); marks are drawn by
 the robot, so they rectify to the robot's paper frame.
 """
@@ -190,7 +191,8 @@ def main():
     pw, ph, m = *w['size_mm'], w['margin_mm']
     pairs = [parse_pt(p) for p in a.pt]
     if a.marks:
-        for px, uv in zip(a.marks, [(m, ph - m), (pw - m, ph - m), (pw - m, m), (m, m)]):
+        mk = m + W.MARK_INSET_MM            # 12/15~: 표식 꼭짓점이 여백선 안쪽 (write_text mark_strokes와 같음)
+        for px, uv in zip(a.marks, [(mk, ph - mk), (pw - mk, ph - mk), (pw - mk, mk), (mk, mk)]):
             pairs.append((tuple(map(float, px.split(','))), uv))
     if not pairs:
         raise SystemExit('기준점이 없음: --marks 또는 --pt')

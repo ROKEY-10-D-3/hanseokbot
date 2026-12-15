@@ -32,7 +32,7 @@ MODES = ["center", "top_left"]
 JS = r"""
 const fs = require('fs');
 global.window = global;
-global.HS = { CONFIG: { PAPER: { SIZE_MM: [210, 148], MARGIN_MM: 20, CELL_MM: 25, LINE_RATIO: 1.15,
+global.HS = { CONFIG: { PAPER: { SIZE_MM: [210, 148], MARGIN_MM: 25, CELL_MM: 25, LINE_RATIO: 1.15,
                                  INK_BOTTOM: 1.02, SPACE_RATIO: 0.5, ALIGN: 'center' } } };
 eval(fs.readFileSync(process.argv[1], 'utf8'));
 const cases = JSON.parse(fs.readFileSync(0, 'utf8'));
