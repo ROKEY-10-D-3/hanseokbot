@@ -44,14 +44,31 @@ python3 -m admin_qt --sim                # ROS 없이 화면만 (앱 안의 가�
 
 ## 화면과 동작
 
+창은 **항상 보이는 영역**(머리줄, 상태 카드 6개, 정지) + **탭 4개**(운영 / 복구 / 작업면 보정 / 진단) + 아래 기록 표입니다 (2026-12-15).
+
+| 탭 | 내용 |
+|---|---|
+| 운영 | 조작 버튼 8개, A5 배치 미리보기 |
+| 복구 | 두산 로봇 상태·모드·손끝 위치(1초마다), 두산 알람 목록, **보호정지 해제·서보 켜기** → 위로 → 홈 순서 버튼 (`recovery.py`) |
+| 작업면 보정 | 보정값 요약, **높이 확인**(`calibrate.py check`), **가운데 높이 다시 재기**(`calibrate.py workspace --heights 1`), 저장 전 확인 (`calib.py`) |
+| 진단 | 웹 서버·rosbridge 포트, 로봇 노드 구독 수·상태 수신, 두산 드라이버·정지 서비스, 기록 폴더 열기, 코드 버전 (`recovery.py`) |
+
 - **정지 (Esc)**: `/admin_cmd` `stop`(로봇 노드가 남은 순서 버림) + 두산 `/dsr01/dsr_controller2/motion/move_stop` `stop_mode=1`(DR_QSTOP) 직접 호출. 언제나 누를 수 있음. 3초 안에 응답이 없거나 실패하면 빨간 창 "펜던트·비상정지 버튼을 누르세요". **소프트웨어 정지일 뿐 안전 등급 비상정지가 아닙니다.**
 - **조작 버튼**: 홈 이동 · 위로 올리기 · 펜 들기 · 펜 꽂기 · 그리퍼 열기·닫기 · 일시정지 · 재개. 그리퍼 열기·펜 꽂기·홈은 확인 창(기본 선택은 취소).
 - **막는 조건**: 명령을 받을 노드 없음(구독 0) → 정지 외 전부 / 로봇이 `writing`·`busy`이거나 앞 명령 결과 대기 중 → 움직이는 버튼(일시정지·재개는 가능).
 - **응답 없음**: 90초 안에 같은 id의 결과가 없으면 `응답 없음`, 그 뒤 도착한 결과는 `늦은 결과`로 기록.
-- **상태 줄**: 로봇 상태(3초 넘게 안 오면 `수신 없음`), 붓펜 낙하, 명령 받는 노드 수, 정지 서비스 보임 여부, 관람객 작업 진행.
+- **상태 줄**: 연결, 로봇 노드 상태(3초 넘게 안 오면 `수신 없음`)·붓펜 낙하, **두산 로봇 상태**(대기·보호정지·서보 꺼짐·비상정지…), 명령 받는 노드 수, 정지 서비스 보임 여부, 관람객 작업 진행.
   - `명령 받는 노드`는 `/TEMP_admin_cmd`를 구독하는 **모든** 노드 수입니다. `ros2 topic echo /TEMP_admin_cmd`를 켜 두면 로봇 노드가 죽어도 `1개`로 보이고 버튼이 켜지니, 운영 중에는 echo를 끄세요.
   - 로봇 상태가 `수신 없음`이어도 버튼 판단은 마지막으로 받은 상태로 합니다(노드가 죽으면 위 노드 수가 0이 되어 막힘).
-- **A5 배치 미리보기**: 210×148, 여백 20, 칸 25 mm, 최대 3줄·18칸(띄어쓰기 포함). 가운데 정렬로, 배치는 저장소의 `ros2_ws/tools/paper_layout.py`를 그대로 불러 씀(웹 `paper.js`와 같은 결과). 완성형 한글·띄어쓰기만 입력됨, 넘치면 빨간 경고. 로봇 `write_text.py` 기본 배치(가운데 정렬)와 같은 자리.
+- **A5 배치 미리보기**: 210×148, 여백 25(`static/layout.json` = 로봇 설정에서 만든 값을 먼저 읽음), 칸 25 mm, 최대 3줄·18칸(띄어쓰기 포함). 가운데 정렬로, 배치는 저장소의 `ros2_ws/tools/paper_layout.py`를 그대로 불러 씀(웹 `paper.js`와 같은 결과). 완성형 한글·띄어쓰기만 입력됨, 넘치면 빨간 경고. 로봇 `write_text.py` 기본 배치(가운데 정렬)와 같은 자리.
+- **복구 탭**: 두산 상태는 `get_robot_state`·`get_robot_mode`·`get_current_posx`(1초마다), 알람은 `/dsr01/error`(앱 켜기 전 마지막 알람은 `get_last_alarm`).
+  `보호정지 해제`(`set_robot_control` 2, 상태 5·9일 때만)·`서보 켜기`(3, 상태 3·10일 때만)는 확인 창 뒤 보냄 — 해제해도 로봇은 움직이지 않음. 그다음 `위로 올리기` → `홈 이동`.
+  **비상정지(상태 6)·직접 교시·안전 설정은 앱으로 하지 않고 펜던트에서.** 보호정지면 탭 이름이 `복구 ⚠`.
+  ※ 에뮬레이터는 알람 3210 뒤에도 '대기'로 남아 보호정지 → 해제는 시뮬레이션으로만 확인(2026-12-15). 실기 확인 필요.
+- **작업면 보정 탭**: 보정은 `workspace.json` 임시 복사본(`--file`)에 저장되게 돌리고, 끝나면 이전 → 새 값을 보여 주고 **저장을 누를 때만** 실제 파일에 반영(이전 파일은 `config/history/`). 정지·실패·저장 안 함이면 그대로.
+  관람객 작업 중·다른 동작 중·결과 대기 중·`--sim`·작업면 미측정이면 버튼 꺼짐. 보정 중에는 다른 조작 버튼 꺼짐. 정지(Esc)는 보정 프로세스를 바로 끝냄(SIGKILL: 끝날 때 홈으로 가는 정리 동작도 막음).
+  기준점 잡기(`anchor`)·붓 0점(`zero`)·붓펜 길이(`pen --touch`)는 사람이 보고 입력하는 단계라 터미널에서.
+- **넣지 않은 것**: 조그·시험 쓰기·속도 조절 (펜던트·터미널에서. 위험에 비해 이득이 작음).
 - **기록**: 화면 아래 표(최근 50줄) + 파일 `~/.hanseokbot/admin_qt.log`(1 MB × 4개 순환). `HANSEOKBOT_LOG_DIR`로 위치 변경.
 
 ## 토픽 (웹 `static/js/config.js`, `tools/fake_robot.py`, `tools/mock_rosbridge.py`와 같아야 함 → 바꾸면 네 곳 모두)
@@ -63,6 +80,9 @@ python3 -m admin_qt --sim                # ROS 없이 화면만 (앱 안의 가�
 | 로봇 상태 | `/TEMP_robot_status` | `std_msgs/String` idle/writing/busy/error | 로봇 → 앱 |
 | 진행률·완료·붓펜 낙하 | `/TEMP_write_progress`·`/TEMP_write_done`·`/TEMP_pen_dropped` | Int32·Bool·Bool | 로봇 → 앱 (표시만) |
 | 정지 | `/dsr01/dsr_controller2/motion/move_stop` | `dsr_msgs2/srv/MoveStop` (`int32 stop_mode` → `bool success`) | 앱 → 두산 드라이버 |
+| 두산 상태·모드·위치 | `/dsr01/dsr_controller2/system/get_robot_state`·`get_robot_mode`·`aux_control/get_current_posx` | `dsr_msgs2/srv/*` | 앱 → 두산 드라이버 (복구 탭) |
+| 복구 | `/dsr01/dsr_controller2/system/set_robot_control` | `SetRobotControl` (2 보호정지 해제, 3 서보 켜기) | 앱 → 두산 드라이버 |
+| 알람 | `/dsr01/error`, `system/get_last_alarm` | `RobotError`, `GetLastAlarm` | 두산 드라이버 → 앱 |
 
 로봇 노드가 지킬 약속은 웹과 같습니다(`INTEGRATION.md` §2-1): 명령은 한 번에 하나, 동작 중 `robot_status = busy`(1초마다), 그동안 `write_text`는 `write_done(false)`, 정지 뒤 스스로 다시 움직이지 않음.
 
@@ -71,8 +91,10 @@ python3 -m admin_qt --sim                # ROS 없이 화면만 (앱 안의 가�
 ```
 admin_qt/
 ├─ __main__.py   실행·인자 (--sim, --full, --stop-service)
-├─ app.py        창: 상태 줄, 정지, 조작 버튼, 확인 창, 시간 초과, 기록
-├─ links.py      RosLink(rclpy) / SimLink(ROS 없음) — 같은 Qt 시그널
+├─ app.py        창: 상태 카드, 정지, 탭(운영·복구·보정·진단), 조작 버튼, 확인 창, 시간 초과, 기록
+├─ recovery.py   복구 탭(두산 상태·알람·보호정지 해제), 진단 탭
+├─ calib.py      작업면 보정 탭(calibrate.py check / workspace --heights 1, 저장 전 확인)
+├─ links.py      RosLink(rclpy) / SimLink(ROS 없음) — 같은 Qt 시그널 (두산 상태·알람·복구 포함)
 ├─ paper.py      A5 배치 계산(웹 paper.js와 같은 규칙) + 미리보기 위젯
 ├─ config.py     토픽·서비스·시간·종이 값
 └─ tests/        pytest (ROS 없이)
@@ -83,7 +105,7 @@ rclpy와 Qt 이벤트 루프: rclpy는 `SingleThreadedExecutor`를 **별도 스�
 ## 확인
 
 ```bash
-cd hmi && QT_QPA_PLATFORM=offscreen python3 -m pytest -q admin_qt/tests    # 12개, ROS 없이
+cd hmi && QT_QPA_PLATFORM=offscreen python3 -m pytest -q admin_qt/tests    # 23개, ROS 없이
 ```
 
 실기·ROS 확인 순서 (fake_robot):
