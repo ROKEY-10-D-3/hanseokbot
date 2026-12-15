@@ -32,19 +32,50 @@ STATE_TEXT = {"idle": ("대기 (idle)", "#2e7d32"), "writing": ("관람객 작�
 TAG = {"sent": ("보냄", "#757575"), "ok": ("완료", "#2e7d32"), "fail": ("실패", "#c62828"),
        "timeout": ("응답 없음", "#ef6c00"), "info": ("알림", "#455a64")}
 
+# 색은 웹 관리자 화면(hmi/static/css/base.css)과 맞춘다: 한지 미색 바탕, 먹색 글자, 단청 청록·붉은색 강조
 STYLE = """
-QWidget { font-size: 15px; }
-QPushButton.rc { min-height: 64px; font-size: 18px; font-weight: 600; border-radius: 8px;
-  background: #f4efe4; border: 1px solid #c9bfa8; }
-QPushButton.rc:hover:enabled { background: #ece3d0; }
-QPushButton.rc:disabled { color: #aaa; background: #f3f3f3; border-color: #ddd; }
-QPushButton.rc[pending="true"] { background: #ffe0b2; border: 2px solid #ef6c00; }
-QPushButton#stop { min-height: 96px; font-size: 30px; font-weight: 800; color: white; background: #c62828;
-  border: 3px solid #8e0000; border-radius: 12px; }
-QPushButton#stop:pressed { background: #8e0000; }
-QLabel.k { color: #666; }
-QLabel#pending { color: #ef6c00; font-weight: 600; }
-QLabel#warn { color: #8e0000; }
+QMainWindow, QWidget#root { background: #f5efe0; }
+QWidget { font-family: 'Noto Sans CJK KR', 'Noto Sans KR', sans-serif; font-size: 15px; color: #2b2622; }
+QLabel { background: transparent; }
+
+QFrame#header { background: #2b2622; border-radius: 12px; }
+QLabel#logo { color: #f5efe0; font-size: 30px; font-weight: 800; font-family: 'Noto Serif CJK KR', serif; }
+QLabel#title { color: #fffdf7; font-size: 20px; font-weight: 700; }
+QLabel#subtitle { color: #d8ccb6; font-size: 13px; }
+
+QFrame#cell { background: #fffdf7; border: 1px solid #d8ccb6; border-radius: 10px; }
+QLabel.k { color: #7a6f63; font-size: 13px; }
+QLabel#val { font-size: 17px; font-weight: 600; }
+
+QGroupBox { background: #fffdf7; border: 1px solid #d8ccb6; border-radius: 12px; margin-top: 14px;
+  padding: 18px 12px 12px 12px; font-weight: 700; }
+QGroupBox::title { subcontrol-origin: margin; subcontrol-position: top left; left: 14px; padding: 0 6px;
+  color: #1f7a74; background: #f5efe0; }
+
+QPushButton { background: #fffdf7; border: 1px solid #d8ccb6; border-radius: 8px; padding: 8px 14px; }
+QPushButton:hover:enabled { border-color: #1f7a74; }
+QPushButton:checked { background: #1f7a74; color: white; border-color: #1f7a74; }
+QPushButton.rc { min-height: 60px; font-size: 18px; font-weight: 600; border-radius: 10px;
+  background: #fffdf7; border: 1px solid #cdbf9f; }
+QPushButton.rc:hover:enabled { background: #eef6f5; border: 2px solid #1f7a74; color: #1f7a74; }
+QPushButton.rc:pressed { background: #d7ebe9; }
+QPushButton.rc:disabled { color: #b5aa9b; background: #efe9dc; border-color: #e2d9c6; }
+QPushButton.rc[pending="true"] { background: #fbe9cf; border: 2px solid #b5772b; color: #8a5414; }
+QPushButton#stop { min-height: 96px; font-size: 30px; font-weight: 800; color: white; background: #b8312f;
+  border: none; border-bottom: 5px solid #7d1d1b; border-radius: 14px; }
+QPushButton#stop:hover { background: #c73b38; }
+QPushButton#stop:pressed { background: #7d1d1b; border-bottom: 1px solid #7d1d1b; }
+QLabel#pending { color: #b5772b; font-weight: 600; }
+QLabel#warn { color: #8e2422; background: #f8e3df; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+
+QLineEdit { background: white; border: 1px solid #d8ccb6; border-radius: 8px; padding: 8px 10px; font-size: 16px; }
+QLineEdit:focus { border: 2px solid #1f7a74; }
+
+QTableWidget { background: #fffdf7; alternate-background-color: #f9f4e8; border: 1px solid #d8ccb6;
+  border-radius: 10px; gridline-color: transparent; selection-background-color: transparent; }
+QHeaderView::section { background: #efe7d6; color: #7a6f63; border: none; border-bottom: 1px solid #d8ccb6;
+  padding: 6px 8px; font-weight: 600; font-size: 13px; }
+QStatusBar { background: #2b2622; color: #f5efe0; }
 """
 
 
@@ -112,27 +143,57 @@ class AdminWindow(QMainWindow):
     # ───────── 화면 구성 ─────────
     def _build(self):
         root = QWidget()
+        root.setObjectName("root")
         self.setCentralWidget(root)
         outer = QVBoxLayout(root)
+        outer.setContentsMargins(18, 16, 18, 14)
+        outer.setSpacing(14)
 
-        # 상태 줄
-        bar = QFrame()
-        bar.setFrameShape(QFrame.StyledPanel)
-        g = QGridLayout(bar)
+        # 머리줄 (웹 관리자 화면의 옆 메뉴 '書 관리자'와 같은 느낌)
+        head = QFrame()
+        head.setObjectName("header")
+        hl = QHBoxLayout(head)
+        hl.setContentsMargins(18, 10, 18, 10)
+        logo = QLabel("書")
+        logo.setObjectName("logo")
+        hl.addWidget(logo)
+        tv = QVBoxLayout()
+        tv.setSpacing(0)
+        t1 = QLabel("한석봇 관리자 · 로봇 조작" + ("  [시뮬레이션]" if self.sim else ""))
+        t1.setObjectName("title")
+        t2 = QLabel("웹 관리자 페이지에 들어가면 켜지고, 나가면 닫힙니다")
+        t2.setObjectName("subtitle")
+        tv.addWidget(t1)
+        tv.addWidget(t2)
+        hl.addLayout(tv)
+        hl.addStretch(1)
+        outer.addWidget(head)
+
+        # 상태 줄: 항목마다 카드 한 칸
+        bar = QHBoxLayout()
+        bar.setSpacing(10)
         self.lb = {}
-        for i, (key, title) in enumerate([("link", "연결"), ("state", "로봇 상태"), ("nodes", "명령 받는 노드"),
-                                          ("stopsrv", "정지 서비스"), ("job", "관람객 작업")]):
+        for key, title in [("link", "연결"), ("state", "로봇 상태"), ("nodes", "명령 받는 노드"),
+                           ("stopsrv", "정지 서비스"), ("job", "관람객 작업")]:
+            cell = QFrame()
+            cell.setObjectName("cell")
+            cv = QVBoxLayout(cell)
+            cv.setContentsMargins(14, 8, 14, 10)
+            cv.setSpacing(2)
             k = QLabel(title)
             k.setProperty("class", "k")
             v = QLabel("-")
+            v.setObjectName("val")
             v.setTextInteractionFlags(Qt.TextSelectableByMouse)
-            g.addWidget(k, 0, i)
-            g.addWidget(v, 1, i)
+            cv.addWidget(k)
+            cv.addWidget(v)
+            bar.addWidget(cell, 2 if key == "state" else 1)
             self.lb[key] = v
         self.lb["link"].setText(self.link.name)
-        outer.addWidget(bar)
+        outer.addLayout(bar)
 
         body = QHBoxLayout()
+        body.setSpacing(16)
         outer.addLayout(body, 1)
 
         # 왼쪽: 정지 + 조작 버튼
@@ -192,6 +253,8 @@ class AdminWindow(QMainWindow):
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["시각", "명령", "상태", "메모"])
         self.table.verticalHeader().setVisible(False)
+        self.table.setAlternatingRowColors(True)
+        self.table.setShowGrid(False)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionMode(QAbstractItemView.NoSelection)
         h = self.table.horizontalHeader()
