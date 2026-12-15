@@ -185,3 +185,19 @@ def test_home_joints_auto_no_match_falls_back():
 def test_home_joints_bad_value():
     with pytest.raises(ValueError):
         W.home_joints({'home_posj': [0] * 6, 'home_pen_posj': 'yes'}, (90, 150, 90), None, {})
+
+
+def test_air_raises_when_moveb_says_ok_but_did_not_move(monkeypatch):
+    """12/15 가상: 컨트롤러가 moveb를 거부해도 0을 돌려줌 → 끝점에 없으면 멈춤."""
+    import sys
+    import types
+    import dsr_robot as DR
+    monkeypatch.setitem(sys.modules, 'DR_common2', types.SimpleNamespace(posb=lambda *a, **k: (a, k)))
+    r = object.__new__(DR.Robot)
+    r.ori, r._posx = [90.0, 150.0, 90.0], lambda *q: q
+    r.D = types.SimpleNamespace(DR_LINE=0, DR_BASE=0, moveb=lambda *a, **k: 0)
+    r.current = lambda: (10.0, 0.0, 70.1)
+    assert r.air((0.0, 0.0, 70.0), (10.0, 0.0, 70.0), 5, 30, 100) == 0
+    r.current = lambda: (0.0, 0.0, 70.0)
+    with pytest.raises(RuntimeError, match='끝점에서'):
+        r.air((0.0, 0.0, 70.0), (10.0, 0.0, 70.0), 5, 30, 100)

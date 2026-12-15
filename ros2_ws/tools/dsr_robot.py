@@ -237,6 +237,8 @@ class Robot:
         v, a = self.speeds['travel_j']
         self.D.movejx(self._posx(x, y, z, *self.ori), vel=v, acc=a, ref=self.D.DR_BASE, sol=self.sol)
 
+    AIR_ARRIVE_MM = 0.5                                # 공중 이동 뒤 끝점과 이만큼 넘게 다르면 이상
+
     def air(self, start, end, up_mm, vel, acc, radius=2.0):
         """부드러운 공중 이동 (--smooth-air, 12/15): from start (just lifted off a stroke) up by up_mm, across to above
         end, down to end — ONE moveb with blended corners (posb DR_LINE, radius mm), so the arm does not stop at the
@@ -251,7 +253,15 @@ class Robot:
         segs = [posb(D.DR_LINE, self._posx(*top0, *self.ori), radius=r),
                 posb(D.DR_LINE, self._posx(*top1, *self.ori), radius=r),
                 posb(D.DR_LINE, self._posx(*end, *self.ori), radius=0.0)]
-        return D.moveb(segs, vel=vel, acc=acc, ref=D.DR_BASE)
+        ret = D.moveb(segs, vel=vel, acc=acc, ref=D.DR_BASE)
+        if ret is not None and ret != 0:
+            return ret
+        # 12/15 가상: 컨트롤러가 moveb를 거부하고 안 움직여도 0을 돌려준 적이 있음(직선+호 17/20) → 끝점에 왔는지 확인.
+        # 안 왔는데 다음 획을 시작하면 종이 바로 위를 끌고 감
+        off = math.dist(self.current(), end)
+        if off > self.AIR_ARRIVE_MM:
+            raise RuntimeError(f'공중 이동이 끝점에서 {off:.1f} mm 떨어져 끝남 (moveb는 성공이라고 답함) — 멈춤')
+        return ret
 
     def line(self, x, y, z, vel=None, acc=None):
         """Straight move (movel). Default robot.yaml speed.fine_l [mm/s, mm/s²]; strokes pass their own vel/acc."""
