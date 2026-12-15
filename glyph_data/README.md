@@ -9,10 +9,10 @@
 
 ## 방식 요약
 ```
-조선궁서체 TTF ──► Tegaki Geometry ──► 획 데이터 ──► 후처리 ──► 검사·채점 ──► (glyph_db, 예정)
+조선궁서체 TTF ──► Tegaki Geometry ──► 획 데이터 ──► 후처리 ──► 검사·채점 ──► glyph_db
                    (외곽선→중심선·폭)      ▲            (짧은 되짚기 자르기)   (획순 규칙 + IoU)
                                           │
-                     획순 레퍼런스 (data/references/hanseokbot-best)
+                     획순 레퍼런스 (data/references/hanseokbot-best-ext.strokes.json)
 ```
 | 속성 | 출처 |
 |---|---|
@@ -20,16 +20,16 @@
 | 획 나누기·순서·방향 | 한글 획순 규칙 — 채택 레퍼런스 + 자동 검사 + 시연 글자 육안 확인 |
 | 누름 깊이, 속도 | glyph_data 밖 — LUT는 brush_lut, 등속 실행은 ros2_ws |
 
-현재 채택안(`stroke_order_v2` = hangul_ext_v1 + X3 22자 + X4 10자, 672자, 2026-12-12): R1 검사기 오류 207 / 통과 449(12/13 검사기 오판 수정 뒤 213), 최신 후보 smooth_v11(새 검사기 오류 15 / 통과 653, 실기 전, `docs/PERF_LOG.md`), 시연 45자 오류 0. 이전 채택안 hangul_ext_v1은 오류 203 / 통과 429. 채택안 지정은 [data/adopted.json](data/adopted.json).
-로봇 입력은 [outputs/stroke_order_v2/glyphData_best.json](outputs/stroke_order_v2/RESULTS.md) (= glyph_db, 이것을 그대로 씀). 이전 채택안(오류 291, 이전 검사기)에서 바뀐 과정은 [docs/STROKE_FIX_NOTES.md](docs/STROKE_FIX_NOTES.md).
+현재 채택안은 [smooth_v15](outputs/smooth_v15/RESULTS.md)입니다. 2026-12-15 기준 한글 772자 중 자동 검사 통과 771자, 오류 1자, 검토 0자이며 평균 IoU는 0.959679입니다. 시연 후보 45자는 자동 검사 오류·검토가 없으며 실기 확인은 남아 있습니다. 파일 경로는 [data/adopted.json](data/adopted.json), 수치는 [성능 기록](../docs/PERF_LOG.md)에서 확인합니다.
+이전 획 수정 과정은 [docs/STROKE_FIX_NOTES.md](docs/STROKE_FIX_NOTES.md)에 정리했습니다.
 
 ### 최종으로 쓰는 파일 2개
 | 용도 | 파일 | 내용 |
 |---|---|---|
-| **로봇에 넣는 파일** | [`outputs/stroke_order_v2/glyphData_best.json`](outputs/stroke_order_v2/RESULTS.md) | 글자마다 획 목록. 획 순서 = 쓰는 순서, 획 안의 점 `[x, y, 폭]` 순서 = 붓이 지나가는 순서(1000/em, y 아래). 로봇(`ros2_ws/`)이 mm로 바꾸고 폭을 누름 깊이(`brush_lut/`)로 바꿔 씁니다. 한글 672자 + 숫자·자모. 이 파일에 없는 글자는 HMI가 막습니다 |
-| **Tegaki에 넣는 파일** | [`data/references/hanseokbot-best-ext.strokes.json`](data/references/README.md) | 같은 672자의 획 순서·경로만(폭 없음). Tegaki로 획 데이터를 **다시 만들 때만** `--reference-file`로 씁니다. 로봇은 읽지 않습니다 |
+| **로봇에 넣는 파일** | [`outputs/smooth_v15/glyphData_best.json`](outputs/smooth_v15/RESULTS.md) | 글자마다 획 목록. 획 순서 = 쓰는 순서, 획 안의 점 `[x, y, 폭]` 순서 = 붓이 지나가는 순서(1000/em, y 아래). 로봇(`ros2_ws/`)이 mm로 바꾸고 폭을 누름 깊이(`brush_lut/`)로 바꿔 씁니다. 한글 772자 + 숫자·자모. 이 파일에 없는 글자는 HMI가 막습니다 |
+| **Tegaki에 넣는 파일** | [`data/references/hanseokbot-best-ext.strokes.json`](data/references/README.md) | 기존 672자의 획 순서·경로만(폭 없음). Tegaki로 획 데이터를 **다시 만들 때만** `--reference-file`로 씁니다. 로봇은 읽지 않습니다 |
 
-평소에는 로봇용 파일만 쓰면 됩니다. Tegaki로 다시 만들면 폭·획 나누기가 새로 계산되므로, 만든 뒤 `outputs/stroke_fix_v1/tools/apply_patch.py`로 수정 137자를 덮고 채점합니다(아래 "실행").
+로봇은 첫 번째 파일을 읽습니다. 두 번째 파일에는 v15에서 추가한 100자가 포함되지 않습니다. 새 글자의 생성·보정 과정은 [ext_v2 결과](outputs/ext_v2/RESULTS.md)를 참고하세요.
 
 ## 폴더 구조
 ```
@@ -41,7 +41,7 @@ docs/
   STROKE_FIX_NOTES.md   ㅈ·ㅊ·시연 글자 수정 과정, 검사기 제안
 data/                   입력 (수정 금지)
   chosun_gs/            조선궁서체 TTF(원본, 수정 금지·LICENSE.md), 처음 받은 Raster 출력, manifest(해시·통계)
-  references/           Tegaki 획순 레퍼런스: 채택본(hanseokbot-best), 이전 채택본(gungseo-sujung-fix2, gungseo-fix2), 수정본(stroke-fix), 외부(hangul-writer-650), 팀원 원본(rokey, sujung)
+  references/           Tegaki 획순 레퍼런스: 기준 파일(hanseokbot-best-ext), 이전 채택본(gungseo-sujung-fix2, gungseo-fix2), 수정본(stroke-fix), 외부(hangul-writer-650), 팀원 원본(rokey, sujung)
 src/
   hangeul_audit/        형상 평가 (TTF 대비 원형 펜 이동 영역, IoU) — 1단계 기준선
   gungseo_strokes/      획순 검사기, 레퍼런스 규칙 보정, 후처리, 한글 자모 획 수
@@ -51,13 +51,14 @@ outputs/                실행 결과 (git에는 .md 문서와 점수 요약만)
   baseline_v2/          Raster 기준선 진단 650자
   check_review_v1/      Geometry 데이터 독립 재평가
   tegaki_regen_v1/      Tegaki 재생성·출처 재현
-  ref_eval_v1/          레퍼런스·파라미터 후보 비교, 채택안
+  ref_eval_v1/          레퍼런스·파라미터 초기 후보 비교
   sujung_eval_v1/       팀원 수동 수정본 평가
   stroke_fix_v1/        수정 137자 + 글자별 선택 (채택안의 653자 부분)
   hangul_ext_v1/        19자 추가 = 이전 채택안(12/12까지, 672자)
   stroke_order_v1/      X3 기둥 가로지르기 고침 (후보)
-  stroke_order_v2/      v1 + X4 ㄷㅌㄹ 가로획 고침 = 현재 채택안(12/12~)
-  smooth_v6~v11/        채택안 획 다듬기·자모 단위 다시 자르기 후보 (v11 = 최신 후보, 실기 전, git 제외)
+  stroke_order_v2/      v1 + X4 ㄷㅌㄹ 가로획 고침 = 이전 채택안(12/12)
+  smooth_v6~v14/        획 다듬기·자모 단위 다시 자르기 및 획순 보정 이력
+  smooth_v15/           현재 채택안 (한글 772자, v14에 100자 추가)
   jamo_v1/              자모 단위 통일 조사 (설계: docs/JAMO_UNIFY_DESIGN.md)
 .archive/               원본 ZIP 보관 (git 제외)
 ```
@@ -94,12 +95,12 @@ outputs/                실행 결과 (git에는 .md 문서와 점수 요약만)
    ```
 
 ## 실행
-채택안 glyphData는 생성 결과가 아니라 글자별 선택 + 수정본 파일입니다(`outputs/stroke_order_v2/glyphData_best.json` = hangul_ext_v1(stroke_fix_v1 653자 + 19자) + X3·X4 고침). 채점만 다시 하려면:
+현재 채택안의 한글 전체를 다시 채점하려면 기존 결과와 겹치지 않는 새 실행명을 사용합니다.
 ```bash
 python3 -m pytest -q
-python3 scripts/evaluate.py best_ext outputs/hangul_ext_v1/glyphData_best_hangul.json --iou --out outputs/hangul_ext_v1/scores
+python3 scripts/evaluate.py v15_recheck outputs/smooth_v15/glyphData_best_hangul.json --iou --out outputs/v15_recheck/scores
 ```
-Tegaki로 다시 생성할 때(이 경로는 아직 결과 확인 전):
+다음은 이전 650자 생성 실험의 예시입니다. v15 전체를 재현하려면 추가 글자와 획 수정 단계도 필요합니다.
 ```bash
 scripts/run_tegaki.sh outputs/my_run \
   --reference-datasets punctuation --reference-file data/references/hanseokbot-best.strokes.json   # 약 5분
@@ -112,13 +113,13 @@ python3 scripts/plot_glyphs.py outputs/my_run/check.png 각갈수 mine=outputs/m
 `--reference-datasets punctuation`은 Tegaki 내장 한글 참조를 끄기 위한 값입니다(문장부호 참조는 한글에 영향 없음).
 **목록 밖 글자를 추가할 때**는 `CHARS=곽샘… scripts/run_tegaki.sh`로 그 글자만 생성합니다. 레퍼런스 조합·자동/수동 수정·그림 확인 절차는 [outputs/hangul_ext_v1/RESULTS.md](outputs/hangul_ext_v1/RESULTS.md).
 
-**채택안을 바꾸거나 glyphData_best에 글자를 추가하면** `data/adopted.json`을 고친 뒤 `python3 scripts/demo_status.py`와 `python3 scripts/export_available_chars.py`를 다시 실행합니다. 안 하면 HMI가 새 글자를 막거나, 없는 글자를 로봇에 보냅니다(`--check`로 최신인지 확인).
+**채택안을 바꾸거나 glyphData_best에 글자를 추가하면** `data/adopted.json`을 고친 뒤 `python3 scripts/demo_status.py --plot`, `python3 scripts/export_available_chars.py`, `python3 scripts/export_blocked_chars.py`를 다시 실행합니다. 안 하면 HMI가 새 글자를 막거나, 없는 글자를 로봇에 보냅니다(`--check`로 최신인지 확인).
 
 이전 채택안(gungseo-sujung-fix2)은 같은 명령에서 레퍼런스만 `gungseo-sujung-fix2.strokes.json`으로, 덮기 단계 없이 재현합니다.
 
 ## 개발·커밋 규칙
 저장소 공통 규칙은 [루트 README](../README.md#개발-규칙)를 따릅니다. 이 폴더에서 추가로 지킬 것:
-- 레퍼런스·파라미터·후처리를 바꾸면 650자를 `evaluate.py --iou`로 다시 채점하고 `score_all.py`로 이전 후보와 비교합니다.
+- 레퍼런스·파라미터·후처리를 바꾸면 후보와 비교 대상의 공통 글자를 `evaluate.py --iou`로 다시 채점하고 `score_all.py`로 이전 후보와 비교합니다.
 - 자동 검사는 근사입니다. 시연 글자는 통과 판정이어도 그림으로 확인합니다.
 - 사람이 고친 글자는 출력에 수동 표시를 남기고, 자동 처리 성능으로 보고하지 않습니다.
 
