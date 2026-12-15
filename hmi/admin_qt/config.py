@@ -5,15 +5,15 @@
 명령줄로도 덮어쓸 수 있다: python3 -m admin_qt --stop-service /dsr01/dsr_controller2/motion/move_stop
 """
 
-# TODO(통합): 토픽명 — 전부 임시 이름(TEMP_). 로봇 노드와 맞춘 실제 이름으로 바꿀 것.
+# 토픽 이름: /hanseokbot/ 아래로 확정 (2026-12-14). 로봇 쪽 같은 값 = ros2_ws/tools/hmi_topics.py
 TOPICS = {
-    "ADMIN_CMD": "/TEMP_admin_cmd",          # 앱 → 로봇: std_msgs/String JSON {"id":1,"cmd":"home"}
-    "ADMIN_RESULT": "/TEMP_admin_result",    # 로봇 → 앱: std_msgs/String JSON {"id":1,"cmd":"home","ok":true,"msg":"..."}
-    "ROBOT_STATUS": "/TEMP_robot_status",    # 로봇 → 앱: std_msgs/String idle / writing / busy / error
-    "WRITE_PROGRESS": "/TEMP_write_progress",  # 로봇 → 앱: std_msgs/Int32 (표시만)
-    "WRITE_DONE": "/TEMP_write_done",        # 로봇 → 앱: std_msgs/Bool (표시만)
-    "PEN_DROPPED": "/TEMP_pen_dropped",      # 로봇 → 앱: std_msgs/Bool (표시만)
-    "ROBOT_DETAIL": "/TEMP_robot_detail",    # 로봇 → 앱: std_msgs/String JSON 상세 상태(글자·획 k/N·오류) — PR #20 노드가 보냄. 획 단위 오류 기록용
+    "ADMIN_CMD": "/hanseokbot/admin_cmd",          # 앱 → 로봇: std_msgs/String JSON {"id":1,"cmd":"home"}
+    "ADMIN_RESULT": "/hanseokbot/admin_result",    # 로봇 → 앱: std_msgs/String JSON {"id":1,"cmd":"home","ok":true,"msg":"..."}
+    "ROBOT_STATUS": "/hanseokbot/robot_status",    # 로봇 → 앱: std_msgs/String idle / writing / busy / error
+    "WRITE_PROGRESS": "/hanseokbot/write_progress",  # 로봇 → 앱: std_msgs/Int32 (표시만)
+    "WRITE_DONE": "/hanseokbot/write_done",        # 로봇 → 앱: std_msgs/Bool (표시만)
+    "PEN_DROPPED": "/hanseokbot/pen_dropped",      # 로봇 → 앱: std_msgs/Bool (표시만)
+    "ROBOT_DETAIL": "/hanseokbot/robot_detail",    # 로봇 → 앱: std_msgs/String JSON 상세 상태(글자·획 k/N·오류) — 노드가 보냄. 획 단위 오류 기록용
 }
 
 # 정지 버튼: 로봇 노드를 거치지 않고 두산 드라이버 서비스를 바로 부른다.

@@ -47,8 +47,8 @@ stateDiagram-v2
 - 기준값(펜 지름 허용 범위, 누름 힘, 마름 시간, 교체 횟수)은 나중에 정한다.
 - 글자 크기는 당분간 **칸 25 mm**(종이 한 장 6 × 3 = 18칸, `robot.yaml writing.cell_mm`, `hmi/static/layout.json`)를 쓴다.
 
-HMI에 보내는 `robot_status`는 지금 계약(`hmi/INTEGRATION.md`)대로 세 값만 쓴다.
-`idle` = INIT 끝난 뒤의 IDLE · `writing` = CHECK~DONE와 PAUSED (바쁜 동안 꼭 유지) · `error` = ERROR·RECOVER·MAINT (관리자 작업 중에는 HMI가 잠겨 주문을 못 받게).
+HMI에 보내는 `robot_status`는 계약(`hmi/INTEGRATION.md`)대로 네 값을 쓴다 (2026-12-14 QA에서 `busy` 추가, 구현 `fsm_core.hmi_status`).
+`idle` = INIT 끝난 뒤의 IDLE · `writing` = CHECK~DONE와 PAUSED (바쁜 동안 꼭 유지) · `busy` = MAINT (관리자 동작 중, 잠그지 않고 새 주문만 막음) · `error` = ERROR·RECOVER. INIT 동안은 보내지 않는다.
 
 ## 2. 상태표
 
@@ -156,8 +156,8 @@ HMI에 보내는 `robot_status`는 지금 계약(`hmi/INTEGRATION.md`)대로 세
 
 | 질문 | 메모 |
 |---|---|
-| 주문 거절(E10)을 HMI에 어떻게 알리나 | 지금 계약에서 `write_done(false)`를 보내면 HMI가 **잠긴다**. 거절용 값이나 토픽 필요 |
-| MAINT 동안 HMI에 보낼 상태 | `error`: HMI가 잠기고 **오류 기록이 남음**(관리 작업이 오류로 쌓임) / `writing`: 잠금·기록 없이 새 주문만 막힘. HMI 쪽과 정함 |
+| ~~주문 거절(E10)을 HMI에 어떻게 알리나~~ | **결정(2026-12-14)**: 거절 전용 토픽 `/hanseokbot/write_rejected`(String, 이유). 화면은 잠그지 않고 안내 후 첫 화면, 붓펜 횟수는 세지 않음 |
+| ~~MAINT 동안 HMI에 보낼 상태~~ | **결정(2026-12-14 QA)**: `busy` (잠그지 않고 새 주문·사용자 모드 복귀만 막음) |
 | 꽂기를 다시 켜는 기준 | 연속 몇 번 성공하면 켤지 (예: 10번 연속, 나중) |
 | 기준값 | 펜 지름 허용 범위, 누름 힘, 마름 시간 N, 교체 횟수 X — 나중 |
 
@@ -166,6 +166,7 @@ HMI에 보내는 `robot_status`는 지금 계약(`hmi/INTEGRATION.md`)대로 세
 ```
 hanseokbot_node (프로세스 1개)
  ├─ 실행기 스레드 : HMI 토픽 구독(write_text) · 상태 1초마다 발행 · 드라이버 오류·끊김 토픽 구독
+ │                  ⚠ 1초 상태 발행은 필수: 화면이 5초 안 오면 잠금(config.js ROBOT_STATUS_STALE_MS). FSM 잠금을 잡지 않고, 예외를 밖으로 내지 않음 (StatusBeat)
  ├─ FSM 스레드    : 주문 하나를 위 상태표대로 실행 (로봇 서비스 호출은 이 스레드에서만)
  └─ 감시 스레드   : 그리퍼 틈 · 외력 · 로봇 상태 토픽만 읽고 "멈춰야 함" 깃발만 세움 (SR-03)
 ```
@@ -173,10 +174,12 @@ hanseokbot_node (프로세스 1개)
 - FSM 스레드는 획을 쓰는 동안 이미 `amovesx`를 보내고 상태를 폴링하며 기다린다 [구현]. 그 폴링 사이와 획 사이에서 감시 깃발과 관리자 명령(일시정지·중지)을 확인하고, **정지 서비스도 이 스레드가 부른다.** 그래서 서비스 호출이 한 스레드에만 있게 된다.
 - 지금 코드의 두 가지를 노드로 옮길 때 고친다. ① 스플라인 시간 초과 때 `D.stop`을 부르려 하지만 설치된 래퍼에 `stop`이 없어 **실제로는 멈춤 요청이 안 간다**(`dsr_robot.py`, `hasattr` 검사) → `motion/move_stop` 서비스로 바꿈. ② `gripper.width_now`는 부를 때마다 구독을 만들고 최대 5초 기다린다 → 노드에서는 구독 하나를 계속 두고 마지막 값을 읽음.
 - **주의 [확인 필요]**: 설치된 `DSR_ROBOT2.py`는 전역 노드 하나로 `spin_until_future_complete`를 해서 서비스를 부른다. 여러 스레드가 이 노드로 동시에 부르면 안전한지 모른다. 그래서 감시 스레드는 서비스 대신 **토픽**만 읽는다: 드라이버의 `error`·`robot_disconnection`(드라이버 코드에서 발행 확인), 로봇 상태·외력, 그리퍼 `/onrobot_joint_states`. 상태·외력 토픽이 지금 브링업에서 나오는지, 실제 토픽 이름과 발행 주기는 확인이 필요하다. 안 나오면 외력은 FSM 스레드의 폴링 안에서 읽는다(폴링 주기가 그만큼 느려짐).
-- HMI 토픽 5개는 그대로 둔다(이름의 `TEMP_`만 바꿈). 관리자 화면용으로 상세 상태(상태 이름, 획 k/N, 예외 번호)를 담은 토픽을 하나 더 두는 안은 HMI와 함께 정한다.
+- HMI 토픽 이름은 `/hanseokbot/` 아래로 확정했다(2026-12-14, `ros2_ws/tools/hmi_topics.py`). 상세 상태(상태 이름, 획 k/N, 예외 번호)는 `/hanseokbot/robot_detail`(String JSON)로 노드가 발행한다. 화면 표시는 나중.
 - 기획서 SR-02의 action은 HMI가 rosbridge 토픽을 쓰므로 필수는 아니다. 필요하면 FSM 바깥에 action 서버를 덧씌운다.
 
 ## 7. 구현 순서와 확인 방법
+
+**구현 (2026-12-14)**: 1단계 `ros2_ws/tools/fsm_core.py`, 2단계 `hanseokbot_node.py`(+ `sim_io.py`, `hmi_topics.py`), 3단계 `robot_io.py`, 묶기 `ros2_ws/launch/bringup_all.launch.py` + `scripts/run_hanseokbot.sh`. 로봇 없이 pytest와 `hmi/tools/mock_rosbridge.py --fsm`(화면 ↔ FSM)으로 확인했고, ROS 노드·실제 로봇 동작은 **ROS PC·실기 확인 필요**(`ros2_ws/README.md` "로봇 노드").
 
 | 단계 | 내용 | 로봇 없이 확인 |
 |---|---|---|
@@ -193,3 +196,4 @@ hanseokbot_node (프로세스 1개)
 | 12/15 | E18 매핑 전 그리퍼 확인 추가 (`calibrate.ensure_empty_gripper`) | 매핑 중 그리퍼가 물체를 쥐고 있으면 place 후 시작 (사용자 요청) |
 | 결정 반영 (12/13) | 높이 확인을 작업 단계에서 빼고 MAINT(관리자 작업) 상태 신설 · 꽂기 끔(`place_after_job`), 펜을 쥔 채 대기 · 5절 "관리자 화면 = 펜던트 대신" 신설 · 기준값은 "나중" | 사용자 결정: 매 작업 높이 확인은 비효율, 꽂기는 아직 불안정, 관리자 화면이 펜던트를 대신해야 함. MAINT·PAUSED 등 포함 상태 12개(INIT·IDLE·CHECK·PICK·PREP·WRITE·PLACE·DONE·PAUSED·ERROR·RECOVER·MAINT) |
 | 검토 (12/13) | 종이 교체 순서 정정(높이는 펜 없이 잼) · 꽂기 끈 결정과 어긋난 INIT·E14 정정 · 스플라인 중 보호정지 구분 못 함, 시간 초과 때 정지 요청이 안 감(기존 코드) 기록 · 그리퍼 폭 토픽·붓 힘 측정 가능 여부를 "먼저 확인할 것"으로 · 재시도·`write_done`·진행률을 HMI 계약에 맞춤 · 스레드 역할 정리 · 실기 시험 안전 조건 · 칸 25 mm | 문서의 주장을 코드(`calibrate.py`, `dsr_robot.py`, `gripper.py`, `robot.yaml`, 두산 드라이버)와 HMI 계약에 하나씩 대조 |
+| 구현 (12/14) | FSM 코어·노드·실제 로봇 동작·launch 작성. 상태 값에 `busy`(MAINT), 거절 전용 토픽, 상세 상태 토픽, 펜 위치를 모르면 집지 않음(E14), 쓰기 뒤 펜을 쥔 채 홈 | 7절 순서. 사용자 결정: 토픽 `/hanseokbot/`, 남은 결정은 추천대로 |

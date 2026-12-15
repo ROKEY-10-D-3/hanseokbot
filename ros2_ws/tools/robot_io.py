@@ -1,0 +1,771 @@
+"""robot_io.py — 실제 로봇 동작 (fsm_core.RobotIO 구현) + 감시 일꾼. hanseokbot_node --ros-args -p robot:=real
+
+FSM_DESIGN 7절 3단계. 새 동작을 만들지 않고 기존 스크립트의 함수를 그대로 부른다.
+  연결·TCP·홈·이동   dsr_robot.Robot (write_text.py와 같은 연결)
+  집기·꽂기·들기     pen_station.plan / place_insert (Station.from_robot으로 같은 DSR 노드를 씀)
+  경로 계산          write_text의 center_places · plan_text · resample · start_slope · stroke_path (CLI 기본값과 같게)
+  그리퍼             Robot.gripper (DO1·DO2)
+
+FSM_DESIGN 6절·인계 문서 4절 위험을 여기서 고친다.
+  - 획 폴링(amovesx + check_motion)이 정지·보호정지를 '동작 끝'과 구분 못 함 → 폴링 중 check()(정지·일시정지·감시 깃발)를 보고,
+    획이 끝나면 get_robot_state가 보호정지·비상정지인지 확인해서 E4/E16.
+  - D.stop이 래퍼에 없어 멈춤 요청이 안 갔음 → motion/move_stop 서비스를 직접 부름 (화면 정지 버튼과 같은 서비스).
+  - move_pause / move_resume도 래퍼에 없음 → 서비스를 직접 부름.
+  - gripper.width_now가 부를 때마다 구독을 새로 만듦 → 감시 일꾼이 구독 하나를 계속 두고 마지막 값을 씀.
+
+[확인 필요: 실기·가상 모드] 이 파일의 모든 로봇 호출. 특히
+  - 서비스 이름 (hmi_topics.SRV_*: /dsr01/dsr_controller2/motion/…), MovePause·MoveResume 타입 이름
+  - get_robot_state 값: 5 SAFE_STOP, 6 EMERGENCY_STOP (FSM_DESIGN E4) / 3 SAFE_OFF·9·10은 추정
+  - /onrobot_joint_states가 DO 방식 그리퍼에서도 나오는지 (FSM_DESIGN 3절 "먼저 확인할 것" 1)
+  - 펜 없음 판정 폭 no_pen_gap_mm, 낙하 판정 drop_mm (기준값은 나중, FSM_DESIGN 결정)
+  - 힘 판정(꽂기)은 가상 모드에서 확인 불가
+"""
+from __future__ import annotations
+
+import json
+import math
+import threading
+import time
+from pathlib import Path
+
+import fsm_core as F
+import hmi_topics as T
+
+HERE = Path(__file__).resolve().parent
+CONFIG = HERE.parent / 'config'
+ROOT = HERE.parents[1]
+
+# get_robot_state (DSR 매뉴얼 robot state). 5·6은 FSM_DESIGN E4에 적힌 값, 나머지는 [확인 필요]
+STATE_STOPPED = {3: 'SAFE_OFF (서보 꺼짐)', 5: 'SAFE_STOP (보호정지)', 6: 'EMERGENCY_STOP (비상정지)',
+                 9: 'SAFE_STOP2', 10: 'SAFE_OFF2'}
+
+
+# ---------------------------------------------------------------- 경로 계산 (로봇 없이 시험 가능)
+
+def load_setup():
+    import yaml
+    import workspace_lib as W
+    cfg = yaml.safe_load((CONFIG / 'robot.yaml').read_text())
+    ws = W.load(CONFIG / 'workspace.json')
+    return cfg, ws
+
+
+def load_opts(log=print):
+    """글씨 옵션 config/options.json (options_lib, PyQt 관리자 '작업면·설정'에서 고침). write_text와 같은 값."""
+    import options_lib as O
+    return O.load_options(warn=log)
+
+
+class Writer:
+    """write_text.py main()의 기본 경로 계산을 글자 단위로 나눠서 한다 (진행률을 글자마다 보내려고).
+    값은 write_text CLI 기본값과 같다: 붓펜 기울여 잡기(robot.yaml tilt_grip, 12/15 #25), 속도 6 mm/s, 가속 100,
+    재분할 1.5 mm, 세로획 끝처리 hold 0.8, 시작 경사 0.5(→ 닿기 0.5 mm), lead 0.5 mm, 역입 끔, 측정표 robot.yaml
+    writing.lut, 가운데 정렬, 최대 깊이 = 0점 max_depth_mm, 길들이기 선은 쓰기 영역 안(place_warmup), 여백 침범
+    검사(ink_outside, 12/15 #24). 바꾸면 write_text도 같이 (tests/test_robot_io.py가 비교)."""
+
+    # 아래 클래스 값 = write_text CLI 기본값(tests가 비교). 실제로 쓰는 값은 __init__에서 options.json으로 덮는다 (12/15)
+    SPEED, ACC = 6.0, 100.0
+    APPROACH = (10.0, 30.0)
+    LEAD, LAND, RESAMPLE, SLOPE = 0.5, 0.5, 1.5, 0.5
+    END_HOLD = 0.8                    # 세로획 끝처리 D2 (12/14 #19, write_text --end hold --end-hold 기본). 0 = 끔
+    WARM = dict(length=20.0, top_mm=None, n=1, depth=1.6)   # top_mm None = 쓰기 영역 안 위/아래 가장자리 (12/15)
+
+    def __init__(self, cfg, ws, glyphs=None, opts=None):
+        """opts: options_lib 값 (None = 기본값 = write_text CLI 기본값). 노드는 load_opts()로 options.json을 넘긴다.
+        노드가 쓰는 옵션: speed acc depth_min depth_max lead_mm lift_mm start_slope end_hold resample cell_mm warmup_depth.
+        warmup(길들이기 선 켜기)은 노드에서는 늘 켬(12/15 결정, 쓰기 영역 안에 자리가 있을 때만), vertical(잡는 방식)은
+        노드가 켜질 때 정해져 바꾸려면 노드를 다시 켜야 함."""
+        import options_lib as O
+        import write_text as WT
+        import workspace_lib as W
+        self.WT, self.W = WT, W
+        self.cfg = cfg
+        o = {**O.defaults(), **(opts or {})}
+        self.opts = o
+        self.SPEED, self.ACC = float(o['speed']), float(o['acc'])
+        self.LEAD, self.RESAMPLE = float(o['lead_mm']), float(o['resample'])
+        self.SLOPE, self.END_HOLD = float(o['start_slope']), float(o['end_hold'])
+        # write_text: 시작 경사가 있으면 닿기(진입·이탈점 = 첫 먹 높이 위 0.5 mm), 없으면 획 첫·끝 점 위 lift_mm
+        self.LAND = self.__class__.LAND if self.SLOPE > 0 else float(o['lift_mm'])
+        self.WARM = {**self.__class__.WARM, 'depth': float(o['warmup_depth'])}
+        if not ws.get('workspace') or not ws.get('pen_zero'):
+            raise F.RobotFault('E11', 'workspace.json에 workspace/pen_zero 없음: calibrate.py workspace → zero')
+        if (ws.get('pen') or {}).get('length_mm') is None:
+            raise F.RobotFault('E11', '붓펜 길이 없음: calibrate.py pen')
+        try:                                                   # 붓펜 잡는 방식 (write_text main과 같음)
+            ws, self.grip, self.pen_len, self.grip_msgs = W.setup_grip(ws, cfg, bool(o['vertical']))
+        except ValueError as e:
+            raise F.RobotFault('E11', f'붓펜 잡기 설정: {e}')
+        self.ws = ws
+        w = cfg.get('writing') or {}
+        self.cell = float(o['cell_mm'] if o['cell_mm'] is not None else w.get('cell_mm', 25.0))
+        self.line = self.cell * float(w.get('line_ratio', 1.15))
+        pz = ws['pen_zero']
+        self.offset = pz['offset_mm']
+        dlim = pz.get('max_depth_mm', cfg['zero']['max_depth_mm'])
+        dmax = dlim if o['depth_max'] is None else float(o['depth_max'])
+        dmin = float(o['depth_min'])
+        if not 0 <= dmin <= dmax <= dlim + 1e-9:                # write_text main과 같은 검사
+            raise F.RobotFault('E11', f'깊이 {dmin}~{dmax} mm가 올바르지 않음 (0점 기준, 한계 {dlim} mm): options.json 확인')
+        self.dmax = dlim                                       # E12 깊이 한계 검사는 측정 한계로
+        try:                                                   # write_text_tilt와 같은 누름 범위 (깊은 쪽 max_press_mm에서 자름)
+            self.pmin, self.pmax, capped = W.press_range(pz, dmin, dmax)
+        except ValueError as e:
+            raise F.RobotFault('E11', str(e))
+        self.max_press = pz.get('max_press_mm')
+        self.press_note = (f"누름 한계: 0점 {self.offset:+g} + 깊이 {dmax:g} > max_press_mm {self.max_press:g} → "
+                           f"가장 굵은 획을 {self.pmax:g} mm에서 자름") if capped else ''
+        self.glyphs = glyphs if glyphs is not None else WT.load_glyphs()
+        self.press = self.lut_rows = None
+        lut = w.get('lut')
+        if lut and lut != 'none':
+            lp = Path(lut) if Path(lut).is_absolute() else ROOT / lut
+            self.lut_rows = json.loads(lp.read_text())['h']
+            self.press = WT.lut_press(self.lut_rows, self.offset, dmin, dmax, None, cap=self.pmax if capped else None)
+        flat = {**ws, 'pen_zero': None}
+        self.ink_z = lambda x, y: W.pen_z(flat, x, y, self.offset)     # 붓 끝이 첫 먹 높이일 때 TCP z
+        self.safe = cfg['robot']['safe_height']
+        self._warm = []
+        self.warm_note = ''
+
+    def _proc(self, st):
+        """획 점 가공 (write_text main 순서): 재분할 → 세로획 끝처리 → 시작 경사. → (점, 끝점 바로 위로 들지)"""
+        st = self.WT.resample(st, self.RESAMPLE)
+        up_end = self.END_HOLD > 0 and self.WT.vertical_stroke(st, self.ws)
+        if up_end:                                             # 세로획: 끝 깊이 유지, 끝점 바로 위로 들기
+            st = self.WT.hold_end(st, self.offset, self.END_HOLD)
+        if self.SLOPE > 0:
+            st = self.WT.start_slope(st, self.offset, self.SLOPE)
+        return st, up_end
+
+    def _path(self, st, up_end=False):
+        ink_z = self.ink_z if self.SLOPE > 0 else None          # write_text: 닿기(land)는 시작 경사가 있을 때만
+        return self.WT.stroke_path(st, self.LEAD, self.LAND, ink_z=ink_z, exit_lead=0.0 if up_end else None)
+
+    def plan(self, text) -> F.Plan:
+        missing = sorted({c for c in text if c != ' ' and c not in self.glyphs})
+        if missing:
+            raise F.Reject(f"글자 데이터 없음 {' '.join(missing)}")
+        try:
+            places, _ = self.WT.center_places(self.ws, text, self.cell, self.line)
+        except ValueError as e:
+            raise F.Reject(str(e))
+        raw, chars = [], []
+        for ch, u, v, size in places:
+            if ch == ' ':
+                continue
+            strokes = self.WT.plan_text(self.ws, self.glyphs, ch, self.cell, self.pmin, self.pmax, press=self.press,
+                                        places=[(ch, u, v, size)])
+            done = [self._proc(s) for s in strokes]
+            raw += [s for s, _ in done]
+            chars.append((ch, [self._path(s, up) for s, up in done]))
+        d = self.WARM                                          # 길들이기 선: 쓰기 영역 안, 글자와 떨어진 곳 (12/15)
+        try:
+            warm, top, gap = self.WT.place_warmup(self.ws, raw, self.offset + d['depth'], d['length'], d['n'], d['top_mm'])
+            self.warm_note = f'길들이기 선: 종이 위 끝에서 {top:g} mm (글자까지 {gap:.1f} mm)'
+        except SystemExit as e:
+            warm, self.warm_note = None, f'길들이기 선 생략: {e}'
+        bad = self.WT.ink_outside(self.ws, {'글자': raw, '길들이기 선': warm}, self.offset, self.lut_rows)
+        if bad:                                                # 여백에는 붓펜이 닿으면 안 됨 (12/15 #24)
+            n_, k_, u_, v_, o_ = bad[0]
+            raise F.Reject(f'여백 침범 {len(bad)}점 ({n_} {k_}번째 획, 여백으로 {o_:.2f} mm)')
+        self._check_depth(chars)
+        self._warm = [self._path(s) for s in (warm or [])]
+        return F.Plan(text, chars)
+
+    def _check_depth(self, groups):
+        """E12 이중 확인: 0점 기준 최대 깊이(dmax)와 평면 기준 누름 한계(max_press_mm)를 넘는 점이 있으면 거절."""
+        flat = {**self.ws, 'pen_zero': None}
+        for _, sts in groups:
+            for entry, pts, exit_ in sts:
+                for x, y, z in pts:
+                    if z < self.ink_z(x, y) - self.dmax - 0.05:
+                        raise F.Reject(f'최대 깊이 {self.dmax} mm보다 깊은 점')
+                    if self.max_press is not None and self.W.pen_z(flat, x, y, 0.0) - z > self.max_press + 0.05:
+                        raise F.Reject(f'누름 한계 {self.max_press} mm(평면 기준)보다 깊은 점')
+
+    def plan_portrait(self, job) -> F.Plan:
+        """붓 초상화 (12/15 #27): draw_portrait.plan()을 기울여 잡은 붓펜 길이(self.ws)로 부르고, 진행률 묶음으로 나눈다.
+        묶음 = draw_portrait가 진행률을 보내는 지점까지의 획들 (초상화 획 하나 = 조각 여러 개일 수 있음, 이름 글자 하나).
+        경로는 draw_portrait.run과 같은 stroke_path(lead 0.5, land 0.5, 세로획이면 끝점 바로 위로)."""
+        import draw_portrait as DP
+        try:
+            steps = DP.plan(job, self.ws, self.cfg, glyphs=self.glyphs)
+        except (ValueError, KeyError, TypeError) as e:
+            raise F.Reject(f'초상화 계획 실패: {e}')
+        if not steps:
+            raise F.Reject('초상화에 그릴 획이 없음')
+        groups, marks, cur, raw = [], [], [], []
+        for st, done_n, up_end in steps:
+            cur.append(self._path(st, up_end))
+            raw.append(st)
+            if done_n is not None:
+                groups.append((f'#{done_n}', cur))
+                marks.append(int(done_n))
+                cur = []
+        if cur:                                                # 끝에 진행률 없는 조각이 남으면 마지막 묶음에 붙임
+            if groups:
+                groups[-1][1].extend(cur)
+            else:
+                groups.append(('#1', cur))
+                marks.append(1)
+        total = int(job.get('total') or marks[-1])
+        if marks[-1] < total:
+            marks[-1] = total                                  # 화면은 total까지 차야 완료로 봄
+        self._check_depth(groups)                              # E12 이중 확인 (글씨와 같음)
+        d = self.WARM                                          # 길들이기 선: 초상화·이름과 떨어진 쓰기 영역 안
+        try:
+            warm, top, gap = self.WT.place_warmup(self.ws, raw, self.offset + d['depth'], d['length'], d['n'], d['top_mm'])
+            if self.WT.ink_outside(self.ws, {'길들이기 선': warm}, self.offset, self.lut_rows):
+                raise SystemExit('여백에 닿음')
+            self.warm_note = f'길들이기 선: 종이 위 끝에서 {top:g} mm (그림까지 {gap:.1f} mm)'
+        except SystemExit as e:
+            warm, self.warm_note = None, f'길들이기 선 생략: {e}'
+        self._warm = [self._path(s) for s in (warm or [])]
+        return F.Plan(job.get('name', {}).get('text', ''), groups, marks=marks, kind='portrait')
+
+    def warmup_path(self):
+        """마지막 plan()의 길들이기 선 (글자 자리에 따라 위치가 바뀜). 자리가 없으면 빈 목록."""
+        return list(self._warm)
+
+
+# ---------------------------------------------------------------- 실제 로봇 동작
+
+def _off_segment(p, a, b):
+    """점 p가 선분 a→b에서 떨어진 거리 (mm)"""
+    ab = [bb - aa for aa, bb in zip(a, b)]
+    L2 = sum(c * c for c in ab)
+    t = 0.0 if L2 == 0 else max(0.0, min(1.0, sum((pp - aa) * c for pp, aa, c in zip(p, a, ab)) / L2))
+    return math.dist(p, [aa + t * c for aa, c in zip(a, ab)])
+
+
+def _fault(e, code='E9'):
+    """기존 스크립트가 던지는 SystemExit·RuntimeError를 FSM 예외로."""
+    if isinstance(e, F.RobotFault):
+        return e
+    return F.RobotFault(code, str(e) or type(e).__name__)
+
+
+class RealIO:
+    force_guard = None                              # (limit N, hold s): connect가 robot.yaml force_guard로 채움 (E5)
+    pen_range = (6.5, 13.0)                         # 쥔 붓펜 폭 범위: connect가 robot.yaml gripper.pen_gap_mm로 채움
+
+    def __init__(self, log=print, watcher=None, no_pen_gap_mm=4.0):
+        self.log = log
+        self.watcher = watcher
+        self.no_pen_gap_mm = no_pen_gap_mm          # 닫은 뒤 고무 사이 폭이 이보다 작으면 펜 없음 (빈손으로 닫으면 2.7 mm, 2026-12-12) [기준 확인 필요]
+        self.r = self.st = self.writer = None
+        self._srv = {}
+        self._sol_home = False                      # 홈에서 팔 자세를 읽었는지 (movejx sol)
+
+    # ------------------------------------------------ 연결 (INIT, FSM 스레드)
+    def connect(self):
+        try:
+            import pen_station as PS
+            from dsr_robot import Robot
+            self.cfg, self.ws = load_setup()
+            self.ps = self.cfg['pen_station']
+            self.pad = float((self.cfg.get('gripper') or {}).get('pad_mm', 5))
+            self.pen_range = tuple((self.cfg.get('gripper') or {}).get('pen_gap_mm', (6.5, 13.0)))   # 쥔 붓펜 폭 (pen_state, #31)
+            fg = self.cfg.get('force_guard') or {}
+            self.force_guard = (float(fg.get('limit_n', 1.2)), float(fg.get('hold_s', 0.1)))     # E5 (write_text_tilt와 같은 값)
+            if self.watcher:
+                self.watcher.pen_range = self.pen_range
+            self.writer = Writer(self.cfg, self.ws, opts=load_opts(self.log))
+            self._log_opts(self.writer)
+            gp = self.writer.grip                              # 붓펜 잡는 방식 (12/15 기본 = 기울여 깊게 잡기, robot.yaml tilt_grip)
+            for m in self.writer.grip_msgs:
+                self.log(m)
+            rcfg = {**self.cfg['robot'], 'orientation': gp['ori']}   # 쥔 동안 이 자세 (pen_station·write_text와 같음)
+            self.cfg = {**self.cfg, 'robot': rcfg}
+            self.r = Robot(rcfg, 'hanseokbot_dsr', tcps=self.cfg.get('tcps'))
+            self.st = PS.Station.from_robot(self.r, self.cfg, self.ps['home_speed'])
+            self.PS = PS
+            hp = PS.holder_pose(self.ws)
+            PS.check_tcp(hp.get('tcp_at_measure'), self.cfg['robot']['tcp'])
+            self.grip = PS.grip_xyz(self.ws)
+            if gp['mode'] == 'tilt':                           # x y는 가르친 값, z는 기울여 잡는 높이 (pen_station main과 같음)
+                self.grip = [self.grip[0], self.grip[1], gp['grip_z']]
+        except BaseException as e:  # noqa: BLE001 - SystemExit 포함
+            raise _fault(e, 'E11')
+        self._make_clients()
+
+    def _make_clients(self):
+        """정지·일시정지·재개 서비스 (래퍼에 함수 없음 → 직접). DSR 노드에 붙이고 FSM 스레드에서만 부른다."""
+        try:
+            from dsr_msgs2.srv import MovePause, MoveResume, MoveStop
+        except ImportError as e:
+            raise F.RobotFault('E11', f'dsr_msgs2 없음 ({e}): ws_dsr를 source했는지 확인')
+        n = self.r.node
+        self._srv = {'stop': (n.create_client(MoveStop, T.SRV_STOP), MoveStop),
+                     'pause': (n.create_client(MovePause, T.SRV_PAUSE), MovePause),
+                     'resume': (n.create_client(MoveResume, T.SRV_RESUME), MoveResume)}
+        for k, (c, _) in self._srv.items():
+            if not c.wait_for_service(timeout_sec=5.0):
+                self.log(f'경고: {k} 서비스가 5초 안에 안 보임 ({c.srv_name}) — 이름 확인 필요')
+
+    def _call(self, key, timeout=2.0, **req):
+        import rclpy
+        c, typ = self._srv[key]
+        r = typ.Request()
+        for k, v in req.items():
+            setattr(r, k, v)
+        fut = c.call_async(r)
+        rclpy.spin_until_future_complete(self.r.node, fut, timeout_sec=timeout)
+        res = fut.result()
+        if res is None:
+            raise F.RobotFault('E3', f'{c.srv_name} 응답 없음')
+        if hasattr(res, 'success') and not res.success:
+            raise F.RobotFault('E9', f'{c.srv_name} 실패')
+        return res
+
+    def close(self):
+        if self.r is not None:
+            try:
+                self.r.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    # ------------------------------------------------ 상태
+    def robot_state_fault(self):
+        """보호정지·비상정지면 RobotFault(can_move=False). get_robot_state가 없으면 None."""
+        D = self.r.D
+        if not hasattr(D, 'get_robot_state'):
+            return None
+        s = D.get_robot_state()
+        if s in STATE_STOPPED:
+            code = 'E16' if s == 6 else 'E4'
+            return F.RobotFault(code, f'로봇 상태 {s} {STATE_STOPPED[s]}', can_move=False)
+        return None
+
+    ARRIVE_MM = 2.0                                   # 이동이 끝났다고 돌아왔을 때 목표와 이만큼 넘게 다르면 이상
+
+    def _arrived(self, target, what):
+        """이동 함수가 돌아온 뒤 실제로 목표에 있는지 본다 (PR #20 2차 QA).
+        - 노드 밖(펜던트·다른 프로그램)에서 move_stop하면 movel·movejx가 예외 없이 일찍 돌아온다 → 다음 획을 쓰러 감
+        - 컨트롤러 안전 감시(J1 속도 3210·특이점 3205)로 엉뚱한 곳에서 멈춰도 다음 동작을 보냄
+        목표와 ARRIVE_MM 넘게 다르면 정지하고 can_move=False로 ERROR (자동 들기도 안 함, 관리자가 확인)."""
+        p = self.r.current()
+        d = math.dist(p, target)
+        if d <= self.ARRIVE_MM:
+            return
+        try:
+            self.stop_motion()
+        except Exception:  # noqa: BLE001
+            pass
+        f = self.robot_state_fault()
+        raise f or F.RobotFault('E9', f'{what}: 목표에서 {d:.1f} mm 떨어져 멈춤 (밖에서 정지했거나 이상 이동, '
+                                      f'현재 {tuple(round(v, 1) for v in p)})', can_move=False)
+
+    OFF_LINE_MM = 5.0        # 직선 이동(movel) 중 시작→목표 선분에서 이만큼 벗어나면 이상 이동 (6차 QA: 3210 J1 속도)
+    OFF_TRAVEL_MM = 60.0     # 관절 보간 공중 이동(movejx)은 직선이 아니라 넉넉히: 선분에서 이만큼 벗어나면 이상
+
+    def _watched(self, kind, target, check, what, vel=None, acc=None):
+        """이동을 비동기(amovel·amovejx)로 보내고 끝날 때까지 지켜본다 (PR #20 6차 QA FIX_REQUEST_detect_during_motion).
+        movel은 블로킹이라 이동 중 3210(J1 속도)·3205(특이점)로 엉뚱하게 가도 끝난 뒤에야 알았다(1.06~1.8초).
+        여기서는 20 ms마다 check()(정지·일시정지), 로봇 상태(보호정지), 현재 위치가 시작→목표 선분에서 벗어났는지 본다.
+        벗어나면 바로 move_stop → can_move=False ERROR. 래퍼에 amovel/amovejx/check_motion이 없으면 예전처럼 블로킹."""
+        r, D = self.r, self.r.D
+        name = 'amovel' if kind == 'line' else 'amovejx'
+        if not (hasattr(D, name) and hasattr(D, 'check_motion')):
+            return (r.line(*target, vel=vel, acc=acc) if kind == 'line' else r.travel(*target))
+        start = tuple(r.current())
+        pose = r._posx(*target, *r.ori)
+        if kind == 'line':
+            v, a = r.speeds['fine_l']
+            ret = D.amovel(pose, vel=vel or v, acc=acc or a, ref=D.DR_BASE)
+            lim, speed = self.OFF_LINE_MM, vel or v
+        else:
+            v, a = r.speeds['travel_j']
+            ret = D.amovejx(pose, vel=v, acc=a, ref=D.DR_BASE, sol=r.sol)
+            lim, speed = self.OFF_TRAVEL_MM, 20.0
+        if ret is not None and ret < 0:
+            raise self.robot_state_fault() or F.RobotFault('E9', f'{what}: {name} 실패 (ret={ret})')
+        timeout = 3 * math.dist(start, target) / max(speed, 1.0) + 10
+        t0, busy = time.monotonic(), False
+        while True:
+            c0 = time.monotonic()
+            check()                                        # 일시정지면 여기서 기다림 → 그 시간은 시간 초과에서 뺌
+            t0 += time.monotonic() - c0
+            p = r.current()
+            off = _off_segment(p, start, target)
+            if off > lim:
+                try:
+                    self.stop_motion()
+                except Exception:  # noqa: BLE001
+                    pass
+                raise self.robot_state_fault() or F.RobotFault(
+                    'E9', f'{what}: 이동 중 경로에서 {off:.1f} mm 벗어나 바로 멈춤 (이상 이동, 알람 확인, '
+                          f'현재 {tuple(round(c, 1) for c in p)})', can_move=False)
+            if D.check_motion() != 0:
+                busy = True
+            elif busy or time.monotonic() - t0 > 0.5:
+                break
+            if time.monotonic() - t0 > timeout:
+                self.stop_motion()
+                raise F.RobotFault('E9', f'{what}: {timeout:.0f} s 안에 안 끝남 (정지함)', can_move=False)
+            time.sleep(0.02)
+        f = self.robot_state_fault()
+        if f:
+            raise f
+
+    def _ret(self, ret, what):
+        if ret is not None and ret != 0 and ret is not True:
+            f = self.robot_state_fault()
+            raise f or F.RobotFault('E9', f'{what} 실패 (ret={ret})')
+
+    def gap(self):
+        """그리퍼 고무 사이 폭 [mm] (감시 일꾼의 마지막 값). 모르면 None."""
+        w = self.watcher.width() if self.watcher else None
+        return None if w is None else w - 2 * self.pad
+
+    def pen_in_hand(self):
+        """붓펜을 쥐었는지 (#31 pen_state와 같은 판단): 폭을 읽으면 robot.yaml gripper.pen_gap_mm 안이면 쥠,
+        못 읽으면 기록 파일 ros2_ws/state/pen_state.json (pen_station·write_text_tilt가 남김). 기록도 모르면 None."""
+        import pen_state as PST
+        state, _ = PST.decide(self.gap(), getattr(self, 'pen_range', (6.5, 13.0)), PST.load())
+        return {'held': True, 'empty': False}.get(state)
+
+    # ------------------------------------------------ 동작 (모두 FSM 스레드)
+    def _move_steps(self, steps, check):
+        speeds = {'move_speed': self.ps['move_speed'], 'pick_speed': self.ps['pick_speed']}
+        for act, arg, note in steps:
+            check()
+            self.log(f'- {note}')
+            try:
+                if act == 'home':
+                    self.st.home()
+                    self._home_sol()
+                elif act == 'open':
+                    self.st.gripper(close=False)
+                elif act == 'close':
+                    self.st.gripper(close=True)
+                    self._after_close()
+                elif act == 'move':
+                    xyz, sp = arg
+                    self.st.move(xyz, *speeds[sp])
+                    self._arrived(xyz, note)
+                elif act == 'turn':                            # 돌려 꽂기 (#31): 제자리에서 자세만 바꿔 그 자세를 유지
+                    xyz, ori = arg
+                    self.st.ori = list(ori)
+                    self.st.move(xyz, self.PS.TURN_VEL, self.PS.TURN_ACC)
+                elif act == 'insert':
+                    self.PS.place_insert(self.st, arg, self.ps, record=True)   # 꽂고 열면 pen_state = empty
+            except F.RobotFault:
+                raise
+            except BaseException as e:  # noqa: BLE001 - pen_station은 SystemExit로 알림
+                f = self.robot_state_fault()
+                if act == 'insert':
+                    raise f or F.PlaceFailed(str(e))
+                raise f or _fault(e)
+
+    def _home_sol(self):
+        """홈에서 팔 자세(solution space)를 다시 읽는다. 공중 이동 movejx가 이 자세로 간다.
+        dsr_robot.Robot.home()은 하지만 pen_station 홈(movej)은 안 해서, 접속할 때 자세(가상은 관절 0, 실기는
+        놓아둔 곳)로 movejx가 돌아 팔이 뒤집힌 채 쓰다가 특이점·J1 속도 알람이 났음 (PR #20 가상 QA 2-5)."""
+        sol = self.r.D.get_current_solution_space()
+        if sol == -1:
+            raise F.RobotFault('E9', 'get_current_solution_space 실패')
+        self.r.sol, self._sol_home = sol, True
+
+    def _after_close(self):
+        time.sleep(0.3)                                    # 폭 토픽이 따라올 시간 [확인 필요]
+        g = self.gap()
+        import pen_state as PST
+        if g is None:
+            self.log('그리퍼 폭을 못 읽음 → 파지 확인 못 함 (FSM_DESIGN 3절 확인할 것 1)')
+            PST.save('held', 'hanseokbot_node pick', '그리퍼 닫음 (폭 못 읽음)')
+            return
+        if PST.from_gap(g, self.pen_range) != 'held':          # #31 pen_station run과 같은 판단 (E2)
+            PST.save('empty', 'hanseokbot_node pick', f'닫은 뒤 폭 {g:.1f} mm: 빈손으로 닫힘')
+            raise F.NoPen(f'거치대에 붓펜 없음 (닫은 폭 {g:.1f} mm, 붓펜 범위 {self.pen_range[0]:g}~{self.pen_range[1]:g})')
+        PST.save('held', 'hanseokbot_node pick', f'그리퍼 닫음 (폭 {g:.1f} mm)')
+        if self.watcher:
+            self.watcher.held_gap = g
+
+    def pick(self, check):
+        self._move_steps(self.PS.plan('pick', self.grip, self.ps), check)
+
+    def place(self, check):
+        """pen_station.py place와 같음 (#31): robot.yaml flip_on_place면 180° 돌려 꽂기(flip_offset_mm 보정),
+        recover.enabled면 걸렸을 때 찾아 들어가기(place_with_recovery, 단계 사이 check 없음 — 정지는 move_stop으로)."""
+        import pen_state as PST
+        PS, ps = self.PS, self.ps
+        ori = list(self.cfg['robot']['orientation'])
+        g, flip = list(self.grip), None
+        if ps.get('flip_on_place'):
+            flip = ori
+            fo = [float(v) for v in (ps.get('flip_offset_mm') or (0.0, 0.0))]
+            g = [g[0] + fo[0], g[1] + fo[1], g[2]]
+        rc = dict(ps.get('recover') or {})
+        try:
+            if rc.get('enabled'):
+                check()
+                try:
+                    PS.place_with_recovery(self.st, g, ps, ori, flip is not None,
+                                           {'pad': self.pad, 'range': self.pen_range}, rc)
+                except BaseException as e:  # noqa: BLE001 - SystemExit
+                    raise self.robot_state_fault() or F.PlaceFailed(str(e))
+                self._home_sol()
+            else:
+                self._move_steps(PS.plan('place', g, ps, flip=flip), check)
+        finally:
+            self.st.ori = ori                                  # 다음 이동은 다시 잡는 자세
+        if flip is not None:
+            PST.flip_side('hanseokbot_node place')
+        if self.watcher:
+            self.watcher.held_gap = None
+        return ('돌려 ' if flip is not None else '') + '꽂음 (판정값: ros2_ws/logs/place_*.csv)'
+
+    # ------------------------------------------------ 설정 다시 읽기 (12/15: PyQt에서 저장하면 다음 글씨부터)
+    def _log_opts(self, w):
+        import options_lib as O
+        ch = O.changed(w.opts)
+        self.log('글씨 옵션: ' + (', '.join(f'{k}={v}' for k, v in ch.items()) if ch else '기본값')
+                 + f' · 붓 0점 {w.offset:+.2f} mm')
+        if w.press_note:                                       # 0점을 내려 가장 굵은 획이 max_press_mm를 넘을 때 (8차 실기 뒤)
+            self.log('⚠ ' + w.press_note)
+
+    def reload_writer(self):
+        """글씨·초상화 계획 직전에 options.json과 workspace.json을 다시 읽는다 (노드를 다시 켜지 않아도 다음 글씨부터 적용).
+        - 붓펜 잡는 방식·높이(grip: 기울기·잡는 z·자세)가 바뀌는 값(붓펜 길이, vertical)은 펜 집기·꽂기와 로봇 자세가
+          노드 시작 때 정해지므로 바로 적용하지 않고 '노드를 다시 켜야 적용'으로 알린다(예전 값으로 계속 씀).
+        - 파일이 깨졌거나 값이 잘못되면 예전 값으로 계속 쓰고 알린다 (작업을 막지 않음)."""
+        old = self.writer
+        try:
+            cfg, ws = load_setup()
+            new = Writer(cfg, ws, glyphs=old.glyphs, opts=load_opts(self.log))
+        except Exception as e:  # noqa: BLE001 - RobotFault·파일 오류 모두: 예전 값으로 계속
+            self.log(f'⚠ 설정 다시 읽기 실패 → 예전 값으로 씀: {e}')
+            return old
+        if new.grip != old.grip:
+            self.log('⚠ 붓펜 잡는 방식·높이가 바뀜(붓펜 길이 또는 vertical) → 노드를 다시 켜야 적용. 이번 글씨는 예전 값으로 씀')
+            return old
+        if new.opts != old.opts or new.offset != old.offset or new.ws != old.ws:
+            self._log_opts(new)
+        self.writer = new
+        return new
+
+    def plan(self, text):
+        return self.reload_writer().plan(text)
+
+    def plan_portrait(self, job):
+        return self.reload_writer().plan_portrait(job)
+
+    def warmup(self, check):
+        for s in self.writer.warmup_path():
+            self.write_stroke(s, check, guard=False)           # 길들이기 선은 E5 감시 안 함 (write_text_tilt와 같음)
+
+    def write_stroke(self, stroke, check, guard=True):
+        """write_text main()의 획 하나와 같은 순서: 공중 이동 → 내리기 → 스플라인(폴링) → 들기."""
+        entry, pts, exit_ = stroke
+        r, w = self.r, self.writer
+        av, aa = w.APPROACH
+        check()
+        if not self._sol_home:                             # 접속 뒤 아직 홈에 안 갔음 → 팔 자세를 모름: 먼저 홈
+            self.log('- 팔 자세 확인을 위해 먼저 홈')
+            self.home(check)
+        above = (entry[0], entry[1], entry[2] + w.safe)
+        up = (exit_[0], exit_[1], exit_[2] + w.safe)
+        try:
+            self._watched('travel', above, check, '공중 이동')
+            self._arrived(above, '공중 이동')
+            check()
+            self._watched('line', entry, check, '내리기', vel=av, acc=aa)
+            self._arrived(entry, '내리기')
+        except F.RobotFault:
+            raise
+        except Exception as e:  # noqa: BLE001
+            raise self.robot_state_fault() or _fault(e)
+        fg = None
+        if guard and self.force_guard:                     # E5 (#31): 진입점(공중)에 멈춘 채 기준 힘 → 쓰는 중 ΔFz 감시
+            from dsr_robot import ForceGuard
+            base, _ = r.force_still()
+            if math.isfinite(base[2]):
+                fg = ForceGuard(base[2], self.force_guard[0], self.force_guard[1], '획')
+            else:
+                self.log('경고: 공중 기준 힘을 못 읽음 → 이 획은 과도한 누름 감시 안 함')
+        self._spline(pts + [exit_], check, fg)
+        self._arrived(exit_, '획 끝')
+        try:
+            self._watched('line', up, check, '획 끝 들기', vel=av, acc=aa)
+            self._arrived(up, '획 끝 들기')
+        except F.RobotFault:
+            raise
+        except Exception as e:  # noqa: BLE001
+            raise self.robot_state_fault() or _fault(e)
+
+    def _spline(self, pts, check, guard=None):
+        """Robot._movesx_logged와 같은 폴링에 check()와 로봇 상태 확인을 더함 (인계 4절 첫 위험)."""
+        D, r, w = self.r.D, self.r, self.writer
+        for i in range(0, len(pts), 100):
+            part = pts[i:i + 100]
+            chunk = [r._posx(x, y, z, *r.ori) for x, y, z in part]
+            if len(chunk) == 1:
+                r.line(*part[0], vel=w.SPEED, acc=w.ACC)
+                continue
+            plen = sum(math.dist(a, b) for a, b in zip(part, part[1:]))
+            timeout = 3 * plen / w.SPEED + 10
+            ret = D.amovesx(chunk, vel=w.SPEED, acc=w.ACC, ref=D.DR_BASE, vel_opt=D.DR_MVS_VEL_CONST)
+            if ret is not None and ret < 0:
+                raise self.robot_state_fault() or F.RobotFault('E9', f'amovesx 실패 (ret={ret})')
+            t0, busy = time.monotonic(), False
+            while True:
+                c0 = time.monotonic()
+                check()                                    # 정지·일시정지·감시 깃발 (일시정지면 여기서 기다림)
+                t0 += time.monotonic() - c0                # 일시정지한 시간은 시간 초과에서 뺌
+                if guard is not None:                      # E5: write_text_tilt(dsr_robot._movesx_logged)와 같은 판정
+                    from dsr_robot import OverPress
+                    try:
+                        guard.check(time.monotonic(), r.force_or_nan()[2], r.current())
+                    except OverPress as e:
+                        self.stop_motion()
+                        raise F.RobotFault('E5', str(e))   # can_move=True → FSM이 들어 올림 (공통 규칙 1)
+                if D.check_motion() != 0:
+                    busy = True
+                elif busy or time.monotonic() - t0 > 0.5:
+                    break
+                if time.monotonic() - t0 > timeout:
+                    self.stop_motion()
+                    raise F.RobotFault('E9', f'스플라인이 {timeout:.0f} s 안에 안 끝남 (정지함)')
+                time.sleep(0.02)
+            f = self.robot_state_fault()                   # '끝남'이 보호정지 때문인지
+            if f:
+                raise f
+
+    def lift_if_touching(self):
+        """붓이 종이 가까이(안전 높이 아래)면 그 자리에서 위로 든다 (공통 규칙 1). 보호정지면 부르지 않음(FSM)."""
+        if self.r is None:
+            return
+        x, y, z = self.r.current()
+        top = self.writer.ink_z(x, y) + self.writer.safe
+        if z < top:
+            self.r.line(x, y, top + 20.0, vel=10.0, acc=30.0)
+
+    def home(self, check):
+        check()
+        try:
+            self.lift_if_touching()
+            check()
+            self.st.home()
+            self._home_sol()
+        except F.RobotFault:
+            raise
+        except BaseException as e:  # noqa: BLE001
+            raise self.robot_state_fault() or _fault(e)
+
+    def lift(self, mm, check):
+        check()
+        D = self.r.D
+        v, a = self.ps['pick_speed']
+        self._ret(D.movel(self.r._posx(0, 0, mm, 0, 0, 0), vel=v, acc=a, ref=D.DR_BASE, mod=D.DR_MV_MOD_REL),
+                  f'movel(+{mm:g} mm)')
+
+    def grip(self, close):
+        try:
+            self.st.gripper(close=close)
+        except BaseException as e:  # noqa: BLE001
+            raise _fault(e)
+        if not close and self.watcher:
+            self.watcher.held_gap = None
+        if close:
+            time.sleep(0.3)
+            g = self.gap()
+            if self.watcher and g is not None and g >= self.no_pen_gap_mm:
+                self.watcher.held_gap = g
+
+    def stop_motion(self):
+        self._call('stop', stop_mode=1)                    # DR_QSTOP (화면 정지 버튼과 같은 값)
+
+    def pause_motion(self):
+        self._call('pause')
+
+    def resume_motion(self):
+        self._call('resume')
+
+    def wait_reconnect(self, timeout_s):
+        """드라이버 끊김(E3) 뒤 다시 붙을 때까지. 감시 일꾼이 끊김 토픽을 못 보면 상태 조회가 되는지로 판단 [확인 필요]."""
+        end = time.monotonic() + timeout_s
+        while time.monotonic() < end:
+            try:
+                if self.r.D.get_robot_state() not in (None, -1):   # [확인 필요] 끊긴 동안 이 호출이 멈추지 않는지
+                    if self.watcher:
+                        self.watcher.disconnected = False
+                    return True
+            except Exception:  # noqa: BLE001
+                pass
+            time.sleep(0.5)
+        return False
+
+
+# ---------------------------------------------------------------- 감시 일꾼
+
+class Watcher:
+    """토픽만 읽고 '멈춰야 함' 깃발만 세운다 (서비스는 부르지 않음, FSM_DESIGN 6절).
+    - /onrobot_joint_states: 그리퍼 폭 (구독 하나를 계속 둠). 쥔 폭보다 drop_mm 넘게 줄면 붓펜 낙하(E6)
+    - 드라이버 끊김 토픽: 받으면 disconnected = True (FSM은 다음 동작 실패로 E3을 만남) [토픽 이름·타입 확인 필요]
+    """
+    pen_range = None                       # RealIO.connect가 robot.yaml gripper.pen_gap_mm로 채움 (범위 밖 = 빠짐, #31)
+
+    def __init__(self, node, drop_mm=1.5, joint_topic='/onrobot_joint_states',
+                 disconnect_topic=f'{T.DSR_NS}/robot_disconnection'):
+        self.node = node
+        self.drop_mm = drop_mm
+        self._w = None
+        self._t = 0.0
+        self.held_gap = None
+        self.disconnected = False
+        self.fsm = None
+        self._lock = threading.Lock()
+        try:
+            from sensor_msgs.msg import JointState
+            node.create_subscription(JointState, joint_topic, self._on_joint, 10)
+        except ImportError:
+            node.get_logger().warn('sensor_msgs 없음: 그리퍼 폭 감시 끔')
+        try:
+            from dsr_msgs2.msg import RobotDisconnection        # [확인 필요] 타입 이름
+            node.create_subscription(RobotDisconnection, disconnect_topic, self._on_disc, 10)
+        except Exception as e:  # noqa: BLE001
+            node.get_logger().warn(f'끊김 토픽 구독 못 함 ({e}) — 끊김은 서비스 응답 없음으로만 앎')
+
+    def attach(self, fsm):
+        self.fsm = fsm
+
+    @staticmethod
+    def joint_to_width(j):
+        L1, L3, t1, t3, dy = 0.108505, 0.055, 1.41371, 0.76794, -0.0144     # gripper.width_now와 같은 RG2 값
+        return (math.cos(j + t3) * L3 + dy + L1 * math.cos(t1)) * 2 * 1000
+
+    def width(self, max_age=2.0):
+        with self._lock:
+            if self._w is None or time.monotonic() - self._t > max_age:
+                return None
+            return self._w
+
+    def _on_joint(self, msg):
+        if not msg.position:
+            return
+        w = self.joint_to_width(msg.position[0])
+        with self._lock:
+            self._w, self._t = w, time.monotonic()
+        self.check_drop(w)
+
+    def check_drop(self, w, pad=5.0):
+        fsm, held = self.fsm, self.held_gap
+        if fsm is None or held is None or fsm.pen_at != F.PenAt.HAND or fsm.pen_dropped:
+            return
+        g = w - 2 * pad
+        out = self.pen_range is not None and not (self.pen_range[0] <= g <= self.pen_range[1])   # #31 pen_state.dropped
+        if g < held - self.drop_mm or out:
+            self.held_gap = None
+            try:
+                import pen_state as PST
+                PST.save('empty', 'hanseokbot_node', f'붓펜 빠짐: 폭 {held:.1f} → {g:.1f} mm')
+            except Exception:  # noqa: BLE001
+                pass
+            fsm.raise_fault(F.RobotFault('E6', f'붓펜 낙하 (폭 {held:.1f} → {g:.1f} mm)'))
+
+    def _on_disc(self, msg):
+        self.disconnected = True
+        if self.fsm is not None:
+            self.fsm.raise_fault(F.CommLost('드라이버 끊김 토픽'))

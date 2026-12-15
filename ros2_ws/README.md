@@ -25,8 +25,66 @@ tools/paper_layout.py    A5 글자 배치 계산 (문구 → 글자별 칸 좌�
 tools/plot_paper_layout.py  배치 방식 비교 그림(SVG)
 tools/compare_log.py     속도 기록(실제 손끝) ↔ 명령 경로 비교: 명령보다 깊이 눌린 양, 닿을 때 하강 속도, xy 이탈, 획별 깊이 프로필 (로봇 없이)
 tools/score_photo.py     사진 ↔ 조선궁서체 채점(오프라인, 로봇은 카메라 안 씀): 기준 표식(--marks)이나 기준점으로 종이를 펴고 글자마다 위치 어긋남·IoU·넘친 먹·빠진 먹·굵기 비(먹/폰트) + overlay.png
-src/                     ROS 2 패키지 (작성 예정)
+tools/fsm_core.py        로봇 노드의 두뇌: 주문 처리 상태 기계 (FSM_DESIGN, 순수 파이썬)
+tools/hanseokbot_node.py 로봇 노드 (화면 토픽 ↔ FSM). robot:=sim 가짜 동작 / robot:=real 실제 로봇
+tools/hmi_topics.py      화면 ↔ 노드 토픽 이름 (/hanseokbot/…, 정지 서비스 이름)
+tools/sim_io.py          가짜 로봇 동작 (시간만 흐름)
+tools/robot_io.py        실제 로봇 동작 (dsr_robot·pen_station·write_text 재사용) + 감시 일꾼
+launch/bringup_all.launch.py  드라이버·rosbridge·HMI 서버·노드(·키오스크)를 한 번에 (입구: ../scripts/run_hanseokbot.sh)
 ```
+
+## 로봇 노드 (2026-12-14)
+
+설계 `docs/FSM_DESIGN.md`, 화면 규약 `hmi/INTEGRATION.md`. 노드 하나 안에 일꾼 셋: 받는 일꾼(토픽 → 할 일 줄, 1초마다 상태), 일하는 일꾼(FSM, 로봇을 부르는 건 여기만), 지켜보는 일꾼(그리퍼 폭·끊김 토픽 → 깃발).
+
+```bash
+# 한 번에 (권장): 환경 source·dsr_msgs2 확인 후 launch
+scripts/run_hanseokbot.sh mode:=fake domain:=99      # 드라이버 없이, 실제 로봇과 분리 (가짜 동작 hanseokbot_node robot:=sim)
+scripts/run_hanseokbot.sh mode:=virtual               # 가상 드라이버 + 실제 동작 코드 (힘 판정은 확인 불가)
+scripts/run_hanseokbot.sh mode:=real kiosk:=true      # 실제 로봇. 사람이 비상정지 버튼 옆에 있을 때만
+#   인자: host:= domain:= rosbridge_port:= kiosk:= browser:= fake_robot:=true(예전 가짜) char_sec:= node_delay:=
+#   경로: ROS_SETUP=/opt/ros/jazzy/setup.bash, WS_DSR=~/ws_cobot_pjt/ws_dsr (다르면 환경 변수로)
+
+# 노드만 따로 (드라이버·rosbridge·server.py는 따로 띄운 뒤)
+python3 ros2_ws/tools/hanseokbot_node.py                               # 가짜 동작, 터미널에서 p e c n g r s q
+python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 로봇
+```
+- 죽으면: 드라이버 → 전체 종료 / rosbridge·server.py·키오스크 → 2초 뒤 다시 / 로봇 노드 → **다시 띄우지 않음**(스스로 다시 움직이지 않는 규칙). Ctrl+C 한 번으로 전부 끔.
+- 쓰기 값은 `write_text.py` CLI 기본값과 같다(`robot_io.Writer`). 쓰기가 끝나면 펜을 쥔 채 홈. 꽂기는 꺼 둠(`place_after_job`).
+- 시험: `python3 -m pytest ros2_ws/tools/tests -q` (FSM·노드 연결·실제 동작 판정·launch 구조, 로봇 없이). 화면까지: `hmi/TESTING.md` A절 `--fsm`.
+
+- 12/15 main(#22~#27) 반영: 노드도 **기울여 깊게 잡기**(robot.yaml `tilt_grip`, 자세 A 90 B 150 C 90, 거치대 잡는 z `grip_z_mm`)로 집고 씀(`robot_io.Writer`가 `workspace_lib.setup_grip`을 write_text와 같이 부름). 여백 25 mm 침범 검사·길들이기 선 쓰기 영역 안도 같음. 관리자 조작은 PyQt 앱(`hmi/admin_qt`)이 `/hanseokbot/admin_cmd`로 보냄(웹 로봇 조작 없음). 붓 초상화 `/hanseokbot/draw_portrait`도 노드가 받음(12/15, 아래)
+- 12/15 8차 실기 뒤: **누름 한계** — 0점을 내리면(−0.6 → −0.4) 가장 굵은 획이 평면 아래 1.8 mm로 `pen_zero.max_press_mm`(1.6)를 넘었는데 아무도 막지 않았음 → `workspace_lib.press_range`가 깊은 쪽을 1.6 mm에서 자름(굵기 배율은 그대로, 가장 굵은 획만 더 안 굵어짐). `write_text_tilt.py`·`draw_portrait.py`·노드 모두 같고, 잘리면 CLI 출력·노드 로그에 `누름 한계 … 자름`. 노드는 계획 뒤 평면 기준 1.6 mm를 넘는 점이 있으면 거절(E12 이중 확인). **그리퍼 드라이버** — real 노드가 시작 때 `pymodbus`가 없으면, 10초 동안 `/onrobot_joint_states`가 안 오면 로그 경고(E6 감시 꺼짐). 설치는 아래 "그리퍼 드라이버(pymodbus)"
+- 12/15 8차 실기(0c84d5a): CLI 허공 `봇`(알람 0), 노드 real 종이 `봇`(52초, E5·이탈 0), PyQt 쓰는 중 정지(획 위치 정확), 돌려 꽂기, Ctrl+C 통과. 첫 시작에서 노드가 INIT에 멈춤(드라이버 첫 요청 응답 없음) → `dsr_robot.wait_dsr_clients`가 첫 DSR 호출 전 서비스를 기다림(30초 넘으면 E11), INIT 20초 넘으면 노드 로그 경고. 실기 그리퍼 노드는 `pymodbus`가 없으면 죽어 `/onrobot_joint_states`가 안 나옴(폭 감시·E6 꺼짐, 펜 상태는 기록 파일로)
+- 12/15 main #31(예외 처리·`write_text_tilt.py` 본체·돌려 꽂기) 반영: 노드 경로는 `write_text_tilt`와 같음(`write_text`는 별칭, 시험이 비교), 보정값은 workspace.json 실측(기울여 잡은 붓펜 39.56 mm, 0점 −0.6 mm). 붓펜을 쥐었는지는 `gripper.pen_gap_mm`(6.5~13 mm) 범위로, 폭을 못 읽으면 `ros2_ws/state/pen_state.json` 기록으로 판단하고, 집기·꽂기·빠짐 때 기록을 남김(pen_station·write_text_tilt와 같은 파일). 획마다 진입점에서 공중 기준 힘을 읽어 쓰는 중 ΔFz가 `force_guard.limit_n`(1.2 N)을 0.1 s 넘게 넘으면 멈춤(E5, 길들이기 선은 감시 안 함). 관리자 `pen_place`는 `flip_on_place`면 180° 돌려 꽂음(`flip_offset_mm` 보정, `recover.enabled`면 찾아 들어가기). 시험은 붓펜 상태 기록을 임시 폴더에 씀(`tests/conftest.py`). **실기 확인 전**
+- 12/15 6차 QA 뒤: 획 쓰기의 공중 이동·내리기·들기를 비동기(`amovel`·`amovejx`)로 보내고 20 ms마다 지켜봄(`RealIO._watched`). 직선 이동이 선분에서 5 mm(공중 이동은 60 mm) 넘게 벗어나면 끝나기를 기다리지 않고 바로 정지 → ERROR(can_move=False). 예전엔 movel이 끝난 뒤에야 알아서 3210 알람부터 ERROR까지 1~1.8초. **가상·실기 확인 전**
+- 12/15 붓 초상화: 노드가 `/hanseokbot/draw_portrait`(JSON `{"id","name","total","job"}`)를 받아 글씨와 같은 순서(CHECK → 펜 집기 → 길들이기 선 → 그리기 → 홈)로 그림. 경로 = `draw_portrait.plan()`(기울여 잡은 붓펜 길이), 진행률 = 초상화 획·이름 글자마다 1 … `total`, 실패·거절은 글씨와 같음(`write_rejected` 또는 `write_done(false)`). 손으로 돌리는 `draw_portrait.py` CLI는 아직 수직 잡기 자세라 노드와 다름. **실기 확인 전**
+**ROS PC·실기에서 확인할 것** (12/14 1차 ROS PC QA: fake 6/8, virtual 4/7, real 안 함 → 아래 1·2·3 고침, 다시 확인)
+- 격리: `domain:=99`만으로는 bashrc의 `ROS_DISCOVERY_SERVER`·`ROS_SUPER_CLIENT`가 남음 → 시험 전에 `unset` (virtual도 `domain:=99` 권장)
+- 고친 것: ① 노드 홈(거치대 홈 포함) 뒤마다 팔 자세(solution space)를 다시 읽음. 접속 때 자세로 movejx가 돌아 팔이 뒤집혀 특이점·J1 속도 알람(가상 2-5) ② rosbridge·rosapi를 실행 파일로 직접 띄워 각각 다시 뜸 ③ 화면 로봇 응답 없음 잠금 5초로 켬
+- 2차 ROS PC QA(0a1b90a): fake 9/9, virtual 2/8. 고친 것: ④ 이동마다 도착 확인(목표와 2 mm 넘게 다르면 정지·ERROR, 자동 들기 안 함). 노드 밖 move_stop 뒤 다음 획을 쓰러 가던 문제와, 알람으로 엉뚱한 곳에 멈춘 뒤 계속 가던 문제
+- 남은 문제: 가상에서 획 끝 드는 movel(스플라인 바로 뒤)에서 J1 속도(3210)·특이점(3205) 알람. `write_text.py` 단독, 세로획 끝처리를 꺼도 남 → 노드 문제가 아님. 가상 에뮬레이터는 TCP가 적용되지 않은 것으로 보임(보고 좌표 = 플랜지 계산값). 실기 허공 시험(`--hover-mm 30`)으로 가상만의 문제인지 확인
+- 가상에는 `/onrobot_joint_states`가 없음(2차: `/dsr01/robot_disconnection`은 있음)(있는 것: `/dsr01/gripper_joint_states`) → 첫 작성 전 관리자 `펜 들기` 필요, real에서 이름 확인
+1. `mode:=fake domain:=99`: 화면에서 관람객 작성 1회, 관리자 홈 이동·펜 들기·일시정지·재개·정지 1회씩. `ros2 topic list | grep hanseokbot`이 10개(토픽 7 + draw_portrait + write_rejected + robot_detail)
+2. 프로세스를 하나씩 `kill`: rosbridge·server.py는 2초 뒤 다시 뜨고 화면이 다시 연결, 노드는 안 뜸(화면 잠김), 드라이버 kill → 전체 종료
+3. `mode:=virtual`: `ros2 service list | grep -E 'move_(stop|pause|resume)'` 이름이 `hmi_topics.py`와 같은지, 관리자 홈 이동, 짧은 글자(`봇`) 작성 순서, 일시정지·재개가 실제로 멈추고 이어지는지, 정지 뒤 `error`
+4. `ros2 topic echo /onrobot_joint_states` 가 DO 방식 그리퍼에서도 나오는지 (안 나오면 펜 위치를 모름 → 첫 작업 전에 관리자 `펜 들기` 필요, 낙하 감시 꺼짐)
+5. `mode:=real`: 먼저 `write_text.py --plan`·`--hover-mm 30`으로 경로를 본 뒤, 펜 들기 → `봇` 한 글자. 보호정지(손으로 막기, 낮은 속도)를 걸어 `error`·`write_done(false)`가 나오는지
+6. Ctrl+C 뒤 정지 서비스가 실제로 불리는지 (노드 로그 `Ctrl+C: 하던 동작이 있으면 정지하고 끝냄`)
+7. 기준값: 펜 없음 판정 폭 `no_pen_gap_mm` 4.0, 낙하 판정 `drop_mm` 1.5 (`robot_io.py`, 지름 재고 정함)
+
+## 그리퍼 드라이버(pymodbus) (2026-12-15)
+
+OnRobot RG2 드라이버(브링업의 `onrobot` 노드, 폭 토픽 `/onrobot_joint_states`·`/onrobot/sendCommand`)는 Modbus 라이브러리 `pymodbus`가 필요합니다. 없으면 드라이버가 바로 죽고, 붓펜 낙하 감시(E6)와 폭 읽기(`gripper.py mm`·`width`)가 꺼집니다. 버전은 드라이버가 쓰는 import로 정합니다.
+
+```bash
+grep -rn "from pymodbus" ~/ros2_ws/src 2>/dev/null | head -3   # 드라이버 import 확인 (경로는 브링업 위치에 맞게)
+# from pymodbus.client.sync import …  → 2.x:  pip3 install --user "pymodbus<3"
+# from pymodbus.client import …       → 3.x:  pip3 install --user "pymodbus>=3"
+python3 -c "import pymodbus; print(pymodbus.__version__)"        # 설치 확인
+```
+
+Ubuntu 24.04(Jazzy)에서 pip가 `externally-managed-environment`로 막으면 `--break-system-packages`를 붙이거나 `sudo apt install python3-pymodbus`(3.x)를 씁니다. 설치 뒤 브링업을 다시 켜고 `ros2 topic echo /onrobot_joint_states --once`로 확인합니다.
 
 ## TCP는 하나 (2026-12-12 통일)
 모든 스크립트(높이 측정·0점·글씨·붓펜 집기·pose)가 **그리퍼 손끝 TCP `GripperDA_v1`**(펜던트 등록, z 208.4 mm) 하나만 씁니다.

@@ -195,6 +195,17 @@ class Station:
             self._ok(D.set_robot_mode(D.ROBOT_MODE_AUTONOMOUS), 'set_robot_mode(AUTONOMOUS)')
         print(f'TCP {D.get_tcp()} (기대 {tcp})')
 
+    @classmethod
+    def from_robot(cls, robot, cfg, home_speed):
+        """이미 연결한 dsr_robot.Robot(같은 DSR 노드·TCP)으로 Station을 만든다 (hanseokbot_node, robot_io.py).
+        DSR 노드가 둘이 되면 충돌하므로 따로 연결하지 않는다 (FSM_DESIGN 6절)."""
+        st = cls.__new__(cls)
+        rc = cfg['robot']
+        st.node, st.D, st.posx, st.posj = robot.node, robot.D, robot._posx, robot._posj
+        st.ori, st.home_j, st.home_v = rc['orientation'], rc['home_posj'], home_speed
+        st._borrowed = True
+        return st
+
     @staticmethod
     def _ok(ret, what):
         if ret != 0:
@@ -241,6 +252,8 @@ class Station:
 
     def close(self):
         import rclpy
+        if getattr(self, '_borrowed', False):           # from_robot: 연결은 Robot이 닫는다
+            return
         self.node.destroy_node()
         rclpy.shutdown()
 

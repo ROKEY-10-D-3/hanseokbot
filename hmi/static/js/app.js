@@ -24,6 +24,7 @@ HS.app = (function () {
   let current = null;
   let idleTimer = null;
   let lastRobotAt = Date.now();      // 마지막 /robot_status 수신 시각 (로봇 응답 없음 판단)
+  let robotSeen = false;             // 이 화면을 켠 뒤 /robot_status를 한 번이라도 받았는지 (켤 때 노드가 늦게 떠도 잠그지 않게)
   const IDLE_SCREENS = ['name', 'word', 'star', 'portrait'];
 
   /** 화면 전환. 먹이 번지듯 페이드(CSS .screen.active 전환). */
@@ -201,6 +202,7 @@ HS.app = (function () {
     HS.ros.on('pen', (dropped) => { if (dropped) HS.lock.lock('pen_drop', '/pen_dropped 수신'); });
     HS.ros.on('robot', (st) => {
       lastRobotAt = Date.now();
+      robotSeen = true;
       if (st === 'error') HS.lock.lock('robot_error', '/robot_status = error');
       if (HS.screens.admin.onRosStatus) HS.screens.admin.onRosStatus();
     });
@@ -208,7 +210,7 @@ HS.app = (function () {
     HS.ros.on('status', (s) => { if (s === 'connected') lastRobotAt = Date.now(); });   // 연결된 순간부터 잰다
     setInterval(() => {
       const stale = C().ROBOT_STATUS_STALE_MS;
-      if (!stale || HS.ros.state() !== 'connected' || HS.lock.isLocked()) return;
+      if (!stale || !robotSeen || HS.ros.state() !== 'connected' || HS.lock.isLocked()) return;
       if (Date.now() - lastRobotAt > stale) {
         HS.lock.lock('robot_silent', `/robot_status ${Math.round(stale / 1000)}초 이상 수신 없음`);
       }

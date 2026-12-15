@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# 한석봇 전체 실행 입구 (인계 문서 7-3). launch 안에서는 source를 못 하므로 여기서 환경을 맞춘 뒤 launch를 부른다.
+#   scripts/run_hanseokbot.sh mode:=fake domain:=99
+#   scripts/run_hanseokbot.sh mode:=real kiosk:=true
+# 바꿀 수 있는 경로: ROS_SETUP (기본 /opt/ros/jazzy/setup.bash), WS_DSR (기본 ~/ws_cobot_pjt/ws_dsr)
+set -eo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/.." && pwd)"
+ROS_SETUP="${ROS_SETUP:-/opt/ros/jazzy/setup.bash}"
+WS_DSR="${WS_DSR:-$HOME/ws_cobot_pjt/ws_dsr}"
+
+if [ ! -f "$ROS_SETUP" ]; then echo "ROS 2 환경을 찾을 수 없음: $ROS_SETUP (ROS_SETUP=...로 지정)"; exit 1; fi
+# shellcheck disable=SC1090
+set +u; source "$ROS_SETUP"
+MODE=fake
+for a in "$@"; do case "$a" in mode:=*) MODE="${a#mode:=}";; esac; done
+if [ -f "$WS_DSR/install/setup.bash" ]; then
+  # shellcheck disable=SC1091
+  source "$WS_DSR/install/setup.bash"
+fi
+# rosbridge가 dsr_msgs2를 알아야 화면 정지 버튼이 된다 (No module named 'dsr_msgs2' 사고, INTEGRATION §2-1)
+if ! python3 -c "import dsr_msgs2" 2>/dev/null; then
+  if [ "$MODE" = "fake" ]; then
+    echo "경고: ws_dsr를 찾을 수 없음 ($WS_DSR) → mode fake는 계속하지만 화면 정지 버튼은 실패함"
+  else
+    echo "ws_dsr를 찾을 수 없음: $WS_DSR/install/setup.bash (WS_DSR=...로 지정). 두산 드라이버·정지 서비스에 필요"; exit 1
+  fi
+fi
+exec ros2 launch "$ROOT/ros2_ws/launch/bringup_all.launch.py" "$@"

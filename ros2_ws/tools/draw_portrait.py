@@ -4,7 +4,7 @@
   python3 ros2_ws/tools/draw_portrait.py hmi/portraits/<...>.json --hover-mm 30        # 30 mm 위 허공 시험
   python3 ros2_ws/tools/draw_portrait.py hmi/portraits/<...>.json                      # home → 초상화 → 이름 → home
 
-Job: hmi/portrait.py convert() 결과 (화면 미리보기와 같은 파일, /TEMP_draw_portrait 메시지의 job과 같은 내용).
+Job: hmi/portrait.py convert() 결과 (화면 미리보기와 같은 파일, /hanseokbot/draw_portrait 메시지의 job과 같은 내용).
   paper mm, top-left origin (x right, y down) like paper_layout.py:
   portrait.strokes = [[[x, y, width_mm], ...], ...] in drawing order, name.cells = [{ch, x, y, size}] (cell top-left).
 Portrait strokes: width mm → depth through the brush LUT (robot.yaml writing.lut, same table as write_text) with
@@ -102,14 +102,15 @@ def plan(job, ws, cfg, glyphs=None, depth_min=0.0, depth_max=None, resample=2.0,
     dmax = dlim if depth_max is None else depth_max
     if not 0 <= depth_min <= dmax <= dlim + 1e-9:
         raise ValueError(f'깊이 {depth_min}~{dmax} mm가 올바르지 않음 (0점 기준, 한계 {dlim} mm)')
+    pmin, pmax, capped = W.press_range(pz, depth_min, dmax)   # deep end ≤ max_press_mm (PR #20, write_text와 같음)
+    cap = pmax if capped else None
     lut_path = (cfg.get('writing') or {}).get('lut')
     lp = Path(lut_path) if lut_path and Path(lut_path).is_absolute() else T.ROOT / (lut_path or '')
     if lut_path and lut_path != 'none' and lp.exists():
         lut = json.loads(lp.read_text())['h']
-        press_mm = T.lut_press(lut, pz['offset_mm'], depth_min, dmax, mm_per_unit=1.0)
-        press_name = T.lut_press(lut, pz['offset_mm'], depth_min, dmax)
+        press_mm = T.lut_press(lut, pz['offset_mm'], depth_min, dmax, mm_per_unit=1.0, cap=cap)
+        press_name = T.lut_press(lut, pz['offset_mm'], depth_min, dmax, cap=cap)
     else:                                                       # no LUT: depth linear in width (0.5 → 2.0 mm)
-        pmin, pmax = pz['offset_mm'] + depth_min, pz['offset_mm'] + dmax
         press_mm = lambda w: T.press_of(w - 0.5, pmin, pmax, 1.5)
         press_name = None
     p_strokes, p_owner = portrait_strokes(ws, job, press_mm, resample)
@@ -119,7 +120,6 @@ def plan(job, ws, cfg, glyphs=None, depth_min=0.0, depth_max=None, resample=2.0,
     if missing:
         raise ValueError(f"글자 데이터에 없음: {' '.join(missing)}")
     if press_name is None:
-        pmin, pmax = pz['offset_mm'] + depth_min, pz['offset_mm'] + dmax
         press_name = lambda w, *_: T.press_of(w, pmin, pmax, 110.0)
     n_strokes, n_owner = name_strokes(ws, job, glyphs, press_name)
     if start_slope > 0:

@@ -22,16 +22,17 @@ HS.CONFIG = {
   // true: rosbridge 연결이 없으면 잠금(실제 운영). false: ROS 없이 화면만 둘러볼 때(전송은 안 됨)
   REQUIRE_ROS: true,
 
-  // TODO(통합): 토픽명 입력 — 전부 임시 이름(TEMP_)이다. 로봇 노드와 맞춘 실제 이름으로 바꿀 것.
+  // 토픽 이름: /hanseokbot/ 아래로 확정 (2026-12-14). 로봇 쪽 같은 값 = ros2_ws/tools/hmi_topics.py
   TOPICS: {
-    WRITE_TEXT:     { name: '/TEMP_write_text',     type: 'std_msgs/String' }, // TODO(통합): 토픽명 입력 — 웹 → 로봇: 쓸 글자
-    WRITE_PROGRESS: { name: '/TEMP_write_progress', type: 'std_msgs/Int32'  }, // TODO(통합): 토픽명 입력 — 로봇 → 웹: 완료한 글자 수
-    WRITE_DONE:     { name: '/TEMP_write_done',     type: 'std_msgs/Bool'   }, // TODO(통합): 토픽명 입력 — 로봇 → 웹: 쓰기 끝(성공 여부)
-    PEN_DROPPED:    { name: '/TEMP_pen_dropped',    type: 'std_msgs/Bool'   }, // TODO(통합): 토픽명 입력 — 로봇 → 웹: 붓펜 낙하
-    ROBOT_STATUS:   { name: '/TEMP_robot_status',   type: 'std_msgs/String' }, // TODO(통합): 토픽명 입력 — 로봇 → 웹: idle / writing / error
+    WRITE_TEXT:     { name: '/hanseokbot/write_text',     type: 'std_msgs/String' }, // 웹 → 로봇: 쓸 글자
+    WRITE_PROGRESS: { name: '/hanseokbot/write_progress', type: 'std_msgs/Int32'  }, // 로봇 → 웹: 완료한 글자 수
+    WRITE_DONE:     { name: '/hanseokbot/write_done',     type: 'std_msgs/Bool'   }, // 로봇 → 웹: 쓰기 끝(성공 여부)
+    PEN_DROPPED:    { name: '/hanseokbot/pen_dropped',    type: 'std_msgs/Bool'   }, // 로봇 → 웹: 붓펜 낙하
+    ROBOT_STATUS:   { name: '/hanseokbot/robot_status',   type: 'std_msgs/String' }, // 로봇 → 웹: idle / writing / busy / error (1초마다)
+    WRITE_REJECTED: { name: '/hanseokbot/write_rejected', type: 'std_msgs/String' }, // 로봇 → 웹: 쓰지 않고 거절(이유). 잠그지 않고 안내 후 첫 화면 (2026-12-14)
     // 붓 초상화 (INTEGRATION.md §2-2). data는 JSON 문자열 {"id", "name", "total", "job"} — 진행률·완료는 위 WRITE_PROGRESS·WRITE_DONE을 같이 씀
-    DRAW_PORTRAIT:  { name: '/TEMP_draw_portrait',  type: 'std_msgs/String' }, // TODO(통합): 토픽명 입력 — 웹 → 로봇: 초상화 작업
-    // 관리자 '로봇 조작'(/admin_cmd·/admin_result·정지 서비스)은 PyQt 앱이 쓴다 → hmi/admin_qt/config.py
+    DRAW_PORTRAIT:  { name: '/hanseokbot/draw_portrait',  type: 'std_msgs/String' }, // 웹 → 로봇: 초상화 작업 (로봇 노드가 받음, 12/15)
+    // 관리자 '로봇 조작'(/hanseokbot/admin_cmd·/hanseokbot/admin_result·정지 서비스)은 PyQt 앱이 쓴다 → hmi/admin_qt/config.py
   },
 
   /* ───────── 종이·글자 배치 (paper.js) ───────── */
@@ -62,10 +63,11 @@ HS.CONFIG = {
   // 원하는 글자 입력창은 최대 칸에서 더 입력되지 않고, 이름·K-스타는 넘으면 확인 버튼이 막힌다.
   MAX_CHARS: null,
 
-  // TODO(통합): 로봇 응답 없음 잠금 (기본: 끔 = null). 켜려면 밀리초를 넣는다(예: 5000).
-  // 켜면 rosbridge는 살아 있는데 /robot_status가 이 시간 동안 안 올 때 '로봇 응답 없음'으로 잠근다.
-  // 로봇 노드가 /robot_status를 1초마다 보내야 쓸 수 있다(INTEGRATION.md §2 약속 6). 끄면 노드가 죽어도 작성 타임아웃(5분)으로만 알 수 있다.
-  ROBOT_STATUS_STALE_MS: null,
+  // ⚠ 로봇 노드의 1초 상태 발행(ros2_ws/tools/hmi_topics.py STATUS_PERIOD_S)과 짝. 한쪽만 바꾸면 계속 잠기거나 못 잡음.
+  // 로봇 응답 없음 잠금 [ms]. null이면 끔. 로봇 노드(hanseokbot_node)가 /hanseokbot/robot_status를 1초마다 보내므로
+  // 12/14 PR #20 QA(노드가 죽어도 60초 넘게 안 잠김) 뒤 5000으로 켬. 화면을 켠 뒤 상태를 한 번이라도 받은 다음부터 잰다
+  // (launch에서 노드가 드라이버보다 8초 늦게 뜨므로). 끄면 노드가 죽어도 작성 타임아웃(5분)으로만 알 수 있다.
+  ROBOT_STATUS_STALE_MS: 5000,
 
   // 작성 타임아웃: 보낸 뒤 이 시간 안에 완료 신호가 없으면 잠금 (요청서: 5분)
   WRITE_TIMEOUT_MS: 5 * 60 * 1000,

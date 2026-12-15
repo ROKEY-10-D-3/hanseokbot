@@ -36,7 +36,9 @@ HMI(`feat/sbh-dboard`)와 가운데 정렬(`claude/project-thread-2n71ha`)을 ma
 - [ ] 칸 크기·종이를 바꿨으면 `python3 ros2_ws/tools/export_layout.py` → `hmi/static/layout.json` 다시 만들기
 - [ ] `python3 docs/make_library.py`
 
-## 4. 아직 안 정한 것: ROS 통신 규약 (`/TEMP_` 토픽 이름)
+## 4. ~~아직 안 정한 것~~: ROS 통신 규약 (`/TEMP_` 토픽 이름)
+
+> **정함 (2026-12-14, 로봇 노드 작업)**: 토픽은 `/hanseokbot/` 아래, 타입은 그대로(String JSON·Int32·Bool), 거절 전용 `/hanseokbot/write_rejected`, 상세 상태 `/hanseokbot/robot_detail`. 아래 표의 파일은 모두 바꿨다. 이 절은 기록으로 남긴다.
 
 **결정(2026-12-14): 규약은 나중에 정하고 먼저 main에 합친다.** 지금 토픽 이름은 전부 임시 `/TEMP_…`이고, 합친 뒤 로봇 노드(FSM, `docs/FSM_DESIGN.md`)를 만들 때 확정한다. 웹 화면은 rosbridge로 이 이름만 바라보므로 이름만 바꾸면 된다.
 

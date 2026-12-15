@@ -1,0 +1,651 @@
+"""robot_io 시험 (로봇 없이): 경로 계산이 write_text와 같은지, 획 폴링이 정지·보호정지를 잡는지, 감시 판정.
+실제 DSR 호출·서비스 이름·힘 판정은 실기 확인 필요."""
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import fsm_core as F  # noqa: E402
+import robot_io as R  # noqa: E402
+import write_text as WT  # noqa: E402
+
+
+@pytest.fixture(scope='module')
+def writer():
+    cfg, ws = R.load_setup()
+    return R.Writer(cfg, ws)
+
+
+def test_plan_groups_by_char_and_matches_write_text(writer):
+    p = writer.plan('사랑해 대한민국')
+    assert [c for c, _ in p.chars] == list('사랑해대한민국')
+    # write_text main과 같은 계산(글자 전체 한 번에)과 획 수·첫 점이 같아야 함
+    places, _ = WT.center_places(writer.ws, '사랑해 대한민국', writer.cell, writer.line)
+    flat = WT.plan_text(writer.ws, writer.glyphs, '사랑해 대한민국', writer.cell, writer.pmin, writer.pmax,
+                        press=writer.press, places=places)
+    ours = [s for _, sts in p.chars for s in sts]
+    assert len(ours) == len(flat)
+    n_up = 0
+    for (entry, pts, exit_), st in zip(ours, flat):
+        st = WT.resample(st, 1.5)                          # write_text main 순서: 재분할 → 세로획 끝처리 → 시작 경사
+        up = WT.vertical_stroke(st, writer.ws)
+        if up:
+            st, n_up = WT.hold_end(st, writer.offset, 0.8), n_up + 1
+        ref = WT.stroke_path(WT.start_slope(st, writer.offset, 0.5), 0.5, 0.5, ink_z=writer.ink_z,
+                             exit_lead=0.0 if up else None)
+        assert pts == ref[1] and entry == ref[0] and exit_ == ref[2]
+    assert n_up > 0                                        # ㅏ·ㅣ 기둥 같은 세로획이 있어야 함
+
+
+def test_end_hold_default_matches_cli():
+    import re
+    src = (Path(WT.__file__)).read_text()
+    m = re.search(r"'--end-hold', type=float, default=([0-9.]+)", src)
+    assert m and float(m.group(1)) == R.Writer.END_HOLD
+    assert re.search(r"'--end', choices=\('hold', 'needle', 'off'\), default='hold'", src)   # 끝처리 방식 기본 hold
+    assert re.search(r"'--reverse-mm', type=float, default=0\.0", src)                      # 역입 기본 끔
+    for k, v in (('speed', R.Writer.SPEED), ('acc', R.Writer.ACC), ('lead-mm', R.Writer.LEAD),
+                 ('start-slope', R.Writer.SLOPE), ('resample', R.Writer.RESAMPLE),
+                 ('approach-speed', R.Writer.APPROACH[0]), ('approach-acc', R.Writer.APPROACH[1]),
+                 ('warmup-mm', R.Writer.WARM['length']), ('warmup-depth', R.Writer.WARM['depth']),
+                 ('warmup-n', R.Writer.WARM['n'])):
+        m = re.search(rf"'--{k}', type=(?:float|int), default=([0-9.]+)", src)
+        assert m and float(m.group(1)) == v, k
+    assert re.search(r"'--warmup-top-mm', type=float, default=None", src)
+
+
+def test_writer_uses_default_grip_like_write_text(writer):
+    import workspace_lib as W
+    cfg, ws = R.load_setup()
+    ws_g, gp, L, _ = W.setup_grip(ws, cfg)                 # write_text main과 같은 호출 (--vertical 없음)
+    assert writer.grip == gp and writer.ws['pen']['length_mm'] == L
+    if (cfg.get('tilt_grip') or {}).get('default'):
+        assert gp['mode'] == 'tilt' and gp['ori'] == [90.0, 180.0 - cfg['tilt_grip']['tilt_deg'], 90.0]
+
+
+def test_plan_rejects(writer):
+    with pytest.raises(F.Reject):
+        writer.plan('★')                                   # 글자 데이터에 없는 글자
+    with pytest.raises(F.Reject):
+        writer.plan('가나다라마바사아자차카타파하가나다라마')   # 18칸 넘음
+
+
+def test_margin_check_rejects(writer, monkeypatch):
+    monkeypatch.setattr(WT, 'ink_outside', lambda *a, **k: [('글자', 1, 10.0, 10.0, 0.4)])
+    with pytest.raises(F.Reject) as e:
+        writer.plan('봇')
+    assert '여백 침범' in str(e.value)
+
+
+def test_warmup_inside_writing_area(writer):
+    import workspace_lib as W
+    writer.plan('봇')
+    w = writer.warmup_path()
+    assert len(w) == 1 and len(w[0]) == 3
+    u0, v0, u1, v1 = W.writing_area(writer.ws)
+    for x, y, z in w[0][1]:
+        u, v = W.base_to_paper(writer.ws, x, y)
+        assert u0 - 1e-6 <= u <= u1 + 1e-6 and v0 - 1e-6 <= v <= v1 + 1e-6
+
+
+def portrait_job(writer, strokes=None):
+    w = writer.ws['workspace']
+    (pw, ph), m = w['size_mm'], w['margin_mm']
+    strokes = strokes or [[[m + 10, m + 10, 0.5], [m + 40, m + 10, 1.0], [m + 70, m + 20, 2.0]],
+                          [[m + 20, m + 50, 1.2], [m + 20, m + 80, 1.2]]]
+    cells = [{'ch': '봇', 'x': pw - m - 30, 'y': ph - m - 30, 'size': 15.0}]
+    return {'paper': {'w': pw, 'h': ph, 'margin': m}, 'portrait': {'strokes': strokes},
+            'name': {'text': '봇', 'cells': cells}, 'total': len(strokes) + len(cells)}
+
+
+def test_plan_portrait_groups_by_progress(writer):         # 12/15: 노드의 붓 초상화 = draw_portrait.plan + 기울여 잡은 ws
+    import draw_portrait as DP
+    job = portrait_job(writer)
+    p = writer.plan_portrait(job)
+    assert p.kind == 'portrait' and p.marks == [1, 2, 3] and p.total == 3
+    steps = DP.plan(job, writer.ws, writer.cfg, glyphs=writer.glyphs)
+    assert p.n_strokes == len(steps)                       # 조각 수 그대로, 진행률 지점에서만 묶음이 끊김
+    for _, sts in p.chars:
+        for entry, pts, exit_ in sts:
+            assert entry[2] > pts[0][2] and exit_[2] > pts[-1][2]   # 위에서 내려와 그리고 들어 올림
+
+
+def test_plan_portrait_rejects(writer):
+    w = writer.ws['workspace']
+    with pytest.raises(F.Reject):                           # 여백 밖 점
+        writer.plan_portrait(portrait_job(writer, [[[1, 1, 1.0], [5, 5, 1.0]]]))
+    bad = portrait_job(writer)
+    bad['name']['cells'][0]['ch'] = '★'
+    with pytest.raises(F.Reject):                           # 글자 데이터에 없는 이름 글자
+        writer.plan_portrait(bad)
+    bad = portrait_job(writer)
+    bad['paper']['w'] = w['size_mm'][0] + 50
+    with pytest.raises(F.Reject):                           # 보정한 종이와 크기가 다름
+        writer.plan_portrait(bad)
+
+
+class FakeD:
+    DR_BASE, DR_MVS_VEL_CONST, DR_MV_MOD_REL = 0, 1, 1
+
+    def __init__(self, motion, state=1):
+        self.motion = list(motion)
+        self.state = state
+        self.calls = []
+
+    on_move = None
+
+    def amovesx(self, chunk, **kw):
+        self.calls.append(('amovesx', len(chunk)))
+        if self.on_move:
+            self.on_move(chunk[-1][:3])
+        return 0
+
+    def check_motion(self):
+        return self.motion.pop(0) if self.motion else 0
+
+    def get_robot_state(self):
+        return self.state
+
+    def get_current_solution_space(self):
+        self.calls.append('sol')
+        return 2
+
+
+class FakeRobot:
+    ori = (0, 180, 0)
+
+    def __init__(self, D):
+        self.D = D
+        self.lines = []
+        self.pos = (0.0, 0.0, 0.0)
+        self.off = None                                     # (몇 번째 이동, 실제로 간 곳): 이상 이동 흉내
+        D.on_move = self._moved
+
+    def _moved(self, p):
+        n = len(self.lines) + sum(1 for c in self.D.calls if isinstance(c, tuple))
+        self.pos = tuple(p)
+        if self.off and self.off[0] == n:
+            self.pos = self.off[1]
+
+    def _posx(self, *a):
+        return a
+
+    def line(self, *a, **kw):
+        self.lines.append(a)
+        self._moved(a[:3])
+
+    def travel(self, *a):
+        self.lines.append(('travel',) + a)
+        self._moved(a[:3])
+
+    def current(self):
+        return list(self.pos)
+
+
+def real_io(D, writer):
+    io = R.RealIO(log=lambda m: None)
+    io.r, io.writer = FakeRobot(D), writer
+    io._srv = {}
+    io.stop_motion = lambda: D.calls.append('stop')
+    io._sol_home = True
+    return io
+
+
+class FakeSt:
+    def __init__(self, D):
+        self.D = D
+
+    def home(self):
+        self.D.calls.append('home')
+
+
+def test_spline_polls_until_idle(writer):
+    D = FakeD([2, 2, 2, 0])
+    io = real_io(D, writer)
+    n = []
+    io._spline([(0, 0, 0), (1, 0, 0), (2, 0, 0)], lambda: n.append(1))
+    assert D.calls == [('amovesx', 3)] and len(n) >= 4
+
+
+def test_spline_protective_stop_is_not_done(writer):        # 인계 4절: 보호정지를 '끝남'으로 보지 않음
+    D = FakeD([2, 0], state=5)
+    io = real_io(D, writer)
+    with pytest.raises(F.RobotFault) as e:
+        io._spline([(0, 0, 0), (1, 0, 0)], lambda: None)
+    assert e.value.code == 'E4' and e.value.can_move is False
+
+
+def test_spline_emergency_stop(writer):
+    D = FakeD([0], state=6)
+    with pytest.raises(F.RobotFault) as e:
+        real_io(D, writer)._spline([(0, 0, 0), (1, 0, 0)], lambda: None)
+    assert e.value.code == 'E16'
+
+
+def test_spline_stop_flag_breaks_polling(writer):
+    D = FakeD([2] * 1000)
+    io = real_io(D, writer)
+    k = []
+
+    def check():
+        k.append(1)
+        if len(k) > 3:
+            raise F.StopRequested()
+    with pytest.raises(F.StopRequested):
+        io._spline([(0, 0, 0), (1, 0, 0)], check)
+
+
+def test_write_stroke_order(writer):
+    D = FakeD([2, 0])
+    io = real_io(D, writer)
+    io.write_stroke(((0, 0, 1), [(0, 0, 0), (1, 0, 0)], (2, 0, 1)), lambda: None)
+    r = io.r
+    assert r.lines[0][0] == 'travel' and r.lines[1] == (0, 0, 1) and r.lines[-1][:2] == (2, 0)
+
+
+def test_external_stop_mid_move_is_caught(writer):
+    # 2차 QA: 노드 밖에서 move_stop → movel이 예외 없이 일찍 돌아옴 → 다음 획을 쓰러 가면 안 됨
+    D = FakeD([2, 0])
+    io = real_io(D, writer)
+    io.r.off = (1, (0.0, 0.0, 30.0))                        # 두 번째 이동(내리기)이 공중에서 멈춤
+    with pytest.raises(F.RobotFault) as e:
+        io.write_stroke(((0, 0, 1), [(0, 0, 0), (1, 0, 0)], (2, 0, 1)), lambda: None)
+    assert e.value.code == 'E9' and e.value.can_move is False and 'stop' in D.calls
+    assert ('amovesx', 3) not in D.calls                    # 스플라인을 보내지 않음
+
+
+def test_runaway_on_lift_is_caught(writer):
+    # 2차 QA: 획 끝 들기 movel에서 J1 속도·특이점 알람으로 엉뚱한 곳에 멈춤 → 바로 ERROR
+    D = FakeD([2, 0])
+    io = real_io(D, writer)
+    io.r.off = (4, (180.0, 15.0, 40.0))
+    with pytest.raises(F.RobotFault) as e:
+        io.write_stroke(((0, 0, 1), [(0, 0, 0), (1, 0, 0)], (2, 0, 1)), lambda: None)
+    assert e.value.can_move is False and '획 끝 들기' in str(e.value)
+
+
+def test_first_stroke_after_connect_goes_home_and_reads_arm_config(writer):
+    # PR #20 가상 QA 2-5: pen_station 홈이 sol을 안 고쳐서 접속 때 자세로 movejx → 팔 뒤집힘·특이점
+    D = FakeD([2, 0])
+    io = real_io(D, writer)
+    io._sol_home, io.st, io.r.sol = False, FakeSt(D), 0
+    io.lift_if_touching = lambda: None
+    io.write_stroke(((0, 0, 1), [(0, 0, 0), (1, 0, 0)], (2, 0, 1)), lambda: None)
+    assert D.calls[:2] == ['home', 'sol'] and io.r.sol == 2 and io._sol_home
+    assert io.r.lines[0][0] == 'travel'
+
+
+def test_station_home_step_refreshes_arm_config(writer):
+    D = FakeD([])
+    io = real_io(D, writer)
+    io._sol_home, io.st, io.r.sol, io.ps = False, FakeSt(D), 0, {'move_speed': 1, 'pick_speed': 1}
+    io._move_steps([('home', None, '홈')], lambda: None)
+    assert D.calls == ['home', 'sol'] and io.r.sol == 2 and io._sol_home
+
+
+class W:
+    def __init__(self, w):
+        self.w = w
+
+    def width(self):
+        return self.w
+
+
+def test_pen_in_hand_from_width():
+    io = R.RealIO(log=lambda m: None, watcher=W(None))
+    io.pad = 5.0
+    assert io.pen_in_hand() is None
+    io.watcher = W(2.7 + 10)        # 빈손으로 닫음 2.7 mm
+    assert io.pen_in_hand() is False
+    io.watcher = W(10.0 + 10)       # 펜 쥠 (지름 확인 필요)
+    assert io.pen_in_hand() is True
+    io.watcher = W(52.1 + 10)       # 열림
+    assert io.pen_in_hand() is False
+
+
+class FakeFSM:
+    def __init__(self):
+        self.pen_at = F.PenAt.HAND
+        self.pen_dropped = False
+        self.faults = []
+
+    def raise_fault(self, f):
+        self.faults.append(f)
+
+
+def test_watcher_drop():
+    w = R.Watcher.__new__(R.Watcher)
+    w.drop_mm, w.held_gap, w.fsm = 1.5, 10.0, FakeFSM()
+    w.check_drop(10.0 + 10 - 1.0)                          # 1 mm 줄어듦: 낙하 아님
+    assert w.fsm.faults == []
+    w.check_drop(10.0 + 10 - 3.0)
+    assert [f.code for f in w.fsm.faults] == ['E6'] and w.held_gap is None
+    w.check_drop(0)                                        # 한 번만
+    assert len(w.fsm.faults) == 1
+
+
+def test_joint_to_width_matches_gripper_py():
+    src = (Path(__file__).resolve().parents[1] / 'gripper.py').read_text()     # gripper.py는 rclpy를 import해서 글로 비교
+    assert '0.108505, 0.055, 1.41371, 0.76794, -0.0144' in src
+    assert abs(R.Watcher.joint_to_width(0.0) - 2 * 1000 * (0.055 * __import__('math').cos(0.76794) - 0.0144
+                                                            + 0.108505 * __import__('math').cos(1.41371))) < 1e-9
+
+
+# ---------------------------------------------------------------- 옵션 파일·다시 읽기 (12/15: PyQt에서 저장하면 다음 글씨부터)
+
+def test_writer_reads_options(writer):
+    """options.json 값이 노드 계획에 들어간다 (속도·재분할·끝처리·시작 경사·깊이·칸)"""
+    cfg, ws = R.load_setup()
+    w = R.Writer(cfg, ws, glyphs=writer.glyphs, opts={'speed': 8.0, 'acc': 150.0, 'resample': 2.0, 'end_hold': 0.0,
+                                                       'depth_min': 0.2, 'cell_mm': 28.0, 'warmup_depth': 1.2})
+    assert (w.SPEED, w.ACC, w.RESAMPLE, w.END_HOLD) == (8.0, 150.0, 2.0, 0.0)
+    assert w.pmin == pytest.approx(writer.offset + 0.2) and w.cell == 28.0 and w.WARM['depth'] == 1.2
+    assert R.Writer.SPEED == 6.0                               # 클래스 기본값(= CLI 기본값)은 그대로
+    p = w.plan('사랑')
+    st = WT.resample(WT.plan_text(w.ws, w.glyphs, '사', 28.0, w.pmin, w.pmax, press=w.press,
+                                  places=[p_ for p_ in WT.center_places(w.ws, '사랑', 28.0, w.line)[0][:1]])[0], 2.0)
+    ref = WT.stroke_path(WT.start_slope(st, w.offset, 0.5), 0.5, 0.5, ink_z=w.ink_z)
+    assert p.chars[0][1][0] == ref                             # end_hold 0 = 세로획 끝처리 끔
+
+
+def test_writer_no_slope_uses_lift_like_write_text(writer):
+    """시작 경사 0이면 write_text처럼 닿기 없이 획 첫·끝 점 위 lift_mm"""
+    cfg, ws = R.load_setup()
+    w = R.Writer(cfg, ws, glyphs=writer.glyphs, opts={'start_slope': 0.0, 'lift_mm': 4.0, 'end_hold': 0.0})
+    p = w.plan('가')
+    st = WT.resample(WT.plan_text(w.ws, w.glyphs, '가', w.cell, w.pmin, w.pmax, press=w.press,
+                                  places=WT.center_places(w.ws, '가', w.cell, w.line)[0])[0], 1.5)
+    assert p.chars[0][1][0] == WT.stroke_path(st, 0.5, 4.0)
+
+
+def test_writer_bad_depth_rejected(writer):
+    cfg, ws = R.load_setup()
+    with pytest.raises(F.RobotFault):
+        R.Writer(cfg, ws, glyphs=writer.glyphs, opts={'depth_min': 1.5, 'depth_max': 1.0})
+
+
+def _io_with(writer, logs):
+    io = R.RealIO(log=logs.append)
+    io.writer = writer
+    return io
+
+
+def test_reload_applies_new_options_next_plan(writer, monkeypatch):
+    logs = []
+    io = _io_with(writer, logs)
+    monkeypatch.setattr(R, 'load_opts', lambda log=print: {'speed': 9.0})
+    io.plan('가')
+    assert io.writer.SPEED == 9.0 and io.writer is not writer
+    assert any('speed=9.0' in m for m in logs)
+
+
+def test_reload_applies_new_pen_zero(writer, monkeypatch):
+    """붓 0점(오프셋)은 잡는 높이와 상관없어 바로 적용"""
+    cfg, ws = R.load_setup()
+    ws2 = {**ws, 'pen_zero': {**ws['pen_zero'], 'offset_mm': ws['pen_zero']['offset_mm'] - 0.1}}
+    monkeypatch.setattr(R, 'load_setup', lambda: (cfg, ws2))
+    monkeypatch.setattr(R, 'load_opts', lambda log=print: {})
+    io = _io_with(writer, [])
+    io.plan('가')
+    assert io.writer.offset == pytest.approx(writer.offset - 0.1)
+
+
+def test_reload_keeps_old_when_grip_changes(writer, monkeypatch):
+    """붓펜 길이·잡는 방식이 바뀌면 펜 집기·로봇 자세가 노드 시작 때 정해져 있어 바로 적용하지 않음"""
+    logs = []
+    monkeypatch.setattr(R, 'load_opts', lambda log=print: {'vertical': not writer.opts['vertical']})
+    io = _io_with(writer, logs)
+    io.plan('가')
+    assert io.writer is writer and any('다시 켜야' in m for m in logs)
+
+
+def test_reload_keeps_old_on_broken_files(writer, monkeypatch):
+    logs = []
+    def boom():
+        raise ValueError('workspace.json 깨짐')
+    monkeypatch.setattr(R, 'load_setup', boom)
+    io = _io_with(writer, logs)
+    assert io.plan('가').text == '가' and io.writer is writer and any('예전 값' in m for m in logs)
+
+
+class AsyncD(FakeD):
+    """amovel·amovejx가 있는 래퍼: 이동 중 위치를 path(진행 비율 → 위치)로 흉내."""
+
+    def __init__(self, path, polls=5, state=1):
+        super().__init__([], state)
+        self.path, self.polls, self.k, self.n = path, polls, 0, None
+
+    def amovel(self, pose, **kw):
+        self.calls.append(('amovel', tuple(pose[:3])))
+        self.k, self.n = 0, self.polls
+        return 0
+
+    def amovejx(self, pose, **kw):
+        self.calls.append(('amovejx', tuple(pose[:3])))
+        self.k, self.n = 0, self.polls
+        return 0
+
+    def check_motion(self):
+        return 2 if self.n and self.k < self.n else 0
+
+
+class AsyncRobot(FakeRobot):
+    speeds = {'fine_l': [50, 100], 'travel_j': [30, 60]}
+    sol = 2
+
+    def current(self):
+        D = self.D
+        if D.n:
+            D.k += 1
+            return list(D.path(min(D.k / D.n, 1.0), D.calls[-1][1]))
+        return list(self.pos)
+
+
+def async_io(path, writer, **kw):
+    D = AsyncD(path, **kw)
+    io = real_io(D, writer)
+    io.r = AsyncRobot(D)
+    return io, D
+
+
+def test_watched_move_ok(writer):                            # 6차 QA: 이동을 비동기로 보내고 지켜봄
+    io, D = async_io(lambda t, goal: [t * g for g in goal], writer)
+    io._watched('line', (0.0, 0.0, 30.0), lambda: None, '획 끝 들기', vel=20, acc=40)
+    assert D.calls[0] == ('amovel', (0.0, 0.0, 30.0)) and 'stop' not in D.calls
+
+
+def test_watched_move_off_path_stops_at_once(writer):        # 3210 J1 속도: 직선 이동 중 옆으로 튐 → 끝나기 전에 멈춤
+    io, D = async_io(lambda t, goal: [t * goal[0] + (40.0 if t >= 0.4 else 0.0), 0.0, t * goal[2]], writer, polls=50)
+    with pytest.raises(F.RobotFault) as e:
+        io._watched('line', (0.0, 0.0, 30.0), lambda: None, '획 끝 들기')
+    assert e.value.can_move is False and '벗어나' in e.value.msg and 'stop' in D.calls
+    assert D.k <= 21                                         # 50번 중 20번째쯤(벗어난 바로 그때) 멈춤, 끝까지 안 기다림
+
+
+def test_watched_travel_allows_joint_curve(writer):          # 공중 이동(movejx)은 직선이 아니어도 됨
+    io, D = async_io(lambda t, goal: [t * goal[0], 30.0 * (1 - abs(2 * t - 1)), t * goal[2]], writer)
+    io._watched('travel', (100.0, 0.0, 50.0), lambda: None, '공중 이동')
+    assert D.calls[0][0] == 'amovejx' and 'stop' not in D.calls
+
+
+def test_watched_stop_request_during_move(writer):
+    io, D = async_io(lambda t, goal: [t * g for g in goal], writer, polls=100)
+    with pytest.raises(F.StopRequested):
+        io._watched('line', (0.0, 0.0, 30.0), lambda: (_ for _ in ()).throw(F.StopRequested()) if D.k > 3 else None,
+                    '내리기')
+
+
+def test_off_segment():
+    assert R._off_segment((5, 3, 0), (0, 0, 0), (10, 0, 0)) == pytest.approx(3)
+    assert R._off_segment((-4, 3, 0), (0, 0, 0), (10, 0, 0)) == pytest.approx(5)
+
+
+# ------------------------------------------------ main #31 (예외 처리·write_text_tilt·돌려 꽂기)에 맞춤
+def test_writer_uses_measured_tilt_calibration(writer):      # 12/15 실측: 기울여 잡은 붓펜 39.56 mm, 0점 −0.6 mm (grip tilt)
+    cfg, ws = R.load_setup()
+    t = (ws.get('pen') or {}).get('tilt') or {}
+    if t.get('length_mm') is None or (ws.get('pen_zero') or {}).get('grip') != 'tilt':
+        pytest.skip('이 저장소의 workspace.json에 기울여 잡기 실측값 없음')
+    assert writer.ws['pen']['length_mm'] == t['length_mm']
+    assert writer.offset == ws['pen_zero']['offset_mm']
+    assert not [m for m in writer.grip_msgs if m.startswith('경고')]   # 길이·0점 경고 없음 (실측)
+
+
+def test_pen_in_hand_uses_record_when_width_unknown():      # pen_state 기록 (pen_station·write_text_tilt와 같음)
+    import pen_state as PST
+    io = R.RealIO(log=lambda m: None, watcher=W(None))
+    io.pad = 5.0
+    assert io.pen_in_hand() is None                         # 기록 없음 → 모름
+    PST.save('held', 'test')
+    assert io.pen_in_hand() is True
+    PST.save('empty', 'test')
+    assert io.pen_in_hand() is False
+    io.watcher = W(9.4 + 10)                                # 폭을 읽으면 폭이 이김 (기울여 잡은 붓펜 9.4 mm)
+    assert io.pen_in_hand() is True
+    io.watcher = W(5.0 + 10)                                # 붓펜 범위(6.5~13) 밖
+    assert io.pen_in_hand() is False
+
+
+def test_after_close_checks_pen_range_and_records():
+    import pen_state as PST
+    io = R.RealIO(log=lambda m: None, watcher=W(2.7 + 10))
+    io.pad = 5.0
+    with pytest.raises(F.NoPen):
+        io._after_close()
+    assert PST.load()['state'] == 'empty'
+    io.watcher = W(9.4 + 10)
+    io._after_close()
+    assert PST.load()['state'] == 'held' and io.watcher.held_gap == pytest.approx(9.4)
+
+
+def test_watcher_out_of_pen_range_is_drop():                 # #31 pen_state.dropped: 붓펜 범위 밖이면 빠짐
+    import pen_state as PST
+    w = R.Watcher.__new__(R.Watcher)
+    w.drop_mm, w.held_gap, w.fsm, w.pen_range = 5.0, 9.4, FakeFSM(), (6.5, 13.0)
+    w.check_drop(14.0 + 10)                                 # 열림 쪽으로 범위 밖
+    assert [f.code for f in w.fsm.faults] == ['E6'] and PST.load()['state'] == 'empty'
+
+
+class ForceD(FakeD):
+    def __init__(self, fz):
+        super().__init__([2] * 50)
+        self.fz = list(fz)
+
+
+class ForceRobot(FakeRobot):
+    def force_or_nan(self):
+        return [0.0, 0.0, self.D.fz.pop(0) if self.D.fz else 0.0, 0, 0, 0]
+
+    def force_still(self):
+        return [0.0, 0.0, 0.0], 0.01
+
+
+def test_spline_force_guard_e5(writer):                      # E5 과도한 누름: write_text_tilt와 같은 ForceGuard
+    from dsr_robot import ForceGuard
+    D = ForceD([0.2] * 3 + [2.0] * 20)
+    io = real_io(D, writer)
+    io.r = ForceRobot(D)
+    with pytest.raises(F.RobotFault) as e:
+        io._spline([(0, 0, 0), (1, 0, 0)], lambda: None, ForceGuard(0.0, 1.2, 0.05, '획'))
+    assert e.value.code == 'E5' and e.value.can_move is True and 'stop' in D.calls
+
+
+def test_write_stroke_guard_only_on_strokes(writer):         # 길들이기 선은 감시 안 함, 획은 진입점에서 기준 힘
+    D = FakeD([2, 0] * 4)
+    io = real_io(D, writer)
+    io.r = ForceRobot(D)
+    io.force_guard = (1.2, 0.1)
+    seen = []
+    orig = io._spline
+    io._spline = lambda pts, check, guard=None: (seen.append(guard), orig(pts, check))[1]
+    st = ((0, 0, 1), [(0, 0, 0), (1, 0, 0)], (2, 0, 1))
+    io.write_stroke(st, lambda: None)
+    io.write_stroke(st, lambda: None, guard=False)
+    assert seen[0] is not None and seen[0].limit == 1.2 and seen[1] is None
+
+
+def test_place_flips_like_pen_station(writer, monkeypatch):  # #31: place 돌려 꽂기 기본 (robot.yaml flip_on_place)
+    import pen_station as PS
+    import pen_state as PST
+    D = FakeD([])
+    io = real_io(D, writer)
+    cfg, _ = R.load_setup()
+    io.PS, io.ps, io.grip = PS, dict(cfg['pen_station']), [500.0, 0.0, 105.87]
+    io.ps['recover'] = {'enabled': False}
+    io.cfg = {'robot': {'orientation': [90.0, 150.0, 90.0]}}
+    moves = []
+
+    class St:
+        ori = [90.0, 150.0, 90.0]
+        def home(self): moves.append(('home',))
+        def gripper(self, close): moves.append(('grip', close))
+        def move(self, xyz, v, a): moves.append(('move', tuple(xyz), tuple(self.ori)))
+    io.st = St()
+    io._arrived = lambda *a: None
+    io._home_sol = lambda: None
+    monkeypatch.setattr(PS, 'place_insert', lambda st, z, ps, old=False, record=False: moves.append(('insert', record)))
+    io.ps['flip_on_place'] = True
+    msg = io.place(lambda: None)
+    turned = [m for m in moves if m[0] == 'move' and m[2] != (90.0, 150.0, 90.0)]
+    fo = io.ps.get('flip_offset_mm') or (0, 0)
+    assert turned and msg.startswith('돌려') and ('insert', True) in moves
+    assert turned[-1][1][:2] == pytest.approx((500.0 + fo[0], 0.0 + fo[1]))
+    assert io.st.ori == [90.0, 150.0, 90.0] and PST.load_side()['side'] == 'back'
+
+
+# ------------------------------------------------ 누름 한계 (8차 실기 뒤 12/15: 0점 −0.6 → −0.4면 가장 굵은 획 1.8 mm > 1.6)
+def _lowered(offset=-0.4):
+    cfg, ws = R.load_setup()
+    return cfg, {**ws, 'pen_zero': {**ws['pen_zero'], 'offset_mm': offset}}
+
+
+def _deepest(groups, ws):
+    import workspace_lib as W
+    flat = {**ws, 'pen_zero': None}
+    return max(W.pen_z(flat, x, y, 0.0) - z for _, sts in groups for _, pts, _ in sts for x, y, z in pts)
+
+
+def test_writer_caps_press_when_zero_lowered(writer):
+    cfg, ws = _lowered()
+    w = R.Writer(cfg, ws, glyphs=writer.glyphs)
+    assert w.pmax == pytest.approx(w.max_press) and '자름' in w.press_note
+    p = w.plan('봇')                                        # 예전에는 1.8 mm까지 내려감
+    assert _deepest(p.chars, w.ws) <= w.max_press + 1e-6
+    assert writer.press_note == ''                          # 지금 0점(−0.6)은 한계 안
+
+
+def test_writer_capped_matches_cli_press():
+    """노드와 CLI(write_text_tilt)가 같은 잘린 누름을 씀"""
+    import workspace_lib as W
+    cfg, ws = _lowered()
+    pz = ws['pen_zero']
+    pmin, pmax, capped = W.press_range(pz, 0.0, pz['max_depth_mm'])
+    assert capped and pmax == pytest.approx(pz['max_press_mm']) and pmin == pytest.approx(-0.4)
+
+
+def test_check_depth_rejects_past_press_limit(writer):
+    cfg, ws = _lowered()
+    w = R.Writer(cfg, ws, glyphs=writer.glyphs)
+    p = w.plan('가')
+    entry, pts, exit_ = p.chars[0][1][0]
+    import workspace_lib as W
+    x, y, _ = pts[0]
+    z = W.pen_z({**w.ws, 'pen_zero': None}, x, y, 0.0) - (w.max_press + 0.2)   # 0점 기준 깊이(2.2) 안이지만 평면 기준 1.8
+    with pytest.raises(F.Reject, match='누름 한계'):
+        w._check_depth([('가', [(entry, [(x, y, z)], exit_)])])
+
+
+def test_portrait_capped_when_zero_lowered(writer):
+    cfg, ws = _lowered()
+    w = R.Writer(cfg, ws, glyphs=writer.glyphs)
+    p = w.plan_portrait(portrait_job(w))
+    assert _deepest(p.chars, w.ws) <= w.max_press + 1e-6
+
+
+def test_log_opts_warns_press_note(writer):
+    cfg, ws = _lowered()
+    logs = []
+    io = _io_with(writer, logs)
+    io._log_opts(R.Writer(cfg, ws, glyphs=writer.glyphs))
+    assert any('누름 한계' in m for m in logs)

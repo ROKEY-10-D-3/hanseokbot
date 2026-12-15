@@ -1,0 +1,96 @@
+"""bringup_all.launch.py 구조 시험. ROS launch 패키지가 없는 곳에서도 돌도록 launch 모듈을 흉내 낸다.
+실제 실행(프로세스·재시작·Ctrl+C)은 ROS PC에서 확인 필요."""
+import importlib.util
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+LAUNCH = Path(__file__).resolve().parents[2] / 'launch' / 'bringup_all.launch.py'
+
+
+class Rec:
+    def __init__(self, *a, **kw):
+        self.a, self.kw = a, kw
+
+
+class Conf:
+    values = {}
+
+    def __init__(self, name):
+        self.name = name
+
+    def perform(self, ctx):
+        return self.values[self.name]
+
+
+def load(monkeypatch):
+    launch = types.ModuleType('launch')
+    actions = types.ModuleType('launch.actions')
+    events = types.ModuleType('launch.events')
+    subs = types.ModuleType('launch.substitutions')
+    launch.LaunchDescription = Rec
+    for n in ('DeclareLaunchArgument', 'EmitEvent', 'ExecuteProcess', 'LogInfo', 'OpaqueFunction',
+              'SetEnvironmentVariable', 'TimerAction'):
+        setattr(actions, n, type(n, (Rec,), {}))
+    events.Shutdown = type('Shutdown', (Rec,), {})
+    subs.LaunchConfiguration = Conf
+    lros = types.ModuleType('launch_ros')
+    lros_actions = types.ModuleType('launch_ros.actions')
+    lros_actions.Node = type('Node', (Rec,), {})
+    for k, m in {'launch': launch, 'launch.actions': actions, 'launch.events': events,
+                 'launch.substitutions': subs, 'launch_ros': lros, 'launch_ros.actions': lros_actions}.items():
+        monkeypatch.setitem(sys.modules, k, m)
+    spec = importlib.util.spec_from_file_location('bringup_all', LAUNCH)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def run(mod, **over):
+    ld = mod.generate_launch_description()
+    defaults = {a.a[0]: a.kw['default_value'] for a in ld.a[0] if type(a).__name__ == 'DeclareLaunchArgument'}
+    Conf.values = {**defaults, **over}
+    out = mod._setup(None)
+    procs = []
+    for x in out:
+        if type(x).__name__ == 'TimerAction':
+            procs += [(p, x.kw['period']) for p in x.kw['actions']]
+        elif type(x).__name__ in ('ExecuteProcess', 'Node'):
+            procs.append((x, 0))
+    return {p.kw['name']: (p, d) for p, d in procs}
+
+
+def test_fake_mode(monkeypatch):
+    p = run(load(monkeypatch))
+    assert set(p) == {'rosbridge_websocket', 'rosapi', 'hmi_server', 'hanseokbot_node'}
+    node = p['hanseokbot_node'][0]
+    assert 'robot:=sim' in node.kw['cmd'] and node.kw['respawn'] is False
+    rb = p['rosbridge_websocket'][0]
+    assert rb.kw['executable'] == 'rosbridge_websocket' and rb.kw['parameters'] == [{'port': 9090}]
+    assert rb.kw['respawn'] and p['rosapi'][0].kw['respawn'] and p['hmi_server'][0].kw['respawn']
+    assert Path(node.kw['cmd'][1]).exists()                            # 노드 경로가 맞는지
+    assert (Path(p['hmi_server'][0].kw['cwd']) / 'server.py').exists()
+
+
+def test_real_mode_driver_shutdown_and_delay(monkeypatch):
+    p = run(load(monkeypatch), mode='real', kiosk='true')
+    assert set(p) == {'dsr_driver', 'rosbridge_websocket', 'rosapi', 'hmi_server', 'hanseokbot_node', 'kiosk'}
+    drv = p['dsr_driver'][0]
+    assert 'host:=192.168.1.100' in drv.kw['cmd'] and 'mode:=real' in drv.kw['cmd']
+    assert any(type(e).__name__ == 'EmitEvent' for e in drv.kw['on_exit'])
+    node, delay = p['hanseokbot_node']
+    assert 'robot:=real' in node.kw['cmd'] and delay == 8.0 and node.kw['respawn'] is False
+
+
+def test_virtual_host_and_fake_robot(monkeypatch):
+    p = run(load(monkeypatch), mode='virtual')
+    assert 'host:=127.0.0.1' in p['dsr_driver'][0].kw['cmd']
+    p = run(load(monkeypatch), fake_robot='true')
+    assert 'fake_robot' in p and p['fake_robot'][0].kw['cmd'][1].endswith('hmi/tools/fake_robot.py')
+
+
+def test_bad_mode(monkeypatch):
+    with pytest.raises(RuntimeError):
+        run(load(monkeypatch), mode='nope')

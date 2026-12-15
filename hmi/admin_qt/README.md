@@ -69,7 +69,7 @@ python3 -m admin_qt --sim                # ROS 없이 화면만 (앱 안의 가�
 - **막는 조건**: 명령을 받을 노드 없음(구독 0) → 정지 외 전부 / 로봇이 `writing`·`busy`이거나 앞 명령 결과 대기 중 → 움직이는 버튼(일시정지·재개는 가능).
 - **응답 없음**: 90초 안에 같은 id의 결과가 없으면 `응답 없음`, 그 뒤 도착한 결과는 `늦은 결과`로 기록.
 - **상태 줄**: 연결, 로봇 노드 상태(3초 넘게 안 오면 `수신 없음`)·붓펜 낙하, **두산 로봇 상태**(대기·보호정지·서보 꺼짐·비상정지…), 명령 받는 노드 수, 정지 서비스 보임 여부, 관람객 작업 진행.
-  - `명령 받는 노드`는 `/TEMP_admin_cmd`를 구독하는 **모든** 노드 수입니다. `ros2 topic echo /TEMP_admin_cmd`를 켜 두면 로봇 노드가 죽어도 `1개`로 보이고 버튼이 켜지니, 운영 중에는 echo를 끄세요.
+  - `명령 받는 노드`는 `/hanseokbot/admin_cmd`를 구독하는 **모든** 노드 수입니다. `ros2 topic echo /hanseokbot/admin_cmd`를 켜 두면 로봇 노드가 죽어도 `1개`로 보이고 버튼이 켜지니, 운영 중에는 echo를 끄세요.
   - 로봇 상태가 `수신 없음`이어도 버튼 판단은 마지막으로 받은 상태로 합니다(노드가 죽으면 위 노드 수가 0이 되어 막힘).
 - **A5 배치 미리보기**: 210×148, 여백 25(`static/layout.json` = 로봇 설정에서 만든 값을 먼저 읽음), 칸 25 mm, 최대 3줄·18칸(띄어쓰기 포함). 가운데 정렬로, 배치는 저장소의 `ros2_ws/tools/paper_layout.py`를 그대로 불러 씀(웹 `paper.js`와 같은 결과). 완성형 한글·띄어쓰기만 입력됨, 넘치면 빨간 경고. 로봇 `write_text.py` 기본 배치(가운데 정렬)와 같은 자리.
 - **복구 탭**: 두산 상태는 `get_robot_state`·`get_robot_mode`·`get_current_posx`(1초마다), 알람은 `/dsr01/error`(앱 켜기 전 마지막 알람은 `get_last_alarm`).
@@ -86,10 +86,10 @@ python3 -m admin_qt --sim                # ROS 없이 화면만 (앱 안의 가�
 
 | 용도 | 이름 (`config.py`) | 타입 | 방향 |
 |---|---|---|---|
-| 명령 | `/TEMP_admin_cmd` | `std_msgs/String` JSON `{"id","cmd"}` | 앱 → 로봇 |
-| 결과 | `/TEMP_admin_result` | `std_msgs/String` JSON `{"id","cmd","ok","msg"}` | 로봇 → 앱 |
-| 로봇 상태 | `/TEMP_robot_status` | `std_msgs/String` idle/writing/busy/error | 로봇 → 앱 |
-| 진행률·완료·붓펜 낙하 | `/TEMP_write_progress`·`/TEMP_write_done`·`/TEMP_pen_dropped` | Int32·Bool·Bool | 로봇 → 앱 (표시만) |
+| 명령 | `/hanseokbot/admin_cmd` | `std_msgs/String` JSON `{"id","cmd"}` | 앱 → 로봇 |
+| 결과 | `/hanseokbot/admin_result` | `std_msgs/String` JSON `{"id","cmd","ok","msg"}` | 로봇 → 앱 |
+| 로봇 상태 | `/hanseokbot/robot_status` | `std_msgs/String` idle/writing/busy/error | 로봇 → 앱 |
+| 진행률·완료·붓펜 낙하 | `/hanseokbot/write_progress`·`/hanseokbot/write_done`·`/hanseokbot/pen_dropped` | Int32·Bool·Bool | 로봇 → 앱 (표시만) |
 | 정지 | `/dsr01/dsr_controller2/motion/move_stop` | `dsr_msgs2/srv/MoveStop` (`int32 stop_mode` → `bool success`) | 앱 → 두산 드라이버 |
 | 두산 상태·모드·위치 | `/dsr01/dsr_controller2/system/get_robot_state`·`get_robot_mode`·`aux_control/get_current_posx` | `dsr_msgs2/srv/*` | 앱 → 두산 드라이버 (복구 탭) |
 | 복구 | `/dsr01/dsr_controller2/system/set_robot_control` | `SetRobotControl` (2 보호정지 해제, 3 서보 켜기) | 앱 → 두산 드라이버 |

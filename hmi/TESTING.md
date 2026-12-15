@@ -51,6 +51,15 @@ python3 tools/mock_rosbridge.py --char-sec 0.5     # 터미널 2 → ws://localh
 | `i` | 정상으로 되돌리기 (상태 `idle`, 낙하 해제) | 이후 관리자에서 `사용자 모드 복귀` 가능 |
 | `q` | 종료 (Ctrl+C도 됨) | `로봇 통신 끊김` 잠금 (정상) |
 
+**`--fsm`: 진짜 로봇 노드의 두뇌로 시험 (2026-12-14)**
+`python3 tools/mock_rosbridge.py --fsm --char-sec 0.5` — 가짜 로봇 대신 `ros2_ws/tools/fsm_core.py`(로봇 노드가 쓰는 것과 같은 코드)를 가짜 로봇 동작(`sim_io.py`)으로 돌립니다. 거절·`busy`·일시정지·정지·붓펜 낙하가 진짜 노드 규칙대로 나옵니다. 첫 작업은 펜 집기(6초)부터 합니다. 관리자 로봇 조작은 12/15부터 PyQt 창(rclpy)이라 이 흉내(rosbridge만)로는 시험할 수 없습니다. PyQt까지 보려면 ROS PC에서 `scripts/run_hanseokbot.sh mode:=fake domain:=99`.
+| 명령 | 동작 |
+|---|---|
+| `p` / `e` | 감시 깃발: 붓펜 낙하(E6) / 보호정지(E4) → `error`, 관리자 `홈 이동`으로 `idle` |
+| `c` | 다음 획에서 통신 끊김(E3) → 2초 뒤 다시 붙어 같은 획부터 |
+| `g` / `k` | 다음 펜 집기 파지 실패(한 번 다시 함) / 펜 없음(E2) |
+| `r` | 다음 주문 거절 → `write_rejected`, 화면은 잠그지 않고 첫 화면 |
+
 - 잠금을 풀려면: 잠금 창에 비밀번호 → 관리자 화면 → `사용자 모드 복귀`.
 - `p` 뒤에는 `i`를 먼저 보내야 합니다. 안 그러면 복귀해도 곧바로 다시 잠깁니다(실제 로봇도 다시 꽂을 때까지 낙하 신호를 반복하는 약속).
 
@@ -68,10 +77,10 @@ ros2 launch rosbridge_server rosbridge_websocket_launch.xml     # 터미널 1
 #   가짜 정지 서비스까지 보려면 터미널 2를: python3 tools/fake_robot.py --ros-args -p stop_service:=true
 python3 tools/fake_robot.py --ros-args -p char_sec:=0.5         # 터미널 2 (명령 p/e/f/s/i/q, A와 같음)
 cd hmi && python3 server.py                                     # 터미널 3
-ros2 topic echo /TEMP_write_text                                # 터미널 4: 확인 한 번에 1건만 오는지
+ros2 topic echo /hanseokbot/write_text                                # 터미널 4: 확인 한 번에 1건만 오는지
 ```
 - 로봇 노드가 죽은 상황은 rosbridge는 켜 둔 채 `fake_robot.py`만 Ctrl+C로 끕니다.
-- 토픽을 손으로 보낼 때는 `--once`만 쓰면 상대를 찾기 전에 끝나 안 갈 수 있습니다: `ros2 topic pub --keep-alive 3 --once /TEMP_pen_dropped std_msgs/msg/Bool "{data: true}"`
+- 토픽을 손으로 보낼 때는 `--once`만 쓰면 상대를 찾기 전에 끝나 안 갈 수 있습니다: `ros2 topic pub --keep-alive 3 --once /hanseokbot/pen_dropped std_msgs/msg/Bool "{data: true}"`
 - 화면은 연결됨인데 토픽이 안 보이면 터미널마다 `env | grep ROS`가 같은지 확인하세요.
 
 ---
