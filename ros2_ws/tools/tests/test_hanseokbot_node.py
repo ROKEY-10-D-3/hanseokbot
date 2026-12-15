@@ -147,7 +147,7 @@ def test_detail_and_reject_published():
     fsm.submit_text('봇'); fsm.run_once(0)
     d = [json.loads(x) for x in of(sent, 'robot_detail')]
     assert any(x['state'] == 'WRITE' and x['strokes'] == 3 for x in d)
-    assert d[-1]['state'] == 'IDLE' and d[-1]['pen'] == 'hand'
+    assert d[-1]['state'] == 'IDLE' and d[-1]['pen'] == 'holder'   # 12/15: 쓰고 나면 꽂음
 
 
 # ---- 1초 상태 발행 지키기 (화면 잠금 ROBOT_STATUS_STALE_MS 5000, 사용자 결정 2026-12-14)
