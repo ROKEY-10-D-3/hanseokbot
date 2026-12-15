@@ -11,7 +11,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 ```
 - **로봇과의 통신은 전부 ROS2 토픽**입니다. 화면이 rosbridge를 거쳐 토픽을 직접 주고받습니다.
 - `server.py`는 화면 파일 제공 + DB(문구, 기록, 붓펜 횟수, 잠금 상태) 전용입니다. 로봇과는 통신하지 않습니다.
-- 로봇 노드는 **토픽 5개**(§2) + **관리자 명령 토픽 2개와 `busy` 상태**(§2-1)만 맞추면 됩니다. rosbridge나 웹 쪽 코드를 고칠 필요는 없습니다.
+- 로봇 노드는 **토픽 5개**(§2) + **관리자 명령 토픽 2개와 `busy` 상태**(§2-1) + **붓 초상화 토픽 1개**(§2-2)만 맞추면 됩니다. rosbridge나 웹 쪽 코드를 고칠 필요는 없습니다.
 - 관리자 로봇 조작은 웹 페이지(`static/js/screens/robot.js`) 하나입니다. PyQt 데스크톱 앱(`admin_qt`)은 쓰지 않기로 해서(2026-12-14) 지웠고, 코드는 **`archive/hmi-admin-pyqt` 브랜치**에 보관했습니다(머지하지 않는 보관용). 토픽명을 바꾸면 `static/js/config.js`, `tools/fake_robot.py`, `tools/mock_rosbridge.py` 세 곳을 같이 바꾸세요.
 
 ---
@@ -91,6 +91,19 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 6-1. 화면은 rosbridge에 딸린 **rosapi**로 2초마다 `/admin_cmd` 구독 노드 수와 서비스 목록을 조회해 `명령 받는 노드 n개`·`정지 서비스 있음/안 보임`을 보여 줍니다. **구독 노드가 0개면 정지 말고 모든 버튼을 막습니다**(로봇 노드가 꺼진 것). `ros2 topic echo`의 숨은 노드는 rosapi가 빼고 돌려주므로 세지 않습니다(QA 실측). rosapi가 없으면 `모름`으로 표시하고 막지 않습니다.
 6-2. Esc = 정지(로봇 조작 페이지가 보일 때. **미리보기 입력칸에 커서가 있어도 정지**하니 입력을 지우려고 Esc를 누르지 마세요). 정지 서비스가 실패하면 원인별 할 일(예: `dsr_msgs2`를 모름 → ws_dsr를 source한 터미널에서 rosbridge 다시 띄우기)을 빨간 경고로 띄우고 닫을 때까지 남깁니다. 명령·결과는 `server.py`가 `hmi/logs/admin_robot.log`에 남깁니다(`POST /api/robot-log`).
 7. 정지 서비스 이름은 드라이버가 `<이름공간>/dsr_controller2/motion/move_stop`으로 만듭니다(두산 서비스 약 230개가 모두 `/dsr01/dsr_controller2/…` 아래. 가상 드라이버 `m0609_rg2_bringup mode:=virtual`에서 확인, 2026-12-14 QA). 예전 문서의 `/dsr01/motion/move_stop`은 틀린 이름이라 정지가 항상 실패했습니다. 실제 로봇(`mode:=real`)도 같을 것으로 보지만 **실기에서 `ros2 service list | grep move_stop`으로 한 번 확인**하세요.
+
+### 2-2. 붓 초상화 (`/TEMP_draw_portrait`)
+
+| 용도 | 임시 토픽명 | 타입 | 방향 | 내용 |
+|---|---|---|---|---|
+| 초상화 작업 | `/TEMP_draw_portrait` | `std_msgs/String` (JSON) | 웹 → 로봇 | `{"id": 기록 id, "name": "사랑해 대한민국", "total": 46, "job": {...}}` (약 10 KB) |
+| 진행률 | `/TEMP_write_progress` (글씨와 같음) | `std_msgs/Int32` | 로봇 → 웹 | 초상화 획을 하나 끝낼 때마다 1, 2 … 획 수, 이어서 글 글자마다 … `total` |
+| 완료 | `/TEMP_write_done` (글씨와 같음) | `std_msgs/Bool` | 로봇 → 웹 | 끝날 때 1번 |
+
+- `job`은 `hmi/portrait.py convert()` 결과입니다. 종이 mm(왼쪽 위 원점, y 아래) 좌표의 초상화 획 `portrait.strokes = [[[x, y, 굵기mm], …], …]`(그리는 순서)과 글 칸 `name.cells = [{ch, x, y, size}]`(세로쓰기 20 mm, 한 열 4자·어절마다 왼쪽으로 열 바꿈, 최대 2열, 오른쪽 끝·아래쪽 맞춤). 같은 내용이 `hmi/portraits/<시각>_<토큰>.json`에도 남습니다(원본 사진은 저장 안 함).
+- 로봇 쪽은 `ros2_ws/tools/draw_portrait.py`의 `plan(job, ws, cfg)` → `run(robot, steps, ws, on_progress=…, should_stop=…)`를 부르면 됩니다. `on_progress(n)`이 위 진행률 숫자를 그대로 줍니다. 손으로 돌리기: `python3 ros2_ws/tools/draw_portrait.py hmi/portraits/<파일>.json --plan`(계획만) / `--hover-mm 30`(허공).
+- 글씨와 같은 약속(§2 약속 3·4·8: 한 번에 하나, 쓰는 동안 `writing` 유지, 실패면 `write_done(false)`)을 지킵니다. 초상화 타임아웃은 `config.js PORTRAIT.TIMEOUT_MS`(20분)입니다.
+- 글자 데이터에 없는 글자가 오면 `plan()`이 `ValueError`(글자 데이터에 없음)를 내니 `write_done(false)`를 보내 주세요.
 
 ### 로봇 노드 최소 예시 (rclpy, 시작점으로 쓰세요)
 궤적 실행은 수십 초 걸리므로 **구독 콜백 안에서 직접 쓰면 안 됩니다.** 콜백이 막히면 상태·진행률 발행과 다른 콜백이 멈춥니다.
@@ -216,7 +229,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
      5분 동안 완료 없음 ─▶ 기록 result=timeout ─▶ 잠금(작성 시간 초과)
 ```
 - **DB 서버가 꺼진 사이 작업이 끝나면** 기록 마무리(`result=done` 등)와 붓펜 +1을 버리지 않고 브라우저 `localStorage`의 `hanseokbot.pending` 대기열에 쌓습니다. 서버가 다시 살아나면(10초마다 확인), 화면을 새로 켤 때, 다음 작업을 시작하기 전에 순서대로 보냅니다. 한 항목이 성공하면 바로 지우므로 두 번 반영되지 않습니다. 다음 작업 전에 먼저 보내기 때문에, 끝난 작업이 '완료 신호 없이 다음 작업 시작'(실패)으로 잘못 바뀌지 않습니다.
-- 화선지(미리보기·작성 중·완성)는 **A5 종이(210×148 mm)를 mm 단위 SVG로** 그립니다(`static/js/paper.js`). 여백 25 mm 안쪽에 25 mm 칸 6 × 3줄 안내선을 그리고, 글자는 로봇이 쓸 칸에 25 mm 크기로 놓습니다(글꼴 기준선 = 칸 위 + 0.88 × 칸, 로봇 획 데이터 em −880 = 칸 위). 화면 글꼴과 로봇 획은 굵기가 달라 위치는 근사치입니다.
+- 화선지(미리보기·작성 중·완성)는 **A5 종이(210×148 mm)를 mm 단위 SVG로** 그립니다(`static/js/paper.js`). 여백 25 mm 안쪽(160×98 mm)에 25 mm 칸 6 × 3줄 안내선을 그리고, 글자는 로봇이 쓸 칸에 25 mm 크기로 놓습니다(글꼴 기준선 = 칸 위 + 0.88 × 칸, 로봇 획 데이터 em −880 = 칸 위). 화면 글꼴과 로봇 획은 굵기가 달라 위치는 근사치입니다.
 코드 위치: `static/js/screens/writing.js` (`start` → `onProgress` → `onDone`)
 
 ---
@@ -326,6 +339,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | 영어 이름 예외 사전 (Stephen → 스티븐) | `static/js/name_dict.js` |
 | 초기 문구·K-스타 데이터 | `seed_data.json` (DB가 비어 있을 때만 들어감) |
 | DB 테이블·쿼리 / API | `db.py` / `server.py` |
+| 붓 초상화: 사진 → 획 변환·배치 / 세션·QR·휴대폰 페이지 / 화면 | `portrait.py` / `portrait_api.py` / `static/js/screens/portrait.js` |
 
 **REST API** (`http://localhost:8000/api/docs`에서 직접 눌러 볼 수 있음)
 | 메서드 | 경로 | 용도 |
@@ -335,7 +349,9 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | GET/POST, PUT/DELETE | `/api/stars`, `/api/stars/{id}` | K-스타 이름 (`tab`: idol/character/drama, `name_ko`는 한글+띄어쓰기만) |
 | GET/POST, DELETE | `/api/exceptions`, `/api/exceptions/{id}` | 예외 글자 (한글 한 글자) |
 | GET, POST | `/api/pen-count`, `/api/pen-count/increment`, `/api/pen-count/reset` | 붓펜 횟수 |
-| GET/POST, PUT | `/api/logs?kind=write\|error`, `/api/logs/{id}` | 작성 기록 생성(`mode`: name/word/star, `text`: 한글)·결과, 기록 조회 |
+| GET/POST, PUT | `/api/logs?kind=write\|error`, `/api/logs/{id}` | 작성 기록 생성(`mode`: name/word/star/portrait, `text`: 한글)·결과, 기록 조회 |
+| GET, POST, DELETE | `/api/portrait/status`, `/api/portrait/layout?name=`, `/api/portrait/sessions`, `/api/portrait/sessions/{token}`, `…/{token}/photo` | 붓 초상화: 준비 여부, 배치, 세션(QR) 만들기·상태·닫기, 웹캠 사진 변환 |
+| GET, POST | `:8001/p/{token}` (LAN, `portrait_api.upload_app`) | 휴대폰 사진 올리기 페이지 (경로 둘뿐, 토큰 10분) |
 | GET | `/api/logs.csv` | 작성+오류 기록 CSV |
 | GET | `/api/stats` | 오늘 작성 건수·붓펜 횟수 |
 | GET/POST | `/api/lock`, `/api/lock/release` | 잠금 상태·걸기·해제 |
@@ -360,3 +376,5 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | 막을 글자 (2026-12-14) | main의 `available_chars.json`(672자)을 가져오고, 검사기 오류 글자를 `blocked_chars.json`으로 막음(v12 14자 → v13 1자, 채택안 바뀔 때 다시 만듦). 검토 글자는 막지 않고 파일에만 | 로봇 노드도 없는 글자·오류 글자는 `write_done(false)`로 거절 권장. 채택안 교체 때 두 스크립트 실행 |
 | 관리자 앱 (2026-12-14) | PyQt 데스크톱 앱 `admin_qt/`는 쓰지 않기로 하고 지움(코드는 `archive/hmi-admin-pyqt` 브랜치). 앱에만 있던 기능(명령 받는 노드 수·정지 서비스 표시, 노드 없으면 버튼 막기, Esc 정지, 정지 실패 경고, 기록 파일)을 웹 `로봇 조작`으로 옮김 | rosbridge에 rosapi가 있어야 노드·서비스 표시가 됨(기본 launch에 포함) |
 | 로봇 조작 (2026-12-14) | 관리자 `로봇 조작` 페이지: `/TEMP_admin_cmd`·`/TEMP_admin_result` 토픽, 정지 버튼 = `/dsr01/dsr_controller2/motion/move_stop` 서비스 직접 호출 | 로봇 노드가 §2-1 명령을 구현해야 버튼이 동작. 정지 서비스 이름·필드는 확인 필요 |
+| 2026-12-15 | **붓 초상화** 메뉴 추가: `/TEMP_draw_portrait`(JSON) 발행, 진행률·완료는 글씨 토픽 재사용 (§2-2) | 로봇 노드가 초상화 토픽을 구독하고 `ros2_ws/tools/draw_portrait.py plan()/run()`을 부름. 없으면 화면은 20분 뒤 타임아웃 잠금 |
+| 2026-12-15 | **여백 20 → 25 mm** (`config.js PAPER.MARGIN_MM`, `layout.json`, `robot.yaml paper.margin_mm`, `paper_layout.py` 기본값). 칸 수는 그대로 6 × 3 = 18 | 로봇은 `calibrate.py anchor`(25 mm 안쪽 기준점) → `workspace`를 다시 해야 `workspace.json` 여백이 25가 됨. 그 전까지 `write_text.py`는 예전 20 mm로 배치해 화면 미리보기와 위치가 다름. 쓰기 영역이 160 mm라 `하늘과 바람과`(6.5칸) 같은 줄은 이제 둘로 나뉨 |

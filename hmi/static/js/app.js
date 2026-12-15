@@ -1,7 +1,7 @@
 /*
  * app.js — 화면 전환(라우터)과 시작(boot). 가장 마지막에 불러온다.
  *
- * 화면 이름: home / name / word / star / writing / done   (사용자)
+ * 화면 이름: home / name / word / star / portrait / writing / done   (사용자)
  *            admin                                          (관리자: 대시보드·작업 기록·문구 관리)
  * 각 화면 파일(js/screens/*.js)은 HS.screens.<이름> = { enter(params), leave(), onEnter(), onEsc() }를 등록한다.
  *
@@ -24,7 +24,7 @@ HS.app = (function () {
   let current = null;
   let idleTimer = null;
   let lastRobotAt = Date.now();      // 마지막 /robot_status 수신 시각 (로봇 응답 없음 판단)
-  const IDLE_SCREENS = ['name', 'word', 'star'];
+  const IDLE_SCREENS = ['name', 'word', 'star', 'portrait'];
 
   /** 화면 전환. 먹이 번지듯 페이드(CSS .screen.active 전환). */
   function go(name, params = {}) {
@@ -41,7 +41,8 @@ HS.app = (function () {
   function resetIdle() {
     clearTimeout(idleTimer);
     if (mode === 'user' && IDLE_SCREENS.includes(current)) {
-      idleTimer = setTimeout(() => go('home'), C().IDLE_HOME_MS);
+      const ms = current === 'portrait' ? C().PORTRAIT.IDLE_MS : C().IDLE_HOME_MS;   // 초상화: 휴대폰으로 사진 고르는 시간
+      idleTimer = setTimeout(() => go('home'), ms);
     }
   }
 
@@ -218,7 +219,7 @@ HS.app = (function () {
     }, C().CONNECT_GRACE_MS);
   }
 
-  return { go, boot, enterAdmin, exitAdmin, reloadData, updatePenIndicator, mode: () => mode, current: () => current };
+  return { go, boot, resetIdle, enterAdmin, exitAdmin, reloadData, updatePenIndicator, mode: () => mode, current: () => current };
 })();
 
 document.addEventListener('DOMContentLoaded', HS.app.boot);

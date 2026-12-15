@@ -29,6 +29,8 @@ HS.CONFIG = {
     WRITE_DONE:     { name: '/TEMP_write_done',     type: 'std_msgs/Bool'   }, // TODO(통합): 토픽명 입력 — 로봇 → 웹: 쓰기 끝(성공 여부)
     PEN_DROPPED:    { name: '/TEMP_pen_dropped',    type: 'std_msgs/Bool'   }, // TODO(통합): 토픽명 입력 — 로봇 → 웹: 붓펜 낙하
     ROBOT_STATUS:   { name: '/TEMP_robot_status',   type: 'std_msgs/String' }, // TODO(통합): 토픽명 입력 — 로봇 → 웹: idle / writing / error
+    // 붓 초상화 (INTEGRATION.md §2-2). data는 JSON 문자열 {"id", "name", "total", "job"} — 진행률·완료는 위 WRITE_PROGRESS·WRITE_DONE을 같이 씀
+    DRAW_PORTRAIT:  { name: '/TEMP_draw_portrait',  type: 'std_msgs/String' }, // TODO(통합): 토픽명 입력 — 웹 → 로봇: 초상화 작업
     // 관리자 '로봇 조작' (INTEGRATION.md §2-1). data는 JSON 문자열
     ADMIN_CMD:      { name: '/TEMP_admin_cmd',      type: 'std_msgs/String' }, // TODO(통합): 토픽명 입력 — 웹 → 로봇: {"id":1,"cmd":"home"}
     ADMIN_RESULT:   { name: '/TEMP_admin_result',   type: 'std_msgs/String' }, // TODO(통합): 토픽명 입력 — 로봇 → 웹: {"id":1,"cmd":"home","ok":true,"msg":"..."}
@@ -80,6 +82,16 @@ HS.CONFIG = {
 
   // 작성 타임아웃: 보낸 뒤 이 시간 안에 완료 신호가 없으면 잠금 (요청서: 5분)
   WRITE_TIMEOUT_MS: 5 * 60 * 1000,
+
+  /* ───────── 붓 초상화 ───────── */
+  PORTRAIT: {
+    ENABLED: true,                  // false면 첫 화면에서 '붓 초상화' 카드를 숨김
+    TIMEOUT_MS: 20 * 60 * 1000,     // 초상화 작성 타임아웃 (획 40개 안팎 + 이름: 화면 추정 5분 안팎, 실측 전이라 넉넉히)
+    IDLE_MS: 3 * 60 * 1000,         // 초상화 화면 무입력 시 처음으로 (휴대폰으로 사진 고르는 시간 포함)
+    COUNTDOWN_S: 3,                 // 웹캠 촬영 카운트다운
+    POLL_MS: 1000,                  // 휴대폰 업로드 결과를 확인하는 간격
+    NAME_MAX: 8,                    // 그림 옆 글(이름·짧은 글) 최대 글자 수 (공백 제외) = hmi/portrait.py NAME_MAX. 칸 20 mm 고정, 세로 4자마다 열 바꿈(최대 2열)
+  },
 
   /* ───────── 화면 동작 ───────── */
   IDLE_HOME_MS: 60 * 1000,        // 입력 화면에서 아무 입력이 없으면 첫 화면으로 (60초)
