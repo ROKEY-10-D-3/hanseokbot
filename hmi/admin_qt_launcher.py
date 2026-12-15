@@ -84,6 +84,11 @@ class AdminQtLauncher:
             try:
                 # start_new_session: 서버 터미널의 Ctrl+C가 앱에 바로 가지 않게 (서버가 정리하며 끔)
                 env = os.environ.copy()
+                # 서버가 붓 초상화 때문에 cv2(opencv-python)를 불러오면 cv2가 자기 Qt 플러그인 경로를 환경변수에 넣는다.
+                # 그대로 넘기면 PyQt5 앱이 cv2의 Qt 플러그인을 읽다가 바로 죽음 ("Could not load the Qt platform plugin xcb", 코드 -6)
+                for k in ("QT_QPA_PLATFORM_PLUGIN_PATH", "QT_QPA_FONTDIR"):
+                    if "cv2" in env.get(k, ""):
+                        env.pop(k)
                 if self.log_dir:        # 앱의 명령 기록(admin_qt.log)도 서버 기록 폴더(hmi/logs)에
                     env.setdefault("HANSEOKBOT_LOG_DIR", str(self.log_dir))
                 self.proc = subprocess.Popen(self.command(), cwd=HERE, stdout=out, stderr=subprocess.STDOUT,

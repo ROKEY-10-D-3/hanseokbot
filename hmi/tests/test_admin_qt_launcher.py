@@ -68,3 +68,19 @@ def test_bad_python_message():
     q = AdminQtLauncher("ros", python="/nonexistent/python3")
     s = q.start()
     assert not s["running"] and "켜지 못함" in s["msg"]
+
+
+def test_cv2_qt_plugin_path_not_passed_to_app(tmp_path, monkeypatch):
+    """서버가 cv2를 불러와 cv2의 Qt 플러그인 경로가 환경변수에 들어가도, PyQt 앱에는 넘기지 않는다 (12/15 통합 버그)."""
+    monkeypatch.setenv("QT_QPA_PLATFORM_PLUGIN_PATH", "/x/site-packages/cv2/qt/plugins")
+    monkeypatch.setenv("QT_QPA_FONTDIR", "/x/site-packages/cv2/qt/fonts")
+    out = tmp_path / "env.txt"
+    cmd = [sys.executable, "-c",
+           f"import os; open({str(out)!r}, 'w').write(repr((os.environ.get('QT_QPA_PLATFORM_PLUGIN_PATH'), os.environ.get('QT_QPA_FONTDIR'))))"]
+    q = AdminQtLauncher("sim", cmd=cmd)
+    q.start()
+    t0 = time.monotonic()
+    while not out.exists() and time.monotonic() - t0 < 5:
+        time.sleep(0.05)
+    q.stop()
+    assert out.read_text() == "(None, None)"
