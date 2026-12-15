@@ -76,6 +76,8 @@ cd hmi && python3 server.py          # 기본 --admin-qt ros
 | `fix(portrait)` | 초상화 작업 파일 `hmi/portraits/*.json`은 **"이대로 그리기"를 누른 사진만** 남김<br>새 API `POST /api/portrait/sessions/{token}/draw` | 예전에는 사진을 변환할 때마다 저장해서 다시 찍은 사진과 그만둔 사진의 얼굴 선화도 쌓였음 |
 | `style(admin_qt)` | PyQt 관리자 창 디자인: 웹 관리자와 같은 색, 머리줄, 상태 카드, 버튼 카드<br>동작은 그대로 | "너무 밋밋하다"는 의견 |
 | `fix(translate)` | 번역 품질: 마침표를 붙여 번역, 반복 막기, 이름 처리 순서 바꿈, 자주 쓰는 문구 사전 `PHRASES` | 짧은 문구가 엉뚱하게 번역됨<br>예: Thank you → "이름", Congratulations → "모든 사진 보기", Tom loves Anna → "톰 사 애나", Emma and Liam → "리엄" 60번 반복 |
+| `feat(admin_qt)` 작업면 보정 패널 | PyQt 창에 보정 상태(측정 시각·가운데 높이·기울기·평면 오차·여백) + 버튼 2개<br>① 높이 확인(`calibrate.py check`, 5곳을 종이 위 2 mm로, 점마다 **계속 ▶**)<br>② 가운데 높이 다시 재기(`workspace --heights 1`)<br>보정은 임시 복사본에 저장되게 돌리고, 끝나면 이전 → 새 값을 보여 주고 **저장을 누를 때만** 실제 `workspace.json`에 반영(이전 값은 `config/history/`)<br>관람객 작업 중·다른 동작 중·sim 모드·작업면을 한 번도 안 쟀으면 버튼 꺼짐. 정지(Esc)는 보정을 바로 끝냄 | 터미널 없이 종이 높이 확인·재측정 (기준점 잡기·zero·붓펜 길이는 사람 입력이 필요해 터미널 유지) |
+| `fix(admin_qt)` PyQt 미리보기 여백 | PyQt A5 미리보기가 `static/layout.json`(로봇 설정) 값을 읽음 | 여백 25로 바꿨는데 PyQt만 20으로 보이던 통합 문제 |
 | `fix(admin_qt)` 통합 버그 | 서버가 PyQt 앱을 띄울 때 cv2가 넣은 Qt 플러그인 경로 환경변수를 빼고 넘김 | 초상화(cv2)와 PyQt를 합치면 관리자 진입 때 PyQt 창이 바로 죽음("Could not load the Qt platform plugin xcb", 코드 -6). 따로 시험할 때는 안 보이던 문제 |
 | `feat(portrait)` 초상화 글 칸 번역 | 영어 문장은 뜻으로 번역하고 이름만 소리대로(원하는 글자 화면과 같은 `/api/translate`)<br>예: `I love you, Tom` → 톰 사랑해요 · `Michael Jackson` → 마이클 잭슨 · `Happy Birthday` → 생일 축하해요<br>흔한 문장부호(, ! ? ')도 받음. 번역기가 없으면 예전처럼 소리대로 | 예전에는 영어를 무조건 소리대로 바꿈(`I love you` → "이 로브 유") |
 | `feat(hmi)` 화면 다듬기 | ① 여백 점선을 진하고 굵게<br>② "한국어 · English" 안내문은 한국어 아래 줄에 영어(짧은 것은 한 줄 그대로, `js/bilingual.js`)<br>③ 붓 초상화 카메라를 켜는 동안 종이 테두리·그림자가 둥근 모서리 밖으로 비치던 선 없앰<br>④ 웹캠 미리보기를 원본 영상 대신 **실시간 붓 먹선 그림**으로(`js/brushlive.js`, 브라우저에서 XDoG 계산, 480px) | 사용 후기 (12/15)<br>※ ④는 '이런 느낌' 미리보기예요. 로봇이 그릴 그림은 지금처럼 찍은 사진을 서버가 바꾼 것 |
@@ -123,3 +125,4 @@ cd hmi && python3 server.py          # 기본 --admin-qt ros
 - [ ] 로봇 노드가 `/TEMP_draw_portrait`를 받아 `draw_portrait.plan()/run()`을 부르게 연결(아직 없음)
 - [ ] 토픽 이름 `TEMP_` 확정(INTEGRATION.md §2)
 - [ ] 관리자 "사용 종료 / 사용 시작" 화면(제안 단계, 아직 없음)
+- [ ] 작업면 보정 패널 실기 확인: 높이 확인(2 mm) → 가운데 높이 다시 재기 → 저장/저장 안 함 (가상 로봇은 종이가 없어 접촉 실패 경로만 확인)

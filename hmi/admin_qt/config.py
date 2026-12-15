@@ -29,12 +29,32 @@ LOG_ROWS = 50                 # 화면 기록 줄 수
 # 종이·글자 칸 (웹 config.js PAPER, 로봇 robot.yaml writing.cell_mm·paper와 같아야 함)
 PAPER = {
     "SIZE_MM": (210, 148),    # A5 가로
-    "MARGIN_MM": 20,
+    "MARGIN_MM": 25,          # 2026-12-15 20 → 25 (robot.yaml paper.margin_mm)
     "CELL_MM": 25,
     "LINE_RATIO": 1.15,       # 줄 간격 = 칸 × 1.15
     "INK_BOTTOM": 1.02,       # write_text.py INK_BOTTOM (줄 수 계산용)
     "SPACE_RATIO": 0.5,       # 가운데 정렬 줄 안 띄어쓰기 폭 = 칸 × 0.5 (paper_layout.py space_ratio)
 }
+
+
+def _load_layout():
+    """웹 화면과 같은 static/layout.json(ros2_ws/tools/export_layout.py가 로봇 설정에서 만듦)이 있으면 그 값을 먼저 쓴다.
+    여백을 바꿨을 때 PyQt 미리보기만 예전 값으로 남지 않게 (12/15 통합: 여백 25인데 PyQt만 20이던 문제)."""
+    import json
+    from pathlib import Path
+    f = Path(__file__).resolve().parents[1] / "static" / "layout.json"
+    try:
+        d = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if d.get("paper_mm"):
+        PAPER["SIZE_MM"] = tuple(d["paper_mm"])
+    for key, name in (("margin_mm", "MARGIN_MM"), ("cell_mm", "CELL_MM")):
+        if d.get(key) is not None:
+            PAPER[name] = d[key]
+
+
+_load_layout()
 
 # 버튼 이름
 LABEL = {
