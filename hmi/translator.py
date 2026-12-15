@@ -16,6 +16,9 @@ translator.py — 영어 → 한국어 오프라인 번역 (인터넷 없이, CP
   names={"Tom": "톰"} 으로 넘기면, 번역 전에 이름을 숫자 자리표시(7, 8, …)로 바꿔 두었다가
   번역 결과에서 다시 한글 이름으로 되돌리고, 뒤에 붙은 조사(을/를, 이/가 …)를 받침에 맞게 고친다.
   모델이 자리표시를 빠뜨리면 이름을 문장 앞에 붙인다(이름이 사라지지 않게).
+  (12/15 QA) 그 전에 두 가지를 먼저 본다: ① 자주 쓰는 문구 사전 PHRASES(이름을 빼고 찾음),
+  ② 이름을 그대로 둔 채 번역해 모델이 영어 이름을 남기면 그 자리를 한글 이름으로 바꿈(자리표시가 문장을 망가뜨리는 일 방지).
+  문장 끝 마침표가 없으면 붙여서 번역한다(짧은 입력 품질), 반복 출력은 no_repeat_ngram_size로 막는다.
 
 쓰는 곳
   server.py  POST /api/translate  (원하는 글자 화면, 붓 초상화 옆 글귀 등 화면 어디서나)
@@ -73,7 +76,9 @@ class ArgosEngine:
     def __call__(self, sentences: List[str]) -> List[str]:
         toks = [self.sp.encode(s, out_type=str) for s in sentences]
         with self.lock:
-            res = self.tr.translate_batch(toks, beam_size=4, max_decoding_length=128, replace_unknowns=True)
+            # no_repeat_ngram_size: 같은 낱말을 끝없이 되풀이하는 출력(예: '에마 리엄 리엄 리엄 …')을 막는다
+            res = self.tr.translate_batch(toks, beam_size=4, max_decoding_length=128, replace_unknowns=True,
+                                          no_repeat_ngram_size=3)
         return [self.sp.decode(r.hypotheses[0]) for r in res]
 
 
@@ -152,6 +157,44 @@ def clean_korean(text: str) -> str:
     return re.sub(r"\s+", " ", t).strip()
 
 
+# 자주 쓰는 짧은 문구: 모델이 짧은 입력에서 엉뚱한 말을 내는 경우가 많아(예: Congratulations → '모든 사진 보기')
+# 키오스크에서 흔한 인사·응원 문구는 사전으로 바로 바꾼다. 키는 소문자, 문장부호 없이.
+PHRASES: Dict[str, str] = {
+    "i": "나", "hello": "안녕하세요", "hi": "안녕", "goodbye": "안녕히 가세요", "bye": "안녕",
+    "welcome": "환영합니다", "welcome to korea": "한국에 오신 것을 환영합니다",
+    "thank you": "감사합니다", "thanks": "고마워요", "thank you so much": "정말 감사합니다",
+    "thank you mom": "엄마 고마워요", "thank you dad": "아빠 고마워요",
+    "i love you": "사랑해요", "love you": "사랑해요", "i love you so much": "정말 사랑해요",
+    "love you forever": "영원히 사랑해요", "i miss you": "보고 싶어요", "miss you": "보고 싶어요",
+    "love yourself": "너 자신을 사랑하라", "love": "사랑", "peace": "평화", "hope": "희망",
+    "family": "가족", "friendship": "우정", "friends": "친구", "happiness": "행복", "dream": "꿈",
+    "happy birthday": "생일 축하해요", "congratulations": "축하합니다", "congrats": "축하해요",
+    "happy wedding": "결혼 축하해요", "happy new year": "새해 복 많이 받으세요",
+    "merry christmas": "메리 크리스마스", "good luck": "행운을 빌어요", "good morning": "좋은 아침이에요",
+    "be happy": "행복하세요", "stay happy": "늘 행복하세요", "stay strong": "힘내세요", "cheer up": "힘내요",
+    "you can do it": "할 수 있어요", "never give up": "포기하지 마세요", "fighting": "화이팅",
+    "dream big": "꿈은 크게", "best friends forever": "영원한 친구", "live laugh love": "살고 웃고 사랑하라",
+    "carpe diem": "오늘을 즐겨라", "you are my sunshine": "너는 나의 햇살", "with love": "사랑을 담아",
+    "i love korea": "한국을 사랑해요", "seoul": "서울", "korea": "한국",
+    "have a nice day": "좋은 하루 보내세요", "happy anniversary": "기념일 축하해요", "see you again": "또 만나요",
+}
+
+
+def _phrase_key(text: str) -> str:
+    return " ".join(re.sub(r"[^a-z\s]", " ", text.lower().replace("’", "'").replace("'", "")).split())
+
+
+def _with_period(sentence: str) -> str:
+    """문장 끝에 마침표가 없으면 붙인다. 이 모델은 마침표 없는 짧은 입력에서 엉뚱한 말을 잘 낸다
+    (Thank you → '이름', Peace → '(주)정민' / 마침표를 붙이면 '감사합니다', '평화')."""
+    return sentence if re.search(r"[.!?]$", sentence) else sentence + "."
+
+
+def _name_pattern(en: str, particle: bool = False):
+    tail = r"(?:'s)?(?![A-Za-z])" + (r"\s?(" + _PARTICLE_RE + r")?" if particle else "")
+    return re.compile(r"(?<![A-Za-z])" + re.escape(en) + tail, re.IGNORECASE)
+
+
 def _placeholders(text: str, n: int) -> List[str]:
     """이름 자리표시: 입력에 없는 한 자리 숫자 (번역 모델은 숫자를 대개 그대로 옮긴다)."""
     digits = [d for d in "789654321" if d not in text]
@@ -175,7 +218,39 @@ def translate(text: str, names: Optional[Dict[str, str]] = None, clean: bool = T
         _cache.move_to_end(key)
         return dict(_cache[key])
 
-    # 1) 이름 → 숫자 자리표시 (긴 이름부터, 단어 경계로, 대소문자 무시)
+    def done(ko_text: str, raw_text: str, kept: bool = True) -> dict:
+        out = {"ko": clean_korean(ko_text) if clean else ko_text.strip(), "raw": raw_text, "names_kept": kept}
+        _cache[key] = out
+        if len(_cache) > _CACHE_MAX:
+            _cache.popitem(last=False)
+        return dict(out)
+
+    # 0) 자주 쓰는 문구 사전 (이름이 섞여 있으면 이름을 빼고 찾고, 이름은 앞에 붙인다: Happy birthday, Sarah → 세라 생일 축하해요)
+    rest, found = text, []
+    for en, ko_name in sorted(names.items(), key=lambda kv: -len(kv[0])):
+        m = _name_pattern(en).search(rest)
+        if m:
+            found.append((m.start(), ko_name))
+            rest = _name_pattern(en).sub(" ", rest)
+    pk = _phrase_key(rest)
+    if pk in PHRASES:
+        lead = " ".join(n for _, n in sorted(found))
+        return done((lead + " " + PHRASES[pk]).strip(), "(문구 사전)")
+
+    # 1) 먼저 그대로 번역해 본다. 모델이 영어 이름을 그대로 두면(Tom은 Anna를 …) 그 자리를 한글 이름으로 바꾼다.
+    #    숫자 자리표시는 문장을 망가뜨리는 경우가 있어서(Tom loves Anna → '8 사 7') 이쪽을 먼저 쓴다.
+    if names and re.search(r"[A-Za-z]", rest):
+        sents0 = [_with_period(s.strip()) for s in _SENT_RE.findall(text) if s.strip()] or [_with_period(text)]
+        raw0 = " ".join(get_engine()(sents0)).strip()
+        present = {en: k for en, k in names.items() if _name_pattern(en).search(text)}
+        if re.search(r"[가-힣]", raw0) and present and all(_name_pattern(en).search(raw0) for en in present):
+            ko = raw0
+            for en, k in sorted(present.items(), key=lambda kv: -len(kv[0])):
+                ko = _name_pattern(en, particle=True).sub(
+                    lambda m, k=k: k + (fix_particle(k, m.group(1)) if m.group(1) else ""), ko)
+            return done(ko, raw0)
+
+    # 2) 이름 → 숫자 자리표시 (긴 이름부터, 단어 경계로, 대소문자 무시)
     work = text
     slots: List[tuple] = []          # (자리표시, 한글 이름)
     marks = _placeholders(text, len(names))
@@ -194,11 +269,13 @@ def translate(text: str, names: Optional[Dict[str, str]] = None, clean: bool = T
         return dict(out)
 
     # 2) 번역 (문장 단위)
-    sents = [s.strip() for s in _SENT_RE.findall(work) if s.strip()] or [work]
+    sents = [_with_period(s.strip()) for s in _SENT_RE.findall(work) if s.strip()] or [_with_period(work)]
     raw = " ".join(get_engine()(sents)).strip()
 
     # 3) 자리표시 → 한글 이름 (+ 조사 맞추기). 빠졌으면 앞에 붙인다.
     ko = raw
+    for mark, _ in slots:       # '7 및 8'(Emma and Liam) → '7과 8' : 이름 사이 '및'은 와/과로 (아래에서 받침에 맞춤)
+        ko = re.sub(re.escape(mark) + r" 및 ", mark + "과 ", ko)
     kept = True
     missing = []
     for mark, name in slots:
@@ -210,12 +287,7 @@ def translate(text: str, names: Optional[Dict[str, str]] = None, clean: bool = T
             missing.append(name)
     if missing:
         ko = " ".join(missing) + " " + ko
-    out = {"ko": clean_korean(ko) if clean else ko.strip(), "raw": raw, "names_kept": kept}
-
-    _cache[key] = out
-    if len(_cache) > _CACHE_MAX:
-        _cache.popitem(last=False)
-    return dict(out)
+    return done(ko, raw, kept)
 
 
 if __name__ == "__main__":       # 터미널에서 바로 시험: python3 translator.py "I love you, Tom" Tom=톰
