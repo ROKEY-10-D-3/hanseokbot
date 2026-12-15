@@ -339,6 +339,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | GET | `/api/logs.csv` | 작성+오류 기록 CSV |
 | GET | `/api/stats` | 오늘 작성 건수·붓펜 횟수 |
 | GET/POST | `/api/lock`, `/api/lock/release` | 잠금 상태·걸기·해제 |
+| GET/POST | `/api/translate` | 영→한 오프라인 번역(`translator.py`). GET = 모델 준비 여부, POST `{text, names:{"Tom":"톰"}}` → `{ko, raw, names_kept}`. 모델 없으면 503 |
 
 ---
 
@@ -360,3 +361,4 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | 막을 글자 (2026-12-14) | main의 `available_chars.json`(672자)을 가져오고, 검사기 오류 글자를 `blocked_chars.json`으로 막음(v12 14자 → v13 1자, 채택안 바뀔 때 다시 만듦). 검토 글자는 막지 않고 파일에만 | 로봇 노드도 없는 글자·오류 글자는 `write_done(false)`로 거절 권장. 채택안 교체 때 두 스크립트 실행 |
 | 관리자 앱 (2026-12-14) | PyQt 데스크톱 앱 `admin_qt/`는 쓰지 않기로 하고 지움(코드는 `archive/hmi-admin-pyqt` 브랜치). 앱에만 있던 기능(명령 받는 노드 수·정지 서비스 표시, 노드 없으면 버튼 막기, Esc 정지, 정지 실패 경고, 기록 파일)을 웹 `로봇 조작`으로 옮김 | rosbridge에 rosapi가 있어야 노드·서비스 표시가 됨(기본 launch에 포함) |
 | 로봇 조작 (2026-12-14) | 관리자 `로봇 조작` 페이지: `/TEMP_admin_cmd`·`/TEMP_admin_result` 토픽, 정지 버튼 = `/dsr01/dsr_controller2/motion/move_stop` 서비스 직접 호출 | 로봇 노드가 §2-1 명령을 구현해야 버튼이 동작. 정지 서비스 이름·필드는 확인 필요 |
+| 영→한 번역 (2026-12-15) | `원하는 글자`에 영어로 쓰면 아래 '한국어 (수정 가능)' 칸에 오프라인 번역(Argos 영→한, `translator.py`, `/api/translate`). 이름 단어는 소리대로(Tom → 톰). 화면 공용 함수 `js/translate.js` | 로봇에는 늘 한국어 칸의 한글만 감. 부스 PC에 한 번 `bash tools/setup_translate.sh`(인터넷 필요). 안 하면 번역만 꺼지고 한국어 칸에 직접 입력 |

@@ -3,3 +3,6 @@ fastapi>=0.100
 uvicorn>=0.23
 # 아래는 로봇·ROS2 없이 화면 흐름을 확인할 때만 필요 (tools/mock_rosbridge.py)
 websockets>=10   # Ubuntu 24.04 apt python3-websockets 10.4로도 동작
+# 영→한 오프라인 번역 (선택, tools/setup_translate.sh가 모델과 함께 설치)
+# ctranslate2>=4,<5
+# sentencepiece>=0.2,<0.3
