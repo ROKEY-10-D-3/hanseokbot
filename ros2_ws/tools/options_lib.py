@@ -11,6 +11,7 @@ write_text.py는 이 값을 기본값으로 쓴다(명령줄에 같은 옵션을
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import time
 from pathlib import Path
@@ -122,5 +123,8 @@ def save_options(values: dict, path=None, history=True, note='') -> Path:
         'changed_by': note,
         'write_text': {k: ok.get(k, v) for k, v in defaults().items()},
     }
-    path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
+    # 임시 파일에 쓰고 바꿔치기: 노드가 글씨마다 이 파일을 읽으므로 반쯤 쓰인 파일을 읽지 않게 (12/15 QA)
+    tmp = path.with_name(path.name + '.tmp')
+    tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False) + '\n', encoding='utf-8')
+    os.replace(tmp, path)
     return path
