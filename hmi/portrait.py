@@ -235,7 +235,8 @@ def convert(data: bytes, name: str, direction: str | None = None) -> dict:
         r = pipe.process(img)
     if r is None:
         raise PortraitError("얼굴을 찾지 못했어요. 정면을 보고 다시 찍어 주세요 · No face found, please try again")
-    strokes = m["make_strokes"]("hybrid", r["mask"], r["lm"], params.min_len_px, params.outer_min_len_px, r["person"])
+    strokes = m["make_strokes"]("hybrid", r["mask"], r["lm"], params.min_len_px, params.outer_min_len_px, r["person"],
+                                r.get("edge"))
     mm_px = (PORTRAIT_SIDE - 2 * INK_PAD) / params.size
     x0, y0 = lay["box"][0], lay["box"][1]
     ox, oy = x0 + INK_PAD, y0 + INK_PAD
