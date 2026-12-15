@@ -5,7 +5,7 @@
 붓펜은 기본으로 기울여 깊게 잡은 상태 (2026-12-15, robot.yaml tilt_grip, pen_station.py pick과 같은 자세): 모든 이동을
 그 자세(A 90, B 180 − 30, C 90)로 하고, 붓펜은 수직 그대로라 붓 끝 높이 계산은 같으며 손끝 아래 붓펜 길이만 짧다
 (calibrate.py pen --touch를 기울여 잡은 채로 잰 값, 없으면 잡는 z − 거치대 붓 끝 계산값 + 경고). --vertical = 예전 수직 잡기.
-세로획 끝처리 --end hold(D2 수로, 기본)/needle(D1 현침)/off, 역입 --reverse-mm(서예식 굵기 맞춤 기본).
+세로획 끝처리 --end needle(D1 현침, 12/15부터 기본)/hold(D2 수로, 12/14~12/15 기본)/off, 역입 --reverse-mm(서예식 굵기 맞춤 기본).
 
 
   python3 ros2_ws/tools/write_text_tilt.py              # 가나다, home → write → home
@@ -703,8 +703,9 @@ def main():
                     help='서예식 역입에서 뒤로 간 점의 깊이 [mm, 0점 기준] (기본 0.2 = 아주 얕게, Guo 2025: 역입은 최소 누름)')
     ap.add_argument('--drag-k', type=float, default=0.0, metavar='K',
                     help='끌림 보상: 붓끝이 뒤로 처지는 거리 = K × 깊이[mm]만큼 경로를 진행 방향으로 앞당김 (0 = 끔, 시험 0.6·1.2)')
-    ap.add_argument('--end', choices=('hold', 'needle', 'off'), default='hold',
-                    help='세로획 끝처리 방식: hold = D2 수로(기본, --end-hold) / needle = D1 현침(--needle-mm에 걸쳐 천천히 들기) / '
+    ap.add_argument('--end', choices=('hold', 'needle', 'off'), default='needle',
+                    help='세로획 끝처리 방식 (12/15 D2 → D1 기본): needle = D1 현침(기본, --needle-mm에 걸쳐 움직이며 천천히 들기) / '
+                         'hold = D2 수로(--end-hold, 끝점 바로 위로 들기) / '
                          'off = 데이터 그대로')
     ap.add_argument('--needle-mm', type=float, default=8.0, metavar='MM',
                     help='D1 현침: 끝에서 깊이를 0까지 줄이는 길이 [mm] (기본 8, 짧은 획은 길이의 절반까지)')

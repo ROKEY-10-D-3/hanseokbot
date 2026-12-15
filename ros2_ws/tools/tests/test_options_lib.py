@@ -70,3 +70,10 @@ def test_save_is_atomic_no_tmp_left(tmp_path):
     O.save_options({'speed': 8.0}, path=p, history=False)
     assert not (tmp_path / 'options.json.tmp').exists()
     assert O.load_options(p)['speed'] == 8.0
+
+
+def test_end_choice():                             # 12/15 세로획 끝처리 D2 → D1 기본, options.json으로 고름
+    assert O.defaults()['end'] == 'needle' and O.defaults()['needle_mm'] == 8.0
+    assert O.check('end', 'hold') == ('hold', None) and O.check('end', 'off') == ('off', None)
+    assert O.check('end', 'wave')[1] and O.check('end', 1)[1]
+    assert O.check('needle_mm', 1.0)[1] and O.check('needle_mm', 5)[1] is None
