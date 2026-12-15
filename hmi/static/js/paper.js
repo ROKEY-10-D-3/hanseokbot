@@ -239,6 +239,23 @@ HS.paper = (function () {
     }
     if (job) {
       const ink = el('g', { class: 'ink' });
+      if (job.preview && job.preview.length === job.portrait.strokes.length + job.name.cells.length) {
+        // 실제로 그려지는 먹 (서버가 로봇과 같은 계획으로 만든 것, 12/15): 묶음 하나 = 진행률 한 칸, 선분마다 실제 폭
+        job.preview.forEach((group) => {
+          const g = el('g', { class: 'pst' });
+          group.forEach((st) => {
+            for (let i = 1; i < st.length; i++) {
+              const w = (st[i - 1][2] + st[i][2]) / 2;
+              if (w <= 0) continue;
+              g.appendChild(el('line', { x1: st[i - 1][0], y1: st[i - 1][1], x2: st[i][0], y2: st[i][1], 'stroke-width': w.toFixed(2) }));
+            }
+          });
+          ink.appendChild(g);
+        });
+        svg.appendChild(ink);
+        box.appendChild(svg);
+        return;
+      }
       job.portrait.strokes.forEach((st) => {
         const w = st.reduce((a, p) => a + p[2], 0) / st.length;
         ink.appendChild(el('polyline', { class: 'pst', points: st.map((p) => `${p[0]},${p[1]}`).join(' '), 'stroke-width': w.toFixed(2) }));

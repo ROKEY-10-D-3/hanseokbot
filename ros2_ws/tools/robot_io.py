@@ -228,6 +228,15 @@ class Writer:
         self._warm = [self._path(s) for s in (warm or [])]
         return F.Plan(job.get('name', {}).get('text', ''), groups, marks=marks, kind='portrait')
 
+    def portrait_preview(self, job):
+        """plan_portrait와 같은 계획으로 종이에 남을 먹 (draw_portrait.ink_preview). 화면 미리보기가 실제와 같게 (12/15)."""
+        import draw_portrait as DP
+        steps = DP.plan(job, self.ws, self.cfg, glyphs=self.glyphs, start_slope=self.SLOPE, end_hold=self.END_HOLD,
+                        end=self.END, needle_mm=self.NEEDLE)
+        if not self.lut_rows:
+            raise ValueError('붓펜 측정표(writing.lut) 없음')
+        return DP.ink_preview(steps, self.ws, self.lut_rows, self.offset)
+
     def warmup_path(self):
         """마지막 plan()의 길들이기 선 (글자 자리에 따라 위치가 바뀜). 자리가 없으면 빈 목록."""
         return list(self._warm)
