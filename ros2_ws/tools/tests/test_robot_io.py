@@ -612,8 +612,7 @@ def test_writer_caps_press_when_zero_lowered(writer):
     assert w.pmax == pytest.approx(w.max_press) and '자름' in w.press_note
     p = w.plan('봇')                                        # 예전에는 1.8 mm까지 내려감
     assert _deepest(p.chars, w.ws) <= w.max_press + 1e-6
-    cfg, ws = _lowered(-0.6)                                # 0점 −0.6이면 2.2 − 0.6 = 1.6, 한계 안 (자르지 않음)
-    assert R.Writer(cfg, ws, glyphs=writer.glyphs).press_note == ''
+    assert writer.press_note == ''                          # 지금 0점(−0.6)은 한계 안
 
 
 def test_writer_capped_matches_cli_press():
