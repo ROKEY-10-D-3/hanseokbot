@@ -1,14 +1,17 @@
 # hmi — 관람객 화면 + 관리자 페이지
 
 체험 부스 노트북에서 띄우는 웹앱입니다. 관람객이 이름·문구를 고르면 로봇에 보내고,
-구석의 관리자 버튼 → 비밀번호로 관리자 페이지(상태·기록·문구 관리·로봇 조작)에 들어갑니다.
+구석의 관리자 버튼 → 비밀번호로 관리자 페이지(상태·기록·문구 관리)에 들어갑니다. 로봇 조작은 그동안 자동으로 뜨는 PyQt 창에서 합니다.
 로봇과는 rosbridge로 통신하며, ROS 빌드와는 따로 실행합니다.
 
 | 무엇 | 어디 | 누가 쓰나 |
 |---|---|---|
 | 관람객 화면 + 관리자 페이지 (웹) | `static/` + `server.py` | 관람객, 부스 담당 |
+| 관리자 로봇 조작 앱 (PyQt5 + rclpy) | `admin_qt/` ([README](admin_qt/README.md)) | 부스 담당 (관리자 페이지에 있는 동안만 자동으로 켜짐) |
 
-관리자 로봇 조작은 웹 관리자 페이지의 `로봇 조작` 하나로 합니다. PyQt 데스크톱 앱(`admin_qt`)은 쓰지 않기로 해서(2026-12-14) 지웠고, 코드는 **`archive/hmi-admin-pyqt` 브랜치**에 보관했습니다(머지하지 않는 보관용).
+**PyQt 관리자 앱은 웹 관리자 페이지와 같이 켜지고 꺼집니다.** 비밀번호를 넣고 관리자 페이지에 들어가면 `server.py`가 `python3 -m admin_qt --managed`를 띄우고,
+`사용자 모드 복귀`를 누르거나 탭을 닫으면 끕니다. 탭이 죽어 신호(5초마다 ping)가 15초 끊겨도 서버가 끄고, 서버를 끄면 같이 꺼집니다(`admin_qt_launcher.py`).
+**로봇 조작(정지·홈·펜 들기/꽂기·그리퍼·일시정지/재개·A5 배치 미리보기·명령 기록)은 PyQt 창에만 있습니다.** 웹 관리자 페이지에 있던 같은 기능은 겹쳐서 뺐고(2026-12-15), 대시보드에는 PyQt 창 상태와 `창 다시 열기`만 남겼습니다. 2026-12-14 한때 PyQt를 지웠다가(보관: `archive/hmi-admin-pyqt`) 과제 요구사항이라 다시 넣었습니다.
 
 설계 원본: Notion "UI 초기 디자인". 조선궁서체 TTF는 저장소에 없으므로 직접 넣어야 합니다.
 
@@ -23,7 +26,11 @@ pip install -r requirements.txt          # 처음 한 번 (fastapi, uvicorn, web
                                           # (apt의 pydantic 1.10·websockets 10.4에서도 동작)
 cp <어딘가>/ChosunGs.TTF fonts/           # 처음 한 번 (조선궁서체, 커밋 금지)
 python3 server.py                         # → http://localhost:8000  (Chrome에서 열고 F11)
+                                          # PyQt 앱이 ROS와 통신하려면 이 터미널에서 먼저 ROS·ws_dsr를 source (아래)
+python3 server.py --admin-qt sim          # ROS 없이: PyQt 앱을 가짜 로봇으로 (화면 시험)
+python3 server.py --admin-qt off          # PyQt 앱을 켜지 않음 (로봇 조작 없이 화면만)
 ```
+- `--admin-qt ros`(기본)는 `server.py`를 띄운 파이썬으로 `python3 -m admin_qt --managed`를 실행합니다. 그래서 **server.py를 `source /opt/ros/jazzy/setup.bash && source ~/ws_dsr/install/setup.bash && export ROS_DOMAIN_ID=70` 한 터미널에서** 띄워야 합니다. 안 하면 관리자 페이지에 "PyQt 관리자 앱이 켜져 있지 않습니다… rclpy를 불러오지 못함" 알림이 뜹니다. 다른 파이썬(예: venv의 서버 + 시스템 ROS)이면 `--admin-qt-python /usr/bin/python3`. 앱 출력은 `logs/admin_qt_proc.log`.
 - 처음 실행하면 `hanseokbot.db`가 자동으로 생기고 `seed_data.json`의 초기 데이터(추천 문구 8개, K-스타 20명)가 들어갑니다.
 - 실행 환경은 **ROS 2 Jazzy**(Ubuntu 24.04)입니다. 로봇 통신을 위해 rosbridge가 켜져 있어야 합니다:
   `sudo apt install ros-jazzy-rosbridge-suite` (처음 한 번) → `source /opt/ros/jazzy/setup.bash && source ~/ws_dsr/install/setup.bash && export ROS_DOMAIN_ID=70` → `ros2 launch rosbridge_server rosbridge_websocket_launch.xml`
@@ -31,7 +38,7 @@ python3 server.py                         # → http://localhost:8000  (Chrome�
 - 한 PC에서 rosbridge·서버·브라우저를 모두 실행합니다. 서버 API에는 인증이 없으니 외부(`--host 0.0.0.0`)로 열지 마세요.
 - **로봇 없이 확인**: ROS2가 있으면 `python3 tools/fake_robot.py`, ROS2가 없으면(맥북 등) `python3 tools/mock_rosbridge.py`. 명령·자동 테스트·체크리스트는 **[TESTING.md](TESTING.md)**, 로봇과 합칠 때는 [INTEGRATION.md](INTEGRATION.md).
 - 관리자 비밀번호: `admin` (`static/js/config.js`에서 변경)
-- 관리자 `로봇 조작`의 명령 기록은 화면에 최근 12줄, 전체는 `hmi/logs/admin_robot.log`(1 MB × 4개 순환, 커밋 안 함, 위치는 `HANSEOKBOT_LOG_DIR`로 변경)에 남습니다.
+- PyQt 로봇 조작 창의 명령 기록은 `hmi/logs/admin_qt.log`(1 MB × 4개 순환), 앱 출력은 `hmi/logs/admin_qt_proc.log`에 남습니다(커밋 안 함, 위치는 `HANSEOKBOT_LOG_DIR`로 변경).
 
 ## 화면
 
@@ -45,10 +52,11 @@ python3 server.py                         # → http://localhost:8000  (Chrome�
 | 붓 초상화 | ① 글(이름이나 짧은 글, 띄어쓰기 빼고 8글자) ② 사진: **웹캠 3·2·1 촬영**(기본) 또는 **휴대폰 QR 업로드**(보조) ③ 로봇이 그릴 획 그대로 미리보기·다시 찍기 → 그리기. 초상화(98 mm 정사각 = 여백 25 mm 안 세로 전체)는 남은 폭 가운데, 글은 오른쪽 끝에 세로로(칸 20 mm 고정 — 글씨 25 mm보다 작아 실기 확인 필요, 한 열 4자, 넘치면 어절 단위로 왼쪽에 다음 열, 최대 2열, 덩어리 아래쪽 맞춤). 아래 '붓 초상화' 절 |
 | 작성 중 | 흐린 밑글씨 위에 로봇 진행률(`/write_progress`)만큼 먹색으로 채움, 로봇팔 라인아트 |
 | 완성 | 작품 안내, 10초 뒤 처음으로 (`처음으로 · Home` 버튼으로 바로 이동 가능) |
-| 관리자 | 대시보드(붓펜 n/X·ROS 연결·오늘 작성), 작업 기록(작성·오류, CSV), 문구 관리(DB 편집), 로봇 조작(정지·홈·펜 들기/꽂기·그리퍼·A5 배치 미리보기), 사용자 모드 복귀 |
+| 관리자 | 대시보드(붓펜 n/X·ROS 연결·PyQt 창 상태·오늘 작성), 작업 기록(작성·오류, CSV), 문구 관리(DB 편집), 사용자 모드 복귀 |
+| PyQt 창 (관리자 페이지에 있는 동안) | 로봇 조작: 정지(Esc)·홈·위로·펜 들기/꽂기·그리퍼·일시정지/재개, 명령 받는 노드 수·정지 서비스 표시, A5 배치 미리보기, 명령 기록 |
 
 - 종이는 **A5 가로(210×148 mm), 여백 2.5 cm(12/15 2 → 2.5 cm), 글자 칸 25 mm**(`config.js`의 `PAPER`, 로봇 `robot.yaml`과 같은 값)입니다. 한 장에 **6칸 × 3줄 = 최대 18칸(띄어쓰기 포함)**까지 씁니다.
-- 화선지 미리보기(입력·작성 중·완성·관리자 로봇 조작)는 **가운데 정렬**입니다. 띄어쓰기(어절) 단위로 줄을 나누고 줄마다 가로 가운데, 줄 덩어리 전체를 세로 가운데에 놓습니다(줄 안 띄어쓰기는 반 칸, 긴 어절은 고르게 자름, 어절로 3줄을 넘으면 6칸씩 글자 단위). 규칙은 로봇 쪽 `ros2_ws/tools/paper_layout.py`이고, `js/paper.js`는 그걸 그대로 옮긴 것입니다(`tests/test_paper_js_matches_python.py`가 같은 문구로 좌표를 비교). 관리자 `로봇 조작`에서는 줄 띠·가운데선·칸 번호·치수까지 보입니다.
+- 화선지 미리보기(입력·작성 중·완성, PyQt 창)는 **가운데 정렬**입니다. 띄어쓰기(어절) 단위로 줄을 나누고 줄마다 가로 가운데, 줄 덩어리 전체를 세로 가운데에 놓습니다(줄 안 띄어쓰기는 반 칸, 긴 어절은 고르게 자름, 어절로 3줄을 넘으면 6칸씩 글자 단위). 규칙은 로봇 쪽 `ros2_ws/tools/paper_layout.py`이고, `js/paper.js`는 그걸 그대로 옮긴 것입니다(`tests/test_paper_js_matches_python.py`가 같은 문구로 좌표를 비교). 관리자 `로봇 조작`에서는 줄 띠·가운데선·칸 번호·치수까지 보입니다.
 - 로봇 `write_text.py`의 기본 배치도 가운데 정렬이라(2026-12-14부터, 예전 방식은 `--align top_left`) 옵션 없이 쓰면 미리보기와 같은 자리에 씁니다. 로봇을 `--align top_left`로 돌릴 때는 `config.js` `PAPER.ALIGN`도 `'top_left'`로 바꿔 주세요.
 - 화면은 1600×900 기준으로 만들고 창 크기에 맞춰 비율 그대로 확대·축소합니다(1366×768, 1920×1080, F11 모두 스크롤 없음).
 - 입력 화면(내 이름·원하는 글자·K-스타) 오른쪽 위 `← 뒤로 · Back`, Enter = 확인, Esc = 처음으로. 모든 화면 오른쪽 위 연한 ⚙ = 관리자(뒤로가기·30초 자동 닫힘).
@@ -78,7 +86,7 @@ hmi/
 ├─ portrait_api.py      붓 초상화: 세션·QR·웹캠 사진 API + 휴대폰 업로드 서버(:8001)
 ├─ seed_data.json       초기 데이터 (추천 문구·속담, K-스타 이름, 예외 글자)
 ├─ fonts/               ChosunGs.TTF 넣는 곳 (커밋 안 함)
-├─ logs/               관리자 로봇 조작 기록 admin_robot.log (server.py가 만듦, 커밋 안 함)
+├─ logs/               PyQt 로봇 조작 기록 admin_qt.log·admin_qt_proc.log (커밋 안 함)
 │  ├─ app.py            창 (상태 줄·정지·조작 버튼·기록), links.py (rclpy 연결 / --sim), paper.py (A5 배치)
 │  └─ tests/            pytest (ROS 없이, QT_QPA_PLATFORM=offscreen)
 ├─ tests/               pytest: 웹 paper.js 배치 = 로봇 paper_layout.py 배치 (node 필요)
@@ -101,7 +109,7 @@ hmi/
       ├─ name_dict.js   영어 이름 예외 사전 (Stephen → 스티븐 …)
       ├─ lock.js        점검 잠금 + 관리자 비밀번호 창
       ├─ app.js         시작·화면 전환·단축키·잠금 조건 연결
-      └─ screens/       home, name, word, star, portrait(붓 초상화), writing(쓰기 흐름), done, admin, manage, robot(관리자 로봇 조작)
+      └─ screens/       home, name, word, star, portrait(붓 초상화), writing(쓰기 흐름), done, admin, manage
 ```
 통합 때 손볼 곳은 `TODO(통합)`으로 표시했습니다: `grep -rn "TODO(통합)" hmi`
 

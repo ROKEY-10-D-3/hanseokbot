@@ -28,8 +28,6 @@ from __future__ import annotations
 import argparse
 import csv
 import io
-import logging
-import logging.handlers
 import os
 import re
 from pathlib import Path
@@ -42,14 +40,19 @@ from pydantic import BaseModel
 
 import db
 import portrait_api
+from admin_qt_launcher import AdminQtLauncher
 
 HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
 FONTS_DIR = HERE / "fonts"
-# 관리자 '로봇 조작' 명령 기록 파일 (1 MB × 4개 순환). 위치는 HANSEOKBOT_LOG_DIR로 바꿈. 커밋하지 않음(.gitignore)
+# 기록 폴더: PyQt 관리자 앱의 명령 기록 admin_qt.log(1 MB × 4개 순환)와 앱 출력 admin_qt_proc.log. HANSEOKBOT_LOG_DIR로 바꿈. 커밋하지 않음(.gitignore)
 LOG_DIR = Path(os.environ.get("HANSEOKBOT_LOG_DIR") or HERE / "logs")
 
 app = FastAPI(title="한석봇 HMI", docs_url="/api/docs", redoc_url=None)
+
+# PyQt 관리자 앱(admin_qt): 웹 관리자 페이지에 들어가면 켜고 나가면 끈다. main()에서 --admin-qt로 모드를 정함
+# (ros: rclpy로 ROS 직접 통신 · sim: 가짜 로봇 · off: 안 켬). 환경변수 HANSEOKBOT_ADMIN_QT로도 지정 가능
+admin_qt = AdminQtLauncher(mode=os.environ.get("HANSEOKBOT_ADMIN_QT", "ros"), log_dir=LOG_DIR)
 
 
 # ───────────────────────── 요청 형식 (입력 검사) ─────────────────────────
@@ -83,12 +86,6 @@ class WriteLogIn(BaseModel):
 class WriteLogResult(BaseModel):
     result: str                    # done / failed / timeout
     detail: str = ""
-
-
-class RobotLogIn(BaseModel):
-    cmd: str                       # home / lift / ... / stop / info
-    state: str                     # sent / ok / fail / timeout / info
-    msg: str = ""
 
 
 class LockIn(BaseModel):
@@ -267,30 +264,29 @@ def put_log(row_id: int, r: WriteLogResult):
     return {"ok": True}
 
 
-_robot_log = None
+# ───────────────────────── PyQt 관리자 앱 켜기·끄기 ─────────────────────────
+@app.get("/api/admin-qt")
+def admin_qt_status():
+    return admin_qt.status()
 
 
-def robot_logger():
-    """관리자 로봇 조작 기록 파일 (처음 쓸 때 연다)"""
-    global _robot_log
-    if _robot_log is None:
-        LOG_DIR.mkdir(parents=True, exist_ok=True)
-        _robot_log = logging.getLogger("hanseokbot.robot")
-        _robot_log.setLevel(logging.INFO)
-        _robot_log.propagate = False
-        h = logging.handlers.RotatingFileHandler(LOG_DIR / "admin_robot.log", maxBytes=1_000_000, backupCount=3, encoding="utf-8")
-        h.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
-        _robot_log.addHandler(h)
-    return _robot_log
+@app.post("/api/admin-qt/start")
+def admin_qt_start():
+    """웹 관리자 페이지에 들어감 → PyQt 앱이 꺼져 있으면 켠다 (켜져 있으면 그대로)."""
+    return admin_qt.start()
 
 
-@app.post("/api/robot-log")
-def post_robot_log(r: RobotLogIn):
-    """관리자 '로봇 조작' 화면의 명령·결과 한 줄을 파일(logs/admin_robot.log)에 남긴다.
-    화면 기록은 새로고침하면 지워지므로, 사고 뒤 '언제 무엇을 눌렀나'를 확인하려고 둔다."""
-    clip = lambda s, n: " ".join(str(s or "").split())[:n]     # 줄바꿈 제거, 길이 제한 (로그 위조·폭주 방지)
-    robot_logger().info("%s %s %s", clip(r.cmd, 32), clip(r.state, 16), clip(r.msg, 500))
-    return {"ok": True}
+@app.post("/api/admin-qt/ping")
+def admin_qt_ping():
+    """관리자 페이지에 있는 동안 5초마다. 15초 동안 안 오면(탭이 죽음 등) 서버가 앱을 끈다."""
+    return admin_qt.ping()
+
+
+@app.post("/api/admin-qt/stop")
+def admin_qt_stop():
+    """'사용자 모드 복귀' 또는 탭 닫기(sendBeacon) → 앱을 끈다."""
+    admin_qt.stop()
+    return admin_qt.status()
 
 
 @app.get("/api/logs.csv")
@@ -364,13 +360,22 @@ def main():
                         help="붓 초상화 휴대폰 업로드 서버 포트 (LAN에 열림, 경로 /p/<토큰> 두 개만). 기본 8001")
     parser.add_argument("--no-upload", action="store_true",
                         help="휴대폰 업로드 서버를 켜지 않음 (QR 대신 웹캠만)")
+    parser.add_argument("--admin-qt", choices=["ros", "sim", "off"], default=admin_qt.mode,
+                        help="관리자 페이지에서 켤 PyQt 앱. ros(기본, ROS·ws_dsr를 source한 터미널에서 서버를 띄울 것) / "
+                             "sim(ROS 없이 가짜 로봇) / off(안 켬)")
+    parser.add_argument("--admin-qt-python", default=None,
+                        help="PyQt 앱을 띄울 파이썬 (기본: 서버와 같은 파이썬). ROS가 시스템 python3에만 있으면 /usr/bin/python3")
     args = parser.parse_args()
     portrait_api.UPLOAD_PORT = args.upload_port
+    admin_qt.mode = args.admin_qt
+    if args.admin_qt_python:
+        admin_qt.python = args.admin_qt_python
 
     db.init_db()
     if not (FONTS_DIR / "ChosunGs.TTF").exists() and not (FONTS_DIR / "ChosunGs.ttf").exists():
         print("⚠ hmi/fonts/ChosunGs.TTF 가 없습니다. 조선궁서체 대신 대체 글꼴로 보입니다. (fonts/README.md 참고)")
     print(f"한석봇 HMI → http://localhost:{args.port}  (종료: Ctrl+C)")
+    print(f"PyQt 관리자 앱: {args.admin_qt} (관리자 페이지에 들어가면 켜지고 나가면 꺼짐)")
 
     ok, reason = portrait_api.portrait.available()
     print("붓 초상화: " + ("준비됨" if ok else f"쓸 수 없음 — {reason}"))

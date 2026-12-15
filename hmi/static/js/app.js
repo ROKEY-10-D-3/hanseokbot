@@ -90,6 +90,31 @@ HS.app = (function () {
     }
   }
 
+  /*
+   * PyQt 관리자 앱(admin_qt): 관리자 페이지에 들어가면 server.py가 켜고, 나가면 끈다.
+   * 들어가 있는 동안 5초마다 ping. 탭이 죽어 ping이 15초 끊기면 서버가 알아서 끈다.
+   */
+  let qtPing = null;
+  let qtWarned = false;
+  function qtCheck(r) {      // 켜지 못했거나 켠 뒤 죽었으면(ROS를 source 안 함 등) 한 번만 알림
+    if (r && !r.running && r.mode !== 'off' && !qtWarned) {
+      qtWarned = true;
+      HS.ui.toast('PyQt 관리자 앱이 켜져 있지 않습니다. ' + (r.msg || ''), 'warn');
+    }
+  }
+  async function adminQtStart() {
+    clearInterval(qtPing);
+    qtWarned = false;
+    qtPing = setInterval(() => HS.api.adminQt('ping').then(qtCheck).catch(() => {}), 5000);
+    try { qtCheck(await HS.api.adminQt('start')); } catch (_) { /* 서버 꺼짐은 lock.js가 따로 알림 */ }
+    HS.screens.admin.renderQt();   // 대시보드 'PyQt 창' 표시를 바로 고침
+  }
+  function adminQtStop() {
+    clearInterval(qtPing);
+    qtPing = null;
+    HS.api.adminQt('stop').catch(() => {});
+  }
+
   /** 관리자 화면 열기 (비밀번호 통과 후 lock.js가 부름) */
   function enterAdmin() {
     mode = 'admin';
@@ -98,6 +123,7 @@ HS.app = (function () {
     $('#adminView').hidden = false;
     HS.screens.admin.enter();
     HS.lock.refreshOverlay();
+    adminQtStart();
   }
 
   /**
@@ -118,8 +144,8 @@ HS.app = (function () {
       return;
     }
     // 관리자 '로봇 조작' 동작이 끝나기 전에는 관람객 화면으로 돌아가지 않는다 (펜 집는 중 쓰기 시작 방지, QA P1)
-    if (HS.screens.robotCtl.busy() || HS.ros.robotStatus() === 'busy') {
-      HS.ui.toast('로봇 조작 동작이 아직 끝나지 않았습니다. "명령 기록"에서 완료를 확인한 뒤 돌아가 주세요.', 'warn');
+    if (HS.ros.robotStatus() === 'busy') {
+      HS.ui.toast('로봇 조작 동작이 아직 끝나지 않았습니다. PyQt 창의 기록에서 완료를 확인한 뒤 돌아가 주세요.', 'warn');
       return;
     }
     const stale = C().ROBOT_STATUS_STALE_MS;
@@ -132,6 +158,7 @@ HS.app = (function () {
       return;
     }
     HS.screens.admin.leave();
+    adminQtStop();
     mode = 'user';
     $('#adminView').hidden = true;
     $('#userView').hidden = false;
@@ -191,6 +218,10 @@ HS.app = (function () {
     HS.ui.fitStage();
     window.addEventListener('resize', HS.ui.fitStage);
     document.addEventListener('keydown', onKey);
+    // 관리자 페이지에서 탭을 닫거나 새로고침하면 PyQt 앱도 끈다 (못 보내도 서버가 ping 끊김으로 끔)
+    window.addEventListener('pagehide', () => {
+      if (mode === 'admin' && navigator.sendBeacon) navigator.sendBeacon((C().API_BASE || '') + '/api/admin-qt/stop');
+    });
     ['pointerdown', 'input'].forEach((ev) => document.addEventListener(ev, resetIdle, true));
     // 입력 화면의 '← 뒤로 · Back' 버튼 → 첫 화면
     document.addEventListener('click', (e) => { if (e.target.closest('[data-back]')) go('home'); });

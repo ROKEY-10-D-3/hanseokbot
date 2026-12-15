@@ -271,7 +271,6 @@
         <button class="nav" data-page="dash">대시보드</button>
         <button class="nav" data-page="logs">작업 기록</button>
         <button class="nav" data-page="manage">문구 관리</button>
-        <button class="nav" data-page="robot">로봇 조작</button>
       </nav>
       <button id="exitAdmin" class="side-exit">사용자 모드 복귀</button>
     </aside>
@@ -291,6 +290,7 @@
             <div class="stat-lbl">ROS 연결</div>
             <div class="stat-val"><span id="rosDot" class="dot"></span> <span id="rosValue">-</span></div>
             <div class="stat-foot">로봇 상태: <b id="robotValue">-</b></div>
+            <div class="stat-foot">로봇 조작(PyQt 창): <b id="qtValue">-</b> <button id="qtOpen" class="link-btn" hidden>창 다시 열기</button></div>
           </div>
           <div class="stat stat-today">
             <div class="stat-lbl">오늘 작성</div>
@@ -345,39 +345,6 @@
         <div class="sub small">저장하면 DB(hanseokbot.db)에 바로 저장되고, 사용자 화면에 바로 반영됩니다.</div>
       </div>
 
-      <!-- 로봇 조작 (screens/robot.js) -->
-      <div class="apage" id="apage-robot">
-        <div class="apage-head">
-          <div class="apage-title">로봇 조작</div>
-          <span class="sub small">ROS <b id="rcRos">-</b> · 로봇 상태 <b id="rcState">-</b> · 명령 받는 노드 <b id="rcNode">-</b> · 정지 서비스 <b id="rcSrv">-</b></span>
-        </div>
-        <div class="rc-wrap">
-          <div class="rc-left">
-            <div id="rcAlert" class="rc-alert" hidden></div>
-            <button id="rcStop" class="rc-stop">■ 정지 · STOP <small>Esc</small></button>
-            <div class="rc-note">화면 정지는 <b>소프트웨어 정지</b>입니다. 사람이 위험하면 <b>펜던트·비상정지 버튼</b>을 누르세요.
-              비상정지 해제·전원은 로봇에서 직접 합니다.</div>
-            <div class="rc-grid">
-              <button class="rc-btn" data-cmd="home">홈 이동<small>home</small></button>
-              <button class="rc-btn" data-cmd="lift">위로 올리기<small>lift · 10 cm</small></button>
-              <button class="rc-btn" data-cmd="pen_pick">펜 들기<small>거치대에서 집기 · pen_pick</small></button>
-              <button class="rc-btn" data-cmd="pen_place">펜 꽂기<small>거치대에 넣기 · pen_place</small></button>
-              <button class="rc-btn" data-cmd="grip_open">그리퍼 열기<small>grip_open</small></button>
-              <button class="rc-btn" data-cmd="grip_close">그리퍼 닫기<small>grip_close</small></button>
-              <button class="rc-btn ghost" data-cmd="pause">일시정지<small>pause</small></button>
-              <button class="rc-btn ghost" data-cmd="resume">재개<small>resume</small></button>
-            </div>
-            <div class="rc-log-head">명령 기록 <span class="sub small">(최근 12줄. 전체는 서버의 hmi/logs/admin_robot.log)</span></div>
-            <div id="rcLog" class="rc-log"></div>
-          </div>
-          <div class="rc-right">
-            <div class="rc-sub">A5 배치 미리보기 <span class="sub small">로봇이 쓸 위치·칸·줄</span></div>
-            <input id="rcText" class="input rc-input" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="한글을 넣어 배치 확인 (예: 가화만사성)" lang="ko">
-            <div id="rcPaper" class="paper rc-paper"></div>
-            <div id="rcInfo" class="sub small rc-info"></div>
-          </div>
-        </div>
-      </div>
     </div>
   </section>
 
@@ -446,7 +413,6 @@
 <script src="js/screens/done.js"></script>
 <script src="js/screens/admin.js"></script>
 <script src="js/screens/manage.js"></script>
-<script src="js/screens/robot.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
