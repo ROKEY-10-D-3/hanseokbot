@@ -98,6 +98,32 @@ def setup_file_log():
     return log, d / "admin_qt.log"
 
 
+LOGO = HERE.parent / "static" / "img" / "hanseokbot_logo.jpg"
+
+
+def logo_pixmap(size):
+    """머리줄 왼쪽 한석봇 얼굴: 둥근 모서리 + 금색 테두리 (웹 .logo-img와 같은 모양)"""
+    from PyQt5.QtCore import QRectF
+    from PyQt5.QtGui import QPainter, QPainterPath, QPen, QPixmap
+    src = QPixmap(str(LOGO))
+    if src.isNull():
+        return None
+    src = src.scaled(size, size, Qt.KeepAspectRatioByExpanding, Qt.SmoothTransformation)
+    out = QPixmap(size, size)
+    out.fill(Qt.transparent)
+    p = QPainter(out)
+    p.setRenderHint(QPainter.Antialiasing)
+    path = QPainterPath()
+    path.addRoundedRect(QRectF(1, 1, size - 2, size - 2), size * 0.2, size * 0.2)
+    p.setClipPath(path)
+    p.drawPixmap(0, 0, src)
+    p.setClipping(False)
+    p.setPen(QPen(QColor("#d9a441"), 2))
+    p.drawPath(path)
+    p.end()
+    return out
+
+
 def load_font():
     for f in FONT_CANDIDATES:
         if f.exists():
@@ -162,6 +188,10 @@ class AdminWindow(QMainWindow):
         hl.setContentsMargins(18, 10, 18, 10)
         logo = QLabel("書")
         logo.setObjectName("logo")
+        pix = logo_pixmap(56)
+        if pix is not None:            # 웹과 같은 한석봇 얼굴 사진 (없으면 글자 '書')
+            logo.setPixmap(pix)
+            logo.setObjectName("logoImg")
         hl.addWidget(logo)
         tv = QVBoxLayout()
         tv.setSpacing(0)

@@ -7,6 +7,7 @@
 /* 왼쪽 메뉴 */
 .side { position: absolute; left: 0; top: 0; bottom: 0; width: 300px; z-index: 25; background: var(--teal); color: #fff; padding: 40px 30px; display: flex; flex-direction: column; }
 .side-logo { color: #fff; }
+.side-logo-img { width: 80px; height: 80px; margin: 4px 0 6px; }   /* 관리자 옆 메뉴 위 한석봇 얼굴 (base.css .logo-img) */
 .side-title { font-size: 26px; font-weight: 700; margin: 10px 0 44px; }
 .side-nav { display: flex; flex-direction: column; gap: 8px; }
 .nav { text-align: left; font-size: 22px; padding: 12px 14px; border-radius: 10px; opacity: .8; }
