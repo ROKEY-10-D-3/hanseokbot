@@ -45,6 +45,11 @@ class RecoveryPanel(QWidget):
 
         v = QVBoxLayout(self)
         v.setSpacing(12)
+        self.lb_fault = QLabel("")               # 마지막 로봇 오류 (어느 글자 몇 번째 획)
+        self.lb_fault.setObjectName("warn")
+        self.lb_fault.setWordWrap(True)
+        self.lb_fault.hide()
+        v.addWidget(self.lb_fault)
         top = QHBoxLayout()
         v.addLayout(top)
 
@@ -89,6 +94,16 @@ class RecoveryPanel(QWidget):
             row2.addWidget(b)
             self.btn[cmd] = b
         sv.addLayout(row2)
+        row3 = QHBoxLayout()
+        self.btn_unlock = QPushButton("⑤ 관람객 화면 잠금 풀기")
+        self.btn_unlock.setToolTip("로봇 통신 끊김·오류로 잠긴 관람객 화면을 다시 쓸 수 있게 (웹 관리자 '사용자 모드 복귀'와 같음)")
+        self.btn_unlock.clicked.connect(self.unlock)
+        row3.addWidget(self.btn_unlock)
+        self.lb_lock = QLabel("")
+        self.lb_lock.setProperty("class", "k")
+        self.lb_lock.setWordWrap(True)
+        row3.addWidget(self.lb_lock, 1)
+        sv.addLayout(row3)
         self.lb_hint = QLabel("")
         self.lb_hint.setObjectName("pending")
         self.lb_hint.setWordWrap(True)
@@ -162,6 +177,30 @@ class RecoveryPanel(QWidget):
         self.win.add_log("info", "sent", f"{label} (SetRobotControl {code})")
         self.win.link.robot_control(code)
         self.refresh()
+
+    def unlock(self):
+        api = getattr(self.win, "api", None)
+        if api is None:
+            return
+        try:
+            lk = api.lock()
+        except Exception as e:
+            self.lb_lock.setText(f"서버에 연결할 수 없음: {e}")
+            return
+        if not lk.get("locked"):
+            self.lb_lock.setText("관람객 화면은 잠겨 있지 않습니다")
+            return
+        go = self.win.confirm_hook("잠금 풀기") if self.win.confirm_hook else (
+            QMessageBox.question(self, "잠금 풀기", f"관람객 화면 잠금을 풀까요?\n사유: {lk.get('reason')} {lk.get('detail', '')}\n"
+                                 "원인을 해결했는지 먼저 확인하세요.") == QMessageBox.Yes)
+        if not go:
+            return
+        try:
+            api.release_lock()
+            self.win.add_log("info", "ok", f"관람객 화면 잠금 풀기 ({lk.get('reason')})")
+            self.lb_lock.setText("잠금을 풀었습니다")
+        except Exception as e:
+            self.lb_lock.setText(f"풀지 못함: {e}")
 
     # ───────── 표시 ─────────
     def state_text(self):

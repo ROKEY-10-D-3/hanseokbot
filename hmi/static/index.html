@@ -5,7 +5,7 @@
   구조
     #stage            1600×900 무대. 창 크기에 맞춰 비율 그대로 확대·축소 (ui.js fitStage)
       #userView       관람객 화면: 헤더 + 화면 6개 (home/name/word/star/writing/done)
-      #adminView      관리자 화면: 왼쪽 메뉴 + 대시보드/작업 기록/문구 관리/로봇 조작
+      #adminView      관리자 입구 화면: PyQt 창 상태 + ROS 연결 + 사용자 모드 복귀 (관리는 PyQt 창)
       #pinModal       톱니바퀴 → 관리자 비밀번호 창 (뒤로가기 있음, 30초 자동 닫힘)
       #lockModal      점검 잠금 창 (뒤로가기 없음)
   동작은 js/screens/*.js, 공통 동작은 js/app.js에 있다.
@@ -279,84 +279,30 @@
     <aside class="side">
       <img class="logo logo-img side-logo-img" src="img/hanseokbot_logo.jpg" alt="한석봇">
       <div class="side-title">관리자</div>
-      <nav class="side-nav">
-        <button class="nav" data-page="dash">대시보드</button>
-        <button class="nav" data-page="logs">작업 기록</button>
-        <button class="nav" data-page="manage">문구 관리</button>
-      </nav>
       <button id="exitAdmin" class="side-exit">사용자 모드 복귀</button>
     </aside>
 
+    <!-- 관리(통계·로봇·복구·작업면·콘텐츠·기록)는 PyQt 관리자 창(hmi/admin_qt)에서 한다.
+         웹 관리자 화면은 입구: 비밀번호 → PyQt 창 켜기, 연결 상태 보기, 사용자 모드 복귀(잠금 해제) -->
     <div class="admin-main">
       <div id="adminLockBanner" class="lock-banner" hidden></div>
-
-      <!-- 대시보드 -->
-      <div class="apage" id="apage-dash">
+      <div class="gate">
+        <div class="gate-title">관리는 <b>PyQt 관리자 창</b>에서 합니다</div>
+        <div class="gate-sub">통계 · 로봇 · 복구 · 작업면·설정 · 콘텐츠(문구) · 기록 — 모두 그 창에 있어요.<br>
+          이 화면을 나가면(사용자 모드 복귀) 창도 같이 닫힙니다.</div>
         <div class="stat-cards">
-          <div class="stat stat-pen">
-            <div class="stat-lbl">붓펜 사용</div>
-            <div id="penValue" class="stat-val">- / X</div>
-            <div class="stat-foot"><span id="penState"></span><button id="penReset" class="link-btn">리셋</button></div>
+          <div class="stat stat-qt">
+            <div class="stat-lbl">PyQt 관리자 창</div>
+            <div class="stat-val"><span id="qtDot" class="dot"></span> <span id="qtValue">-</span></div>
+            <div class="stat-foot"><button id="qtOpen" class="btn-sm" hidden>창 다시 열기</button></div>
           </div>
           <div class="stat stat-ros">
             <div class="stat-lbl">ROS 연결</div>
             <div class="stat-val"><span id="rosDot" class="dot"></span> <span id="rosValue">-</span></div>
             <div class="stat-foot">로봇 상태: <b id="robotValue">-</b></div>
-            <div class="stat-foot">로봇 조작(PyQt 창): <b id="qtValue">-</b> <button id="qtOpen" class="link-btn" hidden>창 다시 열기</button></div>
           </div>
-          <div class="stat stat-today">
-            <div class="stat-lbl">오늘 작성</div>
-            <div id="todayValue" class="stat-val">-</div>
-            <div class="stat-foot"><a id="csvLink" class="link-btn" href="#" download>CSV 다운로드</a></div>
-          </div>
-        </div>
-        <div class="panel">
-          <div class="panel-head">
-            <div class="subtabs" data-for="dash">
-              <button class="subtab active" data-kind="write">작성 기록</button>
-              <button class="subtab" data-kind="error">오류 기록</button>
-            </div>
-            <span class="sub small">최근 8건</span>
-          </div>
-          <div id="dashTable" class="table-wrap"></div>
         </div>
       </div>
-
-      <!-- 작업 기록 -->
-      <div class="apage" id="apage-logs">
-        <div class="apage-head">
-          <div class="apage-title">작업 기록</div>
-          <a class="btn-sm" id="csvLink2" href="#" download>CSV 다운로드 (작성+오류)</a>
-        </div>
-        <div class="panel tall">
-          <div class="panel-head">
-            <div class="subtabs" data-for="logs">
-              <button class="subtab active" data-kind="write">작성 기록</button>
-              <button class="subtab" data-kind="error">오류 기록</button>
-            </div>
-            <span id="logsCount" class="sub small"></span>
-          </div>
-          <div id="logsTable" class="table-wrap"></div>
-        </div>
-      </div>
-
-      <!-- 문구 관리 -->
-      <div class="apage" id="apage-manage">
-        <div class="apage-head">
-          <div class="apage-title">문구 관리</div>
-          <div class="subtabs pill" id="manageTabs">
-            <button class="subtab active" data-kind="phrases">추천 문구·속담</button>
-            <button class="subtab" data-kind="stars">K-스타 이름</button>
-            <button class="subtab" data-kind="exceptions">예외 글자</button>
-          </div>
-          <button id="manageAdd" class="btn-sm red">+ 새로 추가</button>
-        </div>
-        <div class="panel tall">
-          <div id="manageTable" class="table-wrap"></div>
-        </div>
-        <div class="sub small">저장하면 DB(hanseokbot.db)에 바로 저장되고, 사용자 화면에 바로 반영됩니다.</div>
-      </div>
-
     </div>
   </section>
 
@@ -428,7 +374,6 @@
 <script src="js/screens/writing.js"></script>
 <script src="js/screens/done.js"></script>
 <script src="js/screens/admin.js"></script>
-<script src="js/screens/manage.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

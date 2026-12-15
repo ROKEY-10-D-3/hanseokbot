@@ -14,6 +14,7 @@ until ink appears; depth is measured from there, positive downward. pen_z() retu
 from __future__ import annotations
 
 import json
+import os
 import math
 import shutil
 import time
@@ -342,5 +343,8 @@ def save(path, ws, history_dir=None):
         shutil.copy(path, hist / f'workspace_v{old.get("version", 0)}_{stamp}.json')
     ws['version'] = int(ws.get('version', 0)) + 1
     ws['updated'] = time.strftime('%Y-%m-%dT%H:%M:%S')
-    path.write_text(json.dumps(ws, indent=1, ensure_ascii=False))
+    # 임시 파일에 쓰고 바꿔치기: 로봇 노드가 글씨마다 이 파일을 읽으므로 반쯤 쓰인 파일을 읽지 않게 (12/15 QA)
+    tmp = path.with_name(path.name + '.tmp')
+    tmp.write_text(json.dumps(ws, indent=1, ensure_ascii=False))
+    os.replace(tmp, path)
     return path

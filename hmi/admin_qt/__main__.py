@@ -51,7 +51,10 @@ def main(argv=None):
     win = AdminWindow(link, sim=args.sim)
     if args.managed:
         win.setWindowTitle(win.windowTitle() + "  (웹 관리자 페이지를 나가면 닫힘)")
-    win.resize(1360, 860)
+    # 화면보다 크게 뜨지 않게 (노트북 1366×768 등): 사용 가능한 화면 크기 안으로
+    scr = app.primaryScreen().availableGeometry() if app.primaryScreen() else None
+    w, h = (1360, 860) if scr is None else (min(1360, scr.width() - 20), min(860, scr.height() - 40))
+    win.resize(w, h)
     win.showFullScreen() if args.full else win.show()
 
     # Ctrl+C로 끌 수 있게: Qt 루프가 도는 동안에도 파이썬이 시그널을 처리하도록 주기적으로 깨운다
