@@ -181,7 +181,7 @@ class Outputs:
 class Config:
     max_cells: int = 18                 # 띄어쓰기 포함 (layout.json max_cells)
     glyphs: Optional[set] = None        # 쓸 수 있는 글자. None이면 글자 검사는 RobotIO.plan에 맡김
-    place_after_job: bool = False       # 꽂기 (FSM_DESIGN 결정 2026-12-13: 지금은 끔)
+    place_after_job: bool = True        # 쓸 때마다 뽑고 꽂기 (12/15 사용자 결정, 12/13 '쥔 채 홈 대기'를 바꿈)
     warmup_every_job: bool = True       # PREP에서 길들이기 선
     reconnect_timeout_s: float = 30.0   # PAUSED → ERROR [기준 확인 필요]
     dry_after_s: float = 60.0           # 이보다 오래 멈췄으면 이어 쓰기 전에 길들이기 선 [기준 확인 필요]
@@ -516,22 +516,25 @@ class HanseokFSM:
                 self.io.warmup(self.check)
                 self._last_ink = self.clock()
             self._write(plan, rec)
-            self.io.home(self.check)            # 펜을 쥔 채 홈에서 기다림 (FSM_DESIGN 결정 2026-12-13; 꽂기도 홈에서 시작)
-            if self.cfg.place_after_job:
-                self._set(State.PLACE)
-                self._retry_once(lambda: self.io.place(self.check), PlaceFailed)
-                self.pen_at = PenAt.HOLDER
-            self._set(State.DONE)
-            rec.status = 'done'
+            self.io.home(self.check)            # 홈으로 (꽂기도 홈에서 시작)
+            rec.status = 'done'                 # 종이는 다 씀 → 꽂기 전에 완료를 알림 (꽂기 실패가 손님 작품을 실패로 만들지 않게)
             self.on_record(rec)
             self.out.done(True)
-            self._set(State.IDLE, '완료')
         except Exception as e:  # noqa: BLE001
             self._fault_at = self._at       # 쓰던 획이 있으면 그 자리 (PyQt 획 단위 오류 기록, #29 요청)
             rec.status = 'failed'
             self.on_record(rec)
             self.out.done(False)            # 진행 중이던 주문 → write_done(false) 한 번
-            self._to_error(e, job=True)
+            return self._to_error(e, job=True)
+        if self.cfg.place_after_job:            # 12/15: 쓸 때마다 꽂기. 실패(E7, 한 번 다시 뒤)는 ERROR → 관람객 화면 잠금
+            try:
+                self._set(State.PLACE)
+                self._retry_once(lambda: self.io.place(self.check), PlaceFailed)
+                self.pen_at = PenAt.HOLDER
+            except Exception as e:  # noqa: BLE001
+                return self._to_error(e, job=False)
+        self._set(State.DONE)
+        self._set(State.IDLE, '완료')
 
     def _ensure_pen(self):
         if self.pen_at == PenAt.HAND:

@@ -124,19 +124,43 @@ def test_happy_path_progress_and_done():
     assert r.of('progress') == [1, 2, 3, 4, 5, 6, 7]       # 공백 뺀 글자 수, 글자 끝날 때마다
     assert r.of('done') == [True]
     assert io.calls.count('pick') == 1 and io.calls.count('stroke') == 14
-    assert 'place' not in io.calls                          # place_after_job 끔
+    assert io.calls.count('place') == 1                     # 12/15: 쓸 때마다 뽑고 꽂기 (기본 켬)
     st = r.of('status')
     assert st[-1] == 'idle' and 'writing' in st and 'busy' not in st
-    assert fsm.state == F.State.IDLE and fsm.pen_at == F.PenAt.HAND
-    fsm.submit_text('봇')                                   # 두 번째 주문은 펜을 쥐고 있으니 집지 않음
+    assert fsm.state == F.State.IDLE and fsm.pen_at == F.PenAt.HOLDER
+    fsm.submit_text('봇')                                   # 두 번째 주문도 거치대에서 다시 뽑음
     fsm.run_once(0)
-    assert io.calls.count('pick') == 1
+    assert io.calls.count('pick') == 2 and io.calls.count('place') == 2
 
 
-def test_place_after_job():
-    fsm, io, r = make(cfg=F.Config(place_after_job=True))
+def test_hold_pen_when_place_after_job_off():             # 예전 방식 (12/13~12/15): 쥔 채 홈 대기
+    fsm, io, r = make(cfg=F.Config(glyphs=set('봇'), place_after_job=False))
     fsm.submit_text('봇'); fsm.run_once(0)
-    assert 'place' in io.calls and fsm.pen_at == F.PenAt.HOLDER and r.of('done') == [True]
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert 'place' not in io.calls and io.calls.count('pick') == 1 and fsm.pen_at == F.PenAt.HAND
+
+
+def test_done_sent_before_place():
+    fsm, io, r = make()
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert r.of('done') == [True]
+    i_done = io.calls.index('home')                         # 홈 → 완료 알림 → 꽂기
+    assert io.calls.index('place') > i_done and fsm.pen_at == F.PenAt.HOLDER
+
+
+def test_place_retry_once_then_ok():
+    fsm, io, r = make(faults={'place': [F.PlaceFailed('바닥 힘 없음')]})
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert io.calls.count('place') == 2 and fsm.state == F.State.IDLE and r.of('done') == [True]
+
+
+def test_place_fails_twice_paper_done_robot_error():
+    """꽂기가 두 번 실패하면: 종이는 다 썼으니 완료(write_done true)는 그대로, 로봇은 ERROR(E7) → 관람객 화면 잠금"""
+    fsm, io, r = make(faults={'place': [F.PlaceFailed('a'), F.PlaceFailed('b')]})
+    fsm.submit_text('봇'); fsm.run_once(0)
+    assert r.of('done') == [True]                           # 실패 신호를 또 보내지 않음
+    assert fsm.state == F.State.ERROR and fsm.error_msg.startswith('E7') and r.of('status')[-1] == 'error'
+    assert fsm.pen_at == F.PenAt.HAND and fsm.record.status == 'done'
 
 
 def test_reject_without_reject_topic_sends_done_false():
@@ -395,6 +419,7 @@ def test_portrait_progress_marks_and_done():
     assert r.of('progress') == [1, 2, 3, 5]               # 마지막은 job total까지 채움
     assert r.of('done') == [True] and fsm.state == F.State.IDLE
     assert io.calls.count('stroke') == 6 and 'plan' not in io.calls and 'plan_portrait' in io.calls
+    assert io.calls.count('pick') == 1 and io.calls.count('place') == 1   # 초상화도 같은 규칙 (뽑고 꽂기)
 
 
 def test_portrait_bad_job_rejected():
