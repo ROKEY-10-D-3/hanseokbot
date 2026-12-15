@@ -57,7 +57,8 @@ class FaceParts:
         self.video = video
         mode = vision.RunningMode.VIDEO if video else vision.RunningMode.IMAGE
         opts = vision.FaceLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(model)),
-                                            running_mode=mode, num_faces=1)
+                                            running_mode=mode, num_faces=1, output_face_blendshapes=True)
+        self.shapes: dict = {}     # 마지막 얼굴의 표정 값 {이름: 0~1}
         self.det = vision.FaceLandmarker.create_from_options(opts)
 
     def landmarks(self, bgr: np.ndarray, ts_ms: int = 0) -> np.ndarray | None:
@@ -66,6 +67,7 @@ class FaceParts:
         res = self.det.detect_for_video(img, ts_ms) if self.video else self.det.detect(img)
         if not res.face_landmarks:
             return None
+        self.shapes = {c.category_name: c.score for c in res.face_blendshapes[0]} if res.face_blendshapes else {}
         h, w = bgr.shape[:2]
         return np.array([(p.x * w, p.y * h) for p in res.face_landmarks[0]])
 

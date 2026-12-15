@@ -76,6 +76,7 @@ class PortraitError(Exception):
 
 _lock = threading.Lock()     # MediaPipe 그래프는 스레드 안전이 아님 → 한 번에 한 장
 _mods = None
+_pipe = None                 # 켜 둔 변환기: 사진마다 새로 만들면 모델 3개를 닫는 데만 1초 넘게 걸림 (12/15 측정)
 _err = None
 
 
@@ -245,12 +246,22 @@ def convert(data: bytes, name: str, direction: str | None = None) -> dict:
     cells = lay["cells"]
     params = m["Params"]()
     with _lock:
-        pipe = m["Pipeline"](video=False, params=params)
-        r = pipe.process(img)
+        global _pipe
+        if _pipe is None:
+            _pipe = m["Pipeline"](video=False, params=params)
+        _pipe.p = params
+        try:
+            r = _pipe.process(img)
+        except Exception:
+            _pipe = None                         # 고장 난 채로 다음 손님에게 쓰지 않게 새로 만듦
+            raise
+        finally:
+            if _pipe is not None:
+                _pipe.forget()                   # 얼굴 정보는 변환기에 남기지 않음 (개인정보)
     if r is None:
         raise PortraitError("얼굴을 찾지 못했어요. 정면을 보고 다시 찍어 주세요 · No face found, please try again")
     strokes = m["make_strokes"]("hybrid", r["mask"], r["lm"], params.min_len_px, params.outer_min_len_px, r["person"],
-                                r.get("edge"))
+                                r.get("edge"), r)
     mm_px = (PORTRAIT_SIDE - 2 * INK_PAD) / params.size
     x0, y0 = lay["box"][0], lay["box"][1]
     ox, oy = x0 + INK_PAD, y0 + INK_PAD

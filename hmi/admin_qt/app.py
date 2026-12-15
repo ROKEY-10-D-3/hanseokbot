@@ -681,7 +681,11 @@ class AdminWindow(QMainWindow):
         self.timed_out.discard(cid)
         pre = ("늦은 결과 (응답 없음 처리 뒤 도착): " if late else "") + ("로봇 노드: " if cmd == "stop" else "")
         ok = r.get("ok") is not False
-        self.add_log(cmd or (self.pending and self.pending["cmd"]) or "?", "ok" if ok else "fail", pre + str(r.get("msg", "")))
+        if cmd == "stop" and "이미 끝남" in str(r.get("msg", "")):
+            # 정지 서비스가 먼저 멈춰 노드가 할 일이 없었던 것: '정지 완료'를 두 번 보이지 않고 알림 한 줄로
+            self.add_log("info", "info", "로봇 노드: 버릴 동작 없음 (정지 서비스로 이미 멈춤)")
+        else:
+            self.add_log(cmd or (self.pending and self.pending["cmd"]) or "?", "ok" if ok else "fail", pre + str(r.get("msg", "")))
         if not ok:
             self.statusBar().showMessage(f"{config.LABEL.get(cmd, cmd)} 실패: {r.get('msg', '')}", 10000)
         if mine:
@@ -794,7 +798,11 @@ class AdminWindow(QMainWindow):
 
     def on_fault(self, f):
         text = describe(f)
-        self.add_log("info", "fail", "로봇 오류 " + text[:160])
+        # 같은 오류가 방금 명령 결과(실패)로 이미 찍혔으면 또 쓰지 않는다 (12/15 가상 QA: 한 번의 정지에 실패 줄이 2~3개)
+        head = text.split("—")[-1].strip()[:24]
+        recent = [self.table.item(r, 3).text() for r in range(min(3, self.table.rowCount())) if self.table.item(r, 3)]
+        if not head or not any(head in m for m in recent):
+            self.add_log("info", "fail", "로봇 오류 " + text[:160])
         self.logs.add_robot_fault(f)
         # 다른 탭을 보고 있어도 놓치지 않게: 창 아래 상태 줄(1분) + 복구 탭 맨 위 + 복구 탭 표시
         self.statusBar().showMessage(f"⚠ 로봇 오류 {f.get('time', '')[11:]}  {text[:180]}", 60000)

@@ -2,13 +2,14 @@
 
     python live.py [--cam 1] [--paper-mm 150]
 
-키: 1 선화(원본 마스크) 2 획 3 혼합(기본) 4 랜드마크(기존 방식)
+키: 1 2 3 눈 크기(1 사진 그대로, 2 보통·기본, 3 크게)   r 또는 화면 클릭: 5초 녹화(3초 뒤 시작, captures/에 저장)   m 그리기 방식(혼합 → 선화 획 → 랜드마크 → 원본 마스크)
     [ ] 선 양(자동 임계값의 목표 선 비율)   - = 선 굵기/단순화   b 배경 제거   space 저장   q/ESC 종료
 """
 from __future__ import annotations
 
 import argparse
 import json
+import sys
 import threading
 import time
 from datetime import datetime
@@ -18,25 +19,30 @@ import cv2
 import numpy as np
 
 from pipeline import Params, Pipeline, make_strokes
+from moles import MIN_FACE_PX
+from wrinkles import ON, expression
 from vectorize import RobotModel, render, stats
 
-MODES = {ord("1"): "mask", ord("2"): "lines", ord("3"): "hybrid", ord("4"): "landmarks"}
+MODES = ["hybrid", "lines", "landmarks", "mask"]     # m 키로 차례로
+REC_WAIT, REC_SEC = 3.0, 5.0      # r 키: 준비 시간, 녹화 시간 [s]
+MIN_PERIOD = 1 / 6      # 획 다시 뽑는 최소 간격 [s]
 CAPTURES = Path(__file__).parent / "captures"
 
 
 class StrokeWorker(threading.Thread):
     """획 추출을 별도 스레드에서. 화면은 카메라 속도로 돌고, 획은 준비되는 대로 바뀐다."""
 
-    def __init__(self):
+    def __init__(self, pipe):
         super().__init__(daemon=True)
+        self.pipe = pipe
         self.cv = threading.Condition()
         self.job = None
         self.result = None  # (strokes, shape, ms)
         self.running = True
 
-    def submit(self, mode, mask, lm, min_len):
+    def submit(self, mode, out, params):
         with self.cv:
-            self.job = (mode, mask, lm, min_len)
+            self.job = (mode, out, params)
             self.cv.notify()
 
     def run(self):
@@ -48,14 +54,26 @@ class StrokeWorker(threading.Thread):
             if job is None:
                 continue
             t = time.perf_counter()
-            mode, mask, lm, min_len = job
-            s = make_strokes(mode, mask, lm, *min_len)
-            self.result = (mode, s, mask.shape, (time.perf_counter() - t) * 1000)
+            mode, out, p = job
+            self.pipe.enrich(out)
+            s = make_strokes(mode, out["mask"], out["lm"], p.min_len_px, p.outer_min_len_px, out["person"], out["edge"], out)
+            used = time.perf_counter() - t
+            self.result = (mode, s, out["mask"].shape, used * 1000)
+            time.sleep(max(0.0, MIN_PERIOD - used))         # 눈으로 보기엔 충분한 속도까지만 (PC를 로봇과 같이 씀)
 
 
 def put(img, text, y, color=(40, 40, 40)):
     cv2.putText(img, text, (10, y), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 3, cv2.LINE_AA)
     cv2.putText(img, text, (10, y), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 1, cv2.LINE_AA)
+
+
+def save_rec(rec):
+    d = CAPTURES / datetime.now().strftime("rec_%Y%m%d_%H%M%S")
+    d.mkdir(parents=True, exist_ok=True)
+    for i, j in enumerate(rec):
+        (d / f"{i:03d}.jpg").write_bytes(j.tobytes())
+    print(f"녹화 저장 {len(rec)}장: {d}", flush=True)
+    return d
 
 
 def save(strokes, frame, crop, preview, st, params, robot):
@@ -80,12 +98,15 @@ def save(strokes, frame, crop, preview, st, params, robot):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cam", type=int, default=1)
+    ap.add_argument("--cam", type=int, default=1 if sys.platform == "win32" else 0)
     ap.add_argument("--paper-mm", type=float, default=150.0, help="그림 한 변 길이(mm) — 시간 추정용")
     ap.add_argument("--width", type=int, default=1280)
     args = ap.parse_args()
 
-    cap = cv2.VideoCapture(args.cam, cv2.CAP_DSHOW)
+    # Windows는 DirectShow, 리눅스는 V4L2 (Ubuntu OpenCV 기본 GStreamer로는 웹캠이 안 열림, 12/15 확인)
+    cap = cv2.VideoCapture(args.cam, cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_V4L2)
+    # MJPG로 받아야 720p가 나옴: 기본(YUYV)이면 이 PC 웹캠은 640×480만 줌 (12/15 확인)
+    cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, args.width)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, args.width * 9 // 16)
     if not cap.isOpened():
@@ -94,7 +115,7 @@ def main():
     params = Params()
     pipe = Pipeline(video=True, params=params)
     robot = RobotModel(mm_per_px=args.paper_mm / params.size)
-    worker = StrokeWorker()
+    worker = StrokeWorker(pipe)
     worker.start()
     mode = "hybrid"
     frozen_until, frozen = 0.0, None
@@ -102,12 +123,22 @@ def main():
     win = "HANSEOKBOT portrait (q: quit)"
     cv2.namedWindow(win, cv2.WINDOW_NORMAL)
 
+    rec, rec_at, rec_msg = [], None, ("", 0.0)
+    clicked = []                                               # 한글 입력 상태면 r 키가 안 먹으므로 화면 클릭으로도 녹화 시작
+    cv2.setMouseCallback(win, lambda ev, *_: clicked.append(1) if ev == cv2.EVENT_LBUTTONDOWN else None)
     while True:
         ok, frame = cap.read()
         if not ok:
             break
         frame = cv2.flip(frame, 1)  # 거울처럼
-        out = pipe.process(frame, int(time.monotonic() * 1000))
+        t_rec = time.time() - rec_at if rec_at else None       # 녹화: 원본 프레임만 메모리에 모았다가 끝나면 저장
+        if t_rec is not None and t_rec >= 0:
+            if t_rec <= REC_SEC:
+                rec.append(cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 95])[1])
+            else:
+                d = save_rec(rec)
+                rec, rec_at, rec_msg = [], None, (f"saved {d.name}", time.time() + 4)
+        out = pipe.process(frame, int(time.monotonic() * 1000), full=False)
         S = params.size
         disp_scale = 720 / S
 
@@ -122,7 +153,7 @@ def main():
                                      cv2.COLOR_GRAY2BGR)
                 st, ms = None, 0
             else:
-                worker.submit(mode, out["mask"], out["lm"], (params.min_len_px, params.outer_min_len_px, out["person"]))
+                worker.submit(mode, out, params)
                 res = worker.result
                 if res and res[0] == mode:
                     _, strokes, shape, ms = res
@@ -132,13 +163,24 @@ def main():
                     right, st, ms, strokes = np.full((720, 720, 3), 255, np.uint8), None, 0, []
             if time.time() < frozen_until and frozen is not None:
                 right = frozen
-            put(right, f"mode {mode}  fps {fps:4.1f}  stroke {ms:4.0f} ms", 20)
+            put(left, f"mode {mode}  fps {fps:4.1f}  stroke {ms:4.0f} ms", 20)
             if st:
-                put(right, f"strokes {st['strokes']}  short<5mm {st['short_lt5mm']}  "
+                put(left, f"strokes {st['strokes']}  short<5mm {st['short_lt5mm']}  "
                            f"est {st['est_time_s'] / 60:.1f} min (est.)", 40)
-            put(right, f"ink {params.ink:.2f} (thresh {params.thresh:.2f})  sigma {params.sigma:.2f}  bg-removal {params.remove_bg}", 60)
+            put(left, f"ink {params.ink:.2f} (thresh {params.thresh:.2f})  sigma {params.sigma:.2f}  bg-removal {params.remove_bg}  eye {params.eye_size} [1-3]", 60)
+            if out is not None and out.get("shapes"):
+                ex = expression(out["shapes"])         # 이 값이 wrinkles.ON을 넘고 주름이 보이면 주름 선을 그림
+                put(left, "  ".join(f"{k} {v:.2f}{'*' if v >= ON[k] else ''}" for k, v in ex.items())
+                    + f"  face {out['face_px']:.0f}px (mole/wrinkle >= {MIN_FACE_PX})", 80)
 
         h = 720
+        msg = None
+        if t_rec is not None and rec_at:
+            msg = f"{-t_rec:.0f}" if t_rec < -0.5 else ("GO" if t_rec < 0.5 else f"REC {max(0, REC_SEC - t_rec):.0f}")
+        elif time.time() < rec_msg[1]:
+            msg = rec_msg[0]
+        if msg:
+            cv2.putText(left, msg, (30, 110), cv2.FONT_HERSHEY_SIMPLEX, 1.2 if "saved" in msg else 3.0, (0, 0, 230), 5, cv2.LINE_AA)
         view = np.hstack([cv2.resize(left, (int(left.shape[1] * h / left.shape[0]), h)), right])
         cv2.imshow(win, view)
 
@@ -149,8 +191,14 @@ def main():
         k = cv2.waitKey(1) & 0xFF
         if k in (ord("q"), 27):
             break
-        if k in MODES:
-            mode = MODES[k]
+        if (k == ord("r") or clicked) and rec_at is None:
+            rec, rec_at = [], time.time() + REC_WAIT
+            print("녹화 준비", flush=True)
+        clicked.clear()
+        if k in (ord("1"), ord("2"), ord("3")):
+            params.eye_size = k - ord("0")
+        elif k == ord("m"):
+            mode = MODES[(MODES.index(mode) + 1) % len(MODES)]
         elif k == ord("["):
             params.ink = max(0.04, params.ink - 0.02)
         elif k == ord("]"):
@@ -169,6 +217,8 @@ def main():
             put(frozen, f"saved: {d.name}", 80, (0, 120, 0))
             print("saved", d)
 
+    if rec:
+        save_rec(rec)                                          # 녹화 중에 닫아도 찍은 데까지는 남김
     worker.running = False
     cap.release()
     cv2.destroyAllWindows()

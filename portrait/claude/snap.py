@@ -49,7 +49,8 @@ def main():
         tiles = [r["crop"], cv2.cvtColor(255 - r["mask"], cv2.COLOR_GRAY2BGR)]
         for m in MODES:
             t = time.perf_counter()
-            s = make_strokes(m, r["mask"], r["lm"], params.min_len_px, params.outer_min_len_px, r["person"])
+            s = make_strokes(m, r["mask"], r["lm"], params.min_len_px, params.outer_min_len_px, r["person"],
+                             r["edge"], r)
             ms = (time.perf_counter() - t) * 1000
             st = stats(s, robot)
             rows.append({"image": Path(path).name, "mode": m, **st, "pipe_ms": round(t_pipe), "stroke_ms": round(ms)})

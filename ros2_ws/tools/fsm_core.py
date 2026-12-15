@@ -649,8 +649,8 @@ class HanseokFSM:
             self.io.home(self.check)
             return '홈 도착'
         if cmd == 'lift':
-            self.io.lift(self.cfg.lift_mm, self.check)
-            return f'{self.cfg.lift_mm:.0f} mm 올림'
+            msg = self.io.lift(self.cfg.lift_mm, self.check)      # 실제로 얼마나 올렸는지 (RealIO, 12/15)
+            return msg or f'{self.cfg.lift_mm:.0f} mm 올림'
         if cmd in ('pen_pick', 'pen_place'):            # E2 이중 동작: 움직이기 전에 거절 (pen_station.py와 같은 규칙, 12/15)
             hand = self.io.pen_in_hand()
             if cmd == 'pen_pick' and hand is True:

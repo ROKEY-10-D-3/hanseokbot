@@ -152,7 +152,7 @@ class RecoveryPanel(QWidget):
         while self.table.rowCount() > 30:
             self.table.removeRow(self.table.rowCount() - 1)
         if a.get("level", 0) >= 2:
-            self.win.add_log("info", "info", f"두산 알람 {a.get('code')}: {a.get('msg', '')[:80]}")
+            self.win.add_log("info", "info", f"두산 알람 {a.get('code')}: {a.get('msg') or '(설명 없음 — 펜던트 알람 기록에서 확인)'}"[:120])
         self.win.refresh()
 
     def on_control_done(self, ok, msg):
@@ -260,8 +260,9 @@ class RecoveryPanel(QWidget):
         w = self.win
         out = []
         if w.robot_state == "error":
-            err = (w.node_detail or {}).get("error") or "이유 모름"
-            out.append(f"로봇 노드 오류: {err} → (붓이 종이에 닿아 있으면 ③ 위로 올리기) ④ 홈 이동을 누르면 '대기'로 돌아옵니다.")
+            # 오류 문구 자체는 위 '마지막 로봇 오류' 줄과 상태 카드에 있으므로 여기서는 할 일만 (같은 문장 반복 줄임)
+            err = "" if self.lb_fault.isVisible() else f" ({(w.node_detail or {}).get('error') or '이유 모름'})"
+            out.append(f"로봇 노드 오류{err} → 붓이 종이에 닿아 있으면 ③ 위로 올리기, 그다음 ④ 홈 이동을 누르면 '대기'로 돌아옵니다.")
         if w.pen_drop_active():
             out.append("붓펜 낙하 신호가 계속 옵니다 → 붓펜을 거치대에 꽂고 [로봇] 탭 '펜 들기'로 다시 집으면 멈춥니다.")
         return "  ".join(out)

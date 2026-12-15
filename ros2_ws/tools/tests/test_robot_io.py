@@ -161,6 +161,15 @@ class FakeD:
         self.calls.append('sol')
         return 2
 
+    joints = -1                                             # get_current_posj 반환 (-1 = 실패, DSR_ROBOT2.py)
+
+    def get_current_posj(self):
+        return self.joints
+
+    def movel(self, *a, **kw):
+        self.calls.append('movel')
+        return 0
+
 
 class FakeRobot:
     ori = (0, 180, 0)
@@ -203,11 +212,51 @@ def real_io(D, writer):
 
 
 class FakeSt:
+    HOME = [0.0, 0.0, 90.0, 0.0, 90.0, 0.0]
+
     def __init__(self, D):
         self.D = D
 
     def home(self, held=None):
         self.D.calls.append('home')
+
+    def home_joints(self, held):
+        return list(self.HOME)
+
+
+def test_home_reports_error_when_stopped_on_the_way(writer):
+    # 12/15 가상 QA: 관리자 정지로 홈 이동 중간에 멈춰도 movej가 돌아와 '홈 도착'·IDLE로 보고했음
+    D = FakeD([])
+    io = real_io(D, writer)
+    io.st, io.lift_if_touching, io.pen_in_hand = FakeSt(D), (lambda: None), (lambda: False)
+    io.robot_state_fault = lambda: None
+    D.joints = [0.0, 0.0, 90.0, 0.0, 90.0, 0.0]
+    io.home(lambda: None)                                   # 홈 관절이면 통과
+    D.joints = [0.0, 12.0, 80.0, 0.0, 90.0, 0.0]
+    with pytest.raises(F.RobotFault) as e:
+        io.home(lambda: None)
+    assert e.value.code == 'E9' and not e.value.can_move and 'stop' in D.calls
+    D.joints = -1                                           # 관절을 못 읽으면 확인만 건너뜀
+    io.home(lambda: None)
+
+
+def test_lift_reports_error_when_stopped_short(writer):
+    # 12/15 가상 QA: 100 mm 올리는 중 정지로 7 mm에서 멈췄는데 '100 mm 올림'·IDLE로 보고했음
+    D = FakeD([])
+    io = real_io(D, writer)
+    io.ps = {'pick_speed': (10, 10)}
+    io.robot_state_fault = lambda: None
+    io._ret = lambda r, what: None
+    io.r.pos = (0.0, 0.0, 300.0)
+    D.movel = lambda *a, **kw: setattr(io.r, 'pos', (0.0, 0.0, 400.0)) or 0
+    io.lift(100, lambda: None)                              # 다 올라갔으면 통과
+    D.movel = lambda *a, **kw: setattr(io.r, 'pos', (0.0, 0.0, 407.0)) or 0
+    with pytest.raises(F.RobotFault) as e:
+        io.lift(100, lambda: None)
+    assert '위로 올리기' in e.value.msg and not e.value.can_move
+    io.writer = type('Wr', (), {'safe': 10.0, 'ink_z': staticmethod(lambda x, y: 0.0)})()
+    D.movel = lambda *a, **kw: 0                            # 이미 높아 못 올라감 (안 움직임) → 오류 아님, 안내
+    assert '더 올리지 않음' in io.lift(100, lambda: None)
 
 
 def test_spline_polls_until_idle(writer):

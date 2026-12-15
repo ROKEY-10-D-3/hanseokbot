@@ -712,20 +712,49 @@ class RealIO:
         try:
             self.lift_if_touching()
             check()
-            self.st.home(held=bool(self.pen_in_hand()))   # 쥐었으면 붓펜 쥔 홈 (robot.home_pen_posj, 12/15)
+            held = bool(self.pen_in_hand())
+            self.st.home(held=held)                       # 쥐었으면 붓펜 쥔 홈 (robot.home_pen_posj, 12/15)
+            self._home_arrived(held)
             self._home_sol()
         except F.RobotFault:
             raise
         except BaseException as e:  # noqa: BLE001
             raise self.robot_state_fault() or _fault(e)
 
+    HOME_ARRIVE_DEG = 1.0                             # 홈(movej)이 끝났다고 돌아왔을 때 관절이 이만큼 넘게 다르면 이상
+
+    def _home_arrived(self, held):
+        """홈 movej가 돌아온 뒤 정말 홈 관절에 있는지 (12/15 가상 QA: 관리자 정지(move_stop)로 중간에 멈춰도
+        movej가 예외 없이 돌아와 '홈 도착'으로 보고하고 IDLE이 됨). get_current_posj는 실패하면 -1(DSR_ROBOT2.py 917줄)."""
+        q = self.r.D.get_current_posj()
+        if not isinstance(q, (list, tuple)) or len(q) < 6:
+            self.log('홈 도착 확인 못 함 (get_current_posj 실패)')
+            return
+        target = self.st.home_joints(held)
+        d = max(abs(float(a) - float(b)) for a, b in zip(q[:6], target[:6]))
+        if d <= self.HOME_ARRIVE_DEG:
+            return
+        try:
+            self.stop_motion()
+        except Exception:  # noqa: BLE001
+            pass
+        f = self.robot_state_fault()
+        raise f or F.RobotFault('E9', f'홈 이동: 홈 관절에서 최대 {d:.1f}° 떨어져 멈춤 (정지했거나 이상 이동)', can_move=False)
+
     def lift(self, mm, check):
         check()
         D = self.r.D
         v, a = self.ps['pick_speed']
+        p0 = self.r.current()
         self._ret(D.movel(self.r._posx(0, 0, mm, 0, 0, 0), vel=v, acc=a, ref=D.DR_BASE, mod=D.DR_MV_MOD_REL),
                   f'movel(+{mm:g} mm)')
-
+        # 12/15 가상 QA: 올리는 중 관리자 정지(move_stop)로 7 mm에서 멈췄는데 '100 mm 올림'으로 보고하고 IDLE이 됨.
+        # 또 팔이 이미 높아(가상 시작 자세 z 1035) 목표에 못 가면 movel이 움직이지 않고 0을 돌려줌 → 그때는 오류가 아니라 안내
+        p1 = self.r.current()
+        if math.dist(p0, p1) < 0.5 and p1[2] >= self.writer.ink_z(p1[0], p1[1]) + self.writer.safe:
+            return f'이미 높아서 더 올리지 않음 (z {p1[2]:.0f} mm)'
+        self._arrived([p0[0], p0[1], p0[2] + mm], f'위로 올리기(+{mm:g} mm)')
+        return f'{mm:g} mm 올림'
 
     def grip(self, close):
         import pen_state as PST
