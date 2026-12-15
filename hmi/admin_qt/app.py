@@ -100,6 +100,7 @@ QTableWidget { background: #fffdf8; alternate-background-color: #faf6ee; border:
 QHeaderView::section { background: #fffdf8; color: #8a7f72; border: none; border-bottom: 1px solid #ece4d4;
   padding: 7px 8px; font-weight: 600; font-size: 12px; }
 QGroupBox QTableWidget { border: none; border-radius: 0; }
+QTableWidget#cmdLog { font-size: 15px; }
 QLabel#light { color: #b9ad98; font-size: 12px; padding: 0 4px; }
 QPushButton#modeBtn { background: transparent; color: #d8ccb6; border: 1px solid #5c5248; border-radius: 14px; padding: 5px 14px; }
 QPushButton#modeBtn[dev="true"] { background: #b5772b; color: white; border: none; }
@@ -414,10 +415,15 @@ class AdminWindow(QMainWindow):
         for i in range(3):
             h.setSectionResizeMode(i, QHeaderView.ResizeToContents)
         h.setStretchLastSection(True)
-        self.table.setMinimumHeight(90)
+        # 12/15 사용자: 아래 기록 칸이 너무 작아 보기 힘듦 → 기본 높이를 키우고(위:아래 = 3:2), 긴 메모는 줄바꿈해 다 보이게
+        self.table.setObjectName("cmdLog")
+        self.table.setWordWrap(True)
+        self.table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
+        self.table.setMinimumHeight(260)
         self.split.addWidget(self.table)
-        self.split.setStretchFactor(0, 4)
-        self.split.setStretchFactor(1, 1)
+        self.split.setStretchFactor(0, 3)
+        self.split.setStretchFactor(1, 2)
+        self.split.setSizes([600, 400])
 
     def _sim_box(self):
         box = QGroupBox("시뮬레이션: 로봇 상황 흉내")
@@ -498,7 +504,7 @@ class AdminWindow(QMainWindow):
         if self.pending:
             el = int(now - self.pending["t0"])
             self.lb_pending.setText(f"결과 기다리는 중: {config.LABEL.get(self.pending['cmd'])} "
-                                    f"({el}초 / {int(config.ADMIN_CMD_TIMEOUT_S)}초)")
+                                    f"({el}초 / {int(config.cmd_timeout_s(self.pending['cmd']))}초)")
         else:
             self.lb_pending.setText("")
         if calib:
@@ -532,7 +538,7 @@ class AdminWindow(QMainWindow):
         self.add_log(cmd, "sent", f"id {cid}")
         if cmd not in config.ALWAYS:
             t = QTimer(self, singleShot=True, timeout=lambda: self.on_timeout(cid))
-            t.start(int(config.ADMIN_CMD_TIMEOUT_S * 1000))
+            t.start(int(config.cmd_timeout_s(cmd) * 1000))
             self.pending = {"id": cid, "cmd": cmd, "t0": time.monotonic(), "timer": t}
         self.refresh()
 
@@ -543,7 +549,7 @@ class AdminWindow(QMainWindow):
         cmd = self.pending["cmd"]
         self.timed_out.add(cid)
         self.pending = None
-        self.add_log(cmd, "timeout", f"{int(config.ADMIN_CMD_TIMEOUT_S)}초 안에 결과 없음 — 로봇 노드·펜던트 확인")
+        self.add_log(cmd, "timeout", f"{int(config.cmd_timeout_s(cmd))}초 안에 결과 없음 — 로봇 노드·펜던트 확인")
         self.refresh()
 
     def stop(self):
@@ -628,6 +634,8 @@ class AdminWindow(QMainWindow):
                 it.setFont(f)
             if i == 2:
                 it.setForeground(QColor(color))
+            if i == 3:
+                it.setToolTip(v)
             self.table.setItem(0, i, it)
         while self.table.rowCount() > config.LOG_ROWS:
             self.table.removeRow(self.table.rowCount() - 1)
