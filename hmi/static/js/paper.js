@@ -203,6 +203,27 @@ HS.paper = (function () {
     }
 
     const ink = el('g', { class: 'ink' });
+    // opts.strokes: 로봇이 쓸 먹을 글자별·획별로 (서버 /api/text-preview, 12/15 작성 중 화면 획 단위).
+    // 글자 하나 = <g class="chg">, 획 하나 = <g class="pst"> (선분마다 실제 폭). 글자 수가 안 맞으면 글꼴로.
+    const strokes = opts.strokes;
+    if (strokes && strokes.length === r.cells.filter((c) => c.ch !== ' ').length) {
+      strokes.forEach((chr) => {
+        const cg = el('g', { class: 'chg' });
+        chr.forEach((st) => {
+          const g = el('g', { class: 'pst' });
+          for (let i = 1; i < st.length; i++) {
+            const w = (st[i - 1][2] + st[i][2]) / 2;
+            if (w <= 0) continue;
+            g.appendChild(el('line', { x1: st[i - 1][0], y1: st[i - 1][1], x2: st[i][0], y2: st[i][1], 'stroke-width': w.toFixed(2) }));
+          }
+          cg.appendChild(g);
+        });
+        ink.appendChild(cg);
+      });
+      svg.appendChild(ink);
+      box.appendChild(svg);
+      return;
+    }
     r.cells.forEach((c) => {
       ink.appendChild(el('text', {
         class: 'ch' + (bad.includes(c.ch) ? ' bad' : ''),

@@ -237,6 +237,30 @@ class Writer:
             raise ValueError('붓펜 측정표(writing.lut) 없음')
         return DP.ink_preview(steps, self.ws, self.lut_rows, self.offset)
 
+    def text_preview(self, text):
+        """plan()과 같은 글자 획(가운데 정렬·끝처리·시작 경사·측정표)으로 종이에 남을 먹, 글자별·획별 (12/15 사용자:
+        작성 중 화면을 획 단위로). → [[stroke, ...], ...] 공백 뺀 글자 순서 = 로봇 진행 순서,
+        stroke = [[x, y, width_mm], ...] 종이 mm (왼쪽 위 원점). 획 수가 plan()과 같아 robot_detail 획 번호와 맞음."""
+        import draw_portrait as DP
+        if not self.lut_rows:
+            raise ValueError('붓펜 측정표(writing.lut) 없음')
+        missing = sorted({c for c in text if c != ' ' and c not in self.glyphs})
+        if missing:
+            raise F.Reject(f"글자 데이터 없음 {' '.join(missing)}")
+        try:
+            places, _ = self.WT.center_places(self.ws, text, self.cell, self.line)
+        except ValueError as e:
+            raise F.Reject(str(e))
+        out = []
+        for ch, u, v, size in places:
+            if ch == ' ':
+                continue
+            strokes = self.WT.plan_text(self.ws, self.glyphs, ch, self.cell, self.pmin, self.pmax, press=self.press,
+                                        places=[(ch, u, v, size)])
+            steps = [(self._proc(s)[0], i + 1, False) for i, s in enumerate(strokes)]
+            out.append([g[0] for g in DP.ink_preview(steps, self.ws, self.lut_rows, self.offset)])
+        return out
+
     def warmup_path(self):
         """마지막 plan()의 길들이기 선 (글자 자리에 따라 위치가 바뀜). 자리가 없으면 빈 목록."""
         return list(self._warm)

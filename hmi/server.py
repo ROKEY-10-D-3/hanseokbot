@@ -351,6 +351,16 @@ def release_lock():
 app.include_router(portrait_api.router)
 
 
+@app.get("/api/text-preview")
+def text_preview(text: str):
+    """작성 중 화면: 로봇이 쓸 글자별·획별 먹 (로봇 노드와 같은 계획, 12/15 획 단위 표시).
+    {"chars": [[stroke, ...], ...]} stroke = [[x, y, 폭 mm], ...] 종이 mm. 못 만들면 503 (화면은 글꼴로)."""
+    chars = portrait_api.portrait.text_preview(text[:200])
+    if chars is None:
+        raise HTTPException(503, "획 미리보기를 만들 수 없음")
+    return {"chars": chars}
+
+
 # ───────────────────────── 영→한 번역 (오프라인) ─────────────────────────
 @app.get("/api/translate")
 def translate_status():

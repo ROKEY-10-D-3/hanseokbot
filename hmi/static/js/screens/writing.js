@@ -273,23 +273,43 @@ HS.writing = (function () {
     finishLog(result, detail);
   }
 
-  /** 작성 중 화면 그리기: A5 종이 칸 위치에 흐린 밑글씨(SVG), 완료한 글자는 .inked (먹색) */
+  /** 작성 중 화면 그리기: A5 종이 칸 위치에 흐린 밑글씨(SVG), 완료한 글자는 .inked (먹색).
+   *  글씨는 서버에서 로봇이 쓸 획을 받아 획 단위로 다시 그린다 (12/15 사용자: 획별로). 못 받으면 글꼴 그대로. */
+  let lastN = 0;
+  let buildSeq = 0;
   function build(j) {
-    if (isPortrait(j)) HS.paper.renderPortrait($('#writePaper'), j.portrait, { fade: true });
-    else HS.ui.setPaper($('#writePaper'), j.text, { fade: true });
+    const seq = ++buildSeq;
+    if (isPortrait(j)) { HS.paper.renderPortrait($('#writePaper'), j.portrait, { fade: true }); return; }
+    HS.ui.setPaper($('#writePaper'), j.text, { fade: true });
+    HS.api.textPreview(j.text).then((d) => {
+      if (seq !== buildSeq || !d || !d.chars) return;
+      HS.paper.render($('#writePaper'), j.text, { fade: true, strokes: d.chars });
+      render(lastN);
+    }).catch((e) => console.info('[writing] 획 미리보기 없음 (글꼴로 표시)', e && e.message));
   }
 
   function render(n) {
-    // 초상화: 획(.pst) 다음 이름 글자(.ch) 순서 = 로봇 진행률 순서
-    const els = $$('#writePaper .pst, #writePaper .ch');
+    lastN = n;
     const d = !isPortrait(job) ? strokeView : null;
     if (d) n = Math.max(n, d.chars | 0);
-    els.forEach((el, i) => {
-      el.classList.toggle('inked', i < n);
-      // 쓰는 중인 글자: 끝낸 획 비율만큼 진하게 (획마다 한 단계씩)
-      const part = d && i === d.cur_char && i >= n && d.cur_char_strokes > 0 ? d.cur_char_stroke / d.cur_char_strokes : 0;
-      el.style.fill = part > 0 ? `rgba(29, 26, 23, ${(0.09 + 0.91 * part).toFixed(3)})` : '';
-    });
+    const chars = $$('#writePaper .chg');
+    if (chars.length) {
+      // 획 단위: 끝낸 글자는 전부, 쓰는 중인 글자는 끝낸 획까지 먹색
+      chars.forEach((cg, i) => {
+        $$('.pst', cg).forEach((g, k) => {
+          g.classList.toggle('inked', i < n || (!!d && i === d.cur_char && k < d.cur_char_stroke));
+        });
+      });
+    } else {
+      // 초상화: 획(.pst) 다음 이름 글자(.ch) 순서 = 로봇 진행률 순서. 글씨(획 미리보기 없음): 글자 단위
+      const els = $$('#writePaper .pst, #writePaper .ch');
+      els.forEach((el, i) => {
+        el.classList.toggle('inked', i < n);
+        // 쓰는 중인 글자: 끝낸 획 비율만큼 진하게 (획 미리보기를 못 받은 경우)
+        const part = d && i === d.cur_char && i >= n && d.cur_char_strokes > 0 ? d.cur_char_stroke / d.cur_char_strokes : 0;
+        el.style.fill = part > 0 ? `rgba(29, 26, 23, ${(0.09 + 0.91 * part).toFixed(3)})` : '';
+      });
+    }
     if (d) {
       const s = Math.max(0, Math.min(d.strokes, d.stroke | 0));
       $('#writeBar').style.width = (s / d.strokes) * 100 + '%';

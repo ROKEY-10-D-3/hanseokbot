@@ -83,6 +83,7 @@ HS.api = (function () {
     finishLog:     (id, result, detail = '') => request('PUT', '/api/logs/' + id, { result, detail }),
     csvUrl:        ()          => base() + '/api/logs.csv',
     stats:         ()          => request('GET', '/api/stats'),
+    textPreview:   (text)      => request('GET', '/api/text-preview?text=' + encodeURIComponent(text)),   // 작성 중 화면 획 단위 (로봇과 같은 계획)
     // 붓 초상화 (portrait_api.py): 세션 = 이름 + 토큰. 사진은 웹캠(photo) 또는 휴대폰 QR로 들어온다
     portraitStatus: ()         => request('GET', '/api/portrait/status'),
     portraitLayout: (name)     => request('GET', '/api/portrait/layout?name=' + encodeURIComponent(name)),
