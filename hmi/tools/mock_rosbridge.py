@@ -229,6 +229,10 @@ async def handler(ws):
                     print(f"[수신] {T_PORTRAIT} 이름 '{info.get('name')}', 진행률 끝 {info.get('total')} ({len(data)} B)")
                 except ValueError:
                     print(f"[수신] {T_PORTRAIT} (JSON 아님)")
+                if fsm is not None:                  # 로봇 노드와 같은 길 (12/15)
+                    import hanseokbot_node as N
+                    N.Bridge.on_draw_portrait(fsm, data)
+                    continue
                 if admin_job and not admin_job.done():
                     await publish(T_DONE, False)
                     continue

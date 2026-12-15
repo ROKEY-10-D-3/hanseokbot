@@ -66,6 +66,18 @@ class SimIO:
         self._maybe_fail('plan')
         return F.Plan(text, [(c, [(c, k) for k in range(STROKES_PER_CHAR)]) for c in text if c != ' '])
 
+    def plan_portrait(self, job):
+        """붓 초상화 흉내: 초상화 획마다 1묶음(획 1개), 이름 글자마다 1묶음. 진행률 = 1 … job total."""
+        self._maybe_fail('plan')
+        n_p = len(job['portrait']['strokes'])
+        cells = job['name'].get('cells', [])
+        groups = [(f'획{k + 1}', [('p', k)]) for k in range(n_p)]
+        groups += [(c['ch'], [(c['ch'], k) for k in range(STROKES_PER_CHAR)]) for c in cells]
+        marks = list(range(1, len(groups) + 1))
+        if job.get('total') and marks:
+            marks[-1] = max(marks[-1], int(job['total']))
+        return F.Plan(job['name'].get('text', ''), groups, marks=marks, kind='portrait')
+
     def pick(self, check):
         self._maybe_fail('pick')
         self._wait(self.admin_sec['pen_pick'], check)

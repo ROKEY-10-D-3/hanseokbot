@@ -35,6 +35,15 @@ class FakeIO:
         self._f('plan')
         return F.Plan(text, [(c, [f'{c}1', f'{c}2']) for c in text if c != ' '])
 
+    def plan_portrait(self, job):                     # 초상화 획 2개(획당 조각 2개) + 이름 글자, 끝 = total
+        self._f('plan_portrait')
+        n = len(job['portrait']['strokes'])
+        groups = [(f'#{k + 1}', [f'p{k}a', f'p{k}b']) for k in range(n)]
+        groups += [(c, [f'{c}1']) for c in job['name']['text']]
+        marks = list(range(1, len(groups) + 1))
+        marks[-1] = max(marks[-1], job.get('total') or 0)
+        return F.Plan(job['name']['text'], groups, marks=marks, kind='portrait')
+
     def pick(self, check): self._f('pick'); self.hand = True
     def warmup(self, check): self._f('warmup')
 
@@ -369,3 +378,52 @@ def test_unknown_pen_without_width_does_not_pick():           # 폭을 못 읽�
     fsm.submit_admin(2, 'home'); fsm.run_once(0)
     fsm.submit_text('봇'); fsm.run_once(0)
     assert r.of('done')[-1] is True and io.calls.count('pick') == 1
+
+
+# ------------------------------------------------ 붓 초상화 (12/15, /hanseokbot/draw_portrait)
+def pjob(total=None):
+    j = {'portrait': {'strokes': [[[30, 30, 1.0]], [[40, 40, 1.0]]]}, 'name': {'text': '봇봇', 'cells': []}}
+    if total:
+        j['total'] = total
+    return j
+
+
+def test_portrait_progress_marks_and_done():
+    fsm, io, r = make()
+    fsm.submit_portrait(pjob(total=5))
+    assert fsm.run_once(0)
+    assert r.of('progress') == [1, 2, 3, 5]               # 마지막은 job total까지 채움
+    assert r.of('done') == [True] and fsm.state == F.State.IDLE
+    assert io.calls.count('stroke') == 6 and 'plan' not in io.calls and 'plan_portrait' in io.calls
+
+
+def test_portrait_bad_job_rejected():
+    fsm, io, r = make(reject=True)
+    fsm.submit_portrait({'name': {'text': '봇'}})          # portrait 없음
+    fsm.run_once(0)
+    assert len(r.of('reject')) == 1 and 'stroke' not in io.calls and fsm.state == F.State.IDLE
+
+
+def test_portrait_plan_reject():
+    fsm, io, r = make(faults={'plan_portrait': [F.Reject('여백에 닿음')]})
+    fsm.submit_portrait(pjob()); fsm.run_once(0)
+    assert r.of('done') == [False] and 'pick' not in io.calls
+
+
+def test_portrait_while_writing_ignored_and_admin_rejected():
+    fsm, io, r = make(reject=True)
+    fsm.submit_text('봇')
+    fsm.submit_portrait(pjob())                            # 글씨 주문이 줄에 있으면 무시 (글씨와 같은 규칙)
+    fsm.run_once(0)
+    assert io.calls.count('plan_portrait') == 0
+    fsm.submit_admin(1, 'home')
+    fsm.submit_portrait(pjob())                            # 관리자 동작 대기 중이면 거절
+    assert r.of('reject')[-1] == '관리자 동작 중'
+
+
+def test_portrait_stop_goes_error():
+    fsm, io, r = make(hand=True)
+    fsm.submit_portrait(pjob())
+    io.stroke_hook = lambda s: s == 'p0a' and fsm.submit_admin(5, 'stop')
+    fsm.run_once(0)
+    assert fsm.state == F.State.ERROR and r.of('done') == [False] and io.calls.count('stroke') == 1

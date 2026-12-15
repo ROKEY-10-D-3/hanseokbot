@@ -89,6 +89,42 @@ def test_warmup_inside_writing_area(writer):
         assert u0 - 1e-6 <= u <= u1 + 1e-6 and v0 - 1e-6 <= v <= v1 + 1e-6
 
 
+def portrait_job(writer, strokes=None):
+    w = writer.ws['workspace']
+    (pw, ph), m = w['size_mm'], w['margin_mm']
+    strokes = strokes or [[[m + 10, m + 10, 0.5], [m + 40, m + 10, 1.0], [m + 70, m + 20, 2.0]],
+                          [[m + 20, m + 50, 1.2], [m + 20, m + 80, 1.2]]]
+    cells = [{'ch': '봇', 'x': pw - m - 30, 'y': ph - m - 30, 'size': 15.0}]
+    return {'paper': {'w': pw, 'h': ph, 'margin': m}, 'portrait': {'strokes': strokes},
+            'name': {'text': '봇', 'cells': cells}, 'total': len(strokes) + len(cells)}
+
+
+def test_plan_portrait_groups_by_progress(writer):         # 12/15: 노드의 붓 초상화 = draw_portrait.plan + 기울여 잡은 ws
+    import draw_portrait as DP
+    job = portrait_job(writer)
+    p = writer.plan_portrait(job)
+    assert p.kind == 'portrait' and p.marks == [1, 2, 3] and p.total == 3
+    steps = DP.plan(job, writer.ws, writer.cfg, glyphs=writer.glyphs)
+    assert p.n_strokes == len(steps)                       # 조각 수 그대로, 진행률 지점에서만 묶음이 끊김
+    for _, sts in p.chars:
+        for entry, pts, exit_ in sts:
+            assert entry[2] > pts[0][2] and exit_[2] > pts[-1][2]   # 위에서 내려와 그리고 들어 올림
+
+
+def test_plan_portrait_rejects(writer):
+    w = writer.ws['workspace']
+    with pytest.raises(F.Reject):                           # 여백 밖 점
+        writer.plan_portrait(portrait_job(writer, [[[1, 1, 1.0], [5, 5, 1.0]]]))
+    bad = portrait_job(writer)
+    bad['name']['cells'][0]['ch'] = '★'
+    with pytest.raises(F.Reject):                           # 글자 데이터에 없는 이름 글자
+        writer.plan_portrait(bad)
+    bad = portrait_job(writer)
+    bad['paper']['w'] = w['size_mm'][0] + 50
+    with pytest.raises(F.Reject):                           # 보정한 종이와 크기가 다름
+        writer.plan_portrait(bad)
+
+
 class FakeD:
     DR_BASE, DR_MVS_VEL_CONST, DR_MV_MOD_REL = 0, 1, 1
 

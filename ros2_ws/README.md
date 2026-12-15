@@ -53,14 +53,15 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
 - 쓰기 값은 `write_text.py` CLI 기본값과 같다(`robot_io.Writer`). 쓰기가 끝나면 펜을 쥔 채 홈. 꽂기는 꺼 둠(`place_after_job`).
 - 시험: `python3 -m pytest ros2_ws/tools/tests -q` (FSM·노드 연결·실제 동작 판정·launch 구조, 로봇 없이). 화면까지: `hmi/TESTING.md` A절 `--fsm`.
 
-- 12/15 main(#22~#27) 반영: 노드도 **기울여 깊게 잡기**(robot.yaml `tilt_grip`, 자세 A 90 B 150 C 90, 거치대 잡는 z `grip_z_mm`)로 집고 씀(`robot_io.Writer`가 `workspace_lib.setup_grip`을 write_text와 같이 부름). 여백 25 mm 침범 검사·길들이기 선 쓰기 영역 안도 같음. 관리자 조작은 PyQt 앱(`hmi/admin_qt`)이 `/hanseokbot/admin_cmd`로 보냄(웹 로봇 조작 없음). 붓 초상화 `/hanseokbot/draw_portrait`는 노드가 **아직 안 받음**
+- 12/15 main(#22~#27) 반영: 노드도 **기울여 깊게 잡기**(robot.yaml `tilt_grip`, 자세 A 90 B 150 C 90, 거치대 잡는 z `grip_z_mm`)로 집고 씀(`robot_io.Writer`가 `workspace_lib.setup_grip`을 write_text와 같이 부름). 여백 25 mm 침범 검사·길들이기 선 쓰기 영역 안도 같음. 관리자 조작은 PyQt 앱(`hmi/admin_qt`)이 `/hanseokbot/admin_cmd`로 보냄(웹 로봇 조작 없음). 붓 초상화 `/hanseokbot/draw_portrait`도 노드가 받음(12/15, 아래)
+- 12/15 붓 초상화: 노드가 `/hanseokbot/draw_portrait`(JSON `{"id","name","total","job"}`)를 받아 글씨와 같은 순서(CHECK → 펜 집기 → 길들이기 선 → 그리기 → 홈)로 그림. 경로 = `draw_portrait.plan()`(기울여 잡은 붓펜 길이), 진행률 = 초상화 획·이름 글자마다 1 … `total`, 실패·거절은 글씨와 같음(`write_rejected` 또는 `write_done(false)`). 손으로 돌리는 `draw_portrait.py` CLI는 아직 수직 잡기 자세라 노드와 다름. **실기 확인 전**
 **ROS PC·실기에서 확인할 것** (12/14 1차 ROS PC QA: fake 6/8, virtual 4/7, real 안 함 → 아래 1·2·3 고침, 다시 확인)
 - 격리: `domain:=99`만으로는 bashrc의 `ROS_DISCOVERY_SERVER`·`ROS_SUPER_CLIENT`가 남음 → 시험 전에 `unset` (virtual도 `domain:=99` 권장)
 - 고친 것: ① 노드 홈(거치대 홈 포함) 뒤마다 팔 자세(solution space)를 다시 읽음. 접속 때 자세로 movejx가 돌아 팔이 뒤집혀 특이점·J1 속도 알람(가상 2-5) ② rosbridge·rosapi를 실행 파일로 직접 띄워 각각 다시 뜸 ③ 화면 로봇 응답 없음 잠금 5초로 켬
 - 2차 ROS PC QA(0a1b90a): fake 9/9, virtual 2/8. 고친 것: ④ 이동마다 도착 확인(목표와 2 mm 넘게 다르면 정지·ERROR, 자동 들기 안 함). 노드 밖 move_stop 뒤 다음 획을 쓰러 가던 문제와, 알람으로 엉뚱한 곳에 멈춘 뒤 계속 가던 문제
 - 남은 문제: 가상에서 획 끝 드는 movel(스플라인 바로 뒤)에서 J1 속도(3210)·특이점(3205) 알람. `write_text.py` 단독, 세로획 끝처리를 꺼도 남 → 노드 문제가 아님. 가상 에뮬레이터는 TCP가 적용되지 않은 것으로 보임(보고 좌표 = 플랜지 계산값). 실기 허공 시험(`--hover-mm 30`)으로 가상만의 문제인지 확인
 - 가상에는 `/onrobot_joint_states`가 없음(2차: `/dsr01/robot_disconnection`은 있음)(있는 것: `/dsr01/gripper_joint_states`) → 첫 작성 전 관리자 `펜 들기` 필요, real에서 이름 확인
-1. `mode:=fake domain:=99`: 화면에서 관람객 작성 1회, 관리자 홈 이동·펜 들기·일시정지·재개·정지 1회씩. `ros2 topic list | grep hanseokbot`이 9개(토픽 7 + write_rejected + robot_detail)
+1. `mode:=fake domain:=99`: 화면에서 관람객 작성 1회, 관리자 홈 이동·펜 들기·일시정지·재개·정지 1회씩. `ros2 topic list | grep hanseokbot`이 10개(토픽 7 + draw_portrait + write_rejected + robot_detail)
 2. 프로세스를 하나씩 `kill`: rosbridge·server.py는 2초 뒤 다시 뜨고 화면이 다시 연결, 노드는 안 뜸(화면 잠김), 드라이버 kill → 전체 종료
 3. `mode:=virtual`: `ros2 service list | grep -E 'move_(stop|pause|resume)'` 이름이 `hmi_topics.py`와 같은지, 관리자 홈 이동, 짧은 글자(`봇`) 작성 순서, 일시정지·재개가 실제로 멈추고 이어지는지, 정지 뒤 `error`
 4. `ros2 topic echo /onrobot_joint_states` 가 DO 방식 그리퍼에서도 나오는지 (안 나오면 펜 위치를 모름 → 첫 작업 전에 관리자 `펜 들기` 필요, 낙하 감시 꺼짐)

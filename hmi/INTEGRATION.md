@@ -106,7 +106,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 | 완료 | `/hanseokbot/write_done` (글씨와 같음) | `std_msgs/Bool` | 로봇 → 웹 | 끝날 때 1번 |
 
 - `job`은 `hmi/portrait.py convert()` 결과입니다. 종이 mm(왼쪽 위 원점, y 아래) 좌표의 초상화 획 `portrait.strokes = [[[x, y, 굵기mm], …], …]`(그리는 순서)과 글 칸 `name.cells = [{ch, x, y, size}]`(세로쓰기 20 mm, 한 열 4자·어절마다 왼쪽으로 열 바꿈, 최대 2열, 오른쪽 끝·아래쪽 맞춤). '이대로 그리기'를 누르면 같은 내용이 `hmi/portraits/<시각>_<토큰>.json`에도 남습니다(다시 찍은 사진·원본 사진은 저장 안 함).
-- 로봇 쪽은 `ros2_ws/tools/draw_portrait.py`의 `plan(job, ws, cfg)` → `run(robot, steps, ws, on_progress=…, should_stop=…)`를 부르면 됩니다. `on_progress(n)`이 위 진행률 숫자를 그대로 줍니다. 손으로 돌리기: `python3 ros2_ws/tools/draw_portrait.py hmi/portraits/<파일>.json --plan`(계획만) / `--hover-mm 30`(허공).
+- 로봇 노드(`ros2_ws/tools/hanseokbot_node.py`)가 이 토픽을 받습니다(12/15, `Bridge.on_draw_portrait` → FSM `submit_portrait`, 글씨와 같은 펜 집기·길들이기·홈 순서, 기울여 잡은 붓펜 길이). 실기 확인 전입니다. 노드 밖에서 손으로 돌릴 때는 `ros2_ws/tools/draw_portrait.py`의 `plan(job, ws, cfg)` → `run(robot, steps, ws, on_progress=…, should_stop=…)`를 부르면 됩니다. `on_progress(n)`이 위 진행률 숫자를 그대로 줍니다. 손으로 돌리기: `python3 ros2_ws/tools/draw_portrait.py hmi/portraits/<파일>.json --plan`(계획만) / `--hover-mm 30`(허공).
 - 글씨와 같은 약속(§2 약속 3·4·8: 한 번에 하나, 쓰는 동안 `writing` 유지, 실패면 `write_done(false)`)을 지킵니다. 초상화 타임아웃은 `config.js PORTRAIT.TIMEOUT_MS`(20분)입니다.
 - 글자 데이터에 없는 글자가 오면 `plan()`이 `ValueError`(글자 데이터에 없음)를 내니 `write_done(false)`를 보내 주세요.
 

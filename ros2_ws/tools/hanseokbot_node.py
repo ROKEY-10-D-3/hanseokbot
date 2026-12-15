@@ -63,6 +63,20 @@ class Bridge:
         fsm.submit_text(data)
 
     @staticmethod
+    def on_draw_portrait(fsm, data: str):
+        """/hanseokbot/draw_portrait {"id","name","total","job"} (12/15, INTEGRATION §2-2). JSON이 아니면 거절."""
+        try:
+            msg = json.loads(data)
+            job = msg['job']
+            if not isinstance(job, dict):
+                raise TypeError('job이 객체가 아님')
+            job.setdefault('total', msg.get('total'))
+        except (ValueError, KeyError, TypeError) as e:
+            fsm.out.log(f'초상화 메시지 형식 오류: {e}')
+            return fsm._reject('초상화 작업 형식이 아님')
+        fsm.submit_portrait(job)
+
+    @staticmethod
     def on_admin_cmd(fsm: F.HanseokFSM, data: str):
         """{"id": n, "cmd": "home"}. JSON이 아니면 문자열 전체를 명령으로 본다 (fake_robot과 같음)."""
         try:
@@ -183,6 +197,7 @@ def main(argv=None):
 
     node.create_subscription(String, T.name('write_text'), lambda m: Bridge.on_write_text(fsm, m.data), 10)
     node.create_subscription(String, T.name('admin_cmd'), lambda m: Bridge.on_admin_cmd(fsm, m.data), 10)
+    node.create_subscription(String, T.name('draw_portrait'), lambda m: Bridge.on_draw_portrait(fsm, m.data), 10)
     # ⚠ 1초 상태 발행: 화면은 5초 안 오면 잠근다 (config.js ROBOT_STATUS_STALE_MS). 지우거나 주기를 늘리지 말 것
     node.create_timer(T.STATUS_PERIOD_S, StatusBeat(fsm, warn=node.get_logger().warning))
 

@@ -16,7 +16,7 @@ TOPICS = {
     'admin_result': (f'{NS}/admin_result', 'std_msgs/String'),     # 로봇 → 화면, JSON {"id","cmd","ok","msg"}
     'write_rejected': (f'{NS}/write_rejected', 'std_msgs/String'), # 로봇 → 화면, 움직이기 전 거절 이유 (화면은 잠그지 않음)
     'robot_detail': (f'{NS}/robot_detail', 'std_msgs/String'),     # 로봇 → (관리자), JSON 상세 상태. 화면 표시는 나중
-    'draw_portrait': (f'{NS}/draw_portrait', 'std_msgs/String'),   # 화면 → 로봇, JSON {"id","name","total","job"} (12/15 #27). 노드는 아직 안 받음
+    'draw_portrait': (f'{NS}/draw_portrait', 'std_msgs/String'),   # 화면 → 로봇, JSON {"id","name","total","job"} (12/15 #27). 노드가 받음 (Bridge.on_draw_portrait)
 }
 
 # 관리자 명령·결과는 웹이 아니라 PyQt 앱(hmi/admin_qt/config.py)이 쓴다 (12/15 #27, 웹 로봇 조작 제거)

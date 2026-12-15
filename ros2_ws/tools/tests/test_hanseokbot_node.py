@@ -242,3 +242,27 @@ def test_status_beat_warns_on_gap_and_swallows_errors():
     now[0] = 4.0                                            # 3초 간격 → 경고
     b()
     assert any('간격 3.0초' in w for w in warns)
+
+
+
+def test_bridge_draw_portrait_with_sim():                   # 12/15 /hanseokbot/draw_portrait
+    import json
+    fsm, io, sent = make()
+    stop, t = run(fsm, lambda: fsm.state == F.State.IDLE)
+    job = {'portrait': {'strokes': [[[30, 30, 1.0]], [[40, 40, 1.0]], [[50, 50, 1.0]]]},
+           'name': {'text': '봇', 'cells': [{'ch': '봇', 'x': 150, 'y': 110, 'size': 15}]}}
+    N.Bridge.on_draw_portrait(fsm, json.dumps({'id': 1, 'name': '봇', 'total': 4, 'job': job}))
+    end = time.monotonic() + 10
+    while not of(sent, 'write_done') and time.monotonic() < end:
+        time.sleep(0.02)
+    stop.set(); t.join(2)
+    assert of(sent, 'write_progress') == [1, 2, 3, 4] and of(sent, 'write_done') == [True]
+    assert 'writing' in of(sent, 'robot_status')
+
+
+def test_bridge_draw_portrait_bad_message():
+    fsm, io, sent = make()
+    fsm.init()
+    for bad in ('not json', '{"id": 1}', '{"job": 3}'):
+        N.Bridge.on_draw_portrait(fsm, bad)
+    assert of(sent, 'write_done') == [False] * 3 and fsm.state == F.State.IDLE

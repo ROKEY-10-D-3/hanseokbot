@@ -119,13 +119,25 @@ class StopRequested(RobotFault):
 
 @dataclass
 class Plan:
-    """write_text 경로 계산 결과를 글자 단위로 묶은 것. strokes 안의 값은 RobotIO가 해석한다(코어는 모름)."""
+    """경로 계산 결과를 진행률 단위로 묶은 것. strokes 안의 값은 RobotIO가 해석한다(코어는 모름).
+    글씨: 묶음 = 글자(공백 제외), 진행률 = 끝낸 글자 수. 붓 초상화(12/15): 묶음 = 초상화 획·이름 글자,
+    진행률 = marks (draw_portrait.plan의 progress 숫자, 끝 = job total)."""
     text: str
-    chars: list  # [(ch, [stroke, ...]), ...]  공백 제외, 쓰는 순서
+    chars: list  # [(이름, [stroke, ...]), ...]  쓰는 순서
+    marks: Optional[list] = None   # 묶음마다 끝나면 보낼 진행률. None이면 1, 2, … (글씨)
+    kind: str = 'text'             # 'text' / 'portrait'
 
     @property
     def n_strokes(self):
         return sum(len(s) for _, s in self.chars)
+
+    def mark(self, i):
+        """i번째(0부터) 묶음을 끝냈을 때 보낼 진행률"""
+        return self.marks[i] if self.marks else i + 1
+
+    @property
+    def total(self):
+        return self.marks[-1] if self.marks else len(self.chars)
 
 
 class RobotIO(Protocol):
@@ -137,6 +149,7 @@ class RobotIO(Protocol):
     def connect(self) -> None: ...
     def pen_in_hand(self) -> Optional[bool]: ...        # 그리퍼 폭으로 판단. 모르면 None
     def plan(self, text: str) -> Plan: ...              # 경로 계산·안전 범위 검사. 못 쓰면 Reject
+    def plan_portrait(self, job: dict) -> Plan: ...     # 붓 초상화 (draw_portrait.plan). 못 그리면 Reject
     def pick(self, check) -> None: ...                  # GraspFailed / NoPen
     def warmup(self, check) -> None: ...                # 길들이기 선
     def write_stroke(self, stroke, check) -> None: ...  # 들기·이동·내리기·스플라인·들기. 끝나면 로봇 상태 확인
@@ -219,8 +232,9 @@ def validate(text: str, cfg: Config) -> str:
 
 @dataclass
 class _Job:
-    kind: str           # 'text' / 'admin'
+    kind: str           # 'text' / 'portrait' / 'admin'
     text: str = ''
+    job: Any = None     # 붓 초상화 작업 (JSON dict)
     cid: Any = None
     cmd: str = ''
 
@@ -310,6 +324,24 @@ class HanseokFSM:
             self.out.log(f'쓰는 중 새 주문 무시: {text!r}')          # E10: 화면은 write_done 전에 다시 안 보냄
             return
         self.out.log(f'{st.value}에서 쓰기 거절: {text!r}')
+        self._reject(f'{st.value} 상태')
+
+    def submit_portrait(self, job):
+        """붓 초상화 (12/15, /hanseokbot/draw_portrait). 받는 규칙은 글씨와 같다 (한 번에 하나, 관리자 동작 중 거절)."""
+        name = (job or {}).get('name', {}).get('text', '') if isinstance(job, dict) else ''
+        with self._lock:
+            st, kind = self._state, self._busy_kind
+            if kind is None and st == State.IDLE:
+                self._busy_kind = 'text'
+                self._jobs.put(_Job('portrait', text=name, job=job))
+                return
+        if st == State.MAINT or kind == 'admin':
+            self.out.log(f'관리자 동작 중 초상화 거절: {name!r}')
+            return self._reject('관리자 동작 중')
+        if st in WRITING_STATES or kind == 'text':
+            self.out.log(f'쓰는 중 새 초상화 무시: {name!r}')
+            return
+        self.out.log(f'{st.value}에서 초상화 거절: {name!r}')
         self._reject(f'{st.value} 상태')
 
     def submit_admin(self, cid, cmd: str):
@@ -421,6 +453,8 @@ class HanseokFSM:
         try:
             if job.kind == 'text':
                 self._run_text(job.text)
+            elif job.kind == 'portrait':
+                self._run_text(job.text, portrait=job.job)
             elif job.kind == 'admin':
                 self._run_admin(job.cid, job.cmd)
             elif job.kind == 'fault':
@@ -450,11 +484,17 @@ class HanseokFSM:
             self.run_once(timeout=0.2)
 
     # ------------------------------------------------ 주문 하나 (CHECK → … → DONE)
-    def _run_text(self, raw: str):
+    def _run_text(self, raw: str, portrait=None):
         self._set(State.CHECK)
         try:
-            text = validate(raw, self.cfg)
-            plan = self.io.plan(text)
+            if portrait is not None:                     # 붓 초상화: 이름은 draw_portrait.plan이 글자 데이터로 검사
+                if not isinstance(portrait, dict) or 'portrait' not in portrait or 'name' not in portrait:
+                    raise Reject('초상화 작업 형식이 아님')
+                text = normalize(raw)
+                plan = self.io.plan_portrait(portrait)
+            else:
+                text = validate(raw, self.cfg)
+                plan = self.io.plan(text)
         except Reject as e:
             self.out.log(f'거절: {e}')
             self._reject(str(e))
@@ -518,7 +558,7 @@ class HanseokFSM:
         k = 0
         for ci, (_, strokes) in enumerate(plan.chars):
             k += len(strokes)
-            ends[k] = ci + 1            # 이 획까지 끝나면 ci+1 글자 완료
+            ends[k] = plan.mark(ci)     # 이 획까지 끝나면 보낼 진행률 (글씨: ci+1 글자)
         i = rec.done_strokes
         while i < len(flat):
             self.check()
@@ -535,9 +575,9 @@ class HanseokFSM:
                 self.out.progress(rec.done_chars)    # 공백 뺀 글자 수, 줄어들지 않음
             self.on_record(rec)
             self._detail()
-        # 획이 없는 글자는 없지만, 혹시 있으면 진행률을 끝까지 채운다
-        if rec.done_chars < len(plan.chars):
-            rec.done_chars = len(plan.chars)
+        # 획이 없는 묶음은 없지만, 혹시 있으면 진행률을 끝까지 채운다 (초상화: job total)
+        if rec.done_chars < plan.total:
+            rec.done_chars = plan.total
             self.out.progress(rec.done_chars)
 
     def _paused(self, why: RobotFault):

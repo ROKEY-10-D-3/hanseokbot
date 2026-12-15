@@ -144,6 +144,50 @@ class Writer:
         self._warm = [self._path(s) for s in (warm or [])]
         return F.Plan(text, chars)
 
+    def plan_portrait(self, job) -> F.Plan:
+        """붓 초상화 (12/15 #27): draw_portrait.plan()을 기울여 잡은 붓펜 길이(self.ws)로 부르고, 진행률 묶음으로 나눈다.
+        묶음 = draw_portrait가 진행률을 보내는 지점까지의 획들 (초상화 획 하나 = 조각 여러 개일 수 있음, 이름 글자 하나).
+        경로는 draw_portrait.run과 같은 stroke_path(lead 0.5, land 0.5, 세로획이면 끝점 바로 위로)."""
+        import draw_portrait as DP
+        try:
+            steps = DP.plan(job, self.ws, self.cfg, glyphs=self.glyphs)
+        except (ValueError, KeyError, TypeError) as e:
+            raise F.Reject(f'초상화 계획 실패: {e}')
+        if not steps:
+            raise F.Reject('초상화에 그릴 획이 없음')
+        groups, marks, cur, raw = [], [], [], []
+        for st, done_n, up_end in steps:
+            cur.append(self._path(st, up_end))
+            raw.append(st)
+            if done_n is not None:
+                groups.append((f'#{done_n}', cur))
+                marks.append(int(done_n))
+                cur = []
+        if cur:                                                # 끝에 진행률 없는 조각이 남으면 마지막 묶음에 붙임
+            if groups:
+                groups[-1][1].extend(cur)
+            else:
+                groups.append(('#1', cur))
+                marks.append(1)
+        total = int(job.get('total') or marks[-1])
+        if marks[-1] < total:
+            marks[-1] = total                                  # 화면은 total까지 차야 완료로 봄
+        for _, sts in groups:                                  # E12 이중 확인 (글씨와 같음)
+            for entry, pts, exit_ in sts:
+                for x, y, z in pts:
+                    if z < self.ink_z(x, y) - self.dmax - 0.05:
+                        raise F.Reject(f'최대 깊이 {self.dmax} mm보다 깊은 점')
+        d = self.WARM                                          # 길들이기 선: 초상화·이름과 떨어진 쓰기 영역 안
+        try:
+            warm, top, gap = self.WT.place_warmup(self.ws, raw, self.offset + d['depth'], d['length'], d['n'], d['top_mm'])
+            if self.WT.ink_outside(self.ws, {'길들이기 선': warm}, self.offset, self.lut_rows):
+                raise SystemExit('여백에 닿음')
+            self.warm_note = f'길들이기 선: 종이 위 끝에서 {top:g} mm (그림까지 {gap:.1f} mm)'
+        except SystemExit as e:
+            warm, self.warm_note = None, f'길들이기 선 생략: {e}'
+        self._warm = [self._path(s) for s in (warm or [])]
+        return F.Plan(job.get('name', {}).get('text', ''), groups, marks=marks, kind='portrait')
+
     def warmup_path(self):
         """마지막 plan()의 길들이기 선 (글자 자리에 따라 위치가 바뀜). 자리가 없으면 빈 목록."""
         return list(self._warm)
@@ -336,6 +380,9 @@ class RealIO:
 
     def plan(self, text):
         return self.writer.plan(text)
+
+    def plan_portrait(self, job):
+        return self.writer.plan_portrait(job)
 
     def warmup(self, check):
         for s in self.writer.warmup_path():
