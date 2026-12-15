@@ -10,6 +10,63 @@
 사용자가 입력한 한글 문구를 **조선궁서체 모양 그대로, 올바른 획순으로, 굵기가 변하는 붓펜 글씨로** 종이에 쓰는 협동로봇 시스템입니다.
 DOOSAN ROKEY 협동로봇 프로젝트(1주, 팀 D-3)의 결과물입니다.
 
+## 한 줄로 전체 실행 (2026-12-15)
+
+```bash
+git checkout main && git pull                           # 저장소 폴더에서, 최신 main
+scripts/run_hanseokbot.sh mode:=real                    # 실제 로봇 (비상정지 버튼 옆에 사람이 있을 때만)
+scripts/run_hanseokbot.sh mode:=real kiosk:=true        # + 관람객 화면을 전체 화면 브라우저로
+scripts/run_hanseokbot.sh mode:=virtual domain:=99      # 두산 에뮬레이터(가상 로봇)
+scripts/run_hanseokbot.sh mode:=fake domain:=99         # 로봇 없이 (가짜 로봇 동작, 화면 시험)
+```
+
+켜지는 것(순서대로, Ctrl+C 한 번이면 전부 꺼짐):
+1. 두산 드라이버 + RG2 (`m0609_rg2_bringup`, real·virtual만). 꺼지면 전체 종료
+2. rosbridge(:9090) + rosapi. 죽으면 2초 뒤 다시
+3. 웹 서버 `hmi/server.py` (:8000). 죽으면 2초 뒤 다시
+4. 로봇 노드 `hanseokbot_node` — real·virtual은 드라이버 뒤 **8초**(`node_delay:=`), fake는 바로(가짜 로봇). 죽어도 다시 안 띄움
+5. 키오스크 브라우저 (`kiosk:=true`일 때만, 기본 chromium)
+
+- **관람객 화면:** http://localhost:8000
+- **PyQt 관리자 앱:** 웹 화면 구석의 관리자 버튼 → 비밀번호(`admin`, `hmi/static/js/config.js`) → 서버가 PyQt 창을 **자동으로** 켭니다. `사용자 모드 복귀`를 누르면 꺼집니다. 직접 켤 일은 보통 없습니다([hmi/admin_qt/README.md](hmi/admin_qt/README.md)).
+- 자세한 것: [ros2_ws/README.md](ros2_ws/README.md) "로봇 노드", [hmi/README.md](hmi/README.md)
+
+### 실행 전에 할 일 (체크리스트)
+
+**처음 한 번 설치** (Ubuntu 24.04 + ROS 2 Jazzy)
+
+- [ ] 두산 드라이버 워크스페이스(ws_dsr, `m0609_rg2_bringup`·`dsr_msgs2` 포함) 빌드. 위치가 `~/ws_cobot_pjt/ws_dsr`가 아니면 실행 때 `WS_DSR=경로 scripts/run_hanseokbot.sh …`
+- [ ] rosbridge: `sudo apt install ros-jazzy-rosbridge-suite`
+- [ ] 웹 서버: `sudo apt install python3-fastapi python3-uvicorn python3-websockets` (또는 `pip install -r hmi/requirements.txt`)
+- [ ] PyQt 관리자 앱: `sudo apt install python3-pyqt5` (pip로 깔지 말 것, ROS rqt와 충돌)
+- [ ] **그리퍼 드라이버용 `pymodbus`** — 없으면 OnRobot 드라이버가 죽어 붓펜 낙하 감시(E6)가 꺼짐(12/15 8차 실기). 버전은 드라이버가 쓰는 import로 고릅니다:
+  ```bash
+  grep -rn "from pymodbus" ~/ws_cobot_pjt/ws_dsr/src | head -3   # ws_dsr 위치에 맞게
+  #   pymodbus.client.sync 가 보이면 → pip3 install --user "pymodbus<3"
+  #   pymodbus.client      만 보이면 → pip3 install --user "pymodbus>=3"   (또는 sudo apt install python3-pymodbus)
+  #   pip가 externally-managed-environment로 막으면 --break-system-packages 추가
+  python3 -c "import pymodbus; print(pymodbus.__version__)"       # 확인
+  ```
+  자세한 것: [ros2_ws/README.md](ros2_ws/README.md) "그리퍼 드라이버(pymodbus)"
+- [ ] 키오스크를 쓸 때만: `chromium` (다른 브라우저면 `browser:=실행파일`)
+- [ ] 선택 — 붓 초상화: `pip install opencv-contrib-python mediapipe` + `sudo apt install python3-qrcode` + 모델 파일(`hmi/README.md` 붓 초상화). 없으면 그 메뉴만 막힘
+- [ ] 선택 — 영→한 번역: 인터넷 될 때 `bash hmi/tools/setup_translate.sh` 한 번. 없으면 번역만 꺼짐
+- [ ] 선택 — 붓글씨 글꼴 `hmi/fonts/ChosunGs.TTF` (저장소에 없음, 따로 받기. 없으면 미리보기만 다른 글꼴)
+
+**매번 켜기 전**
+
+- [ ] `git checkout main && git pull`
+- [ ] 시험(virtual·fake)할 때는 실제 로봇과 섞이지 않게 `unset ROS_DISCOVERY_SERVER ROS_SUPER_CLIENT` 후 `domain:=99`. real은 평소 도메인(기본 70) 그대로
+- [ ] 로봇 전원·펜던트 자동 모드, 보호정지 없음
+- [ ] 붓펜이 **거치대에 꽂혀 있음**(로봇이 직접 집음). 손에 쥐고 있으면 PyQt `펜 꽂기` 먼저
+- [ ] 종이(화선지)가 판 위 제자리에 있음
+- [ ] **비상정지 버튼 옆에 사람**이 있음 (real)
+- [ ] 보정값 확인: `ros2_ws/config/workspace.json` — 기울여 잡은 붓펜 길이 **39.56 mm**, 붓 0점 **−0.15 mm**(12/15 실기 조절)
+  ```bash
+  python3 -c "import json;p=json.load(open('ros2_ws/config/workspace.json'))['pen_zero'];print(p['pen_length_mm'],p['offset_mm'])"
+  ```
+- [ ] 켠 뒤 노드 로그에 `pymodbus 없음`·`/onrobot_joint_states 안 옴`·`…초째 INIT` 경고가 없는지 확인
+
 **문서 사이트:** https://rokey-10-d-3.github.io/hanseokbot/docs/ (프로젝트 허브 · 아키텍처 · 개발 기록 · 트러블슈팅. main에 push하면 1~2분 뒤 반영)
 
 - 로봇: 두산 M0609, OnRobot RG2 그리퍼, 카트리지식 붓펜 (스프링 홀더, 수직 고정)
