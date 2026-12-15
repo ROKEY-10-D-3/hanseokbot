@@ -92,5 +92,34 @@ CONFIRM = {
 }
 
 # 관리자 / 개발자 모드 (2026-12-15): 개발자 모드에서만 옵션 편집·진단 탭이 보임
-DEV_PASSWORD = __import__("os").environ.get("HANSEOKBOT_DEV_PASSWORD", "dev")
+# 개발자 모드 비밀번호: 웹 관리자 입구(static/js/config.js ADMIN_PASSWORD)와 같은 'admin'. 운영 PC에서는 환경변수로 바꿈
+DEV_PASSWORD = __import__("os").environ.get("HANSEOKBOT_DEV_PASSWORD", "admin")
+
+# 한/영 상태로 'admin'을 치면 'ㅁ으ㅑㅜ'처럼 들어오므로 두벌식 자판 위치대로 영문으로 되돌려 비교 (웹 lock.js와 같음)
+_JAMO_KEY = dict(zip("ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔㅁㄴㅇㄹㅎㅗㅓㅏㅣㅋㅌㅊㅍㅠㅜㅡㅃㅉㄸㄲㅆㅒㅖ",
+                     "qwertyuiopasdfghjklzxcvbnmQWERTOP"))
+_JAMO_KEY.update({"ㅘ": "hk", "ㅙ": "ho", "ㅚ": "hl", "ㅝ": "nj", "ㅞ": "np", "ㅟ": "nl", "ㅢ": "ml",
+                  "ㄳ": "rt", "ㄵ": "sw", "ㄶ": "sg", "ㄺ": "fr", "ㄻ": "fa", "ㄼ": "fq", "ㄽ": "ft",
+                  "ㄾ": "fx", "ㄿ": "fv", "ㅀ": "fg", "ㅄ": "qt"})
+_CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
+_JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"
+_JONG = ["", "ㄱ", "ㄲ", "ㄳ", "ㄴ", "ㄵ", "ㄶ", "ㄷ", "ㄹ", "ㄺ", "ㄻ", "ㄼ", "ㄽ", "ㄾ", "ㄿ", "ㅀ",
+         "ㅁ", "ㅂ", "ㅄ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"]
+
+
+def hangul_to_keys(s: str) -> str:
+    """'ㅁ으ㅑㅜ' → 'admin' (완성형 글자는 초·중·종성으로 풀어서)"""
+    out = []
+    for ch in s:
+        c = ord(ch) - 0xAC00
+        if 0 <= c < 11172:
+            jamo = [_CHO[c // 588], _JUNG[(c % 588) // 28], _JONG[c % 28]]
+        else:
+            jamo = [ch]
+        out.extend(_JAMO_KEY.get(j, j) for j in jamo if j)
+    return "".join(out)
+
+
+def dev_password_ok(pw: str) -> bool:
+    return bool(pw) and (pw == DEV_PASSWORD or hangul_to_keys(pw) == DEV_PASSWORD)
 PEN_REPLACE_AT = None         # 붓펜 교체 기준 횟수 (웹 config.js PEN_REPLACE_X와 같게, None = 아직 안 정함)

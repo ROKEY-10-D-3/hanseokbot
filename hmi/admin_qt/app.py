@@ -639,8 +639,8 @@ class AdminWindow(QMainWindow):
             self.set_dev(False)
             return
         from PyQt5.QtWidgets import QInputDialog, QLineEdit as _LE
-        pw, ok = QInputDialog.getText(self, "개발자 모드", "개발자 비밀번호", _LE.Password)
-        if ok and pw == config.DEV_PASSWORD:
+        pw, ok = QInputDialog.getText(self, "개발자 모드", "관리자 비밀번호 (웹 관리자와 같음)", _LE.Password)
+        if ok and config.dev_password_ok(pw):
             self.set_dev(True)
         elif ok:
             self.add_log("info", "fail", "개발자 비밀번호가 맞지 않음")

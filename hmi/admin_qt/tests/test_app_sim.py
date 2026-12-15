@@ -136,3 +136,12 @@ def test_options_hint_only_in_admin_mode(win):
     assert win.options.isHidden() and not win.lb_opt_hint.isHidden()
     win.set_dev(True)
     assert not win.options.isHidden() and win.lb_opt_hint.isHidden()
+
+
+def test_dev_password_is_admin_and_hangul_layout_ok():
+    """개발자 모드 비밀번호 = 웹 관리자와 같은 admin, 한/영 상태로 친 'ㅁ으ㅑㅜ'도 통과"""
+    assert config.DEV_PASSWORD == "admin" or os.environ.get("HANSEOKBOT_DEV_PASSWORD")
+    assert config.dev_password_ok(config.DEV_PASSWORD)
+    assert config.hangul_to_keys("ㅁ으ㅑㅜ") == "admin"
+    assert config.dev_password_ok("ㅁ으ㅑㅜ")
+    assert not config.dev_password_ok("") and not config.dev_password_ok("dev")
