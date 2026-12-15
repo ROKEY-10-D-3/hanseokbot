@@ -1,0 +1,6 @@
+실행: smooth_v16 (2026-12-15, 바탕 커밋 d7507a3)
+입력: outputs/smooth_v15/glyphData_best.json sha256 490a8e265858006e…, glyphData_best_hangul.json sha256 31ba52bec6a96355…, data/chosun_gs/chosun.ttf sha256 4e191bc30d23ce34…
+명령: python3 scripts/fit_shape_v3.py outputs/smooth_v16   (8코어 약 8분, 획 경계 규칙은 scripts/fix_stroke_joins.py)
+설정: ALPHA .02 BETA 1 OFFPEN 25 RAD 45 / KW 3 KE 3 LS .12 (좌·죄 LS 1.5, 페 .5) / 글자별 처리 COPY·HEAD·touch, 2단계 152자(fixes.json)
+환경: opencv-contrib 4.6.0, numpy 1.26.4, scipy 1.11.4
+출력: glyphData_best.json sha256 9361fde7a7c4d698… (902항목, 한글 772), glyphData_best_hangul.json sha256 2bf3cbb27ad96c60…
