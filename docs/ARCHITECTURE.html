@@ -141,9 +141,9 @@ footer{padding:24px 0 40px;color:var(--sub);font-size:13px;border-top:1px solid 
 <tr><td>쓰기 완료</td><td><code>/TEMP_write_done</code></td><td>std_msgs/Bool</td><td>로봇 → 웹</td><td>작업이 끝날 때 (성공·실패)</td></tr>
 <tr><td>붓펜 낙하</td><td><code>/TEMP_pen_dropped</code></td><td>std_msgs/Bool</td><td>로봇 → 웹</td><td>감지 순간부터 다시 꽂을 때까지 1초마다</td></tr>
 <tr><td>로봇 상태</td><td><code>/TEMP_robot_status</code></td><td>std_msgs/String</td><td>로봇 → 웹</td><td>바뀔 때 + 1초마다 (idle·writing·busy·error)</td></tr>
-<tr><td>관리자 명령</td><td><code>/TEMP_admin_cmd</code></td><td>std_msgs/String (JSON)</td><td>웹 → 로봇</td><td>관리자 버튼: home·lift·pen_pick·pen_place·grip_open·grip_close·pause·resume·stop</td></tr>
-<tr><td>관리자 결과</td><td><code>/TEMP_admin_result</code></td><td>std_msgs/String (JSON)</td><td>로봇 → 웹</td><td>명령이 끝날 때 같은 id로 1번 (ok·msg)</td></tr>
-<tr><td>정지</td><td><code>/dsr01/dsr_controller2/motion/move_stop</code></td><td>dsr_msgs2/srv/MoveStop</td><td>웹 → 두산 드라이버</td><td>정지 버튼, stop_mode 1 (DR_QSTOP)</td></tr>
+<tr><td>관리자 명령</td><td><code>/TEMP_admin_cmd</code></td><td>std_msgs/String (JSON)</td><td>PyQt 앱 → 로봇</td><td>관리자 버튼: home·lift·pen_pick·pen_place·grip_open·grip_close·pause·resume·stop</td></tr>
+<tr><td>관리자 결과</td><td><code>/TEMP_admin_result</code></td><td>std_msgs/String (JSON)</td><td>로봇 → PyQt 앱</td><td>명령이 끝날 때 같은 id로 1번 (ok·msg)</td></tr>
+<tr><td>정지</td><td><code>/dsr01/dsr_controller2/motion/move_stop</code></td><td>dsr_msgs2/srv/MoveStop</td><td>PyQt 앱 → 두산 드라이버</td><td>정지 버튼, stop_mode 1 (DR_QSTOP)</td></tr>
 </tbody></table>
 <p class="small"><code>TEMP_</code> 토픽 이름은 아직 확정 전입니다. main에 합친 뒤 로봇 노드를 만들 때 확정하고, 바꿀 곳은 <code>docs/2026-12-14/MERGE_PLAN.md</code> 4절에 모아 두었습니다.</p>
 </div></section>

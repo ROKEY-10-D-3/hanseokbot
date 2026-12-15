@@ -1,0 +1,282 @@
+"""recovery.py — PyQt 관리자 창의 '복구' 탭과 '진단' 탭
+
+복구: 두산 로봇이 멈췄을 때 펜던트에 가지 않고 흔한 경우를 푼다.
+  ① 알람 원인 확인(아래 목록) → ② 보호정지 해제 / 서보 켜기 (SetRobotControl 2 / 3)
+  → ③ 위로 올리기 → ④ 홈 이동 (③④는 운영 탭과 같은 로봇 노드 명령)
+  비상정지(STATE 6)·직접 교시·설정 변경은 펜던트에서 (안전 등급 장치라 앱이 대신하지 않음).
+진단: 화면·로봇이 안 움직일 때 어디가 끊겼는지 터미널 없이 좁힌다.
+  웹 서버(8000)·rosbridge(9090) 포트, 로봇 노드(/admin_cmd 구독), 두산 드라이버·정지 서비스,
+  로봇 노드 상태 수신, 기록 파일 위치(폴더 열기), 코드 버전(git 커밋).
+"""
+from __future__ import annotations
+
+import socket
+import subprocess
+import time
+from pathlib import Path
+
+from PyQt5.QtGui import QColor
+from PyQt5.QtWidgets import (QAbstractItemView, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
+                             QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+
+from . import config
+
+LEVEL = {1: ("정보", "#455a64"), 2: ("경고", "#ef6c00"), 3: ("오류", "#c62828")}
+GROUP = {1: "시스템", 2: "동작", 3: "펜던트", 4: "인버터", 5: "안전 제어기"}
+REPO = Path(__file__).resolve().parents[2]
+
+
+def fmt_pos(p):
+    if not p:
+        return "-"
+    x, y, z, a, b, c = (list(p) + [0] * 6)[:6]
+    return f"x {x:.1f}  y {y:.1f}  z {z:.1f} mm   ·   A {a:.1f}  B {b:.1f}  C {c:.1f}°"
+
+
+class RecoveryPanel(QWidget):
+    def __init__(self, win):
+        super().__init__()
+        self.win = win
+        self.state = None          # 두산 robot_state (int) 또는 None(모름)
+        self.mode = None
+        self.pos = None
+        self.at = 0.0              # 마지막으로 상태를 읽은 시각 (monotonic)
+        self.busy = None           # 보내고 결과를 기다리는 복구 명령 이름
+
+        v = QVBoxLayout(self)
+        v.setSpacing(12)
+        top = QHBoxLayout()
+        v.addLayout(top)
+
+        st = QGroupBox("두산 로봇 상태")
+        g = QGridLayout(st)
+        self.lb = {}
+        for r, (key, title) in enumerate([("state", "상태"), ("mode", "모드"), ("pos", "손끝 위치 (베이스)"),
+                                          ("read", "읽은 시각")]):
+            k = QLabel(title)
+            k.setProperty("class", "k")
+            val = QLabel("-")
+            val.setObjectName("val")
+            g.addWidget(k, r, 0)
+            g.addWidget(val, r, 1)
+            self.lb[key] = val
+        g.setColumnStretch(1, 1)
+        g.setRowStretch(4, 1)
+        g.setVerticalSpacing(14)
+        top.addWidget(st, 3)
+
+        steps = QGroupBox("멈췄을 때 순서")
+        sv = QVBoxLayout(steps)
+        sv.setSpacing(8)
+        sv.addWidget(QLabel("① 아래 알람에서 원인을 봅니다 (사람·물건이 닿았는지 먼저 확인)"))
+        row = QHBoxLayout()
+        sv.addWidget(QLabel("② 상태에 맞는 해제를 누릅니다"))
+        self.btn = {}
+        for key, (code, label, states) in config.CONTROL.items():
+            b = QPushButton(label)
+            b.setProperty("class", "rc")
+            b.setProperty("kind", "primary")          # 지금 눌러야 할 때(켜졌을 때)만 청록으로 눈에 띄게
+            b.clicked.connect(lambda _=False, key=key: self.control(key))
+            row.addWidget(b)
+            self.btn[key] = b
+        sv.addLayout(row)
+        sv.addWidget(QLabel("③ 붓이 종이에 닿아 있으면 위로 올린 뒤 ④ 홈으로 보냅니다"))
+        row2 = QHBoxLayout()
+        for cmd in ("lift", "home"):
+            b = QPushButton(config.LABEL[cmd])
+            b.setProperty("class", "rc")
+            b.clicked.connect(lambda _=False, cmd=cmd: self.win.send(cmd))
+            row2.addWidget(b)
+            self.btn[cmd] = b
+        sv.addLayout(row2)
+        self.lb_hint = QLabel("")
+        self.lb_hint.setObjectName("pending")
+        self.lb_hint.setWordWrap(True)
+        sv.addWidget(self.lb_hint)
+        top.addWidget(steps, 4)
+
+        al = QGroupBox("두산 알람 (최근 것이 위)")
+        av = QVBoxLayout(al)
+        self.table = QTableWidget(0, 4)
+        self.table.setHorizontalHeaderLabels(["시각", "수준", "코드", "내용"])
+        self.table.verticalHeader().setVisible(False)
+        self.table.setAlternatingRowColors(True)
+        self.table.setShowGrid(False)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionMode(QAbstractItemView.NoSelection)
+        h = self.table.horizontalHeader()
+        for i in range(3):
+            h.setSectionResizeMode(i, QHeaderView.ResizeToContents)
+        h.setStretchLastSection(True)
+        av.addWidget(self.table)
+        v.addWidget(al, 1)
+
+    # ───────── 로봇에서 온 것 ─────────
+    def on_robot(self, d):
+        self.state, self.mode, self.pos = d.get("state"), d.get("mode"), d.get("pos")
+        self.at = time.monotonic()
+        self.refresh()
+
+    def on_alarm(self, a):
+        lv, color = LEVEL.get(a.get("level"), (str(a.get("level")), "#455a64"))
+        when = "앱 켜기 전" if a.get("last") else time.strftime("%H:%M:%S")
+        self.table.insertRow(0)
+        grp = GROUP.get(a.get("group"), "")
+        for i, val in enumerate([when, f"{lv} · {grp}" if grp else lv, str(a.get("code")), a.get("msg", "")]):
+            it = QTableWidgetItem(val)
+            if i == 1:
+                it.setForeground(QColor(color))
+            self.table.setItem(0, i, it)
+        while self.table.rowCount() > 30:
+            self.table.removeRow(self.table.rowCount() - 1)
+        if a.get("level", 0) >= 2:
+            self.win.add_log("info", "info", f"두산 알람 {a.get('code')}: {a.get('msg', '')[:80]}")
+        self.win.refresh()
+
+    def on_control_done(self, ok, msg):
+        name = self.busy or "복구"
+        self.busy = None
+        self.win.add_log("info", "ok" if ok else "fail", f"{name}: {msg}")
+        self.win.link.poll_robot()
+        self.refresh()
+
+    # ───────── 복구 명령 ─────────
+    def control(self, key):
+        code, label, states = config.CONTROL[key]
+        if self.state not in states or self.busy:
+            return
+        box = QMessageBox(QMessageBox.Warning, label, f"{label}를 할까요?", parent=self)
+        box.setInformativeText("사람·물건이 로봇에 닿아 있지 않은지, 알람 원인을 없앴는지 먼저 확인하세요.\n"
+                               "해제해도 로봇은 움직이지 않습니다. 그다음 '위로 올리기' → '홈 이동' 순서로 복구하세요.")
+        yes = box.addButton(label, QMessageBox.AcceptRole)
+        box.addButton("취소", QMessageBox.RejectRole)
+        box.setDefaultButton(box.buttons()[-1])
+        if self.win.confirm_hook is not None:
+            go = self.win.confirm_hook(label)
+        else:
+            box.exec_()
+            go = box.clickedButton() is yes
+        if not go:
+            return
+        self.busy = label
+        self.win.add_log("info", "sent", f"{label} (SetRobotControl {code})")
+        self.win.link.robot_control(code)
+        self.refresh()
+
+    # ───────── 표시 ─────────
+    def state_text(self):
+        if self.state is None:
+            return ("모름 (드라이버 꺼짐?)" if self.win.link.dsr_ready() is False else "-"), "#757575"
+        return config.DSR_STATE.get(self.state, (f"상태 {self.state}", "#555"))
+
+    def refresh(self):
+        text, color = self.state_text()
+        stale = self.at and time.monotonic() - self.at > 3 * config.DSR_POLL_S + 1
+        if stale:
+            text, color = text + " — 응답 없음", "#757575"
+        self.lb["state"].setText(text)
+        self.lb["state"].setStyleSheet(f"color:{color}; font-weight:700")
+        self.lb["mode"].setText(config.DSR_MODE.get(self.mode, "-") if self.mode is not None else "-")
+        self.lb["pos"].setText(fmt_pos(self.pos))
+        self.lb["read"].setText(time.strftime("%H:%M:%S") if self.at and not stale else "-")
+        calibrating = self.win.calib.running() if hasattr(self.win, "calib") else False
+        for key, (code, label, states) in config.CONTROL.items():
+            self.btn[key].setEnabled(self.state in states and not self.busy and not calibrating)
+        for cmd in ("lift", "home"):
+            self.btn[cmd].setEnabled(self.win.btns[cmd].isEnabled())
+        hint = ""
+        if self.state == 6:
+            hint = "비상정지 상태입니다. 펜던트·비상정지 버튼을 풀고 펜던트에서 복구하세요 (앱으로는 풀지 않습니다)."
+        elif self.state in (5, 9):
+            hint = "보호정지입니다. 원인을 확인한 뒤 '보호정지 해제'를 누르세요."
+        elif self.state in (3, 10):
+            hint = "안전 꺼짐(서보 꺼짐)입니다. 주변을 확인한 뒤 '서보 켜기'를 누르세요."
+        elif self.state == 4:
+            hint = "직접 교시 모드입니다. 펜던트에서 끝내세요."
+        elif self.busy:
+            hint = f"{self.busy} 결과를 기다리는 중…"
+        self.lb_hint.setText(hint)
+
+
+class DiagPanel(QWidget):
+    """진단: 무엇이 살아 있는지 한눈에 (2초마다 다시 봄)"""
+    ROWS = [("web", "웹 서버 (localhost:8000)"), ("rosbridge", "rosbridge (localhost:9090)"),
+            ("node", "로봇 노드 (/admin_cmd 구독)"), ("status", "로봇 노드 상태 수신"),
+            ("dsr", "두산 드라이버 (상태 서비스)"), ("stop", "정지 서비스"),
+            ("log", "기록 파일"), ("version", "코드 버전")]
+
+    def __init__(self, win):
+        super().__init__()
+        self.win = win
+        self.next_at = 0.0
+        v = QVBoxLayout(self)
+        box = QGroupBox("연결 점검 (2초마다)")
+        g = QGridLayout(box)
+        self.lb = {}
+        for r, (key, title) in enumerate(self.ROWS):
+            k = QLabel(title)
+            k.setProperty("class", "k")
+            val = QLabel("-")
+            val.setObjectName("val")
+            val.setWordWrap(True)
+            k.setMinimumWidth(190)
+            g.addWidget(k, r, 0)
+            g.addWidget(val, r, 1)
+            self.lb[key] = val
+        g.setColumnStretch(1, 1)
+        self.btn_log = QPushButton("기록 폴더 열기")
+        self.btn_log.clicked.connect(self.open_log)
+        g.addWidget(self.btn_log, len(self.ROWS), 1)
+        v.addWidget(box)
+        self.lb["log"].setText(str(win.flog_path))
+        self.lb["version"].setText(self.version())
+
+    @staticmethod
+    def version():
+        try:
+            r = subprocess.run(["git", "-C", str(REPO), "log", "-1", "--format=%h %ad %s", "--date=format:%m-%d %H:%M"],
+                               capture_output=True, text=True, timeout=3)
+            b = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--abbrev-ref", "HEAD"],
+                               capture_output=True, text=True, timeout=3)
+            return f"{b.stdout.strip()} · {r.stdout.strip()[:60]}" if r.returncode == 0 else "git 정보 없음"
+        except (OSError, subprocess.SubprocessError):
+            return "git 정보 없음"
+
+    @staticmethod
+    def port_open(port):
+        with socket.socket() as s:
+            s.settimeout(0.15)
+            return s.connect_ex(("127.0.0.1", port)) == 0
+
+    def open_log(self):
+        try:
+            subprocess.Popen(["xdg-open", str(Path(self.win.flog_path).parent)], stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError as e:
+            self.win.add_log("info", "fail", f"폴더를 열지 못함: {e}")
+
+    def set(self, key, ok, text):
+        self.lb[key].setText(text)
+        self.lb[key].setStyleSheet("" if ok is None else ("color:#2e7d32; font-weight:600" if ok
+                                                          else "color:#c62828; font-weight:700"))
+
+    def refresh(self):
+        now = time.monotonic()
+        if now < self.next_at:
+            return
+        self.next_at = now + 2.0
+        w, L = self.win, self.win.link
+        web, rb = self.port_open(8000), self.port_open(9090)
+        self.set("web", web, "열림" if web else "닫힘 — hmi/server.py가 꺼짐")
+        self.set("rosbridge", rb, "열림" if rb else "닫힘 — 관람객 화면이 로봇과 통신 못 함 (rosbridge 실행)")
+        n = L.listeners()
+        self.set("node", None if n < 0 else n > 0, "알 수 없음" if n < 0 else (f"{n}개" if n else "없음 — 로봇 노드 꺼짐"))
+        if not w.status_at:
+            self.set("status", False, "받은 적 없음")
+        else:
+            ago = now - w.status_at
+            self.set("status", ago <= config.STATUS_STALE_S, f"{ago:.0f}초 전 ({w.robot_state})")
+        d = L.dsr_ready()
+        self.set("dsr", d, {True: "보임", False: "안 보임 — 두산 드라이버 꺼짐·이름공간 확인", None: "알 수 없음"}[d])
+        sr = L.stop_ready()
+        self.set("stop", sr, {True: "보임", False: "안 보임!", None: "알 수 없음"}[sr])

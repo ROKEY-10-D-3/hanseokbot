@@ -21,6 +21,7 @@ API 요약 (자세한 표는 INTEGRATION.md)
   GET  /api/logs.csv
   GET  /api/stats
   GET  /api/lock        POST /api/lock    POST /api/lock/release
+  GET  /api/translate   POST /api/translate   (영→한 오프라인 번역, translator.py)
 """
 
 from __future__ import annotations
@@ -28,8 +29,6 @@ from __future__ import annotations
 import argparse
 import csv
 import io
-import logging
-import logging.handlers
 import os
 import re
 from pathlib import Path
@@ -41,14 +40,21 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import db
+import portrait_api
+from admin_qt_launcher import AdminQtLauncher
+import translator
 
 HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
 FONTS_DIR = HERE / "fonts"
-# 관리자 '로봇 조작' 명령 기록 파일 (1 MB × 4개 순환). 위치는 HANSEOKBOT_LOG_DIR로 바꿈. 커밋하지 않음(.gitignore)
+# 기록 폴더: PyQt 관리자 앱의 명령 기록 admin_qt.log(1 MB × 4개 순환)와 앱 출력 admin_qt_proc.log. HANSEOKBOT_LOG_DIR로 바꿈. 커밋하지 않음(.gitignore)
 LOG_DIR = Path(os.environ.get("HANSEOKBOT_LOG_DIR") or HERE / "logs")
 
 app = FastAPI(title="한석봇 HMI", docs_url="/api/docs", redoc_url=None)
+
+# PyQt 관리자 앱(admin_qt): 웹 관리자 페이지에 들어가면 켜고 나가면 끈다. main()에서 --admin-qt로 모드를 정함
+# (ros: rclpy로 ROS 직접 통신 · sim: 가짜 로봇 · off: 안 켬). 환경변수 HANSEOKBOT_ADMIN_QT로도 지정 가능
+admin_qt = AdminQtLauncher(mode=os.environ.get("HANSEOKBOT_ADMIN_QT", "ros"), log_dir=LOG_DIR)
 
 
 # ───────────────────────── 요청 형식 (입력 검사) ─────────────────────────
@@ -84,10 +90,9 @@ class WriteLogResult(BaseModel):
     detail: str = ""
 
 
-class RobotLogIn(BaseModel):
-    cmd: str                       # home / lift / ... / stop / info
-    state: str                     # sent / ok / fail / timeout / info
-    msg: str = ""
+class TranslateIn(BaseModel):
+    text: str                      # 영어 문장
+    names: Optional[dict] = None   # {영어 이름: 한글 표기} — 번역하지 않고 소리대로 넣을 단어
 
 
 class LockIn(BaseModel):
@@ -100,7 +105,7 @@ STAR_TABS = {"idol", "character", "drama"}
 WRITE_RESULTS = {"done", "failed", "timeout"}
 
 
-WRITE_MODES = {"name", "word", "star"}
+WRITE_MODES = {"name", "word", "star", "portrait"}
 HANGUL_RE = re.compile(r"[가-힣 ]+")
 
 
@@ -253,7 +258,7 @@ def post_log(l: WriteLogIn):
     """작성 요청을 보낼 때 기록을 만든다(결과는 writing). 돌려준 id로 나중에 결과를 적는다."""
     mode = _need(l.mode, "mode")
     if mode not in WRITE_MODES:
-        raise HTTPException(400, "mode는 name / word / star 중 하나여야 합니다")
+        raise HTTPException(400, "mode는 name / word / star / portrait 중 하나여야 합니다")
     return {"id": db.add_write_log(mode, _hangul(l.text, "text"))}
 
 
@@ -266,36 +271,35 @@ def put_log(row_id: int, r: WriteLogResult):
     return {"ok": True}
 
 
-_robot_log = None
+# ───────────────────────── PyQt 관리자 앱 켜기·끄기 ─────────────────────────
+@app.get("/api/admin-qt")
+def admin_qt_status():
+    return admin_qt.status()
 
 
-def robot_logger():
-    """관리자 로봇 조작 기록 파일 (처음 쓸 때 연다)"""
-    global _robot_log
-    if _robot_log is None:
-        LOG_DIR.mkdir(parents=True, exist_ok=True)
-        _robot_log = logging.getLogger("hanseokbot.robot")
-        _robot_log.setLevel(logging.INFO)
-        _robot_log.propagate = False
-        h = logging.handlers.RotatingFileHandler(LOG_DIR / "admin_robot.log", maxBytes=1_000_000, backupCount=3, encoding="utf-8")
-        h.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
-        _robot_log.addHandler(h)
-    return _robot_log
+@app.post("/api/admin-qt/start")
+def admin_qt_start():
+    """웹 관리자 페이지에 들어감 → PyQt 앱이 꺼져 있으면 켠다 (켜져 있으면 그대로)."""
+    return admin_qt.start()
 
 
-@app.post("/api/robot-log")
-def post_robot_log(r: RobotLogIn):
-    """관리자 '로봇 조작' 화면의 명령·결과 한 줄을 파일(logs/admin_robot.log)에 남긴다.
-    화면 기록은 새로고침하면 지워지므로, 사고 뒤 '언제 무엇을 눌렀나'를 확인하려고 둔다."""
-    clip = lambda s, n: " ".join(str(s or "").split())[:n]     # 줄바꿈 제거, 길이 제한 (로그 위조·폭주 방지)
-    robot_logger().info("%s %s %s", clip(r.cmd, 32), clip(r.state, 16), clip(r.msg, 500))
-    return {"ok": True}
+@app.post("/api/admin-qt/ping")
+def admin_qt_ping():
+    """관리자 페이지에 있는 동안 5초마다. 15초 동안 안 오면(탭이 죽음 등) 서버가 앱을 끈다."""
+    return admin_qt.ping()
+
+
+@app.post("/api/admin-qt/stop")
+def admin_qt_stop():
+    """'사용자 모드 복귀' 또는 탭 닫기(sendBeacon) → 앱을 끈다."""
+    admin_qt.stop()
+    return admin_qt.status()
 
 
 @app.get("/api/logs.csv")
 def logs_csv():
     """작성 기록과 오류 기록을 한 CSV 파일로 내려준다. 엑셀에서 한글이 깨지지 않게 BOM을 붙인다."""
-    mode_ko = {"name": "이름", "word": "글자", "star": "K-스타"}
+    mode_ko = {"name": "이름", "word": "글자", "star": "K-스타", "portrait": "붓 초상화"}
     result_ko = {"writing": "작성 중", "done": "완료", "failed": "실패", "timeout": "타임아웃"}
     reason_ko = {"pen_drop": "붓펜 낙하", "network": "로봇 통신 끊김", "timeout": "작성 시간 초과",
                  "robot_error": "로봇 오류", "robot_silent": "로봇 응답 없음", "write_failed": "작성 실패",
@@ -343,6 +347,31 @@ def release_lock():
     return db.release_lock()
 
 
+# ───────────────────────── 붓 초상화 (portrait_api.py) ─────────────────────────
+app.include_router(portrait_api.router)
+
+
+# ───────────────────────── 영→한 번역 (오프라인) ─────────────────────────
+@app.get("/api/translate")
+def translate_status():
+    """번역 모델이 준비됐는지 (화면이 처음에 한 번 확인). {"ok": bool, "error"?: 이유}"""
+    return translator.status()
+
+
+@app.post("/api/translate")
+def translate(t: TranslateIn):
+    """영어 → 한국어. 결과 ko는 한글·띄어쓰기만 남긴 것(로봇 쓰기 검사는 화면 validate가 한다).
+    이름은 names로 넘기면 뜻 번역 없이 그 한글 표기를 넣는다. 모델이 없으면 503."""
+    names = {str(k): str(v) for k, v in (t.names or {}).items()}
+    for v in names.values():
+        if not HANGUL_RE.fullmatch(v.strip() or "x"):
+            raise HTTPException(400, "names의 값은 한글이어야 합니다")
+    try:
+        return translator.translate(t.text, names)
+    except translator.TranslatorUnavailable as e:
+        raise HTTPException(503, str(e))
+
+
 # ───────────────────────── 화면 파일 ─────────────────────────
 # 폰트: hmi/fonts/ChosunGs.TTF (저장소에 없음, 직접 넣기). 없어도 서버는 뜨고 대체 글꼴로 보인다.
 FONTS_DIR.mkdir(exist_ok=True)
@@ -356,15 +385,42 @@ def main():
     parser.add_argument("--host", default="127.0.0.1",
                         help="기본 127.0.0.1 (이 노트북에서만 접속). API에 인증이 없으므로 0.0.0.0 등으로 외부에 열지 말 것")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--upload-port", type=int, default=portrait_api.UPLOAD_PORT,
+                        help="붓 초상화 휴대폰 업로드 서버 포트 (LAN에 열림, 경로 /p/<토큰> 두 개만). 기본 8001")
+    parser.add_argument("--no-upload", action="store_true",
+                        help="휴대폰 업로드 서버를 켜지 않음 (QR 대신 웹캠만)")
+    parser.add_argument("--admin-qt", choices=["ros", "sim", "off"], default=admin_qt.mode,
+                        help="관리자 페이지에서 켤 PyQt 앱. ros(기본, ROS·ws_dsr를 source한 터미널에서 서버를 띄울 것) / "
+                             "sim(ROS 없이 가짜 로봇) / off(안 켬)")
+    parser.add_argument("--admin-qt-python", default=None,
+                        help="PyQt 앱을 띄울 파이썬 (기본: 서버와 같은 파이썬). ROS가 시스템 python3에만 있으면 /usr/bin/python3")
     args = parser.parse_args()
+    portrait_api.UPLOAD_PORT = args.upload_port
+    admin_qt.mode = args.admin_qt
+    if args.admin_qt_python:
+        admin_qt.python = args.admin_qt_python
 
     db.init_db()
     if not (FONTS_DIR / "ChosunGs.TTF").exists() and not (FONTS_DIR / "ChosunGs.ttf").exists():
         print("⚠ hmi/fonts/ChosunGs.TTF 가 없습니다. 조선궁서체 대신 대체 글꼴로 보입니다. (fonts/README.md 참고)")
     print(f"한석봇 HMI → http://localhost:{args.port}  (종료: Ctrl+C)")
+    print(f"PyQt 관리자 앱: {args.admin_qt} (관리자 페이지에 들어가면 켜지고 나가면 꺼짐)")
 
+    ok, reason = portrait_api.portrait.available()
+    print("붓 초상화: " + ("준비됨" if ok else f"쓸 수 없음 — {reason}"))
+
+    import asyncio
     import uvicorn
-    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    servers = [uvicorn.Server(uvicorn.Config(app, host=args.host, port=args.port, log_level="warning"))]
+    if not args.no_upload:
+        # 휴대폰이 접속해야 하므로 0.0.0.0. 업로드 앱에는 /p/<토큰> GET·POST만 있다 (DB·관리자 API 없음)
+        servers.append(uvicorn.Server(uvicorn.Config(portrait_api.upload_app, host="0.0.0.0",
+                                                     port=args.upload_port, log_level="warning")))
+        print(f"휴대폰 사진 올리기 → http://{portrait_api.lan_host()}:{args.upload_port}/p/<토큰> (QR로 안내, 같은 와이파이)")
+
+    async def serve():
+        await asyncio.gather(*(s.serve() for s in servers))
+    asyncio.run(serve())
 
 
 if __name__ == "__main__":
