@@ -44,14 +44,25 @@ python3 -m admin_qt --sim                # ROS 없이 화면만 (앱 안의 가�
 
 ## 화면과 동작
 
-창은 **항상 보이는 영역**(머리줄, 상태 카드 6개, 정지) + **탭 4개**(운영 / 복구 / 작업면 보정 / 진단) + 아래 기록 표입니다 (2026-12-15).
+**관리자 페이지 통합 (2026-12-15):** 통계·로봇·복구·작업면·콘텐츠·기록을 이 창 하나에서 합니다. 웹 관리자 페이지는 들어가는 입구(비밀번호)와 이 창 켜고 끄기만 합니다.
 
-| 탭 | 내용 |
-|---|---|
-| 운영 | 조작 버튼 8개, A5 배치 미리보기 |
-| 복구 | 두산 로봇 상태·모드·손끝 위치(1초마다), 두산 알람 목록, **보호정지 해제·서보 켜기** → 위로 → 홈 순서 버튼 (`recovery.py`) |
-| 작업면 보정 | 보정값 요약, **높이 확인**(`calibrate.py check`), **가운데 높이 다시 재기**(`calibrate.py workspace --heights 1`), 저장 전 확인 (`calib.py`) |
-| 진단 | 웹 서버·rosbridge 포트, 로봇 노드 구독 수·상태 수신, 두산 드라이버·정지 서비스, 기록 폴더 열기, 코드 버전 (`recovery.py`) |
+창 = **머리줄**(한석봇 사진, 연결 신호등 4개: 웹 서버·rosbridge·로봇 노드·두산 드라이버, 관리자/개발자 모드) + **상태 카드 6개** + **정지(Esc)** + **탭** + 아래 명령 기록.
+
+| 탭 | 내용 | 파일 |
+|---|---|---|
+| 대시보드 | 붓펜 사용(교체 기준 대비), 오늘 주문(고객 수)·쓴 글자·오류·성공률, 시간대별·최근 7일 막대, 모드별 도넛, 붓펜 교체(횟수 0으로) | `dashboard.py`, `charts.py` |
+| 로봇 | J1~J6 [°], 손끝 X Y Z [mm] A B C [°] (J5가 0° 근처면 특이점 경고), 조작 버튼 8개 | `robot_view.py` |
+| 복구 | 두산 상태·모드·위치, 알람 목록, 보호정지 해제·서보 켜기 → 위로 → 홈, **관람객 화면 잠금 풀기** | `recovery.py` |
+| 작업면·설정 | 작업면 보정(높이 확인·가운데 높이, 저장 전 확인) + **옵션·오프셋 편집**(개발자 모드) | `calib.py`, `settings_panel.py` |
+| 콘텐츠 | 추천 문구·K-스타·예외 글자 추가·수정·삭제 (서버 API) | `content.py` |
+| 기록 | 작성 기록(날짜·모드·결과·검색 거르기), 오류 기록, **로봇 오류(획 단위)**, CSV 내보내기, 기록 폴더 열기 | `logs_tab.py`, `faults.py` |
+| 진단 (개발자) | 연결 점검, A5 배치 미리보기, 시뮬레이션 흉내 버튼 | `recovery.py` |
+
+- **개발자 모드:** 머리줄 버튼 → 비밀번호(`HANSEOKBOT_DEV_PASSWORD`, 기본 `dev`). 옵션·오프셋 편집과 진단 탭이 보입니다.
+- **옵션·오프셋 (JSON):** 글씨 옵션은 `ros2_ws/config/options.json`(`ros2_ws/tools/options_lib.py`가 범위 검사·이력), 붓 0점·붓펜 길이는 `workspace.json`. 저장 전 "이전 → 새 값" 확인, 이전 파일은 `config/history/`. `write_text.py`는 이 값을 기본값으로 씁니다(명령줄 옵션이 우선). 로봇 노드는 다시 켜야 적용(PR #20에 '다시 읽기' 요청).
+- **로봇 오류(획 단위):** 로봇 노드 상세 상태(`ROBOT_DETAIL` 토픽)를 받아 오류가 나면 "'랑' 3/6획 (전체 7/16) — E9 …"로 기록(`<기록 폴더>/robot_faults.jsonl`). 노드가 정확한 자리를 보내면 '정확', 아니면 오류 직전 상태와 글자 데이터 획 수로 '추정'.
+- **대시보드·기록 새로 고침:** 그 탭을 보고 있을 때 10초마다(서버 API). 서버 호출은 화면 스레드에서 하므로 서버가 응답하지 않으면 최대 2초 멈출 수 있음(로컬 서버는 약 20 ms).
+- 3D 팔 그림은 넣지 않음(관리자가 옆에서 실물을 봄).
 
 - **정지 (Esc)**: `/admin_cmd` `stop`(로봇 노드가 남은 순서 버림) + 두산 `/dsr01/dsr_controller2/motion/move_stop` `stop_mode=1`(DR_QSTOP) 직접 호출. 언제나 누를 수 있음. 3초 안에 응답이 없거나 실패하면 빨간 창 "펜던트·비상정지 버튼을 누르세요". **소프트웨어 정지일 뿐 안전 등급 비상정지가 아닙니다.**
 - **조작 버튼**: 홈 이동 · 위로 올리기 · 펜 들기 · 펜 꽂기 · 그리퍼 열기·닫기 · 일시정지 · 재개. 그리퍼 열기·펜 꽂기·홈은 확인 창(기본 선택은 취소).
@@ -91,8 +102,15 @@ python3 -m admin_qt --sim                # ROS 없이 화면만 (앱 안의 가�
 ```
 admin_qt/
 ├─ __main__.py   실행·인자 (--sim, --full, --stop-service)
-├─ app.py        창: 상태 카드, 정지, 탭(운영·복구·보정·진단), 조작 버튼, 확인 창, 시간 초과, 기록
-├─ recovery.py   복구 탭(두산 상태·알람·보호정지 해제), 진단 탭
+├─ app.py        창: 머리줄(신호등·모드), 상태 카드, 정지, 탭, 조작 버튼, 확인 창, 시간 초과, 기록
+├─ dashboard.py  대시보드 탭 (charts.py: 막대·도넛·카드, QPainter만)
+├─ robot_view.py 로봇 탭 (J1~J6·XYZABC·조작)
+├─ recovery.py   복구 탭(두산 상태·알람·보호정지 해제·관람객 잠금 풀기), 진단 탭
+├─ settings_panel.py  옵션(options.json)·붓펜 오프셋(workspace.json) 편집
+├─ content.py    콘텐츠 탭 (추천 문구·K-스타·예외 글자)
+├─ logs_tab.py   기록 탭 (작성·오류·로봇 오류 획 단위, CSV)
+├─ faults.py     로봇 오류 → 어느 글자 몇 번째 획
+├─ api_client.py 웹 서버 API (urllib)
 ├─ calib.py      작업면 보정 탭(calibrate.py check / workspace --heights 1, 저장 전 확인)
 ├─ links.py      RosLink(rclpy) / SimLink(ROS 없음) — 같은 Qt 시그널 (두산 상태·알람·복구 포함)
 ├─ paper.py      A5 배치 계산(웹 paper.js와 같은 규칙) + 미리보기 위젯
@@ -105,7 +123,7 @@ rclpy와 Qt 이벤트 루프: rclpy는 `SingleThreadedExecutor`를 **별도 스�
 ## 확인
 
 ```bash
-cd hmi && QT_QPA_PLATFORM=offscreen python3 -m pytest -q admin_qt/tests    # 23개, ROS 없이
+cd hmi && QT_QPA_PLATFORM=offscreen python3 -m pytest -q admin_qt/tests    # 53개, ROS 없이
 ```
 
 실기·ROS 확인 순서 (fake_robot):
