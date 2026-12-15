@@ -339,3 +339,60 @@ def test_warmup_goes_inside_the_area_top_then_bottom_never_the_margin():
     assert top == pytest.approx(148 - 25 - T.WARMUP_EDGE_MM) and gap >= T.WARMUP_CLEAR_MM
     with pytest.raises(SystemExit):
         T.place_warmup(w, [], off + 1.6, 20.0, 1, top_mm=15.0)                 # 여백 안 위치는 거부
+
+
+def test_curve_ease_cuts_depth_on_circle_not_on_line():
+    """곡선 누름 줄이기 (12/15): 반지름 4.8 mm 원(≈ ㅇ)은 깊이 × (1 − k), 직선은 그대로, z는 누름만큼."""
+    import math
+    import write_text_tilt as T
+    off = -0.15
+    circle = [(4.8 * math.cos(t / 40 * 2 * math.pi), 4.8 * math.sin(t / 40 * 2 * math.pi), 70.0, off + 2.0)
+              for t in range(41)]
+    line = [(float(i), 0.0, 70.0, off + 2.0) for i in range(20)]
+    c = T.curve_ease(circle, off, 0.3)
+    mid = c[20]
+    assert mid[3] - off == pytest.approx(2.0 * 0.7, abs=0.05)
+    assert mid[2] - 70.0 == pytest.approx(circle[20][3] - mid[3])
+    assert all(p[3] == q[3] for p, q in zip(T.curve_ease(line, off, 0.3), line))
+    assert T.curve_ease(circle, off, 0.0) == circle
+
+
+def test_curve_ease_leaves_single_corner():
+    """한 곳에서만 꺾이는 모서리(ㄱ·획 머리)는 그대로 (계속 도는 곳만 줄임)."""
+    import write_text_tilt as T
+    off = -0.15
+    corner = [(float(i), 0.0, 70.0, off + 2.0) for i in range(10)] + [(9.0, -float(i), 70.0, off + 2.0) for i in range(1, 10)]
+    assert all(abs(p[3] - q[3]) < 1e-9 for p, q in zip(T.curve_ease(corner, off, 0.3), corner))
+
+
+def test_pad_warmup_top_left_rows_cycle(tmp_path):
+    """연습지 길들이기 선 (12/15): 본 종이 왼쪽 연습지의 왼쪽 위에만, 줄은 매번 아래로, rows 뒤 처음으로. --plan은 줄을 안 씀."""
+    import write_text_tilt as T
+    ws = {'workspace': {'origin': [463.64, -20.34], 'x_axis': [1.0, 0.0], 'size_mm': [210.0, 148.0], 'margin_mm': 25,
+                        'plane': {'a': 0.0, 'b': 0.0, 'c': 30.0}}, 'pen': {'length_mm': 39.56}}
+    pad = {'u_left_mm': -210, 'v_top_mm': 148, 'inset_mm': 15, 'max_u_mm': 100, 'rows': 2, 'pitch_mm': 5}
+    st = tmp_path / 'pad.json'
+    w0, r0 = T.pad_warmup(ws, pad, 0.85, 20.0, advance=False, state=st)
+    w1, r1 = T.pad_warmup(ws, pad, 0.85, 20.0, state=st)
+    w2, r2 = T.pad_warmup(ws, pad, 0.85, 20.0, state=st)
+    w3, r3 = T.pad_warmup(ws, pad, 0.85, 20.0, state=st)
+    assert (r0, r1, r2, r3) == (0, 0, 1, 0)
+    xs = [p[0] for p in w1[0]]
+    assert min(xs) == pytest.approx(463.64 - 210 + 15) and max(xs) == pytest.approx(463.64 - 210 + 35)
+    assert w1[0][0][1] == pytest.approx(-20.34 + 148 - 15) and w2[0][0][1] == pytest.approx(-20.34 + 148 - 20)
+    assert T.load_pad({'warmup_pad': {'u_left_mm': None}}) is None
+    with pytest.raises(SystemExit):
+        T.pad_warmup(ws, pad, 0.85, 20.0, n=5, state=st)
+
+
+def test_ring_keeps_cut_to_both_ends_and_starts_steeper():
+    """닫힌 획(ㅇ): 누름 줄이기가 양 끝까지 유지되고 시작 경사만 가파름. 열린 획은 그대로 (12/15)."""
+    off, R_ = -0.15, 3.5
+    ring = [(R_ * math.cos(a), R_ * math.sin(a), 70.0, off + 1.6) for a in [2 * math.pi * i / 16 for i in range(17)]]
+    assert T.is_ring(ring) and not T.is_ring(ring[:12])
+    c = T.curve_ease(ring, off, 0.3)
+    assert all(abs((p[3] - off) - 1.6 * 0.7) < 0.02 for p in c)                          # 끝에서 다시 깊어지지 않음
+    assert all(abs((p[2] + p[3]) - (q[2] + q[3])) < 1e-9 for p, q in zip(c, ring))        # z는 누름을 따라감
+    assert T.curve_ease(ring, off, 0.3, ring=False)[-1][3] == ring[-1][3]                 # 예전 동작 (compare_log)
+    assert T.slope_for(ring, 0.5, 1.0) == 1.0 and T.slope_for(ring, 0.5, 0.0) == 0.5
+    assert T.slope_for(ring[:12], 0.5, 1.0) == 0.5

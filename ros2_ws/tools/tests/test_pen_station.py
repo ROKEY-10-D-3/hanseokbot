@@ -161,7 +161,7 @@ def test_series_picks_again_lifts_after_fail_and_stops_on_q(monkeypatch):
         def move(self, xyz, v, a):
             calls.append(('lift', tuple(round(c, 1) for c in xyz)))
 
-        def home(self):
+        def home(self, held=None):
             calls.append(('home',))
 
     outcomes = iter([True, False, True])
@@ -339,3 +339,34 @@ def test_recover_settings_are_sane():
     assert RC['top_dz_mm'] > RC['rim_dz_mm'] > PS_CFG['seat_above_mm']
     assert RC['step_min_mm'] <= RC['step_mm'] <= RC['max_mm'] and 5 <= RC['probe_force_n'] < PS_CFG['place_force_n']
     assert RC['lift_mm'] > 0
+
+
+def test_run_home_held_follows_gripper():
+    """붓펜 쥔 홈 (12/15): pick은 빈손 홈 → 닫은 뒤 쥔 홈, place는 쥔 홈 → 꽂은 뒤 빈손 홈."""
+    import pen_station as PS
+    homes = []
+
+    class St:
+        ori = [90.0, 150.0, 90.0]
+        def home(self, held=None): homes.append(held)
+        def gripper(self, close): pass
+        def gap(self, pad, timeout=2.0): return 9.4
+        def move(self, xyz, v, a): pass
+        def where(self): return None
+
+    ps = {'move_speed': [1, 1], 'pick_speed': [1, 1], 'approach_mm': 100, 'lift_mm': 80}
+    pen = {'pad': 5.0, 'range': (6.5, 13.0)}
+    saved = PS.PST.save
+    PS.PST.save = lambda *a, **k: None
+    real_insert = PS.place_insert
+    PS.place_insert = lambda *a, **k: None
+    try:
+        steps = [('home', None, ''), ('open', None, ''), ('close', None, ''), ('home', None, '')]
+        PS.run(St(), steps, (0.0, 0.0, 100.0), ps, pen=pen)
+        assert homes == [False, True]
+        homes.clear()
+        steps = [('home', None, ''), ('insert', 50.0, ''), ('home', None, '')]
+        PS.run(St(), steps, (0.0, 0.0, 100.0), ps, pen=pen)
+        assert homes == [True, False]
+    finally:
+        PS.PST.save, PS.place_insert = saved, real_insert

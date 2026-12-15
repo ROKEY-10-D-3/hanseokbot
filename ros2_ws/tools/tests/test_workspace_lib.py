@@ -1,3 +1,4 @@
+import math
 import sys
 from pathlib import Path
 
@@ -131,3 +132,56 @@ def test_zero_slots_wrap_rows_and_refuse_overflow():
     assert W.zero_slots(SIZE, 20, 8, 20, 1, start=22)[0][:2] == (1, 0)
     with pytest.raises(ValueError):
         W.zero_slots(SIZE, 20, 8, 20, 67)
+
+
+# ---------- 붓펜 쥔 홈 (home_pen_posj, 2026-12-15) ----------
+def _fk_j4_about_x(q):
+    """Toy fkin: J4 turns the straight-down tool about base X (what we expect at home), others do nothing."""
+    import numpy as np
+    t = math.radians(q[3])
+    rx = np.array([[1, 0, 0], [0, math.cos(t), -math.sin(t)], [0, math.sin(t), math.cos(t)]])
+    r = rx @ W.zyz(0, 180, 0)
+    b = math.degrees(math.acos(max(-1.0, min(1.0, r[2, 2]))))
+    a = math.degrees(math.atan2(r[1, 2], r[0, 2]))
+    c = math.degrees(math.atan2(r[2, 1], -r[2, 0]))
+    return [367.0, 7.0, 216.0, a, b, c]
+
+
+def test_ori_diff_and_tilted():
+    assert W.ori_diff((90, 150, 90), (0, 180, 0)) == pytest.approx(30.0, abs=1e-6)
+    assert not W.tilted((90, 180, 90))          # same as 0 180 0
+    assert W.tilted((90, 150, 90))
+
+
+def test_home_joints_straight_or_null_is_plain_home():
+    rc = {'home_posj': [0, 0, 90, 0, 90, 0], 'home_pen_posj': 'auto'}
+    assert W.home_joints(rc, (0, 180, 0), None, {})[0] == [0, 0, 90, 0, 90, 0]
+    rc2 = {'home_posj': [0, 0, 90, 0, 90, 0]}
+    assert W.home_joints(rc2, (90, 150, 90), None, {})[0] == [0, 0, 90, 0, 90, 0]
+
+
+def test_home_joints_list_used_as_is():
+    rc = {'home_posj': [0, 0, 90, 0, 90, 0], 'home_pen_posj': [0, 0, 90, -30, 90, 0]}
+    assert W.home_joints(rc, (90, 150, 90), None, {})[0] == [0, 0, 90, -30, 90, 0]
+
+
+def test_home_joints_auto_picks_matching_wrist_joint_once():
+    rc = {'home_posj': [0, 0, 90, 0, 90, 0], 'home_pen_posj': 'auto'}
+    calls, cache = [], {}
+    fk = lambda q: calls.append(q) or _fk_j4_about_x(q)          # noqa: E731
+    q, note = W.home_joints(rc, (90, 150, 90), fk, cache)
+    assert q[:3] == [0, 0, 90] and abs(q[3]) == pytest.approx(30.0) and q[4:] == [90, 0]
+    assert W.ori_diff(_fk_j4_about_x(q)[3:], (90, 150, 90)) < 0.01
+    assert '붓펜 쥔 홈' in note and len(calls) == 6
+    assert W.home_joints(rc, (90, 150, 90), fk, cache)[0] == q and len(calls) == 6   # cached
+
+
+def test_home_joints_auto_no_match_falls_back():
+    rc = {'home_posj': [0, 0, 90, 0, 90, 0], 'home_pen_posj': 'auto'}
+    q, note = W.home_joints(rc, (90, 150, 90), lambda j: [0, 0, 0, 0, 180, 0], {})
+    assert q == [0, 0, 90, 0, 90, 0] and '경고' in note
+
+
+def test_home_joints_bad_value():
+    with pytest.raises(ValueError):
+        W.home_joints({'home_posj': [0] * 6, 'home_pen_posj': 'yes'}, (90, 150, 90), None, {})

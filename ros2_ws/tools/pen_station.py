@@ -6,7 +6,7 @@
   python3 ros2_ws/tools/pen_station.py pick --plan    # print the moves only, robot does not move
   python3 ros2_ws/tools/pen_station.py pick           # home → above holder → straight down → grip → pull up (uncap) → home
   python3 ros2_ws/tools/pen_station.py up --mm 100    # from where it is now, straight up 100 mm (movel, BASE +Z)
-  python3 ros2_ws/tools/pen_station.py home           # movej to robot.yaml home_posj (gripper unchanged)
+  python3 ros2_ws/tools/pen_station.py home           # movej home (tilted grip: robot.yaml home_pen_posj) (gripper unchanged)
   python3 ros2_ws/tools/pen_station.py home --mm 50   # first straight up 50 mm, then home (near paper / holder)
   python3 ros2_ws/tools/pen_station.py place          # home → above holder → fast down to cap mouth + clear → force-push into cap → open → up → home
 
@@ -181,6 +181,8 @@ class Station:
         self.D, self.posx, self.posj = D, posx, posj
         self.ori, self.home_j = rc['orientation'], rc['home_posj']
         self.home_v = home_speed
+        self._rcfg, self.home_ori, self._home_cache = rc, list(self.ori), {}   # 붓펜 쥔 홈 (home_joints)
+        self._gcfg = cfg.get('gripper')
         # set_tcp / set_tool only apply in MANUAL mode (block_sort note) → set, then back to AUTONOMOUS
         self._ok(D.set_robot_mode(D.ROBOT_MODE_MANUAL), 'set_robot_mode(MANUAL)')
         try:
@@ -203,6 +205,8 @@ class Station:
         rc = cfg['robot']
         st.node, st.D, st.posx, st.posj = robot.node, robot.D, robot._posx, robot._posj
         st.ori, st.home_j, st.home_v = rc['orientation'], rc['home_posj'], home_speed
+        st._rcfg, st.home_ori, st._home_cache = rc, list(rc['orientation']), {}
+        st._gcfg = cfg.get('gripper')
         st._borrowed = True
         return st
 
@@ -215,9 +219,30 @@ class Station:
         p, _ = self.D.get_current_posx(ref=self.D.DR_BASE)
         return [round(v, 1) for v in p[:3]] if p is not None else None
 
-    def home(self):
+    def home_joints(self, held):
+        """붓펜을 쥐었으면 잡는 자세 그대로의 홈(robot.home_pen_posj, workspace_lib.home_joints — 돌려 꽂기로 바뀐
+        자세가 아니라 처음 잡는 자세 기준), 안 쥐었으면 robot.home_posj (12/15 사용자 결정)."""
+        if not held:
+            return [float(v) for v in self.home_j]
+        from dsr_robot import fkin_list
+        q, note = W.home_joints(self._rcfg, self.home_ori, lambda j: fkin_list(self.D, self.posj, j), self._home_cache)
+        if note:
+            print(note)
+        return q
+
+    def held(self):
+        """붓펜을 쥐었는지: 그리퍼 폭(robot.yaml gripper.pen_gap_mm), 못 읽으면 기록 파일(pen_state.json)."""
+        g = (self._gcfg or {})
+        gap = self.gap(float(g.get('pad_mm', 5.0)), timeout=1.0)
+        state, _ = PST.decide(gap, tuple(g.get('pen_gap_mm', (6.5, 13.0))), PST.load())
+        return state == 'held'
+
+    def home(self, held=None):
+        """held: True/False를 아는 호출(run)은 넘기고, None이면 그리퍼 폭으로 판단 (home_pen_posj가 꺼져 있으면 안 읽음)."""
         v, a = self.home_v
-        self._ok(self.D.movej(self.posj(*self.home_j), vel=v, acc=a), 'movej(home)')
+        if held is None:
+            held = self._rcfg.get('home_pen_posj') is not None and W.tilted(self.home_ori) and self.held()
+        self._ok(self.D.movej(self.posj(*self.home_joints(held)), vel=v, acc=a), 'movej(home)')
 
     def move(self, xyz, vel, acc):
         self._ok(self.D.movel(self.posx(*xyz, *self.ori), vel=vel, acc=acc, ref=self.D.DR_BASE), f'movel{tuple(xyz)}')
@@ -400,7 +425,7 @@ def run(st, steps, g, ps, old=False, pen=None):
     for act, arg, note in steps:
         print(f'- {note}')
         if act == 'home':
-            st.home()
+            st.home(held=holding)
         elif act == 'open':
             st.gripper(close=False)
         elif act == 'close':
@@ -788,7 +813,8 @@ def go_home(cfg, ps, lift_mm=None, plan_only=False):
         raise SystemExit('--mm 는 0~300')
     v, acc = ps['home_speed']
     steps = ([f'위로 {lift_mm:g} mm (movel)'] if lift_mm else []) + \
-            [f"홈 {cfg['robot']['home_posj']} (movej {v:g}°/s, 그리퍼는 그대로)"]
+            [f"홈 (movej {v:g}°/s, 그리퍼는 그대로; 기울여 잡기면 붓펜 쥔 홈 robot.home_pen_posj "
+             f"{cfg['robot'].get('home_pen_posj')}, 아니면 {cfg['robot']['home_posj']})"]
     if plan_only:
         for s in steps:
             print(f'- {s}')
@@ -866,6 +892,10 @@ def main():
     if a.step == 'up':
         return move_up(cfg, ps, 100.0 if a.mm is None else a.mm)
     if a.step == 'home':
+        try:                                      # 기울여 잡기면 붓펜 쥔 홈 (robot.home_pen_posj, 12/15)
+            cfg['robot']['orientation'] = W.grip(cfg, a.vertical, a.tilt, a.grip_z)['ori']
+        except ValueError as e:
+            raise SystemExit(str(e))
         return go_home(cfg, ps, a.mm, a.plan)
     ws = W.load(CONFIG / 'workspace.json')
     tcp = cfg['robot']['tcp']

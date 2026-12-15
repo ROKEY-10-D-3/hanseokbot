@@ -33,6 +33,8 @@ SCHEMA = {
     'needle_mm':    ('float', 2.0, 15.0, 8.0, 'D1 현침 길이 [mm]', '끝에서 깊이를 0까지 줄이는 길이 (짧은 획은 길이의 절반)'),
     'end_hold':     ('float', 0.0, 1.0, 0.8, 'D2 수로 K', 'hold일 때만: 끝 쪽 최대 깊이 × K 유지 (0 = 끔)'),
     'resample':     ('float', 0.5, 5.0, 1.5, '점 재분할 간격 [mm]', ''),
+    'ring_slope':   ('float', 0.0, 2.0, 1.0, '닫힌 획(ㅇ) 시작 경사 [mm/mm]', '0 = 시작 깊이 경사와 같게'),
+    'curve_k':      ('float', 0.0, 0.6, 0.0, '곡선 누름 줄이기 K', 'ㅇ처럼 계속 도는 곳 깊이 × (1 − K). 0 = 끔 (12/15 실기 0.3: ㅇ 2.0 → 1.5 mm)'),
     'cell_mm':      ('float_or_none', 15.0, 40.0, None, '글자 칸 크기 [mm]', '비우면 robot.yaml writing.cell_mm'),
     'warmup':       ('bool', None, None, False, '길들이기 선 긋기', '쓰기 전 쓰기 영역 안에 짧은 선'),
     'warmup_depth': ('float', 0.3, 2.2, 1.6, '길들이기 선 깊이 [mm]', ''),

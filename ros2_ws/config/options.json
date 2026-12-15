@@ -1,8 +1,8 @@
 {
  "note": "글씨 기본 옵션. PyQt 관리자 보정·설정 탭 또는 직접 편집. 명령줄 옵션이 이 값보다 우선. 범위는 ros2_ws/tools/options_lib.py SCHEMA",
- "version": 1,
- "updated": "2026-12-15T13:45:52",
- "changed_by": "초기 파일 (write_text 기본값과 같음)",
+ "version": 3,
+ "updated": "2026-12-15T21:11:38",
+ "changed_by": "12/15 실기 '응영오': ㅇ 굵은 곳 2.0 → 1.5 mm (docs/2026-12-15/TROUBLESHOOTING.md 5절)",
  "write_text": {
   "speed": 6.0,
   "acc": 100.0,
@@ -15,9 +15,11 @@
   "needle_mm": 8.0,
   "end_hold": 0.8,
   "resample": 1.5,
+  "ring_slope": 1.0,
+  "curve_k": 0.3,
   "cell_mm": null,
-  "warmup": false,
-  "warmup_depth": 1.6,
+  "warmup": true,
+  "warmup_depth": 1.0,
   "vertical": false
  }
 }

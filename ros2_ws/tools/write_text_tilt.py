@@ -277,6 +277,79 @@ def drag_comp(st, k, offset, ramp_mm=2.0, tan_mm=1.5, min_seg=MIN_SEG_MM):
     return res
 
 
+def turn_rate(st, window=3.0):
+    """Per point: how fast the path turns [deg/mm] = direction change between the chord window/2 mm before and
+    the chord window/2 mm after the point, divided by window. Ends use what exists (0 where a side is missing)."""
+    n = len(st)
+    if n < 3:
+        return [0.0] * n
+    cum = [0.0]
+    for p, q in zip(st, st[1:]):
+        cum.append(cum[-1] + math.hypot(q[0] - p[0], q[1] - p[1]))
+    half, out = window / 2.0, []
+    for i in range(n):
+        j = i
+        while j > 0 and cum[i] - cum[j] < half:
+            j -= 1
+        k = i
+        while k < n - 1 and cum[k] - cum[i] < half:
+            k += 1
+        a = (st[i][0] - st[j][0], st[i][1] - st[j][1])
+        b = (st[k][0] - st[i][0], st[k][1] - st[i][1])
+        na, nb = math.hypot(*a), math.hypot(*b)
+        if not na or not nb:
+            out.append(0.0)
+            continue
+        c = max(-1.0, min(1.0, (a[0] * b[0] + a[1] * b[1]) / (na * nb)))
+        out.append(math.degrees(math.acos(c)) / (max(window, cum[k] - cum[j]) / 2.0))   # chord midpoints ~ window/2 apart
+    return out
+
+
+def is_ring(st, gap=1.0, min_len=8.0):
+    """닫힌 획(ㅇ·ㅎ의 동그라미): 시작점과 끝점이 gap mm 안이고 길이가 min_len mm 이상."""
+    if len(st) < 4 or math.dist(st[0][:2], st[-1][:2]) > gap:
+        return False
+    return sum(math.dist(p[:2], q[:2]) for p, q in zip(st, st[1:])) >= min_len
+
+
+def curve_ease(st, offset, k, full_deg_per_mm=12.0, window=3.0, sustain=2.0, ring=True):
+    """곡선 누름 줄이기 (12/15 ㅇ 물방울): where the path turns fast the pressed brush swings round like a drop and
+    the line gets thicker than on a straight run at the same depth. Depth (press − offset) × (1 − k × s), s = turn
+    rate / full_deg_per_mm clipped to 0..1 (12 °/mm ≈ a circle of radius 4.8 mm = ㅇ at 25 mm cells: full cut).
+    Only SUSTAINED turning counts: a point's rate is the lowest rate within ±sustain mm, so a single corner or a
+    stroke-head hook (turning in one place, straight on both sides) is left alone and a ring keeps its rate.
+    z follows the press (same x, y). k <= 0 → unchanged.
+    ring: a closed stroke (is_ring) is read as a loop, so the cut holds up to both ends. Without it the ends count
+    as not turning (one side missing) and the last 2-3 mm of ㅇ went back to full depth (12/15: 1.15 → 1.6 mm).
+    ring=False = the 12/15 20:54 run (compare_log)."""
+    if k <= 0 or len(st) < 3:
+        return list(st)
+    if ring and is_ring(st):
+        body = list(st[:-1])                                    # 끝점 ≈ 시작점 → 하나만 두고 세 바퀴 이어 가운데 바퀴를 씀
+        n = len(body)
+        loop = curve_ease(body * 3, offset, k, full_deg_per_mm, window, sustain, ring=False)
+        ratio = [(q[3] - offset) / (p[3] - offset) if p[3] > offset else 1.0 for p, q in zip(body, loop[n:2 * n])]
+        out = []
+        for p, r in zip(st, ratio + ratio[:1]):
+            press = offset + (p[3] - offset) * r if p[3] > offset else p[3]
+            out.append((p[0], p[1], p[2] + (p[3] - press), press) + tuple(p[4:]))
+        return out
+    raw = turn_rate(st, window)
+    cum = [0.0]
+    for p, q in zip(st, st[1:]):
+        cum.append(cum[-1] + math.hypot(q[0] - p[0], q[1] - p[1]))
+    rates = [min(r for r, c in zip(raw, cum) if abs(c - cum[i]) <= sustain) for i in range(len(st))]
+    out = []
+    for p, r in zip(st, rates):
+        if p[3] <= offset:
+            out.append(tuple(p))
+            continue
+        s_ = min(1.0, r / full_deg_per_mm)
+        press = offset + (p[3] - offset) * (1.0 - k * s_)
+        out.append((p[0], p[1], p[2] + (p[3] - press), press) + tuple(p[4:]))
+    return out
+
+
 def start_slope(st, offset, slope):
     """시작 깊이 경사 (경로 v2 B1, Zingrebe 2023: dropping the brush straight down leaves an ink blob, so the start
     pressure is limited): depth (press − offset, below first ink) is capped at slope × path length from the start,
@@ -292,6 +365,12 @@ def start_slope(st, offset, slope):
         press = min(p[3], offset + slope * cum) if p[3] > offset else p[3]
         out.append((p[0], p[1], p[2] + (p[3] - press), press) + tuple(p[4:]))
     return out
+
+
+def slope_for(st, slope, ring_slope):
+    """획의 시작 깊이 경사: 닫힌 획(ㅇ)은 ring_slope (얕은 시작이 닫히는 끝과 맞붙어 눈에 띔, 12/15), 나머지는 slope.
+    ring_slope 0 = 구분 안 함."""
+    return ring_slope if ring_slope > 0 and is_ring(st) else slope
 
 
 def reverse_entry(st, ws, offset, dist=1.5, side=0.4, ratio=0.5, min_len=None):
@@ -552,6 +631,49 @@ WARMUP_EDGE_MM = 2.0      # 길들이기 선 중심: 쓰기 영역 위·아래 �
 WARMUP_CLEAR_MM = 3.0     # 길들이기 선 중심 ↔ 글자 중심선 최소 거리 (두 먹 반폭 약 0.75 + 1.0 + 여유)
 
 
+PAD_STATE = Path(__file__).resolve().parent.parent / 'state' / 'warmup_pad.json'
+
+
+def load_pad(cfg):
+    """robot.yaml warmup_pad (12/15 연습지) → dict, or None when u_left_mm is not set (= 예전처럼 종이 안)."""
+    pad = (cfg or {}).get('warmup_pad') or {}
+    return pad if pad.get('u_left_mm') is not None else None
+
+
+def pad_warmup(ws, pad, press, length, n=1, advance=True, state=PAD_STATE):
+    """길들이기 선을 연습지에 (12/15): the practice sheet lies left of the paper (reading view) on the same table;
+    lines go only in its top-left corner (its right half is next to the fixture). Each run uses the next row
+    (pad.rows rows, pad.pitch_mm apart, from pad.inset_mm below/right of the sheet's top-left corner), then starts
+    over. Heights: the paper's plane extended (the sheet is outside the clear file: ~0.1-0.2 mm lower, fine at
+    depth 1.0). → (strokes, row). advance=False (--plan) → the row is not used up."""
+    u_left, v_top = float(pad['u_left_mm']), float(pad.get('v_top_mm', ws['workspace']['size_mm'][1]))
+    inset, rows, pitch = float(pad.get('inset_mm', 15.0)), int(pad.get('rows', 8)), float(pad.get('pitch_mm', 5.0))
+    max_u = float(pad.get('max_u_mm', 100.0))          # 왼쪽 위만: 연습지 왼쪽 끝에서 이 안쪽까지만
+    gap = 5.0
+    if inset + n * length + (n - 1) * gap > max_u:
+        raise SystemExit(f'연습지 길들이기 선 {n}개 × {length:g} mm가 왼쪽 {max_u:g} mm 안에 안 들어감')
+    try:
+        row = int(json.loads(Path(state).read_text()).get('next', 0)) % rows
+    except (OSError, ValueError):
+        row = 0
+    if advance:
+        Path(state).parent.mkdir(parents=True, exist_ok=True)
+        Path(state).write_text(json.dumps({'next': (row + 1) % rows, 'time': time.strftime('%Y-%m-%d %H:%M:%S')}) + '\n')
+    flat = {**ws, 'pen_zero': None}
+    step = 1.5
+    k = max(1, int(length // step))
+    v = v_top - inset - row * pitch
+    out = []
+    for j in range(n):
+        st = []
+        for i in range(k + 1):
+            u = u_left + inset + j * (length + gap) + length * i / k
+            bx, by = W.paper_to_base(ws, u, v)
+            st.append((bx, by, W.pen_z(flat, bx, by, press), press))
+        out.append(st)
+    return out, row
+
+
 def place_warmup(ws, strokes, press, length, n, top_mm=None):
     """길들이기 선 위치 고르기 (2026-12-15, 여백 25 mm·여백에는 붓펜이 닿지 않음): inside the writing area, first the
     top band (WARMUP_EDGE_MM below the area's top edge), else the bottom band, whichever is >= WARMUP_CLEAR_MM away
@@ -660,6 +782,12 @@ def main():
     ap.add_argument('--approach-speed', type=float, default=10.0,
                     help='획 전 내리기·획 후 올리기 속도 [mm/s] (기본 10: 12/13 robot.yaml fine_l 30은 너무 빠름)')
     ap.add_argument('--approach-acc', type=float, default=30.0, help='내리기·올리기 가속 [mm/s²] (기본 30)')
+    ap.add_argument('--smooth-air', action='store_true',
+                    help='부드러운 공중 이동 (12/15): 획 끝 → 위로 → 다음 획 위 → 내려가기를 moveb 한 번으로 이어 '
+                         '모서리에서 멈추지 않음 (기본 끔 = movel·movejx·movel)')
+    ap.add_argument('--air-speed', type=float, default=30.0, help='--smooth-air 이동 속도 [mm/s] (기본 30)')
+    ap.add_argument('--air-acc', type=float, default=100.0, help='--smooth-air 가속 [mm/s²] (기본 100)')
+    ap.add_argument('--air-radius', type=float, default=2.0, help='--smooth-air 모서리 블렌딩 반지름 [mm] (기본 2, 위로 높이의 절반까지)')
     ap.add_argument('--lead-mm', type=float, default=0.5, help='획 시작 전·끝 뒤 공중 진입·이탈 거리 [mm] (기본 0.5, 3이면 시작 꼬리)')
     ap.add_argument('--lift-mm', type=float, default=3.0, help='진입·이탈점 높이 (획 첫·끝 점 위) [mm] (기본 3)')
     ap.add_argument('--land-mm', type=float, metavar='MM',
@@ -701,6 +829,11 @@ def main():
                     help='서예식 역입: 옆으로 비키는 폭 = 머리 굵기 × K (기본 0.12, 꺾임이 180°로 접히지 않을 만큼만)')
     ap.add_argument('--reverse-depth', type=float, default=0.2, metavar='MM',
                     help='서예식 역입에서 뒤로 간 점의 깊이 [mm, 0점 기준] (기본 0.2 = 아주 얕게, Guo 2025: 역입은 최소 누름)')
+    ap.add_argument('--ring-slope', type=float, default=1.0, metavar='MM_PER_MM',
+                    help='닫힌 획(ㅇ)의 시작 깊이 경사. 0 = --start-slope와 같게 (--start-slope 0이면 안 씀)')
+    ap.add_argument('--curve-k', type=float, default=0.0, metavar='K',
+                    help='곡선 누름 줄이기 (12/15 ㅇ 물방울): 빨리 도는 곳(12°/mm 이상 = ㅇ)의 깊이를 × (1 − K)까지 줄임 '
+                         '(0 = 끔, 시험 0.3)')
     ap.add_argument('--drag-k', type=float, default=0.0, metavar='K',
                     help='끌림 보상: 붓끝이 뒤로 처지는 거리 = K × 깊이[mm]만큼 경로를 진행 방향으로 앞당김 (0 = 끔, 시험 0.6·1.2)')
     ap.add_argument('--end', choices=('hold', 'needle', 'off'), default='needle',
@@ -864,11 +997,14 @@ def main():
         print(f'세로획 끝처리(D2): {sum(end_up)}/{len(strokes)}획 — 끝 쪽 최대 깊이 × {a.end_hold:g} 유지, 끝점 바로 위로 들기')
     else:
         print('세로획 끝처리: 끔 (데이터 그대로, 움직이며 들기)')
+    if a.curve_k > 0:
+        strokes = [curve_ease(s, pz['offset_mm'], a.curve_k) for s in strokes]
+        print(f'곡선 누름 줄이기 {a.curve_k:g}: 12°/mm 이상 도는 곳은 깊이 × {1 - a.curve_k:g}, 그보다 덜 돌면 비례해서 덜 줄임')
     head_w = [head_width(s, pz['offset_mm'], lut_rows) for s in strokes]     # 역입 크기용 (시작 깊이 경사 전)
     if a.start_slope > 0:
         if a.land_mm is None:
             a.land_mm = 0.5
-        strokes = [start_slope(s, pz['offset_mm'], a.start_slope) for s in strokes]
+        strokes = [start_slope(s, pz['offset_mm'], slope_for(s, a.start_slope, a.ring_slope)) for s in strokes]
         print(f'시작 깊이 경사 {a.start_slope:g} mm/mm: 시작점에서 첫 먹 깊이, 최대 깊이까지 '
               f'{dmax / a.start_slope:.1f} mm (진입 = 첫 먹 높이 위 {a.land_mm:g} mm, {a.lead_mm:g} mm 앞)')
     if a.drag_k > 0:
@@ -919,10 +1055,16 @@ def main():
     if a.warmup:
         if not 0 <= a.warmup_depth <= dlim:
             raise SystemExit(f'길들이기 깊이 {a.warmup_depth} mm가 0~{dlim} 밖')
-        warm, a.warmup_top_mm, wgap = place_warmup(ws, strokes, pz['offset_mm'] + a.warmup_depth, a.warmup_mm,
-                                                   a.warmup_n, a.warmup_top_mm)
-        print(f'길들이기 선: {a.warmup_n}개 × {a.warmup_mm:g} mm, 깊이 {a.warmup_depth:g} mm, '
-              f'종이 위 끝에서 {a.warmup_top_mm:g} mm 가운데 = 쓰기 영역 안 (글자 중심선까지 {wgap:.1f} mm, 속도 기록 안 함)')
+        pad = load_pad(cfg)
+        if pad:                                    # 연습지 (robot.yaml warmup_pad, 12/15): 작품 종이에 선을 남기지 않음
+            warm, prow = pad_warmup(ws, pad, pz['offset_mm'] + a.warmup_depth, a.warmup_mm, a.warmup_n, advance=not a.plan)
+            print(f'길들이기 선: {a.warmup_n}개 × {a.warmup_mm:g} mm, 깊이 {a.warmup_depth:g} mm, 연습지 왼쪽 위 {prow + 1}번째 줄 '
+                  f'(종이 밖, robot.yaml warmup_pad)')
+        else:
+            warm, a.warmup_top_mm, wgap = place_warmup(ws, strokes, pz['offset_mm'] + a.warmup_depth, a.warmup_mm,
+                                                       a.warmup_n, a.warmup_top_mm)
+            print(f'길들이기 선: {a.warmup_n}개 × {a.warmup_mm:g} mm, 깊이 {a.warmup_depth:g} mm, '
+                  f'종이 위 끝에서 {a.warmup_top_mm:g} mm 가운데 = 쓰기 영역 안 (글자 중심선까지 {wgap:.1f} mm, 속도 기록 안 함)')
     marks = None
     if a.marks:
         if not 0 <= a.marks_depth <= dlim:
@@ -933,7 +1075,8 @@ def main():
               + ', '.join(f'({u:g}, {v:g})' for u, v in corners) + f'), 글자 중심선까지 최소 {gap:.1f} mm'
               + (' — 경고: 2 mm 미만이면 먹이 닿을 수 있음 (--col 2 등으로 피하기)' if gap < 2.0 else ''))
     # 여백 침범 검사 (2026-12-15): 먹이 닿는 점이 하나라도 여백에 들어가면 로봇을 움직이기 전에 멈춤
-    bad = ink_outside(ws, {'글자': strokes, '길들이기 선': warm, '기준 표식': marks}, pz['offset_mm'], lut_rows)
+    bad = ink_outside(ws, {'글자': strokes, '길들이기 선': None if load_pad(cfg) else warm, '기준 표식': marks},
+                      pz['offset_mm'], lut_rows)
     if bad:
         lines = '\n'.join(f'  {n_} {k_}번째 획: 종이 ({u_:.1f}, {v_:.1f}) mm, 여백으로 {o_:.2f} mm'
                            for n_, k_, u_, v_, o_ in bad[:6])
@@ -976,6 +1119,7 @@ def main():
     depth_at = lambda x, y, z: W.surface_z(ws, x, y) + W.pen_length(ws) - z - pz['offset_mm']
     from dsr_robot import ForceGuard, OverPress
     over = None
+    air_times = []
     try:
         r.home()
         for warm_st in (warm or []) + (marks or []):                 # warm-up lines, then reference marks
@@ -985,12 +1129,18 @@ def main():
             r.line(*entry, vel=a.approach_speed, acc=a.approach_acc)
             r.spline(pts + [exit_], vel=a.speed, acc=a.acc, const_vel=a.const_vel)   # same motion as a stroke, no log
             r.line(exit_[0], exit_[1], exit_[2] + safe, vel=a.approach_speed, acc=a.approach_acc)
+        pending, last_end = None, None                     # --smooth-air: 앞 획의 이탈점 (아직 위로 안 뺌)
         for k, (st, up_end) in enumerate(zip(strokes, end_up), 1):
             r.pen_check(f'획 {k} 전')                              # E6: 획 사이마다 (획 안에서는 _movesx_logged가 감시)
             entry, pts, exit_ = stroke_path(st, a.lead_mm, a.lift_mm if a.land_mm is None else a.land_mm, ink_z=ink_z,
                                             exit_lead=0.0 if up_end else a.exit_lead_mm)
-            r.travel(entry[0], entry[1], entry[2] + safe)          # movejx in the air
-            r.line(*entry, vel=a.approach_speed, acc=a.approach_acc)   # movel down to the entry point (still in the air)
+            if pending is not None:                        # 이탈점 → 위 → 다음 진입점 위 → 진입점: 한 번에, 모서리 안 멈춤
+                ret = r.air(pending, entry, safe, a.air_speed, a.air_acc, a.air_radius)
+                if ret is not None and ret != 0:
+                    raise RuntimeError(f'획 {k} 공중 이동 거부 (moveb ret={ret})')
+            else:
+                r.travel(entry[0], entry[1], entry[2] + safe)          # movejx in the air
+                r.line(*entry, vel=a.approach_speed, acc=a.approach_acc)   # movel down to the entry point (still in the air)
             log = [] if a.log else None
             flog = None
             if log is not None:
@@ -1005,13 +1155,22 @@ def main():
                         r.force_guard = ForceGuard(base[2], a.force_limit, a.force_hold, where)
                     else:
                         print(f'  경고: {where} 공중 기준 힘을 못 읽음 → 이 획은 과도한 누름 감시 안 함')
+            if last_end is not None:                       # 앞 획 끝(종이에서 떨어짐) → 이 획 시작: 공중·멈춤 시간 전부
+                air_times.append(time.monotonic() - last_end)
             try:
                 r.spline(pts + [exit_], vel=a.speed, acc=a.acc, const_vel=a.const_vel, log=log, flog=flog)   # touch, write, leave: no stop
+                last_end = time.monotonic()
             finally:
                 guard, r.force_guard = getattr(r, 'force_guard', None), None
             if guard is not None and a.press_test is not None:
                 print(f'  {where}: ΔFz 최대 {guard.peak:+.2f} N (문턱 {a.force_limit:g})')
-            r.line(exit_[0], exit_[1], exit_[2] + safe, vel=a.approach_speed, acc=a.approach_acc)
+            if a.smooth_air and k < len(strokes):
+                pending = exit_                            # 다음 획에서 위로 빼기와 이동을 함께
+            else:
+                r.line(exit_[0], exit_[1], exit_[2] + safe, vel=a.approach_speed, acc=a.approach_acc)
+        if air_times:
+            print(f"공중 이동 {'부드럽게(moveb)' if a.smooth_air else '예전(movel·movejx·movel)'}: 획 사이 "
+                  f"{len(air_times)}번(앞 획 끝 → 다음 획 시작, 힘 기준 읽기 포함), 합 {sum(air_times):.1f} s, 평균 {sum(air_times) / len(air_times):.2f} s")
         print('완료')
     except PST.PenDropped as e:                            # E6: 멈춘 자리에서 위로 빼고(r.end) 기록 → 오류로 끝냄
         PST.save('empty', 'write_text_tilt', str(e))
@@ -1275,7 +1434,7 @@ def report_log(a, logs):
             'speed': a.speed, 'acc': a.acc, 'const_vel': a.const_vel, 'resample_mm': a.resample,
             'lead_mm': a.lead_mm, 'lift_mm': a.lift_mm, 'depth': f'{a.depth_min}~{a.depth_max}',
             # 12/13: compare_log.py rebuilds the commanded path from these (drag_k was missing → row 3 not identifiable)
-            'land_mm': a.land_mm, 'exit_lead_mm': a.exit_lead_mm, 'start_slope': a.start_slope, 'reverse_mm': a.reverse_mm, 'reverse_ratio': a.reverse_ratio, 'reverse_style': a.reverse_style, 'reverse_depth': a.reverse_depth, 'reverse_k': a.reverse_k, 'reverse_side_k': a.reverse_side_k, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'marks': f'L{a.marks_arm}mm@{a.marks_depth}' if a.marks else 'off', 'row': a.row, 'col': a.col, 'align': a.align, 'hover_mm': a.hover_mm, 'line_mm': a.line_mm, 'drag_k': a.drag_k, 'end_hold': a.end_hold, 'end_mode': a.end, 'needle_mm': a.needle_mm, 'grip': a.grip_mode, 'tilt': a.tilt, 'orientation': a.ori, 'pen_length_mm': a.pen_len,
+            'land_mm': a.land_mm, 'exit_lead_mm': a.exit_lead_mm, 'start_slope': a.start_slope, 'ring_slope': a.ring_slope, 'reverse_mm': a.reverse_mm, 'reverse_ratio': a.reverse_ratio, 'reverse_style': a.reverse_style, 'reverse_depth': a.reverse_depth, 'reverse_k': a.reverse_k, 'reverse_side_k': a.reverse_side_k, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'marks': f'L{a.marks_arm}mm@{a.marks_depth}' if a.marks else 'off', 'row': a.row, 'col': a.col, 'align': a.align, 'hover_mm': a.hover_mm, 'line_mm': a.line_mm, 'drag_k': a.drag_k, 'curve_k': a.curve_k, 'smooth_air': a.smooth_air, 'end_hold': a.end_hold, 'end_mode': a.end, 'needle_mm': a.needle_mm, 'grip': a.grip_mode, 'tilt': a.tilt, 'orientation': a.ori, 'pen_length_mm': a.pen_len,
             'approach_speed': a.approach_speed, 'approach_acc': a.approach_acc, 'true_width': a.true_width,
             'lut': a.lut or '', 'glyphs': a.glyphs or ''}
     write_log(path, meta, logs)

@@ -31,7 +31,8 @@ def test_plan_groups_by_char_and_matches_write_text(writer):
         st = WT.resample(st, 1.5)                          # write_text main 순서: 재분할 → 세로획 끝처리 → 시작 경사
         if WT.vertical_stroke(st, writer.ws):              # 12/15 기본 D1 현침 8 mm (움직이며 들기, 보통 이탈)
             st, n_up = WT.needle_end(st, writer.offset, 8.0), n_up + 1
-        ref = WT.stroke_path(WT.start_slope(st, writer.offset, 0.5), 0.5, 0.5, ink_z=writer.ink_z)
+        slope = WT.slope_for(st, 0.5, 1.0)                 # 닫힌 획(ㅇ)만 1.0 (12/15)
+        ref = WT.stroke_path(WT.start_slope(st, writer.offset, slope), 0.5, 0.5, ink_z=writer.ink_z)
         assert pts == ref[1] and entry == ref[0] and exit_ == ref[2]
     assert n_up > 0                                        # ㅏ·ㅣ 기둥 같은 세로획이 있어야 함
 
@@ -87,6 +88,7 @@ def test_warmup_off_by_default(writer):                     # 12/15 사용자: �
 def test_warmup_inside_writing_area(writer):
     import workspace_lib as W
     cfg, ws = R.load_setup()
+    cfg = {**cfg, 'warmup_pad': {'u_left_mm': None}}           # 연습지 없을 때 (예전 방식)
     writer = R.Writer(cfg, ws, glyphs=writer.glyphs, opts={'warmup': True})
     writer.plan('봇')
     w = writer.warmup_path()
@@ -204,7 +206,7 @@ class FakeSt:
     def __init__(self, D):
         self.D = D
 
-    def home(self):
+    def home(self, held=None):
         self.D.calls.append('home')
 
 
@@ -589,7 +591,7 @@ def test_place_flips_like_pen_station(writer, monkeypatch):  # #31: place 돌려
 
     class St:
         ori = [90.0, 150.0, 90.0]
-        def home(self): moves.append(('home',))
+        def home(self, held=None): moves.append(('home',))
         def gripper(self, close): moves.append(('grip', close))
         def move(self, xyz, v, a): moves.append(('move', tuple(xyz), tuple(self.ori)))
     io.st = St()
@@ -711,3 +713,21 @@ def test_text_preview_strokes_match_plan(writer):          # 12/15: 작성 중 �
     pts = [p for c in pv for st in c for p in st]
     assert all(0 <= p[0] <= 210 and 0 <= p[1] <= 148 for p in pts)
     assert max(p[2] for p in pts) > 0.5
+
+
+def test_warmup_on_practice_pad(writer, tmp_path, monkeypatch):
+    """연습지 (robot.yaml warmup_pad, 12/15): 길들이기 선은 본 종이 왼쪽 연습지의 왼쪽 위, 종이 밖."""
+    import workspace_lib as W
+    import write_text_tilt as T
+    monkeypatch.setattr(T, 'PAD_STATE', tmp_path / 'pad.json')
+    monkeypatch.setattr(T.pad_warmup, '__defaults__', (1, True, tmp_path / 'pad.json'))
+    cfg, ws = R.load_setup()
+    cfg = {**cfg, 'warmup_pad': {'u_left_mm': -210, 'v_top_mm': 148, 'inset_mm': 15, 'max_u_mm': 100,
+                                 'rows': 8, 'pitch_mm': 5}}
+    writer = R.Writer(cfg, ws, glyphs=writer.glyphs, opts={'warmup': True})
+    writer.plan('봇')
+    w = writer.warmup_path()
+    assert len(w) == 1 and '연습지' in writer.warm_note
+    for x, y, z in w[0][1]:
+        u, v = W.base_to_paper(writer.ws, x, y)
+        assert -210 + 15 - 1e-6 <= u <= -210 + 100 and v <= 148 - 15 + 1e-6

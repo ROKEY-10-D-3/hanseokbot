@@ -65,7 +65,7 @@ class _FakeStation:
     def move(self, xyz, v, a):
         self.done.append(('move', xyz[2]))
 
-    def home(self):
+    def home(self, held=None):
         self.done.append('home')
 
     def where(self):

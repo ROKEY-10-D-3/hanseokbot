@@ -78,6 +78,14 @@ def wait_dsr_clients(D, node=None, timeout_s=30.0, names=DSR_FIRST_CALLS, log=pr
         time.sleep(0.2)
 
 
+def fkin_list(D, posj, q):
+    """Joints → TCP pose [x, y, z, A, B, C] in BASE (DSR fkin; the installed wrapper returns conv_posx or -1)."""
+    p = D.fkin(posj(*q), D.DR_BASE)
+    if isinstance(p, int) or p is None:
+        raise RuntimeError(f'fkin 실패 ({q})')
+    return [float(v) for v in list(p)[:6]]
+
+
 class Robot:
     def __init__(self, rcfg, node_name='hanseokbot_tool', tcps=None):
         import rclpy
@@ -105,6 +113,7 @@ class Robot:
         # INIT, the driver never got the first set_robot_mode). Wait until the wrapper's own clients see the services.
         wait_dsr_clients(D, self.node)
         self.home_j = rcfg['home_posj']
+        self._rcfg, self._home_cache = rcfg, {}         # 붓펜 쥔 홈 (robot.home_pen_posj, workspace_lib.home_joints)
         self.tcp = rcfg['tcp']                         # the one TCP (gripper fingertips); the pen length is added by workspace_lib.pen_z
         # Team pattern (rokey D_3_drl_*.py): MANUAL mode → set TCP/tool → back to AUTONOMOUS.
         # set_robot_mode/set_tcp/set_tool/add_tcp return 0 on success, -1 on failure (installed DSR_ROBOT2.py).
@@ -144,12 +153,21 @@ class Robot:
             if ret is not None and ret != 0:
                 raise RuntimeError(f'위로 {lift_mm:g} mm 이동 거부 (movel ret={ret})')
         v, a = self.speeds['travel_j']
-        ret = self.D.movej(self._posj(*self.home_j), vel=v, acc=a)
+        q = self.home_joints()
+        ret = self.D.movej(self._posj(*q), vel=v, acc=a)
         if ret is not None and ret != 0:
             raise RuntimeError(f'홈 이동 거부 (movej ret={ret})')
         self.sol = self.D.get_current_solution_space()  # arm configuration at home, used by movejx
         if self.sol == -1:
             raise RuntimeError('get_current_solution_space failed')
+
+    def home_joints(self):
+        """Home joints for this robot's orientation: tilted grip → 붓펜 쥔 홈 (robot.home_pen_posj), else home_posj."""
+        import workspace_lib as W
+        q, note = W.home_joints(self._rcfg, self.ori, lambda j: fkin_list(self.D, self._posj, j), self._home_cache)
+        if note:
+            print(note)
+        return q
 
     def end(self, lift_mm=50.0):
         """Finish a run: lift, go home, disconnect. Home failure is reported, the connection still closes."""
@@ -218,6 +236,22 @@ class Robot:
         sol = the arm configuration at connect time, so the arm does not flip (movejx sol, installed DSR_ROBOT2.py)."""
         v, a = self.speeds['travel_j']
         self.D.movejx(self._posx(x, y, z, *self.ori), vel=v, acc=a, ref=self.D.DR_BASE, sol=self.sol)
+
+    def air(self, start, end, up_mm, vel, acc, radius=2.0):
+        """부드러운 공중 이동 (--smooth-air, 12/15): from start (just lifted off a stroke) up by up_mm, across to above
+        end, down to end — ONE moveb with blended corners (posb DR_LINE, radius mm), so the arm does not stop at the
+        top corners (movel up + movejx + movel down stopped three times). The blend cuts only the inside of the two
+        top corners: the path stays >= up_mm − radius above start/end. Same orientation (self.ori) throughout.
+        vel/acc: task speed [mm/s, mm/s²]. Returns the moveb result (0 = ok, installed DSR_ROBOT2.py)."""
+        from DR_common2 import posb
+        D = self.D
+        r = max(0.0, min(float(radius), up_mm / 2.0))
+        top0 = (start[0], start[1], start[2] + up_mm)
+        top1 = (end[0], end[1], end[2] + up_mm)
+        segs = [posb(D.DR_LINE, self._posx(*top0, *self.ori), radius=r),
+                posb(D.DR_LINE, self._posx(*top1, *self.ori), radius=r),
+                posb(D.DR_LINE, self._posx(*end, *self.ori), radius=0.0)]
+        return D.moveb(segs, vel=vel, acc=acc, ref=D.DR_BASE)
 
     def line(self, x, y, z, vel=None, acc=None):
         """Straight move (movel). Default robot.yaml speed.fine_l [mm/s, mm/s²]; strokes pass their own vel/acc."""

@@ -89,6 +89,8 @@ class Writer:
         self.LEAD, self.RESAMPLE = float(o['lead_mm']), float(o['resample'])
         self.SLOPE, self.END_HOLD = float(o['start_slope']), float(o['end_hold'])
         self.END, self.NEEDLE = str(o['end']), float(o['needle_mm'])
+        self.CURVE_K = float(o.get('curve_k', 0.0))       # 곡선 누름 줄이기 (12/15, write_text --curve-k)
+        self.RING_SLOPE = float(o.get('ring_slope', 1.0))  # 닫힌 획(ㅇ) 시작 깊이 경사 (12/15, write_text --ring-slope)
         # write_text: 시작 경사가 있으면 닿기(진입·이탈점 = 첫 먹 높이 위 0.5 mm), 없으면 획 첫·끝 점 위 lift_mm
         self.LAND = self.__class__.LAND if self.SLOPE > 0 else float(o['lift_mm'])
         self.WARM = {**self.__class__.WARM, 'depth': float(o['warmup_depth'])}
@@ -136,8 +138,10 @@ class Writer:
         elif self.END == 'hold' and self.END_HOLD > 0 and self.WT.vertical_stroke(st, self.ws):
             up_end = True                                      # D2: 끝 깊이 유지, 끝점 바로 위로 들기
             st = self.WT.hold_end(st, self.offset, self.END_HOLD)
+        if self.CURVE_K > 0:
+            st = self.WT.curve_ease(st, self.offset, self.CURVE_K)
         if self.SLOPE > 0:
-            st = self.WT.start_slope(st, self.offset, self.SLOPE)
+            st = self.WT.start_slope(st, self.offset, self.WT.slope_for(st, self.SLOPE, self.RING_SLOPE))
         return st, up_end
 
     def _path(self, st, up_end=False):
@@ -165,11 +169,14 @@ class Writer:
         try:
             if not self.WARM_ON:
                 raise SystemExit('꺼짐 (options.json warmup)')
-            warm, top, gap = self.WT.place_warmup(self.ws, raw, self.offset + d['depth'], d['length'], d['n'], d['top_mm'])
-            self.warm_note = f'길들이기 선: 종이 위 끝에서 {top:g} mm (글자까지 {gap:.1f} mm)'
+            warm = self._pad_warm(d)
+            if warm is None:
+                warm, top, gap = self.WT.place_warmup(self.ws, raw, self.offset + d['depth'], d['length'], d['n'], d['top_mm'])
+                self.warm_note = f'길들이기 선: 종이 위 끝에서 {top:g} mm (글자까지 {gap:.1f} mm)'
         except SystemExit as e:
             warm, self.warm_note = None, f'길들이기 선 생략: {e}'
-        bad = self.WT.ink_outside(self.ws, {'글자': raw, '길들이기 선': warm}, self.offset, self.lut_rows)
+        bad = self.WT.ink_outside(self.ws, {'글자': raw, '길들이기 선': None if self.WT.load_pad(self.cfg) else warm},
+                                  self.offset, self.lut_rows)
         if bad:                                                # 여백에는 붓펜이 닿으면 안 됨 (12/15 #24)
             n_, k_, u_, v_, o_ = bad[0]
             raise F.Reject(f'여백 침범 {len(bad)}점 ({n_} {k_}번째 획, 여백으로 {o_:.2f} mm)')
@@ -219,10 +226,12 @@ class Writer:
         try:
             if not self.WARM_ON:
                 raise SystemExit('꺼짐 (options.json warmup)')
-            warm, top, gap = self.WT.place_warmup(self.ws, raw, self.offset + d['depth'], d['length'], d['n'], d['top_mm'])
-            if self.WT.ink_outside(self.ws, {'길들이기 선': warm}, self.offset, self.lut_rows):
-                raise SystemExit('여백에 닿음')
-            self.warm_note = f'길들이기 선: 종이 위 끝에서 {top:g} mm (그림까지 {gap:.1f} mm)'
+            warm = self._pad_warm(d)
+            if warm is None:
+                warm, top, gap = self.WT.place_warmup(self.ws, raw, self.offset + d['depth'], d['length'], d['n'], d['top_mm'])
+                if self.WT.ink_outside(self.ws, {'길들이기 선': warm}, self.offset, self.lut_rows):
+                    raise SystemExit('여백에 닿음')
+                self.warm_note = f'길들이기 선: 종이 위 끝에서 {top:g} mm (그림까지 {gap:.1f} mm)'
         except SystemExit as e:
             warm, self.warm_note = None, f'길들이기 선 생략: {e}'
         self._warm = [self._path(s) for s in (warm or [])]
@@ -260,6 +269,15 @@ class Writer:
             steps = [(self._proc(s)[0], i + 1, False) for i, s in enumerate(strokes)]
             out.append([g[0] for g in DP.ink_preview(steps, self.ws, self.lut_rows, self.offset)])
         return out
+
+    def _pad_warm(self, d):
+        """연습지 길들이기 선 (robot.yaml warmup_pad, 12/15) → strokes, 연습지가 없으면 None (종이 안 예전 방식)."""
+        pad = self.WT.load_pad(self.cfg)
+        if not pad:
+            return None
+        warm, row = self.WT.pad_warmup(self.ws, pad, self.offset + d['depth'], d['length'], d['n'])
+        self.warm_note = f'길들이기 선: 연습지 왼쪽 위 {row + 1}번째 줄 (종이 밖)'
+        return warm
 
     def warmup_path(self):
         """마지막 plan()의 길들이기 선 (글자 자리에 따라 위치가 바뀜). 자리가 없으면 빈 목록."""
@@ -472,7 +490,7 @@ class RealIO:
             self.log(f'- {note}')
             try:
                 if act == 'home':
-                    self.st.home()
+                    self.st.home(held=bool(self.pen_in_hand()))   # 쥐었으면 붓펜 쥔 홈 (robot.home_pen_posj, 12/15)
                     self._home_sol()
                 elif act == 'open':
                     if self.watcher:                           # 일부러 여는 것: 열기 전에 낙하 감시 끔 (열리는 폭을 E6로 잘못 봄, 12/15)
@@ -694,7 +712,7 @@ class RealIO:
         try:
             self.lift_if_touching()
             check()
-            self.st.home()
+            self.st.home(held=bool(self.pen_in_hand()))   # 쥐었으면 붓펜 쥔 홈 (robot.home_pen_posj, 12/15)
             self._home_sol()
         except F.RobotFault:
             raise
@@ -707,6 +725,7 @@ class RealIO:
         v, a = self.ps['pick_speed']
         self._ret(D.movel(self.r._posx(0, 0, mm, 0, 0, 0), vel=v, acc=a, ref=D.DR_BASE, mod=D.DR_MV_MOD_REL),
                   f'movel(+{mm:g} mm)')
+
 
     def grip(self, close):
         import pen_state as PST

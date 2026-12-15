@@ -86,9 +86,12 @@ def commanded(meta, ws, cfg, row=None, col=None, drag_k=None):
     hold = _num(meta, 'end_hold', 0.0)                   # 세로획 끝처리 (12/14~; older logs have none → off)
     if hold > 0:
         st = [T.hold_end(s, off, hold) if T.vertical_stroke(s, ws) else s for s in st]
+    ck = _num(meta, 'curve_k', 0.0)                    # 곡선 누름 줄이기 (12/15~; 예전 로그엔 없음 → 끔)
+    if ck > 0:
+        st = [T.curve_ease(s, off, ck, ring='ring_slope' in meta) for s in st]   # 예전 로그는 ㅇ 양 끝이 안 줄었음
     slope = _num(meta, 'start_slope', 0.0)
     if slope > 0:
-        st = [T.start_slope(s, off, slope) for s in st]
+        st = [T.start_slope(s, off, T.slope_for(s, slope, _num(meta, 'ring_slope', 0.0))) for s in st]
     if k > 0:
         st = [T.drag_comp(s, k, off) for s in st]
     rev = _num(meta, 'reverse_mm', 0.0)

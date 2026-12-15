@@ -155,6 +155,74 @@ def pen_length(ws):
     return float(v)
 
 
+def zyz(a, b, c):
+    """Doosan A B C (ZYZ Euler, deg) → 3×3 rotation matrix."""
+    a, b, c = (math.radians(v) for v in (a, b, c))
+    def rz(t):
+        return np.array([[math.cos(t), -math.sin(t), 0.0], [math.sin(t), math.cos(t), 0.0], [0.0, 0.0, 1.0]])
+    def ry(t):
+        return np.array([[math.cos(t), 0.0, math.sin(t)], [0.0, 1.0, 0.0], [-math.sin(t), 0.0, math.cos(t)]])
+    return rz(a) @ ry(b) @ rz(c)
+
+
+def ori_diff(abc1, abc2):
+    """Angle [deg] of the rotation between two A B C orientations (0 = same orientation)."""
+    r = zyz(*abc1).T @ zyz(*abc2)
+    return math.degrees(math.acos(max(-1.0, min(1.0, (float(np.trace(r)) - 1.0) / 2.0))))
+
+
+def tilted(ori, tol_deg=1.0):
+    """True if the tool is not straight down (A B C differs from 0 180 0 by more than tol_deg)."""
+    return ori_diff(ori, (0.0, 180.0, 0.0)) > tol_deg
+
+
+def home_pen_candidates(home, step_deg):
+    """Home joints with ONE wrist joint (J4, J5 or J6) turned by ±step_deg → list of joint lists."""
+    out = []
+    for j in (3, 4, 5):
+        for d in (step_deg, -step_deg):
+            q = [float(v) for v in home]
+            q[j] += d
+            out.append(q)
+    return out
+
+
+def pick_home_pen(cands, poses, ori, tol_deg=3.0):
+    """Choose the candidate whose fkin pose (x y z A B C) has the orientation closest to ori (the grip).
+    → (joints, diff deg), or (None, best diff) if even the best is more than tol_deg off."""
+    best = min(zip(cands, poses), key=lambda cp: ori_diff(cp[1][3:6], ori))
+    d = ori_diff(best[1][3:6], ori)
+    return (best[0], d) if d <= tol_deg else (None, d)
+
+
+def home_joints(rcfg, ori, fkin, cache):
+    """Home joints for a robot that moves with orientation ori (2026-12-15, 붓펜 쥔 홈).
+    Straight-down ori, or robot.home_pen_posj null → robot.home_posj (as before).
+    Tilted ori (tilted grip, the pen is held or about to be): robot.home_pen_posj = [6 joints] → that,
+    'auto' → home with one wrist joint turned by the tilt, chosen by fkin (q → [x y z A B C]) so its orientation
+    matches ori within 3°; none matches → home_posj with a warning. Why: going home with the plain home turns the
+    wrist 30° with the pen in the fingers and back again before writing.
+    cache: dict kept by the caller (fkin is asked once per ori). → (joints, note or '')."""
+    home = [float(v) for v in rcfg['home_posj']]
+    hp = rcfg.get('home_pen_posj')
+    if hp is None or not tilted(ori):
+        return home, ''
+    if isinstance(hp, (list, tuple)):
+        return [float(v) for v in hp], ''
+    if hp != 'auto':
+        raise ValueError(f"robot.home_pen_posj: 'auto', 관절 6개 목록, null 중 하나여야 함 (지금 {hp!r})")
+    key = tuple(round(float(v), 3) for v in ori)
+    if key not in cache:
+        step = ori_diff(ori, (0.0, 180.0, 0.0))
+        cands = home_pen_candidates(home, round(step, 3))
+        q, d = pick_home_pen(cands, [list(fkin(c)) for c in cands], ori)
+        note = (f'붓펜 쥔 홈 {q} (홈에서 관절 하나만 {step:g}° — 잡는 자세 {list(ori)}와 {d:.1f}° 차이)' if q else
+                f'경고: 붓펜 쥔 홈 후보가 잡는 자세 {list(ori)}와 {d:.1f}° 넘게 달라 기존 홈 {home}을 씀')
+        cache[key] = (q or home, note)
+        return cache[key]
+    return cache[key][0], ''
+
+
 def grip(cfg, vertical=False, tilt=None, grip_z=None):
     """How the pen is held (2026-12-15: tilted grip is the default, robot.yaml tilt_grip.default).
     → {'mode': 'tilt'|'vertical', 'tilt': deg, 'ori': [A, B, C], 'grip_z': fingertip z at the holder or None}.
