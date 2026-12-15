@@ -3,7 +3,7 @@
 1) 글씨 옵션: ros2_ws/config/options.json (options_lib.SCHEMA 범위 안에서만). write_text.py가 기본값으로 씀
 2) 붓펜 오프셋: ros2_ws/config/workspace.json의 pen_zero.offset_mm(0점), pen.length_mm(수직 잡기 길이)
    — 원래 calibrate.py가 재서 쓰는 값. 손으로 조금 맞출 때만(범위 제한), 저장 전 이전 → 새 값 확인, 이전 파일은 config/history/
-저장은 '이전 → 새 값'을 보여 주고 확인을 받은 뒤에만. 로봇 노드는 켤 때 읽으므로 노드를 다시 켜야 적용(PR #20 '다시 읽기' 요청).
+저장은 '이전 → 새 값'을 보여 주고 확인을 받은 뒤에만. 로봇 노드(PR #20)는 글씨마다 다시 읽어 다음 글씨부터 적용. 붓펜 길이·예전 수직 잡기만 노드를 다시 켜야 적용.
 """
 from __future__ import annotations
 
@@ -103,7 +103,7 @@ class OptionsPanel(QWidget):
         row.addStretch(1)
         row.addWidget(self.btn_save)
         v.addLayout(row)
-        self.lb_msg = QLabel("저장해도 이미 켜진 로봇 노드는 다시 켜야 새 값을 씁니다. write_text.py는 다음 실행부터 씁니다.")
+        self.lb_msg = QLabel("저장하면 <b>다음 글씨부터</b> 적용됩니다(로봇 노드·write_text.py 모두). 단, 붓펜 길이와 '예전 수직 잡기'는 붓펜 잡는 높이가 바뀌어 로봇 노드를 다시 켜야 적용되고, '길들이기 선 긋기'는 write_text.py에만 해당합니다(노드는 늘 그음).")
         self.lb_msg.setProperty("class", "k")
         self.lb_msg.setWordWrap(True)
         v.addWidget(self.lb_msg)
@@ -194,6 +194,6 @@ class OptionsPanel(QWidget):
             return False
         if self.win is not None:
             self.win.add_log("info", "ok", "설정 저장: " + "; ".join(lines)[:200])
-        self.lb_msg.setText("저장했습니다: " + "; ".join(lines)[:200] + " — 로봇 노드는 다시 켜야 적용")
+        self.lb_msg.setText("저장했습니다: " + "; ".join(lines)[:200] + " — 다음 글씨부터 적용")
         self.load()
         return True
