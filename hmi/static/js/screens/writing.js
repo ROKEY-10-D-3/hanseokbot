@@ -130,7 +130,7 @@ HS.writing = (function () {
     // 로봇 노드는 std_msgs/String에 한글 문자열을 그대로(공백 포함) 받는다 (hanseokbot_node, 2026-12-14 확정).
     // 초상화: {id, name, total, job} JSON (INTEGRATION.md §2-2). 로봇 노드는 아직 초상화를 받지 않음(12/15)
     const sent = isPortrait(j)
-      ? HS.ros.sendPortrait({ id: logId, name: j.text, total, job: j.portrait })
+      ? HS.ros.sendPortrait({ id: logId, name: j.text, total, job: Object.assign({}, j.portrait, { preview: undefined }) })   // 미리보기 먹은 로봇에 안 보냄 (크기만 큼)
       : HS.ros.sendWriteText(j.text);
     if (!sent) {
       busy = false;

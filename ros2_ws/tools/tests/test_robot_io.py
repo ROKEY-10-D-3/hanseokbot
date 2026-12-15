@@ -690,3 +690,14 @@ def test_admin_grip_open_stops_drop_watch_and_records_empty():
     PST.save('held', 'test')
     io.grip(False)
     assert seen == [None] and PST.load()['state'] == 'empty'
+
+
+def test_portrait_preview_matches_robot_plan(writer):        # 12/15: 화면 미리보기 = 로봇이 그릴 먹 (측정표 폭, 이름 획)
+    cells = [{'ch': '봇', 'x': 165.0, 'y': 60.0, 'size': 20.0}]
+    job = {'paper': {'w': 210, 'h': 148}, 'portrait': {'strokes': [[[60, 50, 0.6], [80, 70, 2.0], [90, 72, 1.0]]]},
+           'name': {'cells': cells}, 'total': 2}
+    pv = writer.portrait_preview(job)
+    assert len(pv) == 2                                      # 초상화 획 1 + 이름 글자 1 = 진행률 칸 수
+    xs = [p for st in pv[0] for p in st]
+    assert xs[0][2] == 0.0 and max(p[2] for p in xs) <= 2.02  # 닿기 전 폭 0, 측정표 최대 폭 이하
+    assert abs(xs[0][0] - 60) < 0.5 and abs(xs[0][1] - 50) < 0.5   # 종이 좌표로 되돌아옴

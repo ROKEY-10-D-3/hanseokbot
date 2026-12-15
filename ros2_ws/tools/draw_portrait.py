@@ -146,6 +146,35 @@ def plan(job, ws, cfg, glyphs=None, depth_min=0.0, depth_max=None, resample=2.0,
     return steps
 
 
+def ink_preview(steps, ws, lut, offset):
+    """plan() 결과 → 종이에 남을 먹 (화면 미리보기용, 12/15 사용자: 미리보기와 실제가 다름).
+    점마다 깊이 = press − 0점 → 붓펜 측정표(LUT)로 실제 먹 폭. 0점보다 얕으면(닿기 전·든 뒤) 폭 0.
+    → 진행률 묶음 목록 [[stroke, ...], ...] (초상화 획 하나 = 묶음 하나, 이름 글자 하나 = 묶음 하나),
+       stroke = [[x, y, width_mm], ...] 종이 mm, 왼쪽 위 원점 (job과 같은 좌표)."""
+    import numpy as np
+    d = [p['depth_mm'] for p in lut]
+    wd = list(np.maximum.accumulate([p['width_mm'] for p in lut]))
+    ph = ws['workspace']['size_mm'][1]
+    groups, cur = [], []
+    for st, done_n, _ in steps:
+        pts = []
+        for p in st:
+            depth = p[3] - offset
+            u, v = W.base_to_paper(ws, p[0], p[1])
+            w = float(np.interp(depth, d, wd)) if depth > EPS else 0.0
+            pts.append([round(u, 2), round(ph - v, 2), round(w, 2)])
+        cur.append(pts)
+        if done_n is not None:
+            groups.append(cur)
+            cur = []
+    if cur:
+        if groups:
+            groups[-1].extend(cur)
+        else:
+            groups.append(cur)
+    return groups
+
+
 def run(robot, steps, ws, speed=6.0, acc=100.0, approach_speed=10.0, approach_acc=30.0, lead=0.5, land=0.5,
         safe=5.0, on_progress=None, should_stop=None):
     """Execute planned steps like write_text (travel → down to entry → spline through the stroke → up).

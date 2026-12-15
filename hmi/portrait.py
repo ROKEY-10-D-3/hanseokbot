@@ -190,6 +190,30 @@ def name_cells(name: str, direction: str | None = None) -> list[dict]:
     return layout(name, direction)["cells"]
 
 
+_writer = None
+
+
+def robot_preview(job: dict):
+    """로봇 노드와 같은 계획(robot_io.Writer.portrait_preview: 붓펜 측정표·시작 경사·이름 획·세로획 끝처리)으로
+    종이에 남을 먹. 화면 미리보기가 실제로 그려지는 것과 같게 (12/15). 못 만들면 None (화면은 예전처럼 job 획으로 그림)."""
+    global _writer
+    try:
+        tools = Path(__file__).resolve().parent.parent / "ros2_ws" / "tools"
+        if str(tools) not in sys.path:
+            sys.path.insert(0, str(tools))
+        import robot_io as RIO
+        if _writer is None:
+            cfg, ws = RIO.load_setup()
+            _writer = RIO.Writer(cfg, ws, opts=RIO.load_opts(lambda m: None))
+        else:                                    # 옵션(끝처리 등)이 바뀌었으면 따라감 (글자 데이터는 다시 안 읽음)
+            cfg, ws = RIO.load_setup()
+            _writer = RIO.Writer(cfg, ws, glyphs=_writer.glyphs, opts=RIO.load_opts(lambda m: None))
+        return _writer.portrait_preview(job)
+    except Exception as e:                       # noqa: BLE001 - 미리보기는 없어도 됨
+        print(f"[portrait] 실제 먹 미리보기 못 만듦 (job 획으로 그림): {type(e).__name__}: {e}")
+        return None
+
+
 def convert(data: bytes, name: str, direction: str | None = None) -> dict:
     """사진 바이트 → job dict. 얼굴이 없거나 사진을 못 읽으면 PortraitError."""
     m = _load()
@@ -227,7 +251,7 @@ def convert(data: bytes, name: str, direction: str | None = None) -> dict:
         raise PortraitError("선을 찾지 못했어요. 밝은 곳에서 다시 찍어 주세요 · No lines found, please retry")
     kept = [st for st in strokes if st.length() * mm_px >= MIN_STROKE_MM]
     s = m["stats"](kept, m["RobotModel"](mm_per_px=mm_px))
-    return {
+    job = {
         "version": 1,
         "paper": {"w": PAPER_W, "h": PAPER_H, "margin": MARGIN},
         "portrait": {"box": [x0, y0, PORTRAIT_SIDE], "strokes": out},
@@ -235,3 +259,7 @@ def convert(data: bytes, name: str, direction: str | None = None) -> dict:
         "total": len(out) + len(cells),
         "stats": {**s, "strokes": len(out)},
     }
+    pv = robot_preview(job)
+    if pv is not None and len(pv) == job["total"]:   # 묶음 = 진행률 순서 (초상화 획 → 이름 글자)
+        job["preview"] = pv
+    return job
