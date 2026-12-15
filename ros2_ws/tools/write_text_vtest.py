@@ -723,6 +723,10 @@ def main():
     ap.add_argument('--needle-mm', type=float, default=8.0, help='D1: 끝에서 깊이를 0까지 줄이는 길이 [mm] (기본 8)')
     ap.add_argument('--dew-keep', type=float, default=0.8, help='D2·D3: 끝까지 유지할 깊이 = 끝 쪽 최대 깊이 × 이 값 (기본 0.8)')
     ap.add_argument('--back-mm', type=float, default=1.5, help='D3: 끝에서 되돌아오는 거리 [mm] (기본 1.5, 1.05 이상)')
+    ap.add_argument('--vertical', action='store_true',
+                    help='예전 수직 잡기로 씀. 기본은 기울여 깊게 잡기 (robot.yaml tilt_grip, pen_station.py pick과 같아야 함)')
+    ap.add_argument('--tilt', type=float, default=None, help='그리퍼 기울기 [deg] (기본 robot.yaml tilt_grip.tilt_deg)')
+    ap.add_argument('--grip-z', type=float, default=None, help='기울여 잡은 손끝 z [mm] (기본 robot.yaml tilt_grip.grip_z_mm)')
     ap.add_argument('--raise-mm', type=float, default=0.0,
                     help='모든 획을 이만큼 들어 올려 씀 [mm, 0~1.5] (기본 0): 0점을 위로 옮긴 것과 같음. '
                          '깊이 0~raise인 가는 부분은 먹이 안 묻을 수 있음')
@@ -808,6 +812,13 @@ def main():
         raise SystemExit('붓펜 길이 없음: calibrate.py pen --length <그리퍼 손끝→붓 끝 mm> → zero')
     if ws['pen_zero'].get('stale'):
         print('경고: pen_zero가 붓펜 길이·작업면 변경 뒤 다시 재지 않은 값입니다 (calibrate.py zero 권장)')
+    try:                                          # 붓펜 잡는 방식 (기본 기울여 잡기, 2026-12-15)
+        ws, grip, a.pen_len, msgs = W.setup_grip(ws, cfg, a.vertical, a.tilt, a.grip_z)
+    except ValueError as e:
+        raise SystemExit(str(e))
+    a.ori, a.grip_mode = grip['ori'], grip['mode']
+    for m_ in msgs:
+        print(m_)
     pz = ws['pen_zero']
     if a.raise_mm:
         # 0점(먹이 처음 묻는 높이)을 raise_mm 위로 옮긴 것처럼: 모든 누름·진입 높이·길들이기 선이 같이 올라감.
@@ -938,7 +949,7 @@ def main():
     if a.plan:
         return
     from dsr_robot import Robot
-    r = Robot(cfg['robot'], 'hanseokbot_write', tcps=cfg.get('tcps'))
+    r = Robot({**cfg['robot'], 'orientation': a.ori}, 'hanseokbot_write', tcps=cfg.get('tcps'))
     safe = cfg['robot']['safe_height']
     logs = []
     try:
@@ -985,7 +996,7 @@ def report_log(a, logs, strokes=None, offset=0.0):
             'land_mm': a.land_mm, 'exit_lead_mm': a.exit_lead_mm, 'start_slope': a.start_slope, 'reverse_mm': a.reverse_mm, 'reverse_ratio': a.reverse_ratio, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'marks': f'L{a.marks_arm}mm@{a.marks_depth}' if a.marks else 'off', 'row': a.row, 'col': a.col, 'line_mm': a.line_mm, 'drag_k': a.drag_k,
             'approach_speed': a.approach_speed, 'approach_acc': a.approach_acc, 'true_width': a.true_width,
             'lut': a.lut or '', 'glyphs': a.glyphs or '',
-            'vtest_variants': ','.join(a.variant_list), 'vtest_scope': a.scope, 'vtest_raise_mm': a.raise_mm, 'vtest_stroke_variant': ','.join(a.stroke_variant),
+            'vtest_variants': ','.join(a.variant_list), 'vtest_scope': a.scope, 'vtest_raise_mm': a.raise_mm, 'grip': a.grip_mode, 'orientation': a.ori, 'pen_length_mm': a.pen_len, 'vtest_stroke_variant': ','.join(a.stroke_variant),
             'vtest_params': f'cap_hi={a.cap_hi} cap_lo={a.cap_lo} smooth_mm={a.smooth_mm} needle_mm={a.needle_mm} '
                             f'dew_keep={a.dew_keep} back_mm={a.back_mm}'}
     write_log(path, meta, logs)

@@ -79,7 +79,7 @@ footer{font-size:13px;color:var(--sub)}
 <tr><th style="width:9em">서비스명</th><td>한석봇 (HANSEOKBOT)</td></tr>
 <tr><th>프로젝트명</th><td>협동로봇 기반 맞춤형 한글 서예 작품 자동 제작 시스템</td></tr>
 <tr><th>기술명</th><td>붓 특성 모델링 및 3차원 궤적 생성 기반 한글 서예 로봇 시스템</td></tr>
-<tr><th>하드웨어</th><td>두산 M0609, OnRobot RG2 그리퍼, 카트리지식 붓펜 (스프링 홀더, 수직 고정)</td></tr>
+<tr><th>하드웨어</th><td>두산 M0609, OnRobot RG2 그리퍼, 카트리지식 붓펜 (스프링 홀더, 붓펜은 수직 — 그리퍼를 30° 기울여 아래쪽을 잡음, 12/15)</td></tr>
 <tr><th>소프트웨어</th><td>ROS 2 (doosan-robot2), Python, Tegaki(폰트 → 획 데이터), 웹 HMI(rosbridge)</td></tr>
 <tr><th>저장소</th><td><a href="https://github.com/ROKEY-10-D-3/hanseokbot">github.com/ROKEY-10-D-3/hanseokbot</a> (공개)</td></tr>
 </table></div>
@@ -173,6 +173,7 @@ footer{font-size:13px;color:var(--sub)}
 <div class="tw" style="margin-top:14px"><table>
 <tr><th>기본값 (write_text.py)</th><th>값</th><th>왜</th></tr>
 <tr><td>글자 데이터</td><td>stroke_order_v2 (<code>glyph_data/data/adopted.json</code>)</td><td>채택안. 후보는 <code>--glyphs</code>로</td></tr>
+<tr><td>붓펜 잡기</td><td>기울여 깊게 잡기: 그리퍼 30° (자세 90 150 90), 잡는 손끝 z 105.87, 손끝 아래 약 37 mm. 붓펜은 수직 그대로</td><td>위쪽을 수직으로 잡으면 붓펜이 밀림 (12/14 ②④). 12/15 모든 스크립트 기본, 예전 방식 <code>--vertical</code></td></tr>
 <tr><td>획 속도</td><td>6 mm/s 등속, 가속 100 mm/s²</td><td>느린 쪽이 더 고움 (12/13 ⑫, 사용자 결정)</td></tr>
 <tr><td>시작 깊이 경사</td><td>0.5 (진입 = 첫 먹 높이 위 0.5 mm)</td><td>닿는 순간 꽂힘 방지, 깊이 오차 +0.03 mm</td></tr>
 <tr><td>굵기 → 깊이</td><td>측정표 <code>writing.lut</code> (20 mm/s로 잰 표), 깊이 0~2.2 mm</td><td>깊으면 붓펜이 기울어짐</td></tr>
