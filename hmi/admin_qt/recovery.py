@@ -45,6 +45,11 @@ class RecoveryPanel(QWidget):
 
         v = QVBoxLayout(self)
         v.setSpacing(12)
+        self.lb_fault = QLabel("")               # 마지막 로봇 오류 (어느 글자 몇 번째 획)
+        self.lb_fault.setObjectName("warn")
+        self.lb_fault.setWordWrap(True)
+        self.lb_fault.hide()
+        v.addWidget(self.lb_fault)
         top = QHBoxLayout()
         v.addLayout(top)
 

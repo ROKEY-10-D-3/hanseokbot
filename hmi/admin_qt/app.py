@@ -646,8 +646,13 @@ class AdminWindow(QMainWindow):
         self.btn_mode.style().polish(self.btn_mode)
 
     def on_fault(self, f):
-        self.add_log("info", "fail", "로봇 오류 " + describe(f)[:160])
+        text = describe(f)
+        self.add_log("info", "fail", "로봇 오류 " + text[:160])
         self.logs.add_robot_fault(f)
+        # 다른 탭을 보고 있어도 놓치지 않게: 창 아래 상태 줄(1분) + 복구 탭 맨 위 + 복구 탭 표시
+        self.statusBar().showMessage(f"⚠ 로봇 오류 {f.get('time', '')[11:]}  {text[:180]}", 60000)
+        self.recovery.lb_fault.setText(f"⚠ 마지막 로봇 오류 ({f.get('time', '')}): {text}")
+        self.recovery.lb_fault.show()
 
     def refresh_data(self):
         """대시보드·기록은 서버(DB)에서 10초마다 (탭을 보고 있을 때만)"""
