@@ -71,7 +71,7 @@
 !/glyph_data/outputs/smooth_v15/*.json
 !/glyph_data/outputs/smooth_v15/RUN.txt
 !/glyph_data/outputs/smooth_v15/*.png
-# 12/15 후보 smooth_v16 = v15 획순 + v3 형상 맞춤 (glyph_data/outputs/smooth_v16/RESULTS.md)
+# 12/15 smooth_v16 = v15 획순 + v3 형상 맞춤 (glyph_data/outputs/smooth_v16/RESULTS.md)
 !/glyph_data/outputs/smooth_v16/*.json
 !/glyph_data/outputs/smooth_v16/RUN.txt
 !/glyph_data/outputs/smooth_v16/*.png

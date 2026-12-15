@@ -1,7 +1,7 @@
 """v15 · v16 획순 + IoU 비교 페이지 (outputs/compare_page_v6/) 만들기 (2026-12-15).
 
 화면은 팀 비교 페이지(outputs/compare_page_v1/index.html)를 그대로 쓰고 다음만 바꾼다. v1~v5 폴더는 고치지 않는다.
-- 비교 버전: 표준(hangul-writer) · v13 · v14 · 채택 v15 · 후보 v16
+- 비교 버전: 표준(hangul-writer) · v13 · v14 · 이전 채택 v15 · 채택 v16
 - 글자마다 IoU(각 버전 scores/*.csv)를 표시하고, IoU가 많이 오른 글자·낮은 글자 순으로 볼 수 있다
 - 회색 배경을 '획을 붓 굵기로 부풀린 모양' 대신 폰트 원본 외곽선(chosun.ttf)으로 그린다 → 못 채운 곳이 회색으로 남는다
 판정은 모든 버전을 지금 검사기(src/gungseo_strokes/checker.py)로 다시 채점한 값.
@@ -23,9 +23,9 @@ from gungseo_strokes.hangul import standard_strokes
 OUT = ROOT / 'outputs/compare_page_v6'
 OLD = {v[0]: v for v in V15}
 VERSIONS = [
-    OLD['std'], OLD['v13'], OLD['v14'], OLD['v15'],
-    ('v16', '후보 v16 (12/15)', 'glyph', 'outputs/smooth_v16/glyphData_best_hangul.json',
-     'smooth_v16: 획 개수·순서·방향은 v15 그대로, 위치와 폭을 폰트 먹에 맞추고(v3 내접원 중심선 + 점 조정) 획 경계·시작점을 바로잡음. 772자. 실기 전 후보이며 로봇은 아직 v15를 씀.',
+    OLD['std'], OLD['v13'], OLD['v14'], (OLD['v15'][0], '이전 채택 v15 (12/15)', *OLD['v15'][2:]),
+    ('v16', '현재 채택 v16 (12/15)', 'glyph', 'outputs/smooth_v16/glyphData_best_hangul.json',
+     'smooth_v16: 획 개수·순서·방향은 v15 그대로, 위치와 폭을 폰트 먹에 맞추고(v3 내접원 중심선 + 점 조정) 획 경계·시작점을 바로잡음. 772자. 로봇·HMI가 쓰는 데이터. 실기 전.',
      '판정은 v15와 같음(772자 모두). 평균 IoU 0.9597 → 0.9868, 내려간 글자 없음. 급·압·쁜의 ㅂ 머리, 됩·됐의 ㅗ 세로, 좌·죄·족·최의 삐침 시작, 에·예의 ㅇ 시작점 등을 바로잡음. 남은 오류 벤(X1·R2, 폰트 모양).'),
 ]
 SWAP = [  # (v15 페이지 치환 결과에서 찾을 글, 바꿀 글). 하나라도 안 맞으면 멈춤
