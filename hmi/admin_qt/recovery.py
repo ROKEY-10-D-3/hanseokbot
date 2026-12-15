@@ -20,6 +20,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QGridLayout, QGroupBox, QHBoxLay
                              QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from . import config
+from .api_client import REASON_KO
 
 LEVEL = {1: ("정보", "#455a64"), 2: ("경고", "#ef6c00"), 3: ("오류", "#c62828")}
 GROUP = {1: "시스템", 2: "동작", 3: "펜던트", 4: "인버터", 5: "안전 제어기"}
@@ -50,6 +51,12 @@ class RecoveryPanel(QWidget):
         self.lb_fault.setWordWrap(True)
         self.lb_fault.hide()
         v.addWidget(self.lb_fault)
+        # 로봇 노드(FSM) 오류: 두산 로봇은 '대기'인데 노드만 오류(E6 붓펜 낙하 등)면 예전에는 이 탭에 아무 표시가 없었음 (12/15 QA)
+        self.lb_node = QLabel("")
+        self.lb_node.setObjectName("nodeErr")
+        self.lb_node.setWordWrap(True)
+        self.lb_node.hide()
+        v.addWidget(self.lb_node)
         top = QHBoxLayout()
         v.addLayout(top)
 
@@ -190,14 +197,20 @@ class RecoveryPanel(QWidget):
         if not lk.get("locked"):
             self.lb_lock.setText("관람객 화면은 잠겨 있지 않습니다")
             return
+        why = self.unlock_blocker()
+        if why:
+            self.lb_lock.setText(f"아직 못 풉니다: {why}")
+            self.win.add_log("info", "fail", f"관람객 화면 잠금 풀기 안 함 — {why}")
+            return
+        reason = REASON_KO.get(lk.get("reason"), lk.get("reason") or "?")
         go = self.win.confirm_hook("잠금 풀기") if self.win.confirm_hook else (
-            QMessageBox.question(self, "잠금 풀기", f"관람객 화면 잠금을 풀까요?\n사유: {lk.get('reason')} {lk.get('detail', '')}\n"
-                                 "원인을 해결했는지 먼저 확인하세요.") == QMessageBox.Yes)
+            QMessageBox.question(self, "잠금 풀기", f"관람객 화면 잠금을 풀까요?\n처음 사유: {reason}  {lk.get('detail', '')}\n"
+                                 f"잠긴 시각: {lk.get('since', '')}\n\n로봇 노드는 지금 정상(대기)입니다. 종이·붓펜도 확인했나요?") == QMessageBox.Yes)
         if not go:
             return
         try:
             api.release_lock()
-            self.win.add_log("info", "ok", f"관람객 화면 잠금 풀기 ({lk.get('reason')})")
+            self.win.add_log("info", "ok", f"관람객 화면 잠금 풀기 ({reason})")
             self.lb_lock.setText("잠금을 풀었습니다")
         except Exception as e:
             self.lb_lock.setText(f"풀지 못함: {e}")
@@ -235,6 +248,34 @@ class RecoveryPanel(QWidget):
         elif self.busy:
             hint = f"{self.busy} 결과를 기다리는 중…"
         self.lb_hint.setText(hint)
+        node = self.node_problem()
+        self.lb_node.setVisible(bool(node))
+        if node:
+            self.lb_node.setText("⚠ " + node)
+        lk = self.unlock_blocker()
+        self.btn_unlock.setToolTip(lk or "로봇 통신 끊김·오류로 잠긴 관람객 화면을 다시 쓸 수 있게 (웹 관리자 '사용자 모드 복귀'와 같음)")
+
+    def node_problem(self):
+        """로봇 노드 쪽 문제와 할 일 한 문장 (없으면 '')"""
+        w = self.win
+        out = []
+        if w.robot_state == "error":
+            err = (w.node_detail or {}).get("error") or "이유 모름"
+            out.append(f"로봇 노드 오류: {err} → (붓이 종이에 닿아 있으면 ③ 위로 올리기) ④ 홈 이동을 누르면 '대기'로 돌아옵니다.")
+        if w.pen_drop_active():
+            out.append("붓펜 낙하 신호가 계속 옵니다 → 붓펜을 거치대에 꽂고 [로봇] 탭 '펜 들기'로 다시 집으면 멈춥니다.")
+        return "  ".join(out)
+
+    def unlock_blocker(self):
+        """관람객 화면 잠금을 풀면 곧바로 다시 잠길 상황이면 그 이유 (12/15 QA: 풀자마자 다른 사유로 다시 잠겼음)"""
+        w = self.win
+        if w.robot_state == "error":
+            return "로봇 노드가 아직 오류 상태라 풀어도 바로 다시 잠깁니다. 먼저 ④ 홈 이동으로 '대기'를 만드세요."
+        if w.pen_drop_active():
+            return "붓펜 낙하 신호가 아직 와서 풀어도 바로 다시 잠깁니다. 먼저 '펜 들기'로 붓펜을 다시 집게 하세요."
+        if w.robot_state in ("busy", "writing"):
+            return "로봇이 동작 중입니다. 끝난 뒤 푸세요."
+        return ""
 
 
 class DiagPanel(QWidget):

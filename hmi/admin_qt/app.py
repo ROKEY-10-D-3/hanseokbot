@@ -100,7 +100,17 @@ QTableWidget { background: #fffdf8; alternate-background-color: #faf6ee; border:
 QHeaderView::section { background: #fffdf8; color: #8a7f72; border: none; border-bottom: 1px solid #ece4d4;
   padding: 7px 8px; font-weight: 600; font-size: 12px; }
 QGroupBox QTableWidget { border: none; border-radius: 0; }
-QTableWidget#cmdLog { font-size: 15px; }
+QTableWidget#cmdLog { font-size: 14px; border-top-left-radius: 0; border-top-right-radius: 0; }
+QFrame#logHead { background: #2b2622; border-top-left-radius: 12px; border-top-right-radius: 12px; }
+QFrame#logHead QLabel { color: #f5efe0; font-weight: 700; }
+QFrame#logHead QPushButton { background: transparent; color: #f5efe0; border: 1px solid #5c5248; border-radius: 8px;
+  padding: 3px 12px; font-size: 13px; }
+QFrame#logHead QPushButton:hover:enabled { border-color: #f5efe0; color: white; }
+QFrame#logHead QPushButton:checked { background: #b5772b; border: none; }
+QSplitter::handle:vertical { background: #e6dcc9; height: 6px; }
+QSplitter::handle:vertical:hover { background: #1f7a74; }
+QLabel#nodeErr { color: #c62828; font-weight: 700; background: #fbe9e7; border: 1px solid #e8b4b0;
+  border-radius: 10px; padding: 8px 12px; }
 QLabel#light { color: #b9ad98; font-size: 12px; padding: 0 4px; }
 QPushButton#modeBtn { background: transparent; color: #d8ccb6; border: 1px solid #5c5248; border-radius: 14px; padding: 5px 14px; }
 QPushButton#modeBtn[dev="true"] { background: #b5772b; color: white; border: none; }
@@ -210,6 +220,8 @@ class AdminWindow(QMainWindow):
         self.robot_state = "-"
         self.status_at = 0.0          # 마지막 robot_status 수신 시각 (monotonic)
         self.pen_dropped = False
+        self.pen_drop_at = 0.0         # 마지막 낙하 신호 수신 (monotonic). 노드는 다시 집을 때까지 1초마다 보냄
+        self.node_detail = {}          # 마지막 /robot_detail (오류 문구 표시용)
         self.progress_n = 0
         self.pending = None           # {"id","cmd","t0","timer"}
         self.timed_out = set()        # 응답 없음으로 끝낸 명령 id
@@ -231,6 +243,7 @@ class AdminWindow(QMainWindow):
         link.robot.connect(self.robot_view.on_robot)
         link.joints.connect(self.robot_view.on_joints)
         link.detail.connect(self.faults.feed)
+        link.detail.connect(self.on_detail)
         self.slow = QTimer(self, interval=10000, timeout=self.refresh_data)   # 대시보드·기록 10초마다
         self.slow.start()
         QTimer.singleShot(300, self.refresh_data)
@@ -328,6 +341,7 @@ class AdminWindow(QMainWindow):
         # 탭 | 명령 기록 사이 경계를 끌어 크기 조절 (작은 화면에서 탭을 넓게)
         self.split = QSplitter(Qt.Vertical)
         self.split.setChildrenCollapsible(False)
+        self.split.setHandleWidth(6)
         self.split.addWidget(self.tabs)
         outer.addWidget(self.split, 1)
 
@@ -403,27 +417,91 @@ class AdminWindow(QMainWindow):
         self.set_dev(False)
         self.tabs.currentChanged.connect(self.on_tab)
 
-        # 아래: 기록
+        # 아래: 명령 기록 (모든 탭에서 보임)
+        # 12/15 사용자: 기록이 몇 줄만 보이고 늘릴 수도 없었음(경계선이 안 보이고, 줄이 커서 5줄 남짓, 50줄만 보관)
+        # → 머리줄(줄 수·크게/작게/접기·파일 열기) + 한 줄짜리 행(긴 메모는 … 표시, 더블클릭으로 전체) + 경계선 표시
+        self.logbox = QWidget()
+        lv = QVBoxLayout(self.logbox)
+        lv.setContentsMargins(0, 0, 0, 0)
+        lv.setSpacing(0)
+        head = QFrame()
+        head.setObjectName("logHead")
+        hh = QHBoxLayout(head)
+        hh.setContentsMargins(14, 5, 8, 5)
+        hh.setSpacing(6)
+        self.lb_logcount = QLabel("명령 기록")
+        hh.addWidget(self.lb_logcount)
+        hint = QLabel("· 최근 것이 위 · 줄을 두 번 누르면 전체 메모")
+        hint.setStyleSheet("color:#b9ad98; font-weight:400; font-size:12px")
+        hh.addWidget(hint)
+        hh.addStretch(1)
+        self.log_btns = {}
+        for key, text in (("small", "작게"), ("half", "반반"), ("big", "크게"), ("hide", "접기")):
+            b = QPushButton(text)
+            b.setCheckable(True)
+            b.clicked.connect(lambda _=False, k=key: self.set_log_size(k))
+            self.log_btns[key] = b
+            hh.addWidget(b)
+        bf = QPushButton("파일 열기")
+        bf.setToolTip(f"전체 기록 파일: {self.flog_path}")
+        bf.clicked.connect(self.open_log_file)
+        hh.addWidget(bf)
+        lv.addWidget(head)
+
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["시각", "명령", "상태", "메모"])
         self.table.verticalHeader().setVisible(False)
         self.table.setAlternatingRowColors(True)
         self.table.setShowGrid(False)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.table.setSelectionMode(QAbstractItemView.NoSelection)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.table.setObjectName("cmdLog")
+        self.table.setWordWrap(False)
+        self.table.setTextElideMode(Qt.ElideRight)
+        self.table.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
         h = self.table.horizontalHeader()
         for i in range(3):
             h.setSectionResizeMode(i, QHeaderView.ResizeToContents)
         h.setStretchLastSection(True)
-        # 12/15 사용자: 아래 기록 칸이 너무 작아 보기 힘듦 → 기본 높이를 키우고(위:아래 = 3:2), 긴 메모는 줄바꿈해 다 보이게
-        self.table.setObjectName("cmdLog")
-        self.table.setWordWrap(True)
-        self.table.verticalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-        self.table.setMinimumHeight(260)
-        self.split.addWidget(self.table)
+        vh = self.table.verticalHeader()
+        vh.setSectionResizeMode(QHeaderView.Fixed)
+        vh.setDefaultSectionSize(26)          # 한 줄짜리 행: 같은 높이에 두세 배 더 보임
+        self.table.setMinimumHeight(110)
+        self.table.cellDoubleClicked.connect(self.show_log_row)
+        lv.addWidget(self.table, 1)
+        self.split.addWidget(self.logbox)
         self.split.setStretchFactor(0, 3)
         self.split.setStretchFactor(1, 2)
-        self.split.setSizes([600, 400])
+        self.log_size = "half"
+        # 작은 화면(1366×768 등)에서는 탭이 200 px 남짓만 남으므로 기록은 작게로 시작
+        QTimer.singleShot(0, lambda: self.set_log_size("half" if sum(self.split.sizes()) >= 600 else "small"))
+
+    def set_log_size(self, key):
+        """아래 명령 기록 칸 크기: 작게(약 4줄)·반반·크게(탭은 머리만)·접기(머리줄만). 경계선을 끌어도 됨"""
+        self.log_size = key
+        for k, b in self.log_btns.items():
+            b.setChecked(k == key)
+        total = sum(self.split.sizes()) or self.split.height()
+        head = self.logbox.layout().itemAt(0).widget().sizeHint().height()
+        self.table.setVisible(key != "hide")
+        want = {"hide": head, "small": head + 140, "half": total // 2, "big": int(total * 0.8)}[key]
+        want = min(max(want, head), total - 120)
+        self.split.setSizes([total - want, want])
+
+    def show_log_row(self, row, _col=0):
+        cells = [self.table.item(row, c).text() if self.table.item(row, c) else "" for c in range(4)]
+        box = QMessageBox(self)
+        box.setWindowTitle("명령 기록")
+        box.setText(f"{cells[0]}  {cells[1]}  [{cells[2]}]")
+        box.setInformativeText(cells[3] or "(메모 없음)")
+        box.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        box.exec_()
+
+    def open_log_file(self):
+        from PyQt5.QtCore import QUrl
+        from PyQt5.QtGui import QDesktopServices
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.flog_path)))
 
     def _sim_box(self):
         box = QGroupBox("시뮬레이션: 로봇 상황 흉내")
@@ -465,10 +543,17 @@ class AdminWindow(QMainWindow):
         elif stale:
             text += f" — {int(now - self.status_at)}초째 수신 없음"
             color = "#757575"
+        if self.pen_dropped and not self.pen_drop_active():
+            self.pen_dropped = False
+            self.add_log("info", "ok", "붓펜 낙하 신호가 멈췄습니다")
         if self.pen_dropped:
             text += " · 붓펜 낙하!"
             color = "#c62828"
+        err = (self.node_detail or {}).get("error") if self.robot_state == "error" else ""
+        if err:
+            text += f" — {err}"
         self.lb["state"].setText(text)
+        self.lb["state"].setToolTip(text)
         self.lb["state"].setStyleSheet(f"color:{color}; font-weight:700")
 
         n = self.link.listeners()
@@ -515,7 +600,7 @@ class AdminWindow(QMainWindow):
             t, c = rec.state_text()
             self.lb["dsr"].setText(t)
             self.lb["dsr"].setStyleSheet(f"color:{c}; font-weight:700")
-            alert = rec.state in (3, 5, 6, 9, 10)
+            alert = rec.state in (3, 5, 6, 9, 10) or bool(rec.node_problem())   # 노드 오류·붓펜 낙하도 복구 탭에 표시
             ri = self.tabs.indexOf(self.recovery)
             self.tabs.setTabText(ri, "복구 ⚠" if alert else "복구")
             self.tabs.tabBar().setTabTextColor(ri, QColor("#c62828" if alert else "#2b2622"))
@@ -586,8 +671,6 @@ class AdminWindow(QMainWindow):
     def on_status(self, s):
         self.robot_state = s
         self.status_at = time.monotonic()
-        if s == "idle":                  # 정상화되면 낙하 표시도 끈다 (노드가 pen_dropped false를 안 보내도)
-            self.pen_dropped = False
         self.refresh()
 
     def on_result(self, r):
@@ -614,11 +697,24 @@ class AdminWindow(QMainWindow):
         self.lb["job"].setText(f"끝남 ({'성공' if ok else '실패'}, {self.progress_n}글자)")
         self.progress_n = 0
 
+    PEN_FRESH_S = 3.0   # 낙하 신호가 이 시간 안에 왔으면 '낙하 중' (노드는 다시 집을 때까지 1초마다 보냄)
+
     def on_pen(self, dropped):
-        if dropped and not self.pen_dropped:
-            self.add_log("info", "fail", "붓펜 낙하 신호 수신")
+        """12/15 QA: 예전에는 idle 상태가 오면 낙하 표시를 끄고 1초 뒤 낙하 신호로 다시 켜서,
+        홈 이동 뒤(펜을 다시 집기 전) 기록에 '붓펜 낙하 신호 수신'이 1초마다 쌓였다. 이제 신호가 끊긴 뒤에만 끈다."""
+        now = time.monotonic()
+        if dropped:
+            if not self.pen_dropped:
+                self.add_log("info", "fail", "붓펜 낙하 신호 수신 — 붓펜을 거치대에 꽂은 뒤 '펜 들기'로 다시 집으면 멈춥니다")
+            self.pen_drop_at = now
         self.pen_dropped = dropped
         self.refresh()
+
+    def pen_drop_active(self):
+        return self.pen_dropped and time.monotonic() - self.pen_drop_at < self.PEN_FRESH_S
+
+    def on_detail(self, d):
+        self.node_detail = d or {}
 
     # ───────── 기록 ─────────
     def add_log(self, cmd, state, msg=""):
@@ -639,6 +735,8 @@ class AdminWindow(QMainWindow):
             self.table.setItem(0, i, it)
         while self.table.rowCount() > config.LOG_ROWS:
             self.table.removeRow(self.table.rowCount() - 1)
+        self.lb_logcount.setText(f"명령 기록 · {self.table.rowCount()}줄"
+                                 + (f" (화면은 최근 {config.LOG_ROWS}줄, 전체는 파일)" if self.table.rowCount() >= config.LOG_ROWS else ""))
 
     def render_preview(self):
         raw = self.edit.text()

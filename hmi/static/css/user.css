@@ -80,9 +80,9 @@
 .writing-info { position: relative; text-align: center; margin-top: 18px; }
 .writing-ko { font-size: 40px; }
 .writing-en { font-size: 22px; margin-top: 4px; }
-.progress { width: 520px; height: 4px; background: #e4d9c4; margin: 18px auto 0; }
-.progress-bar { width: 0; height: 4px; background: var(--ink); transition: width .6s ease; }
-.write-count { margin-top: 10px; }
+.progress { width: 560px; height: 12px; border-radius: 6px; overflow: hidden; background: #e4d9c4; margin: 18px auto 0; }
+.progress-bar { width: 0; height: 12px; background: var(--ink); transition: width .6s ease; }
+.write-count { margin-top: 10px; font-size: 20px; color: var(--ink); }
 .proverb { margin: 22px auto 0; width: 760px; border-top: 1px solid var(--line); padding-top: 16px; }
 .proverb-ko { font-size: 26px; }
 .proverb-en { font-size: 19px; margin-top: 4px; font-style: italic; }

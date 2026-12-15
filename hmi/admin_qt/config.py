@@ -46,7 +46,7 @@ ADMIN_CMD_TIMEOUT_BY_CMD = {"pen_place": 300.0, "pen_pick": 120.0}
 def cmd_timeout_s(cmd):
     return ADMIN_CMD_TIMEOUT_BY_CMD.get(cmd, ADMIN_CMD_TIMEOUT_S)
 STATUS_STALE_S = 3.0          # robot_status가 이 시간 동안 안 오면 '수신 없음' 표시 (노드는 1초마다 보냄)
-LOG_ROWS = 50                 # 화면 기록 줄 수
+LOG_ROWS = 500                # 화면 기록 줄 수 (전체는 기록 파일)
 
 # 종이·글자 칸 (웹 config.js PAPER, 로봇 robot.yaml writing.cell_mm·paper와 같아야 함)
 PAPER = {

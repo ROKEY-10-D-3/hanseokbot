@@ -28,12 +28,12 @@ HS.ui = (function () {
   }
 
   let toastTimer = null;
-  function toast(msg, kind = '') {
+  function toast(msg, kind = '', ms = 3500) {
     const el = $('#toast');
     el.textContent = msg;
     el.className = 'toast show ' + kind;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.className = 'toast'; }, 3500);
+    toastTimer = setTimeout(() => { el.className = 'toast'; }, ms);   // 할 일이 적힌 긴 안내는 길게
   }
 
   /**

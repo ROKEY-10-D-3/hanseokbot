@@ -131,27 +131,55 @@ HS.app = (function () {
    * 사용자 모드로 돌아가기. 잠금이 있으면 여기서 해제(DB에 해제 시각 기록).
    * 로봇 연결이 없으면 돌아가지 않는다(돌아가자마자 다시 잠기므로).
    */
-  async function exitAdmin() {
-    if (C().REQUIRE_ROS && HS.ros.state() !== 'connected') {
-      HS.ui.toast('로봇(rosbridge)이 연결되지 않아 사용자 모드로 돌아갈 수 없습니다. 연결 후 다시 눌러 주세요.', 'warn');
-      return;
-    }
-    try { await HS.api.health(); } catch (_) {
-      HS.ui.toast('DB 서버(server.py)가 응답하지 않아 사용자 모드로 돌아갈 수 없습니다. 서버를 켠 뒤 다시 눌러 주세요.', 'warn');
-      return;
+  /**
+   * 지금 사용자 모드로 돌아갈 수 없는 이유와 할 일 (12/15 QA: 로봇이 아직 오류인데 복귀를 누르면
+   * 잠금이 풀렸다가 1초 만에 다른 사유로 다시 잠겨 무엇이 문제인지 알 수 없었음).
+   * 관리자 화면 안내 띠도 같은 목록을 보여 준다. 서버 확인(health)은 비동기라 exitAdmin에서 따로 한다.
+   * @returns {{what: string, todo: string}[]}  비어 있으면 돌아갈 수 있음
+   */
+  function returnBlockers() {
+    const out = [];
+    const ros = HS.ros.state();
+    if (C().REQUIRE_ROS && ros !== 'connected') {
+      out.push({ what: '로봇 통신(rosbridge)이 연결되지 않았어요',
+        todo: 'rosbridge·로봇 노드가 켜져 있는지 확인하세요 (5초마다 다시 연결을 시도해요)' });
+      return out;   // 연결이 없으면 아래 로봇 상태는 믿을 수 없음
     }
     if (HS.writing && HS.writing.busy()) {
-      HS.ui.toast('로봇이 쓰는 중입니다. 끝난 뒤에 돌아가 주세요.', 'warn');
-      return;
+      out.push({ what: '로봇이 관람객 글씨를 쓰는 중이에요', todo: '끝날 때까지 기다리세요' });
     }
-    // 관리자 '로봇 조작' 동작이 끝나기 전에는 관람객 화면으로 돌아가지 않는다 (펜 집는 중 쓰기 시작 방지, QA P1)
-    if (HS.ros.robotStatus() === 'busy') {
-      HS.ui.toast('로봇 조작 동작이 아직 끝나지 않았습니다. PyQt 창의 기록에서 완료를 확인한 뒤 돌아가 주세요.', 'warn');
-      return;
+    const rs = HS.ros.robotStatus();
+    const err = (HS.ros.lastDetail() || {}).error;
+    if (rs === 'error') {
+      out.push({ what: `로봇 노드가 오류 상태예요${err ? ` — ${err}` : ''}`,
+        todo: 'PyQt 창 [복구] 탭: 붓이 종이에 닿아 있으면 ③ 위로 올리기 → ④ 홈 이동. 로봇 상태가 "대기"가 되면 다시 누르세요' });
+    } else if (rs === 'busy') {
+      out.push({ what: '관리자 로봇 조작이 아직 끝나지 않았어요', todo: 'PyQt 창 아래 명령 기록에서 완료를 확인한 뒤 누르세요' });
+    }
+    if (HS.ros.penDropped()) {
+      out.push({ what: '붓펜 낙하 신호가 계속 오고 있어요',
+        todo: '붓펜을 거치대에 꽂은 뒤 PyQt 창 [로봇] 탭에서 "펜 들기"로 다시 집게 하세요 (홈 이동만으로는 신호가 멈추지 않아요)' });
     }
     const stale = C().ROBOT_STATUS_STALE_MS;
     if (stale && C().REQUIRE_ROS && Date.now() - lastRobotAt > stale) {
-      HS.ui.toast('로봇 노드에서 상태(/robot_status)가 오지 않아 사용자 모드로 돌아갈 수 없습니다. 로봇 노드를 확인해 주세요.', 'warn');
+      out.push({ what: '로봇 노드에서 상태(/robot_status)가 오지 않아요', todo: '로봇 노드가 켜져 있는지 확인하세요' });
+    }
+    return out;
+  }
+
+  /**
+   * 사용자 모드로 돌아가기. 잠금이 있으면 여기서 해제(DB에 해제 시각 기록).
+   * 돌아가자마자 다시 잠길 상황(로봇 오류·낙하 신호·연결 없음)이면 돌아가지 않고 할 일을 알려 준다.
+   */
+  async function exitAdmin() {
+    const blk = returnBlockers();
+    if (blk.length) {
+      HS.ui.toast(`사용자 모드로 돌아갈 수 없어요: ${blk[0].what}. → ${blk[0].todo}`, 'warn', 9000);
+      HS.screens.admin.refresh && HS.screens.admin.refresh();
+      return;
+    }
+    try { await HS.api.health(); } catch (_) {
+      HS.ui.toast('DB 서버(server.py)가 응답하지 않아 사용자 모드로 돌아갈 수 없습니다. 서버를 켠 뒤 다시 눌러 주세요.', 'warn', 9000);
       return;
     }
     if (!(await HS.lock.release())) {
@@ -254,7 +282,7 @@ HS.app = (function () {
     }, C().CONNECT_GRACE_MS);
   }
 
-  return { go, boot, resetIdle, enterAdmin, exitAdmin, reloadData, updatePenIndicator, mode: () => mode, current: () => current };
+  return { go, boot, resetIdle, enterAdmin, exitAdmin, returnBlockers, reloadData, updatePenIndicator, mode: () => mode, current: () => current };
 })();
 
 document.addEventListener('DOMContentLoaded', HS.app.boot);

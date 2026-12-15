@@ -209,11 +209,34 @@ HS.writing = (function () {
   /** /robot_detail 수신: 글씨를 쓰는 중이면 획 단위로 채운다 (12/15 사용자 요청: 글자별 → 획별).
    *  같은 문구의 상세만 쓴다. 상세가 안 오면(가짜 로봇 등) 예전처럼 글자 단위. */
   function onDetail(d) {
+    if (busy && job && d) showPhase(d.state, !!d.paused);
     if (!busy || !job || isPortrait(job) || !d || !(d.strokes > 0)) return;
     const strip = (t) => String(t || '').split(' ').join('');
     if (strip(d.text) !== strip(job.text)) return;
     strokeView = d;
     render(Math.max(0, Math.min(total, d.chars | 0)));
+  }
+
+  /** 로봇 노드 상태 이름 → 관람객 안내 (12/15 QA: 붓을 집는 동안 '0 / 15 획', 다 쓰고 붓을 꽂는 동안
+   *  '15 / 15 획 · 잠시만 기다려 주세요'만 보여 멈춘 것처럼 보였음). 상세가 안 오면 기본 문구 그대로 */
+  const PHASE = {
+    CHECK: ['로봇이 준비하고 있어요', 'Getting ready'],
+    PICK: ['로봇이 붓을 집고 있어요', 'Picking up the brush'],
+    PREP: ['곧 쓰기 시작해요', 'About to start'],
+    PLACE: ['다 썼어요! 붓을 정리하고 있어요', 'Done! Putting the brush away'],
+    DONE: ['다 썼어요!', 'Done!'],
+  };
+  let phase = '';
+  function showPhase(state, paused) {
+    const key = paused || state === 'PAUSED' ? 'PAUSED' : state;
+    if (key === phase) return;
+    phase = key;
+    const writingTxt = isPortrait(job) ? ['로봇이 붓으로 얼굴을 그리고 있어요', 'The robot is drawing your portrait with a brush']
+      : ['로봇이 한 획씩 쓰고 있어요', 'The robot is writing, stroke by stroke'];
+    const [ko, en] = key === 'PAUSED' ? ['잠시 멈췄어요. 곧 이어서 써요', 'Paused for a moment']
+      : (PHASE[key] || writingTxt);
+    $('#scr-writing .writing-ko').textContent = ko;
+    $('#scr-writing .writing-en').textContent = en;
   }
 
   /** /write_done 수신 */
@@ -326,6 +349,7 @@ HS.writing = (function () {
   HS.screens.writing = {
     enter(j) {
       build(j);
+      phase = '';
       $('#scr-writing .writing-ko').textContent = isPortrait(j) ? '로봇이 붓으로 얼굴을 그리고 있어요' : '로봇이 한 획씩 쓰고 있어요';
       $('#scr-writing .writing-en').textContent = isPortrait(j) ? 'The robot is drawing your portrait with a brush' : 'The robot is writing, stroke by stroke';
       // 추천 문구면 속담, 그 밖에는 한글 이야기를 무작위로 (hangul_stories.js). 완성 화면도 같은 이야기
