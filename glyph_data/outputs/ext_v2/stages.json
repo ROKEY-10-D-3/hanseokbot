@@ -1,0 +1,9750 @@
+{
+ "죠": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  }
+ },
+ "좀": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<8",
+    "R2b 7획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 8)",
+   "n": 7,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<8",
+    "R2b 7획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 8)",
+   "n": 7,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  }
+ },
+ "돼": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8>7",
+    "R2 4획 거꾸로(-77°)",
+    "X3 6획이 5획 모음 기둥을 가로지름"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 7)",
+   "n": 8,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8>7",
+    "R2 4획 거꾸로(-77°)",
+    "X3 6획이 5획 모음 기둥을 가로지름"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 7)",
+   "n": 8,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8>7",
+    "R2 4획 거꾸로(-77°)",
+    "X3 6획이 5획 모음 기둥을 가로지름"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 7)",
+   "n": 8,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8>7",
+    "R2 4획 거꾸로(-77°)",
+    "X3 6획이 5획 모음 기둥을 가로지름"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 7)",
+   "n": 8,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8>7",
+    "R2 4획 거꾸로(-77°)",
+    "X3 6획이 5획 모음 기둥을 가로지름"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 7)",
+   "n": 8,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R2 1획 거꾸로(-154°)",
+    "R2b 2획 가로 조각 오른→왼",
+    "X4 2획 가로획을 오른→왼으로 긋고 꺾어 내림"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R2 1획 거꾸로(-154°)",
+    "R2b 2획 가로 조각 오른→왼",
+    "X4 2획 가로획을 오른→왼으로 긋고 꺾어 내림"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R2 1획 거꾸로(-154°)",
+    "R2b 2획 가로 조각 오른→왼",
+    "X4 2획 가로획을 오른→왼으로 긋고 꺾어 내림"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R2 1획 거꾸로(-154°)",
+    "R2b 2획 가로 조각 오른→왼",
+    "X4 2획 가로획을 오른→왼으로 긋고 꺾어 내림"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R2 1획 거꾸로(-154°)",
+    "R2b 2획 가로 조각 오른→왼",
+    "X4 2획 가로획을 오른→왼으로 긋고 꺾어 내림"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  }
+ },
+ "뭐": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<7",
+    "R2b 2획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 7)",
+   "n": 6,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<7",
+    "R2b 2획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 7)",
+   "n": 6,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<7",
+    "R2b 2획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 7)",
+   "n": 6,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<7",
+    "R2b 2획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 7)",
+   "n": 6,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<7",
+    "R2b 2획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 7)",
+   "n": 6,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  }
+ },
+ "잖": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R5 3획 되짚기(120fu)",
+    "R2b 4획 가로 조각 오른→왼",
+    "R2b 9획 세로 조각 아래→위",
+    "R4 초성 3획 시작이 앞 획보다 위"
+   ],
+   "std": "order",
+   "std_why": "순서 7→표준8 8→표준7",
+   "n": 9,
+   "want": 9
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R5 3획 되짚기(126fu)",
+    "R2b 4획 가로 조각 오른→왼",
+    "R2b 9획 세로 조각 아래→위",
+    "R4 초성 3획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R5 3획 되짚기(126fu)",
+    "R2b 4획 가로 조각 오른→왼",
+    "R2b 9획 세로 조각 아래→위",
+    "R4 초성 3획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R5 3획 되짚기(126fu)",
+    "R2b 4획 가로 조각 오른→왼",
+    "R2b 9획 세로 조각 아래→위",
+    "R4 초성 3획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R2b 4획 가로 조각 오른→왼",
+    "R2b 9획 세로 조각 아래→위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  }
+ },
+ "봐": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  }
+ },
+ "찮": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9<10",
+    "R2b 5획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 10)",
+   "n": 9,
+   "want": 10
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9<10",
+    "R2b 5획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 10)",
+   "n": 9,
+   "want": 10
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9<10",
+    "R2b 5획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 10)",
+   "n": 9,
+   "want": 10
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9<10",
+    "R2b 5획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 10)",
+   "n": 9,
+   "want": 10
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9<10",
+    "R2b 5획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 10)",
+   "n": 9,
+   "want": 10
+  }
+ },
+ "괜": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  }
+ },
+ "떻": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<9",
+    "R3 초성 획 3이 모음 기둥 뒤",
+    "R9 7획 고리 시계방향"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 9)",
+   "n": 7,
+   "want": 9
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<9",
+    "R3 초성 획 3이 모음 기둥 뒤",
+    "R9 7획 고리 시계방향"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 9)",
+   "n": 7,
+   "want": 9
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<9",
+    "R3 초성 획 3이 모음 기둥 뒤",
+    "R9 7획 고리 시계방향"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 9)",
+   "n": 7,
+   "want": 9
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<9",
+    "R3 초성 획 3이 모음 기둥 뒤",
+    "R9 7획 고리 시계방향"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 9)",
+   "n": 7,
+   "want": 9
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<9",
+    "R3 초성 획 3이 모음 기둥 뒤",
+    "R9 7획 고리 시계방향"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 9)",
+   "n": 7,
+   "want": 9
+  }
+ },
+ "냥": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 4<5",
+    "X3 1획이 2획 모음 기둥을 가로지름"
+   ],
+   "std": "count",
+   "std_why": "4획 (표준 5)",
+   "n": 4,
+   "want": 5
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 4<5",
+    "X3 1획이 2획 모음 기둥을 가로지름"
+   ],
+   "std": "count",
+   "std_why": "4획 (표준 5)",
+   "n": 4,
+   "want": 5
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "order",
+   "std_why": "순서 3→표준4 4→표준3",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "order",
+   "std_why": "순서 3→표준4 4→표준3",
+   "n": 5,
+   "want": 5
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "order",
+   "std_why": "순서 3→표준4 4→표준3",
+   "n": 5,
+   "want": 5
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "X3 4획이 2획 모음 기둥을 가로지름"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "X3 4획이 2획 모음 기둥을 가로지름"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "X3 4획이 2획 모음 기둥을 가로지름"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "X3 4획이 2획 모음 기둥을 가로지름"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "X3 4획이 2획 모음 기둥을 가로지름"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  }
+ },
+ "얘": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  }
+ },
+ "넌": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  }
+ },
+ "줘": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  }
+ },
+ "놈": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<6",
+    "R2 5획 거꾸로(-83°)",
+    "R2b 5획 세로 조각 아래→위"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 6)",
+   "n": 5,
+   "want": 6
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<6",
+    "R2 5획 거꾸로(-83°)",
+    "R2b 5획 세로 조각 아래→위"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 6)",
+   "n": 5,
+   "want": 6
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R2 6획 거꾸로(-83°)",
+    "R2b 6획 세로 조각 아래→위"
+   ],
+   "std": "order",
+   "std_why": "순서 3→표준5 4→표준3 5→표준4",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R2 6획 거꾸로(-83°)",
+    "R2b 6획 세로 조각 아래→위"
+   ],
+   "std": "order",
+   "std_why": "순서 3→표준5 4→표준3 5→표준4",
+   "n": 6,
+   "want": 6
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R2 6획 거꾸로(-83°)",
+    "R2b 6획 세로 조각 아래→위"
+   ],
+   "std": "order",
+   "std_why": "순서 3→표준5 4→표준3 5→표준4",
+   "n": 6,
+   "want": 6
+  }
+ },
+ "겁": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R2b 4획 세로 조각 아래→위",
+    "R5 4획 되짚기(171fu)",
+    "R6 4획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R5 4획 되짚기(179fu)",
+    "R6 4획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R5 6획 되짚기(129fu)",
+    "R2b 7획 세로 조각 아래→위",
+    "R5 7획 되짚기(193fu)",
+    "R3 초성 획 4이 모음 기둥 뒤",
+    "R9 6획 고리 시계방향",
+    "R7 6-7획 불필요한 들기"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R5 6획 되짚기(132fu)",
+    "R2b 7획 세로 조각 아래→위",
+    "R3 초성 획 4이 모음 기둥 뒤",
+    "R9 6획 고리 시계방향",
+    "R6 6획 지그재그",
+    "R7 6-7획 불필요한 들기"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R5 6획 되짚기(132fu)",
+    "R2b 7획 세로 조각 아래→위",
+    "R3 초성 획 4이 모음 기둥 뒤",
+    "R9 6획 고리 시계방향",
+    "R6 6획 지그재그",
+    "R7 6-7획 불필요한 들기"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R5 6획 되짚기(132fu)",
+    "R2b 7획 세로 조각 아래→위",
+    "R3 초성 획 4이 모음 기둥 뒤",
+    "R9 6획 고리 시계방향",
+    "R6 6획 지그재그",
+    "R7 6-7획 불필요한 들기"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R5 6획 되짚기(132fu)",
+    "R2b 7획 세로 조각 아래→위",
+    "R3 초성 획 4이 모음 기둥 뒤",
+    "R9 6획 고리 시계방향",
+    "R6 6획 지그재그",
+    "R7 6-7획 불필요한 들기"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  }
+ },
+ "봤": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R2b 4획 가로 조각 오른→왼",
+    "R5 4획 되짚기(169fu)",
+    "R6 11획 지그재그"
+   ],
+   "std": "order",
+   "std_why": "순서 5→표준6 6→표준5",
+   "n": 12,
+   "want": 12
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R2b 4획 세로 조각 아래→위",
+    "R5 4획 되짚기(152fu)"
+   ],
+   "std": "order",
+   "std_why": "순서 5→표준6 6→표준5",
+   "n": 12,
+   "want": 12
+  },
+  "composed/jamo": {
+   "check": "오류",
+   "why": [
+    "R2b 5획 세로 조각 아래→위",
+    "R5 5획 되짚기(152fu)"
+   ],
+   "std": "order",
+   "std_why": "순서 4→표준6 5→표준4 6→표준5",
+   "n": 12,
+   "want": 12
+  },
+  "composed/jieut": {
+   "check": "오류",
+   "why": [
+    "R2b 5획 세로 조각 아래→위",
+    "R5 5획 되짚기(152fu)"
+   ],
+   "std": "order",
+   "std_why": "순서 4→표준6 5→표준4 6→표준5",
+   "n": 12,
+   "want": 12
+  },
+  "composed/siot": {
+   "check": "오류",
+   "why": [
+    "R2b 5획 세로 조각 아래→위",
+    "R5 5획 되짚기(152fu)"
+   ],
+   "std": "order",
+   "std_why": "순서 4→표준6 5→표준4 6→표준5",
+   "n": 12,
+   "want": 12
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10<12",
+    "R2b 1획 가로 조각 오른→왼",
+    "R2 2획 거꾸로(-57°)",
+    "R2b 2획 세로 조각 아래→위",
+    "R5 2획 되짚기(143fu)",
+    "R2 7획 거꾸로(177°)",
+    "R2b 7획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "X1 2획 ↗ 거꾸로 삐침",
+    "X2 5획 파임이 8획 삐침보다 먼저",
+    "X2 9획 파임이 10획 삐침보다 먼저",
+    "R6 2획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 12)",
+   "n": 10,
+   "want": 12
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10<12",
+    "R2b 1획 가로 조각 오른→왼",
+    "R2 2획 거꾸로(-57°)",
+    "R2b 2획 세로 조각 아래→위",
+    "R5 2획 되짚기(143fu)",
+    "R2 7획 거꾸로(177°)",
+    "R2b 7획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "X1 2획 ↗ 거꾸로 삐침",
+    "X2 5획 파임이 8획 삐침보다 먼저",
+    "X2 9획 파임이 10획 삐침보다 먼저"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 12)",
+   "n": 10,
+   "want": 12
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R2 9획 거꾸로(177°)",
+    "R2b 9획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "X2 7획 파임이 10획 삐침보다 먼저",
+    "X2 11획 파임이 12획 삐침보다 먼저"
+   ],
+   "std": "order",
+   "std_why": "순서 7→표준10 8→표준7 9→표준8 10→표준9 11→표준12 12→표준11; 9획 거꾸로",
+   "n": 12,
+   "want": 12
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R2 9획 거꾸로(177°)",
+    "R2b 9획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "X2 7획 파임이 10획 삐침보다 먼저",
+    "X2 11획 파임이 12획 삐침보다 먼저"
+   ],
+   "std": "order",
+   "std_why": "순서 7→표준10 8→표준7 9→표준8 10→표준9 11→표준12 12→표준11; 9획 거꾸로",
+   "n": 12,
+   "want": 12
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R2 9획 거꾸로(177°)",
+    "R2b 9획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "X2 7획 파임이 10획 삐침보다 먼저",
+    "X2 11획 파임이 12획 삐침보다 먼저"
+   ],
+   "std": "order",
+   "std_why": "순서 7→표준10 8→표준7 9→표준8 10→표준9 11→표준12 12→표준11; 9획 거꾸로",
+   "n": 12,
+   "want": 12
+  }
+ },
+ "뭔": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "order",
+   "std_why": "순서 1→표준3 3→표준4 4→표준1",
+   "n": 8,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "order",
+   "std_why": "순서 1→표준3 3→표준4 4→표준1",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "order",
+   "std_why": "순서 1→표준3 3→표준4 4→표준1",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "order",
+   "std_why": "순서 1→표준3 3→표준4 4→표준1",
+   "n": 8,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "order",
+   "std_why": "순서 1→표준3 3→표준4 4→표준1",
+   "n": 8,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<8",
+    "R2b 3획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 8)",
+   "n": 7,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<8",
+    "R2b 3획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 8)",
+   "n": 7,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<8",
+    "R2b 3획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 8)",
+   "n": 7,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<8",
+    "R2b 3획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 8)",
+   "n": 7,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<8",
+    "R2b 3획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 8)",
+   "n": 7,
+   "want": 8
+  }
+ },
+ "깐": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  }
+ },
+ "닥": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 3<5",
+    "R2b 1획 가로 조각 오른→왼",
+    "R2b 2획 가로 조각 오른→왼",
+    "X4 1획 가로획을 오른→왼으로 긋고 꺾어 내림"
+   ],
+   "std": "count",
+   "std_why": "3획 (표준 5)",
+   "n": 3,
+   "want": 5
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 3<5",
+    "R2b 1획 가로 조각 오른→왼",
+    "X4 1획 가로획을 오른→왼으로 긋고 꺾어 내림"
+   ],
+   "std": "count",
+   "std_why": "3획 (표준 5)",
+   "n": 3,
+   "want": 5
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  }
+ },
+ "빨": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<13",
+    "R5 1획 되짚기(141fu)",
+    "R5 2획 되짚기(157fu)",
+    "R2 4획 거꾸로(177°)",
+    "R2b 4획 가로 조각 오른→왼",
+    "R2b 5획 가로 조각 오른→왼",
+    "R5 5획 되짚기(105fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R4 받침 5획 시작이 앞 획보다 위",
+    "R9 1획 고리 시계방향",
+    "R6 1획 지그재그",
+    "R6 2획 지그재그",
+    "R6 5획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 13)",
+   "n": 5,
+   "want": 13
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<13",
+    "R5 1획 되짚기(141fu)",
+    "R5 2획 되짚기(142fu)",
+    "R2 4획 거꾸로(177°)",
+    "R2b 4획 가로 조각 오른→왼",
+    "R2b 5획 가로 조각 오른→왼",
+    "R5 5획 되짚기(114fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R4 받침 5획 시작이 앞 획보다 위",
+    "R9 1획 고리 시계방향",
+    "R6 1획 지그재그",
+    "R6 2획 지그재그",
+    "R6 5획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 13)",
+   "n": 5,
+   "want": 13
+  },
+  "composed/jamo": {
+   "check": "오류",
+   "why": [
+    "R2 9획 거꾸로(177°)",
+    "R2b 9획 가로 조각 오른→왼"
+   ],
+   "std": "order",
+   "std_why": "순서 9→표준10 10→표준9; 9획 거꾸로",
+   "n": 13,
+   "want": 13
+  },
+  "composed/jieut": {
+   "check": "오류",
+   "why": [
+    "R2 9획 거꾸로(177°)",
+    "R2b 9획 가로 조각 오른→왼"
+   ],
+   "std": "order",
+   "std_why": "순서 9→표준10 10→표준9; 9획 거꾸로",
+   "n": 13,
+   "want": 13
+  },
+  "composed/siot": {
+   "check": "오류",
+   "why": [
+    "R2 9획 거꾸로(177°)",
+    "R2b 9획 가로 조각 오른→왼"
+   ],
+   "std": "order",
+   "std_why": "순서 9→표준10 10→표준9; 9획 거꾸로",
+   "n": 13,
+   "want": 13
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R2 5획 거꾸로(-171°)",
+    "R2b 6획 가로 조각 오른→왼",
+    "R2b 11획 가로 조각 오른→왼",
+    "R5 11획 되짚기(97fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R6 11획 지그재그",
+    "R7 12-13획 불필요한 들기"
+   ],
+   "std": "order",
+   "std_why": "순서 11→표준12 12→표준13 13→표준11",
+   "n": 13,
+   "want": 13
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R2 5획 거꾸로(-171°)",
+    "R2b 6획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "R7 12-13획 불필요한 들기"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 13,
+   "want": 13
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R2 5획 거꾸로(-171°)",
+    "R2b 6획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "R7 12-13획 불필요한 들기"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 13,
+   "want": 13
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R2 5획 거꾸로(-171°)",
+    "R2b 6획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "R7 12-13획 불필요한 들기"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 13,
+   "want": 13
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R2 5획 거꾸로(-171°)",
+    "R2b 6획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "R7 12-13획 불필요한 들기"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 13,
+   "want": 13
+  }
+ },
+ "짓": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R4 받침 6획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R4 받침 6획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R4 받침 6획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R4 받침 6획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  }
+ },
+ "럴": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R2b 7획 가로 조각 오른→왼",
+    "R5 7획 되짚기(93fu)",
+    "R6 7획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10>8",
+    "R2b 2획 가로 조각 오른→왼",
+    "R5 2획 되짚기(107fu)",
+    "R2b 6획 가로 조각 오른→왼",
+    "R5 6획 되짚기(103fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 10이 모음 기둥 뒤",
+    "R4 초성 10획 시작이 앞 획보다 위",
+    "R4 받침 9획 시작이 앞 획보다 위",
+    "R6 2획 지그재그",
+    "R6 6획 지그재그",
+    "R7 7-8획 불필요한 들기"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 8)",
+   "n": 10,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10>8",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 10이 모음 기둥 뒤",
+    "R4 초성 10획 시작이 앞 획보다 위",
+    "R4 받침 9획 시작이 앞 획보다 위",
+    "R7 7-8획 불필요한 들기"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 8)",
+   "n": 10,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10>8",
+    "R4 받침 10획 시작이 앞 획보다 위",
+    "R7 5-6획 불필요한 들기",
+    "R7 8-9획 불필요한 들기"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 8)",
+   "n": 10,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10>8",
+    "R4 받침 10획 시작이 앞 획보다 위",
+    "R7 5-6획 불필요한 들기",
+    "R7 8-9획 불필요한 들기"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 8)",
+   "n": 10,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10>8",
+    "R4 받침 10획 시작이 앞 획보다 위",
+    "R7 5-6획 불필요한 들기",
+    "R7 8-9획 불필요한 들기"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 8)",
+   "n": 10,
+   "want": 8
+  }
+ },
+ "밤": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R5 1획 되짚기(168fu)",
+    "R6 1획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10>9",
+    "R2b 3획 세로 조각 아래→위",
+    "R5 3획 되짚기(260fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 10이 모음 기둥 뒤",
+    "R4 초성 10획 시작이 앞 획보다 위",
+    "R8 1획 조각(6fu)"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 9)",
+   "n": 10,
+   "want": 9
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10>9",
+    "R2b 3획 세로 조각 아래→위",
+    "R5 3획 되짚기(153fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 10이 모음 기둥 뒤",
+    "R4 초성 10획 시작이 앞 획보다 위",
+    "R8 1획 조각(6fu)"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 9)",
+   "n": 10,
+   "want": 9
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10>9",
+    "R2b 3획 세로 조각 아래→위",
+    "R5 3획 되짚기(153fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 10이 모음 기둥 뒤",
+    "R4 초성 10획 시작이 앞 획보다 위",
+    "R8 1획 조각(6fu)"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 9)",
+   "n": 10,
+   "want": 9
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10>9",
+    "R2b 3획 세로 조각 아래→위",
+    "R5 3획 되짚기(153fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 10이 모음 기둥 뒤",
+    "R4 초성 10획 시작이 앞 획보다 위",
+    "R8 1획 조각(6fu)"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 9)",
+   "n": 10,
+   "want": 9
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10>9",
+    "R2b 3획 세로 조각 아래→위",
+    "R5 3획 되짚기(153fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 10이 모음 기둥 뒤",
+    "R4 초성 10획 시작이 앞 획보다 위",
+    "R8 1획 조각(6fu)"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 9)",
+   "n": 10,
+   "want": 9
+  }
+ },
+ "싫": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<9",
+    "R2b 3획 가로 조각 오른→왼",
+    "R5 5획 되짚기(96fu)",
+    "X4 5획 가로획을 오른→왼으로 긋고 꺾어 내림",
+    "R9 5획 고리 시계방향",
+    "R6 5획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 9)",
+   "n": 7,
+   "want": 9
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<9",
+    "R2b 3획 가로 조각 오른→왼",
+    "R5 5획 되짚기(101fu)",
+    "X4 5획 가로획을 오른→왼으로 긋고 꺾어 내림",
+    "R9 5획 고리 시계방향",
+    "R6 5획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 9)",
+   "n": 7,
+   "want": 9
+  },
+  "composed/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<9",
+    "R2b 3획 가로 조각 오른→왼",
+    "R5 5획 되짚기(101fu)",
+    "X4 5획 가로획을 오른→왼으로 긋고 꺾어 내림",
+    "R9 5획 고리 시계방향",
+    "R6 5획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 9)",
+   "n": 7,
+   "want": 9
+  },
+  "composed/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<9",
+    "R2b 3획 가로 조각 오른→왼",
+    "R5 5획 되짚기(101fu)",
+    "X4 5획 가로획을 오른→왼으로 긋고 꺾어 내림",
+    "R9 5획 고리 시계방향",
+    "R6 5획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 9)",
+   "n": 7,
+   "want": 9
+  },
+  "composed/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<9",
+    "R2b 3획 가로 조각 오른→왼",
+    "R5 5획 되짚기(101fu)",
+    "X4 5획 가로획을 오른→왼으로 긋고 꺾어 내림",
+    "R9 5획 고리 시계방향",
+    "R6 5획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 9)",
+   "n": 7,
+   "want": 9
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<9",
+    "R2b 3획 가로 조각 오른→왼",
+    "R5 5획 되짚기(96fu)",
+    "X4 5획 가로획을 오른→왼으로 긋고 꺾어 내림",
+    "R9 5획 고리 시계방향",
+    "R6 5획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 9)",
+   "n": 7,
+   "want": 9
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<9",
+    "R2b 3획 가로 조각 오른→왼",
+    "R5 5획 되짚기(101fu)",
+    "X4 5획 가로획을 오른→왼으로 긋고 꺾어 내림",
+    "R9 5획 고리 시계방향",
+    "R6 5획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 9)",
+   "n": 7,
+   "want": 9
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<9",
+    "R2b 3획 가로 조각 오른→왼",
+    "R5 5획 되짚기(101fu)",
+    "X4 5획 가로획을 오른→왼으로 긋고 꺾어 내림",
+    "R9 5획 고리 시계방향",
+    "R6 5획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 9)",
+   "n": 7,
+   "want": 9
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<9",
+    "R2b 3획 가로 조각 오른→왼",
+    "R5 5획 되짚기(101fu)",
+    "X4 5획 가로획을 오른→왼으로 긋고 꺾어 내림",
+    "R9 5획 고리 시계방향",
+    "R6 5획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 9)",
+   "n": 7,
+   "want": 9
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<9",
+    "R2b 3획 가로 조각 오른→왼",
+    "R5 5획 되짚기(101fu)",
+    "X4 5획 가로획을 오른→왼으로 긋고 꺾어 내림",
+    "R9 5획 고리 시계방향",
+    "R6 5획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 9)",
+   "n": 7,
+   "want": 9
+  }
+ },
+ "랬": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 12>10",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 11이 모음 기둥 뒤",
+    "R7 5-6획 불필요한 들기"
+   ],
+   "std": "count",
+   "std_why": "12획 (표준 10)",
+   "n": 12,
+   "want": 10
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 12>10",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 11이 모음 기둥 뒤",
+    "R7 5-6획 불필요한 들기"
+   ],
+   "std": "count",
+   "std_why": "12획 (표준 10)",
+   "n": 12,
+   "want": 10
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 12>10",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 11이 모음 기둥 뒤",
+    "R7 5-6획 불필요한 들기"
+   ],
+   "std": "count",
+   "std_why": "12획 (표준 10)",
+   "n": 12,
+   "want": 10
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 12>10",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 11이 모음 기둥 뒤",
+    "R7 5-6획 불필요한 들기"
+   ],
+   "std": "count",
+   "std_why": "12획 (표준 10)",
+   "n": 12,
+   "want": 10
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 12>10",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 11이 모음 기둥 뒤",
+    "R7 5-6획 불필요한 들기"
+   ],
+   "std": "count",
+   "std_why": "12획 (표준 10)",
+   "n": 12,
+   "want": 10
+  }
+ },
+ "맙": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R5 6획 되짚기(164fu)",
+    "R6 6획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R5 6획 되짚기(169fu)",
+    "R6 6획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<9",
+    "R2b 2획 가로 조각 오른→왼",
+    "R2b 3획 가로 조각 오른→왼",
+    "R2 6획 거꾸로(-60°)",
+    "R2b 6획 세로 조각 아래→위",
+    "R5 6획 되짚기(170fu)",
+    "X1 6획 ↗ 거꾸로 삐침"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 9)",
+   "n": 6,
+   "want": 9
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<9",
+    "R2b 2획 가로 조각 오른→왼",
+    "R2b 3획 가로 조각 오른→왼",
+    "R2 6획 거꾸로(-60°)",
+    "R2b 6획 세로 조각 아래→위",
+    "R5 6획 되짚기(169fu)",
+    "X1 6획 ↗ 거꾸로 삐침",
+    "R6 6획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 9)",
+   "n": 6,
+   "want": 9
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  }
+ },
+ "뇨": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  }
+ },
+ "셨": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  }
+ },
+ "걱": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R2b 3획 가로 조각 오른→왼"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  }
+ },
+ "멋": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R4 받침 7획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R4 받침 7획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  }
+ },
+ "똑": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  }
+ },
+ "꺼": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  }
+ },
+ "앉": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  }
+ },
+ "찍": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<8",
+    "R2b 6획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 8)",
+   "n": 7,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<8"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 8)",
+   "n": 7,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<8"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 8)",
+   "n": 7,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<8"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 8)",
+   "n": 7,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<8"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 8)",
+   "n": 7,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R5 6획 되짚기(152fu)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R5 6획 되짚기(152fu)",
+    "R6 7획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R5 6획 되짚기(152fu)",
+    "R6 7획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R5 6획 되짚기(152fu)",
+    "R6 7획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R5 6획 되짚기(152fu)",
+    "R6 7획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  }
+ },
+ "쩌": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R2b 5획 가로 조각 오른→왼",
+    "R3 초성 획 9이 모음 기둥 뒤"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R2b 5획 가로 조각 오른→왼",
+    "R3 초성 획 9이 모음 기둥 뒤"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R2b 5획 가로 조각 오른→왼",
+    "R3 초성 획 9이 모음 기둥 뒤"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R2b 5획 가로 조각 오른→왼",
+    "R3 초성 획 9이 모음 기둥 뒤"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R2b 5획 가로 조각 오른→왼",
+    "R3 초성 획 9이 모음 기둥 뒤"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  }
+ },
+ "쁜": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R5 1획 되짚기(102fu)",
+    "R6 1획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R5 3획 되짚기(111fu)",
+    "R6 3획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  }
+ },
+ "씀": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R5 3획 되짚기(198fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 9이 모음 막대 뒤",
+    "R6 1획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R5 3획 되짚기(194fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 9이 모음 막대 뒤",
+    "R6 1획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R5 3획 되짚기(194fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 9이 모음 막대 뒤",
+    "R6 1획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R5 3획 되짚기(194fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 9이 모음 막대 뒤",
+    "R6 1획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R5 3획 되짚기(194fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 9이 모음 막대 뒤",
+    "R6 1획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  }
+ },
+ "곧": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R2 4획 거꾸로(-37°)",
+    "R2b 4획 세로 조각 아래→위",
+    "X1 4획 ↗ 거꾸로 삐침"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R2 4획 거꾸로(-37°)",
+    "R2b 4획 세로 조각 아래→위",
+    "X1 4획 ↗ 거꾸로 삐침"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  }
+ },
+ "듣": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R2b 1획 가로 조각 오른→왼",
+    "R5 1획 되짚기(92fu)",
+    "R6 1획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R2 4획 거꾸로(-36°)",
+    "R2b 4획 세로 조각 아래→위",
+    "X1 4획 ↗ 거꾸로 삐침"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R2 4획 거꾸로(-36°)",
+    "R2b 4획 세로 조각 아래→위",
+    "X1 4획 ↗ 거꾸로 삐침"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  }
+ },
+ "랐": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9",
+    "X3 3획이 4획 모음 기둥을 가로지름",
+    "X2 5획 파임이 6획 삐침보다 먼저"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9",
+    "X3 3획이 4획 모음 기둥을 가로지름",
+    "X2 5획 파임이 6획 삐침보다 먼저"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9",
+    "X3 3획이 4획 모음 기둥을 가로지름"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9",
+    "X3 3획이 4획 모음 기둥을 가로지름"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9",
+    "X3 3획이 4획 모음 기둥을 가로지름"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  }
+ },
+ "꼭": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  }
+ },
+ "끔": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  }
+ },
+ "쉬": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R2 1획 거꾸로(171°)",
+    "R2b 1획 가로 조각 오른→왼",
+    "R4 초성 2획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R2 1획 거꾸로(171°)",
+    "R2b 1획 가로 조각 오른→왼",
+    "R4 초성 2획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jamo": {
+   "check": "오류",
+   "why": [
+    "R2 1획 거꾸로(171°)",
+    "R2b 1획 가로 조각 오른→왼",
+    "R4 초성 2획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jieut": {
+   "check": "오류",
+   "why": [
+    "R2 1획 거꾸로(171°)",
+    "R2b 1획 가로 조각 오른→왼",
+    "R4 초성 2획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/siot": {
+   "check": "오류",
+   "why": [
+    "R2 1획 거꾸로(171°)",
+    "R2b 1획 가로 조각 오른→왼",
+    "R4 초성 2획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R2 1획 거꾸로(171°)",
+    "R2b 1획 가로 조각 오른→왼",
+    "R4 초성 2획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R2 1획 거꾸로(171°)",
+    "R2b 1획 가로 조각 오른→왼",
+    "R4 초성 2획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R2 1획 거꾸로(171°)",
+    "R2b 1획 가로 조각 오른→왼",
+    "R4 초성 2획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R2 1획 거꾸로(171°)",
+    "R2b 1획 가로 조각 오른→왼",
+    "R4 초성 2획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R2 1획 거꾸로(171°)",
+    "R2b 1획 가로 조각 오른→왼",
+    "R4 초성 2획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  }
+ },
+ "몸": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<8",
+    "R2b 2획 가로 조각 오른→왼",
+    "R2 6획 거꾸로(-83°)",
+    "R2b 6획 세로 조각 아래→위"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 8)",
+   "n": 6,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<8",
+    "R2b 2획 가로 조각 오른→왼",
+    "R2 6획 거꾸로(-83°)",
+    "R2b 6획 세로 조각 아래→위"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 8)",
+   "n": 6,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<8",
+    "R2 7획 거꾸로(-83°)",
+    "R2b 7획 세로 조각 아래→위"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 8)",
+   "n": 7,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<8",
+    "R2 7획 거꾸로(-83°)",
+    "R2b 7획 세로 조각 아래→위"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 8)",
+   "n": 7,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7<8",
+    "R2 7획 거꾸로(-83°)",
+    "R2b 7획 세로 조각 아래→위"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 8)",
+   "n": 7,
+   "want": 8
+  }
+ },
+ "걔": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  }
+ },
+ "잃": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R2b 2획 가로 조각 오른→왼",
+    "R2b 4획 가로 조각 오른→왼",
+    "R5 4획 되짚기(94fu)",
+    "R2b 8획 세로 조각 아래→위",
+    "R6 4획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R2b 2획 가로 조각 오른→왼",
+    "R2b 8획 세로 조각 아래→위"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R2b 2획 가로 조각 오른→왼",
+    "R2b 8획 세로 조각 아래→위"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R2b 2획 가로 조각 오른→왼",
+    "R2b 8획 세로 조각 아래→위"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R2b 2획 가로 조각 오른→왼",
+    "R2b 8획 세로 조각 아래→위"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R2b 2획 가로 조각 오른→왼",
+    "R2b 4획 가로 조각 오른→왼",
+    "R5 4획 되짚기(94fu)",
+    "R2b 8획 세로 조각 아래→위",
+    "R6 4획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R2b 2획 가로 조각 오른→왼",
+    "R2b 8획 세로 조각 아래→위"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R2b 2획 가로 조각 오른→왼",
+    "R2b 8획 세로 조각 아래→위"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R2b 2획 가로 조각 오른→왼",
+    "R2b 8획 세로 조각 아래→위"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8",
+    "R2b 2획 가로 조각 오른→왼",
+    "R2b 8획 세로 조각 아래→위"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  }
+ },
+ "멈": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  }
+ },
+ "줬": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10<11",
+    "R2 2획 거꾸로(-140°)",
+    "R2b 2획 가로 조각 오른→왼",
+    "R2 4획 거꾸로(175°)",
+    "R2b 4획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "X2 7획 파임이 10획 삐침보다 먼저"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 11)",
+   "n": 10,
+   "want": 11
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10<11",
+    "R2 2획 거꾸로(-140°)",
+    "R2b 2획 가로 조각 오른→왼",
+    "R2 4획 거꾸로(175°)",
+    "R2b 4획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "X2 7획 파임이 10획 삐침보다 먼저"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 11)",
+   "n": 10,
+   "want": 11
+  },
+  "composed/jamo": {
+   "check": "오류",
+   "why": [
+    "R2 4획 거꾸로(175°)",
+    "R2b 4획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "X2 7획 파임이 10획 삐침보다 먼저"
+   ],
+   "std": "order",
+   "std_why": "순서 5→표준6 6→표준7 7→표준11 11→표준5; 4획 거꾸로",
+   "n": 11,
+   "want": 11
+  },
+  "composed/jieut": {
+   "check": "오류",
+   "why": [
+    "R2 4획 거꾸로(175°)",
+    "R2b 4획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "X2 7획 파임이 10획 삐침보다 먼저",
+    "R8 3획 조각(30fu)"
+   ],
+   "std": "order",
+   "std_why": "순서 5→표준6 6→표준7 7→표준11 11→표준5; 4획 거꾸로",
+   "n": 11,
+   "want": 11
+  },
+  "composed/siot": {
+   "check": "오류",
+   "why": [
+    "R2 4획 거꾸로(175°)",
+    "R2b 4획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "X2 7획 파임이 10획 삐침보다 먼저",
+    "R8 3획 조각(30fu)"
+   ],
+   "std": "order",
+   "std_why": "순서 5→표준6 6→표준7 7→표준11 11→표준5; 4획 거꾸로",
+   "n": 11,
+   "want": 11
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10<11",
+    "X1 3획 ↗ 거꾸로 삐침",
+    "X2 9획 파임이 10획 삐침보다 먼저"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 11)",
+   "n": 10,
+   "want": 11
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10<11",
+    "X1 3획 ↗ 거꾸로 삐침",
+    "X2 9획 파임이 10획 삐침보다 먼저"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 11)",
+   "n": 10,
+   "want": 11
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "order",
+   "std_why": "순서 7→표준8 8→표준7",
+   "n": 11,
+   "want": 11
+  },
+  "hw/jieut": {
+   "check": "검토",
+   "why": [
+    "R8 3획 조각(30fu)"
+   ],
+   "std": "order",
+   "std_why": "순서 7→표준8 8→표준7",
+   "n": 11,
+   "want": 11
+  },
+  "hw/siot": {
+   "check": "검토",
+   "why": [
+    "R8 3획 조각(30fu)"
+   ],
+   "std": "order",
+   "std_why": "순서 7→표준8 8→표준7",
+   "n": 11,
+   "want": 11
+  }
+ },
+ "낼": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R2b 6획 가로 조각 오른→왼",
+    "R5 6획 되짚기(110fu)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8>7",
+    "R4 받침 8획 시작이 앞 획보다 위",
+    "X1 5획 ↗ 거꾸로 삐침",
+    "R7 6-7획 불필요한 들기"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 7)",
+   "n": 8,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8>7",
+    "R4 받침 8획 시작이 앞 획보다 위",
+    "X1 5획 ↗ 거꾸로 삐침",
+    "R7 6-7획 불필요한 들기"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 7)",
+   "n": 8,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  }
+ },
+ "옷": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R4 받침 5획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R4 받침 5획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R4 받침 5획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R4 받침 5획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  }
+ },
+ "멍": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  }
+ },
+ "삶": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R2b 6획 가로 조각 오른→왼",
+    "R5 6획 되짚기(86fu)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R2b 3획 가로 조각 오른→왼",
+    "R2 5획 거꾸로(-151°)",
+    "R2b 5획 가로 조각 오른→왼",
+    "R5 5획 되짚기(224fu)",
+    "R4 초성 2획 시작이 앞 획보다 위"
+   ],
+   "std": "order",
+   "std_why": "5획 거꾸로",
+   "n": 10,
+   "want": 10
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R2b 3획 가로 조각 오른→왼",
+    "R2 5획 거꾸로(-151°)",
+    "R2b 5획 가로 조각 오른→왼",
+    "R5 5획 되짚기(230fu)",
+    "R4 초성 2획 시작이 앞 획보다 위",
+    "R6 5획 지그재그"
+   ],
+   "std": "order",
+   "std_why": "5획 거꾸로",
+   "n": 10,
+   "want": 10
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 11>10",
+    "R2b 3획 가로 조각 오른→왼",
+    "R2 6획 거꾸로(-151°)",
+    "R2b 6획 가로 조각 오른→왼",
+    "R5 6획 되짚기(230fu)",
+    "R4 초성 2획 시작이 앞 획보다 위",
+    "R6 6획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "11획 (표준 10)",
+   "n": 11,
+   "want": 10
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 11>10",
+    "R2b 3획 가로 조각 오른→왼",
+    "R2 6획 거꾸로(-151°)",
+    "R2b 6획 가로 조각 오른→왼",
+    "R5 6획 되짚기(230fu)",
+    "R4 초성 2획 시작이 앞 획보다 위",
+    "R6 6획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "11획 (표준 10)",
+   "n": 11,
+   "want": 10
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 11>10",
+    "R2b 3획 가로 조각 오른→왼",
+    "R2 6획 거꾸로(-151°)",
+    "R2b 6획 가로 조각 오른→왼",
+    "R5 6획 되짚기(230fu)",
+    "R4 초성 2획 시작이 앞 획보다 위",
+    "R6 6획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "11획 (표준 10)",
+   "n": 11,
+   "want": 10
+  }
+ },
+ "딨": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8>7"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 7)",
+   "n": 8,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8>7"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 7)",
+   "n": 8,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8>7"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 7)",
+   "n": 8,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8>7"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 7)",
+   "n": 8,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8>7"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 7)",
+   "n": 8,
+   "want": 7
+  }
+ },
+ "잊": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  }
+ },
+ "엇": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R4 받침 5획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R4 받침 5획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R4 받침 5획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R4 받침 5획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  }
+ },
+ "쁘": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R5 5획 되짚기(124fu)",
+    "X1 8획 ↗ 거꾸로 삐침"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "X1 8획 ↗ 거꾸로 삐침"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "X1 8획 ↗ 거꾸로 삐침"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "X1 8획 ↗ 거꾸로 삐침"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "X1 8획 ↗ 거꾸로 삐침"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  }
+ },
+ "쎄": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  }
+ },
+ "늦": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  }
+ },
+ "딱": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<7",
+    "R2 1획 거꾸로(175°)",
+    "R2b 1획 가로 조각 오른→왼",
+    "R2b 4획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 7)",
+   "n": 5,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<7",
+    "R2 1획 거꾸로(175°)",
+    "R2b 1획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 7)",
+   "n": 5,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<7",
+    "R2 1획 거꾸로(175°)",
+    "R2b 1획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 7)",
+   "n": 6,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<7",
+    "R2 1획 거꾸로(175°)",
+    "R2b 1획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 7)",
+   "n": 6,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<7",
+    "R2 1획 거꾸로(175°)",
+    "R2b 1획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 7)",
+   "n": 6,
+   "want": 7
+  }
+ },
+ "춰": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  }
+ },
+ "놔": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  }
+ },
+ "닙": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R5 3획 되짚기(178fu)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R5 3획 되짚기(181fu)",
+    "R6 3획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R5 5획 되짚기(119fu)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  }
+ },
+ "넣": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  }
+ },
+ "쓸": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<8",
+    "R2 5획 거꾸로(179°)",
+    "R2b 5획 가로 조각 오른→왼",
+    "R2b 6획 가로 조각 오른→왼",
+    "R5 6획 되짚기(103fu)",
+    "X2 1획 파임이 2획 삐침보다 먼저",
+    "R6 6획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 8)",
+   "n": 6,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<8",
+    "R2 5획 거꾸로(179°)",
+    "R2b 5획 가로 조각 오른→왼",
+    "R2b 6획 가로 조각 오른→왼",
+    "R5 6획 되짚기(99fu)",
+    "X2 1획 파임이 2획 삐침보다 먼저"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 8)",
+   "n": 6,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "오류",
+   "why": [
+    "R2 5획 거꾸로(179°)",
+    "R2b 5획 가로 조각 오른→왼"
+   ],
+   "std": "order",
+   "std_why": "5획 거꾸로",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "오류",
+   "why": [
+    "R2 5획 거꾸로(179°)",
+    "R2b 5획 가로 조각 오른→왼"
+   ],
+   "std": "order",
+   "std_why": "5획 거꾸로",
+   "n": 8,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "오류",
+   "why": [
+    "R2 5획 거꾸로(179°)",
+    "R2b 5획 가로 조각 오른→왼"
+   ],
+   "std": "order",
+   "std_why": "5획 거꾸로",
+   "n": 8,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10>8",
+    "R2 6획 거꾸로(-33°)",
+    "R2b 6획 가로 조각 오른→왼",
+    "R5 6획 되짚기(111fu)",
+    "R4 받침 9획 시작이 앞 획보다 위",
+    "X1 6획 ↗ 거꾸로 삐침",
+    "R7 7-8획 불필요한 들기",
+    "R7 9-10획 불필요한 들기"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 8)",
+   "n": 10,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10>8",
+    "R2b 6획 세로 조각 아래→위",
+    "R4 받침 9획 시작이 앞 획보다 위",
+    "X1 6획 ↗ 거꾸로 삐침",
+    "R7 7-8획 불필요한 들기",
+    "R7 9-10획 불필요한 들기"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 8)",
+   "n": 10,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  }
+ },
+ "밌": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9>8"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 8)",
+   "n": 9,
+   "want": 8
+  }
+ },
+ "멀": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R2b 7획 가로 조각 오른→왼",
+    "R5 7획 되짚기(93fu)",
+    "R6 7획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10>8",
+    "R2b 6획 가로 조각 오른→왼",
+    "R5 6획 되짚기(104fu)",
+    "R4 받침 9획 시작이 앞 획보다 위",
+    "R6 6획 지그재그",
+    "R7 7-8획 불필요한 들기",
+    "R7 9-10획 불필요한 들기"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 8)",
+   "n": 10,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10>8",
+    "R4 받침 9획 시작이 앞 획보다 위",
+    "R7 7-8획 불필요한 들기",
+    "R7 9-10획 불필요한 들기"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 8)",
+   "n": 10,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  }
+ },
+ "맘": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  }
+ },
+ "녁": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R2b 4획 가로 조각 오른→왼"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R2b 4획 가로 조각 오른→왼"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  }
+ },
+ "뛰": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<7",
+    "R2 2획 거꾸로(-130°)",
+    "R2b 2획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 7)",
+   "n": 6,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<7",
+    "R2 2획 거꾸로(-130°)",
+    "R2b 2획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 7)",
+   "n": 6,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "오류",
+   "why": [
+    "R2 2획 거꾸로(-130°)",
+    "R2b 2획 가로 조각 오른→왼"
+   ],
+   "std": "order",
+   "std_why": "순서 2→표준4 3→표준2 4→표준3; 2획 거꾸로",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "오류",
+   "why": [
+    "R2 2획 거꾸로(-130°)",
+    "R2b 2획 가로 조각 오른→왼"
+   ],
+   "std": "order",
+   "std_why": "순서 2→표준4 3→표준2 4→표준3; 2획 거꾸로",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "오류",
+   "why": [
+    "R2 2획 거꾸로(-130°)",
+    "R2b 2획 가로 조각 오른→왼"
+   ],
+   "std": "order",
+   "std_why": "순서 2→표준4 3→표준2 4→표준3; 2획 거꾸로",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R2 3획 거꾸로(-156°)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R2 3획 거꾸로(-156°)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R2 3획 거꾸로(-156°)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R2 3획 거꾸로(-156°)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R2 3획 거꾸로(-156°)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  }
+ },
+ "즐": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<7",
+    "R2b 5획 가로 조각 오른→왼",
+    "R5 5획 되짚기(103fu)",
+    "R6 5획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 7)",
+   "n": 5,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<7",
+    "R2b 5획 가로 조각 오른→왼",
+    "R5 5획 되짚기(99fu)"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 7)",
+   "n": 5,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  }
+ },
+ "빼": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R5 1획 되짚기(142fu)",
+    "X1 8획 ↗ 거꾸로 삐침"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 11,
+   "want": 11
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R5 1획 되짚기(147fu)",
+    "X1 8획 ↗ 거꾸로 삐침"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 11,
+   "want": 11
+  },
+  "composed/jamo": {
+   "check": "오류",
+   "why": [
+    "X1 8획 ↗ 거꾸로 삐침"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 11,
+   "want": 11
+  },
+  "composed/jieut": {
+   "check": "오류",
+   "why": [
+    "X1 8획 ↗ 거꾸로 삐침"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 11,
+   "want": 11
+  },
+  "composed/siot": {
+   "check": "오류",
+   "why": [
+    "X1 8획 ↗ 거꾸로 삐침"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 11,
+   "want": 11
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "X3 10획이 6획 모음 기둥을 가로지름",
+    "R9 1획 고리 시계방향",
+    "R7 1-2획 불필요한 들기"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 11,
+   "want": 11
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "X3 10획이 6획 모음 기둥을 가로지름",
+    "R9 1획 고리 시계방향",
+    "R7 1-2획 불필요한 들기"
+   ],
+   "std": "order",
+   "std_why": "순서 6→표준8 8→표준6",
+   "n": 11,
+   "want": 11
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "X3 10획이 6획 모음 기둥을 가로지름",
+    "R9 1획 고리 시계방향",
+    "R7 1-2획 불필요한 들기"
+   ],
+   "std": "order",
+   "std_why": "순서 6→표준8 8→표준6",
+   "n": 11,
+   "want": 11
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "X3 10획이 6획 모음 기둥을 가로지름",
+    "R9 1획 고리 시계방향",
+    "R7 1-2획 불필요한 들기"
+   ],
+   "std": "order",
+   "std_why": "순서 6→표준8 8→표준6",
+   "n": 11,
+   "want": 11
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "X3 10획이 6획 모음 기둥을 가로지름",
+    "R9 1획 고리 시계방향",
+    "R7 1-2획 불필요한 들기"
+   ],
+   "std": "order",
+   "std_why": "순서 6→표준8 8→표준6",
+   "n": 11,
+   "want": 11
+  }
+ },
+ "렴": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R2b 2획 가로 조각 오른→왼",
+    "R5 2획 되짚기(96fu)",
+    "R6 2획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10>9",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 10이 모음 기둥 뒤",
+    "R4 초성 10획 시작이 앞 획보다 위"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 9)",
+   "n": 10,
+   "want": 9
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 10>9",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 10이 모음 기둥 뒤",
+    "R4 초성 10획 시작이 앞 획보다 위"
+   ],
+   "std": "count",
+   "std_why": "10획 (표준 9)",
+   "n": 10,
+   "want": 9
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  }
+ },
+ "씬": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  }
+ },
+ "닐": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R2b 4획 가로 조각 오른→왼",
+    "R5 4획 되짚기(93fu)",
+    "R6 4획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 3<5",
+    "R2b 1획 가로 조각 오른→왼",
+    "R5 1획 되짚기(96fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R6 1획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "3획 (표준 5)",
+   "n": 3,
+   "want": 5
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 3<5",
+    "R2b 1획 가로 조각 오른→왼",
+    "R5 1획 되짚기(111fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R6 1획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "3획 (표준 5)",
+   "n": 3,
+   "want": 5
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 3<5",
+    "R2b 1획 가로 조각 오른→왼",
+    "R5 1획 되짚기(111fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R6 1획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "3획 (표준 5)",
+   "n": 3,
+   "want": 5
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 3<5",
+    "R2b 1획 가로 조각 오른→왼",
+    "R5 1획 되짚기(111fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R6 1획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "3획 (표준 5)",
+   "n": 3,
+   "want": 5
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 3<5",
+    "R2b 1획 가로 조각 오른→왼",
+    "R5 1획 되짚기(111fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R6 1획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "3획 (표준 5)",
+   "n": 3,
+   "want": 5
+  }
+ },
+ "짝": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9",
+    "R2b 6획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "composed/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "composed/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "composed/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R5 6획 되짚기(133fu)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R5 6획 되짚기(144fu)",
+    "R6 7획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R5 6획 되짚기(144fu)",
+    "R6 7획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R5 6획 되짚기(144fu)",
+    "R6 7획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R5 6획 되짚기(144fu)",
+    "R6 7획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  }
+ },
+ "쨌": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 13,
+   "want": 13
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 13,
+   "want": 13
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 13,
+   "want": 13
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 13,
+   "want": 13
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 13,
+   "want": 13
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 12<13",
+    "R2 2획 거꾸로(177°)",
+    "R2b 2획 가로 조각 오른→왼",
+    "X2 9획 파임이 10획 삐침보다 먼저"
+   ],
+   "std": "count",
+   "std_why": "12획 (표준 13)",
+   "n": 12,
+   "want": 13
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 12<13",
+    "R2 2획 거꾸로(177°)",
+    "R2b 2획 가로 조각 오른→왼",
+    "X2 9획 파임이 10획 삐침보다 먼저"
+   ],
+   "std": "count",
+   "std_why": "12획 (표준 13)",
+   "n": 12,
+   "want": 13
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 12<13",
+    "R2 2획 거꾸로(177°)",
+    "R2b 2획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "12획 (표준 13)",
+   "n": 12,
+   "want": 13
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 12<13",
+    "R2 2획 거꾸로(177°)",
+    "R2b 2획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "12획 (표준 13)",
+   "n": 12,
+   "want": 13
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 12<13",
+    "R2 2획 거꾸로(177°)",
+    "R2b 2획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "12획 (표준 13)",
+   "n": 12,
+   "want": 13
+  }
+ },
+ "훌": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<8",
+    "R2b 6획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 8)",
+   "n": 6,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<8",
+    "R2b 6획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 8)",
+   "n": 6,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<8",
+    "R2b 6획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 8)",
+   "n": 6,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<8",
+    "R2b 6획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 8)",
+   "n": 6,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  }
+ },
+ "맛": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R4 받침 7획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R4 받침 7획 시작이 앞 획보다 위"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  }
+ },
+ "옆": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  }
+ },
+ "큼": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<6",
+    "R2b 5획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 6)",
+   "n": 5,
+   "want": 6
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<6",
+    "R2b 5획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 6)",
+   "n": 5,
+   "want": 6
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<6",
+    "R2b 5획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 6)",
+   "n": 5,
+   "want": 6
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<6",
+    "R2b 5획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 6)",
+   "n": 5,
+   "want": 6
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<6",
+    "R2b 5획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 6)",
+   "n": 5,
+   "want": 6
+  }
+ },
+ "륭": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R2b 2획 가로 조각 오른→왼",
+    "R5 2획 되짚기(97fu)",
+    "R6 2획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<7",
+    "R2 1획 거꾸로(-148°)",
+    "R2b 1획 가로 조각 오른→왼",
+    "R5 1획 되짚기(108fu)"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 7)",
+   "n": 5,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<7",
+    "R2 1획 거꾸로(-148°)",
+    "R2b 1획 가로 조각 오른→왼",
+    "R5 1획 되짚기(111fu)",
+    "R6 1획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 7)",
+   "n": 5,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  }
+ },
+ "벗": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R5 1획 되짚기(183fu)",
+    "R6 1획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R5 1획 되짚기(193fu)",
+    "R6 1획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R2b 3획 세로 조각 아래→위",
+    "R5 3획 되짚기(261fu)",
+    "R4 받침 8획 시작이 앞 획보다 위",
+    "R8 1획 조각(6fu)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R2b 3획 세로 조각 아래→위",
+    "R5 3획 되짚기(152fu)",
+    "R4 받침 8획 시작이 앞 획보다 위",
+    "R8 1획 조각(6fu)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R2b 3획 세로 조각 아래→위",
+    "R5 3획 되짚기(152fu)",
+    "R4 받침 8획 시작이 앞 획보다 위",
+    "R8 1획 조각(6fu)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R2b 3획 세로 조각 아래→위",
+    "R5 3획 되짚기(152fu)",
+    "R4 받침 8획 시작이 앞 획보다 위",
+    "R8 1획 조각(6fu)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R2b 3획 세로 조각 아래→위",
+    "R5 3획 되짚기(152fu)",
+    "R8 1획 조각(6fu)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  }
+ },
+ "됩": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<9",
+    "R2 1획 거꾸로(-79°)",
+    "R2b 1획 세로 조각 아래→위",
+    "R2 4획 거꾸로(-57°)",
+    "R2b 4획 세로 조각 아래→위",
+    "R5 4획 되짚기(158fu)",
+    "R2b 6획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "R4 초성 2획 시작이 앞 획보다 위",
+    "X1 4획 ↗ 거꾸로 삐침"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 9)",
+   "n": 6,
+   "want": 9
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<9",
+    "R2 1획 거꾸로(-79°)",
+    "R2b 1획 세로 조각 아래→위",
+    "R2 4획 거꾸로(-57°)",
+    "R2b 4획 세로 조각 아래→위",
+    "R5 4획 되짚기(178fu)",
+    "R2b 6획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "R4 초성 2획 시작이 앞 획보다 위",
+    "X1 4획 ↗ 거꾸로 삐침",
+    "R6 4획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 9)",
+   "n": 6,
+   "want": 9
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9",
+    "R2 1획 거꾸로(-79°)",
+    "R2b 1획 세로 조각 아래→위",
+    "R4 초성 2획 시작이 앞 획보다 위"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9",
+    "R2 1획 거꾸로(-79°)",
+    "R2b 1획 세로 조각 아래→위",
+    "R4 초성 2획 시작이 앞 획보다 위"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9",
+    "R2 1획 거꾸로(-79°)",
+    "R2b 1획 세로 조각 아래→위",
+    "R4 초성 2획 시작이 앞 획보다 위"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  }
+ },
+ "랄": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R2b 7획 가로 조각 오른→왼",
+    "R5 7획 되짚기(102fu)",
+    "R6 7획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<8",
+    "R2b 5획 가로 조각 오른→왼",
+    "R5 5획 되짚기(103fu)",
+    "R4 받침 5획 시작이 앞 획보다 위",
+    "R6 5획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 8)",
+   "n": 5,
+   "want": 8
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<8",
+    "R2b 5획 가로 조각 오른→왼",
+    "R5 5획 되짚기(118fu)",
+    "R4 받침 5획 시작이 앞 획보다 위"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 8)",
+   "n": 5,
+   "want": 8
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 8,
+   "want": 8
+  }
+ },
+ "튼": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7>5",
+    "R2 3획 거꾸로(-32°)",
+    "R2b 3획 세로 조각 아래→위",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 6이 모음 막대 뒤",
+    "X1 3획 ↗ 거꾸로 삐침",
+    "R7 6-7획 불필요한 들기"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 5)",
+   "n": 7,
+   "want": 5
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 7>5",
+    "R2 3획 거꾸로(-32°)",
+    "R2b 3획 세로 조각 아래→위",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 6이 모음 막대 뒤",
+    "X1 3획 ↗ 거꾸로 삐침",
+    "R7 6-7획 불필요한 들기"
+   ],
+   "std": "count",
+   "std_why": "7획 (표준 5)",
+   "n": 7,
+   "want": 5
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  }
+ },
+ "읽": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R2b 4획 가로 조각 오른→왼",
+    "R5 4획 되짚기(75fu)",
+    "R6 4획 지그재그"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R2b 2획 가로 조각 오른→왼",
+    "R2 4획 거꾸로(-114°)",
+    "R2b 4획 가로 조각 오른→왼",
+    "R5 4획 되짚기(95fu)"
+   ],
+   "std": "order",
+   "std_why": "4획 거꾸로",
+   "n": 6,
+   "want": 6
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R2b 2획 가로 조각 오른→왼"
+   ],
+   "std": "order",
+   "std_why": "순서 3→표준4 4→표준3",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R2b 2획 가로 조각 오른→왼"
+   ],
+   "std": "order",
+   "std_why": "순서 3→표준4 4→표준3",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R2b 2획 가로 조각 오른→왼"
+   ],
+   "std": "order",
+   "std_why": "순서 3→표준4 4→표준3",
+   "n": 6,
+   "want": 6
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R2b 2획 가로 조각 오른→왼"
+   ],
+   "std": "order",
+   "std_why": "순서 3→표준4 4→표준3",
+   "n": 6,
+   "want": 6
+  }
+ },
+ "섹": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 6,
+   "want": 6
+  }
+ },
+ "꼬": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  }
+ },
+ "훨": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 11>10",
+    "R2b 2획 세로 조각 아래→위",
+    "R2b 3획 세로 조각 아래→위",
+    "R2b 8획 세로 조각 아래→위",
+    "R2b 9획 가로 조각 오른→왼",
+    "R5 9획 되짚기(94fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R4 초성 11획 시작이 앞 획보다 위",
+    "R6 9획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "11획 (표준 10)",
+   "n": 11,
+   "want": 10
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 11>10",
+    "R2b 2획 세로 조각 아래→위",
+    "R2b 8획 세로 조각 아래→위",
+    "R3 받침 획 뒤에 다른 획",
+    "R4 초성 11획 시작이 앞 획보다 위"
+   ],
+   "std": "count",
+   "std_why": "11획 (표준 10)",
+   "n": 11,
+   "want": 10
+  },
+  "composed/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 11>10",
+    "R2b 8획 세로 조각 아래→위",
+    "R3 받침 획 뒤에 다른 획"
+   ],
+   "std": "count",
+   "std_why": "11획 (표준 10)",
+   "n": 11,
+   "want": 10
+  },
+  "composed/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 11>10",
+    "R2b 8획 세로 조각 아래→위",
+    "R3 받침 획 뒤에 다른 획"
+   ],
+   "std": "count",
+   "std_why": "11획 (표준 10)",
+   "n": 11,
+   "want": 10
+  },
+  "composed/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 11>10",
+    "R2b 8획 세로 조각 아래→위",
+    "R3 받침 획 뒤에 다른 획"
+   ],
+   "std": "count",
+   "std_why": "11획 (표준 10)",
+   "n": 11,
+   "want": 10
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9<10"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 10)",
+   "n": 9,
+   "want": 10
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 9<10"
+   ],
+   "std": "count",
+   "std_why": "9획 (표준 10)",
+   "n": 9,
+   "want": 10
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  }
+ },
+ "쉽": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9",
+    "R2 1획 거꾸로(-112°)",
+    "R2b 1획 세로 조각 아래→위",
+    "R2 2획 거꾸로(171°)",
+    "R2b 2획 가로 조각 오른→왼",
+    "R2b 7획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9",
+    "R2 1획 거꾸로(-112°)",
+    "R2b 1획 세로 조각 아래→위",
+    "R2 2획 거꾸로(171°)",
+    "R2b 2획 가로 조각 오른→왼",
+    "R2b 7획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9",
+    "R2b 6획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9",
+    "R2b 6획 가로 조각 오른→왼"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 9,
+   "want": 9
+  }
+ },
+ "넨": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 5,
+   "want": 5
+  }
+ },
+ "냄": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R2b 2획 세로 조각 아래→위",
+    "R5 2획 되짚기(158fu)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R2b 2획 가로 조각 오른→왼",
+    "R5 2획 되짚기(167fu)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R2b 2획 가로 조각 오른→왼",
+    "R5 2획 되짚기(167fu)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R2b 2획 가로 조각 오른→왼",
+    "R5 2획 되짚기(167fu)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R2b 2획 가로 조각 오른→왼",
+    "R5 2획 되짚기(167fu)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  }
+ },
+ "떡": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R5 7획 되짚기(58fu)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  }
+ },
+ "딘": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  }
+ },
+ "땅": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<7",
+    "R2 1획 거꾸로(175°)",
+    "R2b 1획 가로 조각 오른→왼",
+    "X3 3획이 4획 모음 기둥을 가로지름"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 7)",
+   "n": 5,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 5<7",
+    "R2 1획 거꾸로(175°)",
+    "R2b 1획 가로 조각 오른→왼",
+    "X3 3획이 4획 모음 기둥을 가로지름"
+   ],
+   "std": "count",
+   "std_why": "5획 (표준 7)",
+   "n": 5,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<7",
+    "R2 1획 거꾸로(175°)",
+    "R2b 1획 가로 조각 오른→왼",
+    "X3 5획이 4획 모음 기둥을 가로지름"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 7)",
+   "n": 6,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<7",
+    "R2 1획 거꾸로(175°)",
+    "R2b 1획 가로 조각 오른→왼",
+    "X3 5획이 4획 모음 기둥을 가로지름"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 7)",
+   "n": 6,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 6<7",
+    "R2 1획 거꾸로(175°)",
+    "R2b 1획 가로 조각 오른→왼",
+    "X3 5획이 4획 모음 기둥을 가로지름"
+   ],
+   "std": "count",
+   "std_why": "6획 (표준 7)",
+   "n": 6,
+   "want": 7
+  }
+ },
+ "묻": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R2 6획 거꾸로(-57°)",
+    "R2b 6획 세로 조각 아래→위",
+    "X1 6획 ↗ 거꾸로 삐침"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R2 6획 거꾸로(-57°)",
+    "R2b 6획 세로 조각 아래→위",
+    "X1 6획 ↗ 거꾸로 삐침"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  }
+ },
+ "엉": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 4,
+   "want": 4
+  }
+ },
+ "밥": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R5 1획 되짚기(180fu)",
+    "R5 7획 되짚기(160fu)"
+   ],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 10,
+   "want": 10
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 11>10",
+    "R2b 3획 세로 조각 아래→위",
+    "R5 3획 되짚기(271fu)",
+    "R2b 5획 가로 조각 오른→왼",
+    "R5 7획 되짚기(121fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 11이 모음 기둥 뒤",
+    "R4 초성 11획 시작이 앞 획보다 위",
+    "R8 1획 조각(4fu)"
+   ],
+   "std": "count",
+   "std_why": "11획 (표준 10)",
+   "n": 11,
+   "want": 10
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 11>10",
+    "R2b 3획 세로 조각 아래→위",
+    "R5 3획 되짚기(151fu)",
+    "R2b 5획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 11이 모음 기둥 뒤",
+    "R4 초성 11획 시작이 앞 획보다 위",
+    "R8 1획 조각(4fu)"
+   ],
+   "std": "count",
+   "std_why": "11획 (표준 10)",
+   "n": 11,
+   "want": 10
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 11>10",
+    "R2b 3획 세로 조각 아래→위",
+    "R5 3획 되짚기(151fu)",
+    "R2b 5획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 11이 모음 기둥 뒤",
+    "R4 초성 11획 시작이 앞 획보다 위",
+    "R8 1획 조각(4fu)"
+   ],
+   "std": "count",
+   "std_why": "11획 (표준 10)",
+   "n": 11,
+   "want": 10
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 11>10",
+    "R2b 3획 세로 조각 아래→위",
+    "R5 3획 되짚기(151fu)",
+    "R2b 5획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 11이 모음 기둥 뒤",
+    "R4 초성 11획 시작이 앞 획보다 위",
+    "R8 1획 조각(4fu)"
+   ],
+   "std": "count",
+   "std_why": "11획 (표준 10)",
+   "n": 11,
+   "want": 10
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 11>10",
+    "R2b 3획 세로 조각 아래→위",
+    "R5 3획 되짚기(151fu)",
+    "R2b 5획 가로 조각 오른→왼",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 11이 모음 기둥 뒤",
+    "R4 초성 11획 시작이 앞 획보다 위",
+    "R8 1획 조각(4fu)"
+   ],
+   "std": "count",
+   "std_why": "11획 (표준 10)",
+   "n": 11,
+   "want": 10
+  }
+ },
+ "옳": {
+  "composed/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9",
+    "R5 6획 되짚기(93fu)"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "composed/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9",
+    "R5 6획 되짚기(99fu)",
+    "R6 6획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "composed/jamo": {
+   "check": "오류",
+   "why": [
+    "R5 7획 되짚기(99fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R6 7획 지그재그"
+   ],
+   "std": "order",
+   "std_why": "순서 1→표준4 2→표준7 3→표준1 4→표준2 5→표준3 6→표준5 7→표준6",
+   "n": 9,
+   "want": 9
+  },
+  "composed/jieut": {
+   "check": "오류",
+   "why": [
+    "R5 7획 되짚기(99fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R6 7획 지그재그"
+   ],
+   "std": "order",
+   "std_why": "순서 1→표준4 2→표준7 3→표준1 4→표준2 5→표준3 6→표준5 7→표준6",
+   "n": 9,
+   "want": 9
+  },
+  "composed/siot": {
+   "check": "오류",
+   "why": [
+    "R5 7획 되짚기(99fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R6 7획 지그재그"
+   ],
+   "std": "order",
+   "std_why": "순서 1→표준4 2→표준7 3→표준1 4→표준2 5→표준3 6→표준5 7→표준6",
+   "n": 9,
+   "want": 9
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9",
+    "R5 6획 되짚기(93fu)"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8<9",
+    "R5 6획 되짚기(99fu)",
+    "R6 6획 지그재그"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 9)",
+   "n": 8,
+   "want": 9
+  },
+  "hw/jamo": {
+   "check": "오류",
+   "why": [
+    "R5 7획 되짚기(99fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R6 7획 지그재그"
+   ],
+   "std": "order",
+   "std_why": "순서 1→표준4 2→표준7 3→표준1 4→표준2 5→표준3 6→표준5 7→표준6",
+   "n": 9,
+   "want": 9
+  },
+  "hw/jieut": {
+   "check": "오류",
+   "why": [
+    "R5 7획 되짚기(99fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R6 7획 지그재그"
+   ],
+   "std": "order",
+   "std_why": "순서 1→표준4 2→표준7 3→표준1 4→표준2 5→표준3 6→표준5 7→표준6",
+   "n": 9,
+   "want": 9
+  },
+  "hw/siot": {
+   "check": "오류",
+   "why": [
+    "R5 7획 되짚기(99fu)",
+    "R3 받침 획 뒤에 다른 획",
+    "R6 7획 지그재그"
+   ],
+   "std": "order",
+   "std_why": "순서 1→표준4 2→표준7 3→표준1 4→표준2 5→표준3 6→표준5 7→표준6",
+   "n": 9,
+   "want": 9
+  }
+ },
+ "랭": {
+  "composed/post": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/smooth": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "composed/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/post": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8>7",
+    "R2 1획 거꾸로(-93°)",
+    "R2b 1획 세로 조각 아래→위",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 8이 모음 기둥 뒤",
+    "R4 초성 2획 시작이 앞 획보다 위"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 7)",
+   "n": 8,
+   "want": 7
+  },
+  "hw/smooth": {
+   "check": "오류",
+   "why": [
+    "R1 획 수 8>7",
+    "R2 1획 거꾸로(-92°)",
+    "R2b 1획 세로 조각 아래→위",
+    "R3 받침 획 뒤에 다른 획",
+    "R3 초성 획 8이 모음 기둥 뒤",
+    "R4 초성 2획 시작이 앞 획보다 위"
+   ],
+   "std": "count",
+   "std_why": "8획 (표준 7)",
+   "n": 8,
+   "want": 7
+  },
+  "hw/jamo": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/jieut": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  },
+  "hw/siot": {
+   "check": "통과",
+   "why": [],
+   "std": "ok",
+   "std_why": "",
+   "n": 7,
+   "want": 7
+  }
+ }
+}
