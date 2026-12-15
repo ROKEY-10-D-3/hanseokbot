@@ -266,3 +266,18 @@ def test_bridge_draw_portrait_bad_message():
     for bad in ('not json', '{"id": 1}', '{"job": 3}'):
         N.Bridge.on_draw_portrait(fsm, bad)
     assert of(sent, 'write_done') == [False] * 3 and fsm.state == F.State.IDLE
+
+
+def test_status_beat_warns_once_when_stuck_in_init():       # 12/15 실기: 첫 시작에서 INIT에 멈춤 → 로그로 알림
+    now = [0.0]
+    warns = []
+
+    class Stuck:
+        state = F.State.INIT
+        def heartbeat(self): pass
+    b = N.StatusBeat(Stuck(), warn=warns.append, clock=lambda: now[0])
+    for t in range(0, 40):
+        now[0] = float(t)
+        b()
+    hits = [w for w in warns if 'INIT' in w]
+    assert len(hits) == 1 and '노드만 다시 켜세요' in hits[0]

@@ -134,6 +134,8 @@ class StatusBeat:
         self.gap_warn_s = T.STATUS_GAP_WARN_S if gap_warn_s is None else gap_warn_s
         self.last = None
         self.count = 0
+        self.t0 = clock()
+        self.init_warned = False
 
     def __call__(self):
         now = self.clock()
@@ -141,6 +143,10 @@ class StatusBeat:
             self.warn(f'상태 발행 간격 {now - self.last:.1f}초 (기준 {T.STATUS_PERIOD_S:g}초): 실행기가 막혔음. '
                       '5초 넘으면 화면이 로봇 응답 없음으로 잠김')
         self.last = now
+        if not self.init_warned and getattr(self.fsm, 'state', None) == F.State.INIT and now - self.t0 > T.INIT_WARN_S:
+            self.init_warned = True          # 12/15 실기: 드라이버 첫 요청 응답을 잃으면 INIT에서 멈춤 (화면은 응답 없음 잠금)
+            self.warn(f'{now - self.t0:.0f}초째 INIT(드라이버 연결 중): 드라이버가 떠 있는지 보고, 그대로면 노드만 다시 켜세요 '
+                      '(DSR 첫 호출 응답이 없음)')
         try:
             self.fsm.heartbeat()
             self.count += 1

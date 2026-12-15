@@ -45,6 +45,39 @@ class ForceGuard:
             raise OverPress(d, self.limit, self.hold, self.where, pos)
 
 
+DSR_FIRST_CALLS = ('system/set_robot_mode', 'tcp/set_current_tcp', 'tool/set_current_tool')
+
+
+def wait_dsr_clients(D, node=None, timeout_s=30.0, names=DSR_FIRST_CALLS, log=print):
+    """Before the first DSR_ROBOT2 call: wait until the services it calls first are discovered (12/15 실기).
+    A request sent before discovery matched gets no reply and DSR_ROBOT2 waits forever (no timeout in the wrapper).
+    Uses the wrapper's module-level clients (objects with srv_name + wait_for_service, e.g. _ros2_set_robot_mode in
+    the installed DSR_ROBOT2.py — 확인 필요) or, if there are none, the node's service list. → number of services
+    waited for (0 = nothing to check). Not seen within timeout_s → RuntimeError (the node reports E11)."""
+    t0 = time.monotonic()
+    clients = [v for v in vars(D).values()
+               if hasattr(v, 'srv_name') and hasattr(v, 'wait_for_service')
+               and any(str(v.srv_name).endswith(n) for n in names)]
+    if clients:
+        missing = [c.srv_name for c in clients
+                   if not c.wait_for_service(timeout_sec=max(0.1, timeout_s - (time.monotonic() - t0)))]
+        if missing:
+            raise RuntimeError(f'DSR 서비스가 {timeout_s:g}초 안에 안 보임: {", ".join(missing)} — 드라이버(bringup)가 '
+                               f'떠 있는지, ROS_DOMAIN_ID·discovery server 설정이 드라이버와 같은지 확인')
+        return len(clients)
+    if node is None or not hasattr(node, 'get_service_names_and_types'):
+        return 0
+    while True:
+        have = [n for n, _ in node.get_service_names_and_types()]
+        miss = [w for w in names if not any(h.endswith(w) for h in have)]
+        if not miss:
+            return len(names)
+        if time.monotonic() - t0 > timeout_s:
+            raise RuntimeError(f'DSR 서비스가 {timeout_s:g}초 안에 안 보임: {", ".join(miss)} — 드라이버(bringup)가 '
+                               f'떠 있는지, ROS_DOMAIN_ID·discovery server 설정이 드라이버와 같은지 확인')
+        time.sleep(0.2)
+
+
 class Robot:
     def __init__(self, rcfg, node_name='hanseokbot_tool', tcps=None):
         import rclpy
@@ -68,6 +101,9 @@ class Robot:
         import DSR_ROBOT2 as D
         from DR_common2 import posx, posj
         self.D, self._posx, self._posj = D, posx, posj
+        # The fixed 3 s was not enough on the real robot with a discovery server (PR #20 8차 실기: the node hung in
+        # INIT, the driver never got the first set_robot_mode). Wait until the wrapper's own clients see the services.
+        wait_dsr_clients(D, self.node)
         self.home_j = rcfg['home_posj']
         self.tcp = rcfg['tcp']                         # the one TCP (gripper fingertips); the pen length is added by workspace_lib.pen_z
         # Team pattern (rokey D_3_drl_*.py): MANUAL mode → set TCP/tool → back to AUTONOMOUS.
