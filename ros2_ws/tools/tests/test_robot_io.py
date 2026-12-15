@@ -330,3 +330,80 @@ def test_joint_to_width_matches_gripper_py():
     assert '0.108505, 0.055, 1.41371, 0.76794, -0.0144' in src
     assert abs(R.Watcher.joint_to_width(0.0) - 2 * 1000 * (0.055 * __import__('math').cos(0.76794) - 0.0144
                                                             + 0.108505 * __import__('math').cos(1.41371))) < 1e-9
+
+
+# ---------------------------------------------------------------- 옵션 파일·다시 읽기 (12/15: PyQt에서 저장하면 다음 글씨부터)
+
+def test_writer_reads_options(writer):
+    """options.json 값이 노드 계획에 들어간다 (속도·재분할·끝처리·시작 경사·깊이·칸)"""
+    cfg, ws = R.load_setup()
+    w = R.Writer(cfg, ws, glyphs=writer.glyphs, opts={'speed': 8.0, 'acc': 150.0, 'resample': 2.0, 'end_hold': 0.0,
+                                                       'depth_min': 0.2, 'cell_mm': 28.0, 'warmup_depth': 1.2})
+    assert (w.SPEED, w.ACC, w.RESAMPLE, w.END_HOLD) == (8.0, 150.0, 2.0, 0.0)
+    assert w.pmin == pytest.approx(writer.offset + 0.2) and w.cell == 28.0 and w.WARM['depth'] == 1.2
+    assert R.Writer.SPEED == 6.0                               # 클래스 기본값(= CLI 기본값)은 그대로
+    p = w.plan('사랑')
+    st = WT.resample(WT.plan_text(w.ws, w.glyphs, '사', 28.0, w.pmin, w.pmax, press=w.press,
+                                  places=[p_ for p_ in WT.center_places(w.ws, '사랑', 28.0, w.line)[0][:1]])[0], 2.0)
+    ref = WT.stroke_path(WT.start_slope(st, w.offset, 0.5), 0.5, 0.5, ink_z=w.ink_z)
+    assert p.chars[0][1][0] == ref                             # end_hold 0 = 세로획 끝처리 끔
+
+
+def test_writer_no_slope_uses_lift_like_write_text(writer):
+    """시작 경사 0이면 write_text처럼 닿기 없이 획 첫·끝 점 위 lift_mm"""
+    cfg, ws = R.load_setup()
+    w = R.Writer(cfg, ws, glyphs=writer.glyphs, opts={'start_slope': 0.0, 'lift_mm': 4.0, 'end_hold': 0.0})
+    p = w.plan('가')
+    st = WT.resample(WT.plan_text(w.ws, w.glyphs, '가', w.cell, w.pmin, w.pmax, press=w.press,
+                                  places=WT.center_places(w.ws, '가', w.cell, w.line)[0])[0], 1.5)
+    assert p.chars[0][1][0] == WT.stroke_path(st, 0.5, 4.0)
+
+
+def test_writer_bad_depth_rejected(writer):
+    cfg, ws = R.load_setup()
+    with pytest.raises(F.RobotFault):
+        R.Writer(cfg, ws, glyphs=writer.glyphs, opts={'depth_min': 1.5, 'depth_max': 1.0})
+
+
+def _io_with(writer, logs):
+    io = R.RealIO(log=logs.append)
+    io.writer = writer
+    return io
+
+
+def test_reload_applies_new_options_next_plan(writer, monkeypatch):
+    logs = []
+    io = _io_with(writer, logs)
+    monkeypatch.setattr(R, 'load_opts', lambda log=print: {'speed': 9.0})
+    io.plan('가')
+    assert io.writer.SPEED == 9.0 and io.writer is not writer
+    assert any('speed=9.0' in m for m in logs)
+
+
+def test_reload_applies_new_pen_zero(writer, monkeypatch):
+    """붓 0점(오프셋)은 잡는 높이와 상관없어 바로 적용"""
+    cfg, ws = R.load_setup()
+    ws2 = {**ws, 'pen_zero': {**ws['pen_zero'], 'offset_mm': ws['pen_zero']['offset_mm'] - 0.1}}
+    monkeypatch.setattr(R, 'load_setup', lambda: (cfg, ws2))
+    monkeypatch.setattr(R, 'load_opts', lambda log=print: {})
+    io = _io_with(writer, [])
+    io.plan('가')
+    assert io.writer.offset == pytest.approx(writer.offset - 0.1)
+
+
+def test_reload_keeps_old_when_grip_changes(writer, monkeypatch):
+    """붓펜 길이·잡는 방식이 바뀌면 펜 집기·로봇 자세가 노드 시작 때 정해져 있어 바로 적용하지 않음"""
+    logs = []
+    monkeypatch.setattr(R, 'load_opts', lambda log=print: {'vertical': not writer.opts['vertical']})
+    io = _io_with(writer, logs)
+    io.plan('가')
+    assert io.writer is writer and any('다시 켜야' in m for m in logs)
+
+
+def test_reload_keeps_old_on_broken_files(writer, monkeypatch):
+    logs = []
+    def boom():
+        raise ValueError('workspace.json 깨짐')
+    monkeypatch.setattr(R, 'load_setup', boom)
+    io = _io_with(writer, logs)
+    assert io.plan('가').text == '가' and io.writer is writer and any('예전 값' in m for m in logs)

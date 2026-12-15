@@ -50,6 +50,12 @@ def load_setup():
     return cfg, ws
 
 
+def load_opts(log=print):
+    """글씨 옵션 config/options.json (options_lib, PyQt 관리자 '작업면·설정'에서 고침). write_text와 같은 값."""
+    import options_lib as O
+    return O.load_options(warn=log)
+
+
 class Writer:
     """write_text.py main()의 기본 경로 계산을 글자 단위로 나눠서 한다 (진행률을 글자마다 보내려고).
     값은 write_text CLI 기본값과 같다: 붓펜 기울여 잡기(robot.yaml tilt_grip, 12/15 #25), 속도 6 mm/s, 가속 100,
@@ -57,40 +63,59 @@ class Writer:
     writing.lut, 가운데 정렬, 최대 깊이 = 0점 max_depth_mm, 길들이기 선은 쓰기 영역 안(place_warmup), 여백 침범
     검사(ink_outside, 12/15 #24). 바꾸면 write_text도 같이 (tests/test_robot_io.py가 비교)."""
 
+    # 아래 클래스 값 = write_text CLI 기본값(tests가 비교). 실제로 쓰는 값은 __init__에서 options.json으로 덮는다 (12/15)
     SPEED, ACC = 6.0, 100.0
     APPROACH = (10.0, 30.0)
     LEAD, LAND, RESAMPLE, SLOPE = 0.5, 0.5, 1.5, 0.5
     END_HOLD = 0.8                    # 세로획 끝처리 D2 (12/14 #19, write_text --end hold --end-hold 기본). 0 = 끔
     WARM = dict(length=20.0, top_mm=None, n=1, depth=1.6)   # top_mm None = 쓰기 영역 안 위/아래 가장자리 (12/15)
 
-    def __init__(self, cfg, ws, glyphs=None):
+    def __init__(self, cfg, ws, glyphs=None, opts=None):
+        """opts: options_lib 값 (None = 기본값 = write_text CLI 기본값). 노드는 load_opts()로 options.json을 넘긴다.
+        노드가 쓰는 옵션: speed acc depth_min depth_max lead_mm lift_mm start_slope end_hold resample cell_mm warmup_depth.
+        warmup(길들이기 선 켜기)은 노드에서는 늘 켬(12/15 결정, 쓰기 영역 안에 자리가 있을 때만), vertical(잡는 방식)은
+        노드가 켜질 때 정해져 바꾸려면 노드를 다시 켜야 함."""
+        import options_lib as O
         import write_text as WT
         import workspace_lib as W
         self.WT, self.W = WT, W
         self.cfg = cfg
+        o = {**O.defaults(), **(opts or {})}
+        self.opts = o
+        self.SPEED, self.ACC = float(o['speed']), float(o['acc'])
+        self.LEAD, self.RESAMPLE = float(o['lead_mm']), float(o['resample'])
+        self.SLOPE, self.END_HOLD = float(o['start_slope']), float(o['end_hold'])
+        # write_text: 시작 경사가 있으면 닿기(진입·이탈점 = 첫 먹 높이 위 0.5 mm), 없으면 획 첫·끝 점 위 lift_mm
+        self.LAND = self.__class__.LAND if self.SLOPE > 0 else float(o['lift_mm'])
+        self.WARM = {**self.__class__.WARM, 'depth': float(o['warmup_depth'])}
         if not ws.get('workspace') or not ws.get('pen_zero'):
             raise F.RobotFault('E11', 'workspace.json에 workspace/pen_zero 없음: calibrate.py workspace → zero')
         if (ws.get('pen') or {}).get('length_mm') is None:
             raise F.RobotFault('E11', '붓펜 길이 없음: calibrate.py pen')
         try:                                                   # 붓펜 잡는 방식 (write_text main과 같음)
-            ws, self.grip, self.pen_len, self.grip_msgs = W.setup_grip(ws, cfg)
+            ws, self.grip, self.pen_len, self.grip_msgs = W.setup_grip(ws, cfg, bool(o['vertical']))
         except ValueError as e:
             raise F.RobotFault('E11', f'붓펜 잡기 설정: {e}')
         self.ws = ws
         w = cfg.get('writing') or {}
-        self.cell = float(w.get('cell_mm', 25.0))
+        self.cell = float(o['cell_mm'] if o['cell_mm'] is not None else w.get('cell_mm', 25.0))
         self.line = self.cell * float(w.get('line_ratio', 1.15))
         pz = ws['pen_zero']
         self.offset = pz['offset_mm']
-        self.dmax = pz.get('max_depth_mm', cfg['zero']['max_depth_mm'])
-        self.pmin, self.pmax = self.offset, self.offset + self.dmax
+        dlim = pz.get('max_depth_mm', cfg['zero']['max_depth_mm'])
+        dmax = dlim if o['depth_max'] is None else float(o['depth_max'])
+        dmin = float(o['depth_min'])
+        if not 0 <= dmin <= dmax <= dlim + 1e-9:                # write_text main과 같은 검사
+            raise F.RobotFault('E11', f'깊이 {dmin}~{dmax} mm가 올바르지 않음 (0점 기준, 한계 {dlim} mm): options.json 확인')
+        self.dmax = dlim                                       # E12 깊이 한계 검사는 측정 한계로
+        self.pmin, self.pmax = self.offset + dmin, self.offset + dmax
         self.glyphs = glyphs if glyphs is not None else WT.load_glyphs()
         self.press = self.lut_rows = None
         lut = w.get('lut')
         if lut and lut != 'none':
             lp = Path(lut) if Path(lut).is_absolute() else ROOT / lut
             self.lut_rows = json.loads(lp.read_text())['h']
-            self.press = WT.lut_press(self.lut_rows, self.offset, 0.0, self.dmax, None)
+            self.press = WT.lut_press(self.lut_rows, self.offset, dmin, dmax, None)
         flat = {**ws, 'pen_zero': None}
         self.ink_z = lambda x, y: W.pen_z(flat, x, y, self.offset)     # 붓 끝이 첫 먹 높이일 때 TCP z
         self.safe = cfg['robot']['safe_height']
@@ -103,11 +128,13 @@ class Writer:
         up_end = self.END_HOLD > 0 and self.WT.vertical_stroke(st, self.ws)
         if up_end:                                             # 세로획: 끝 깊이 유지, 끝점 바로 위로 들기
             st = self.WT.hold_end(st, self.offset, self.END_HOLD)
-        st = self.WT.start_slope(st, self.offset, self.SLOPE)
+        if self.SLOPE > 0:
+            st = self.WT.start_slope(st, self.offset, self.SLOPE)
         return st, up_end
 
     def _path(self, st, up_end=False):
-        return self.WT.stroke_path(st, self.LEAD, self.LAND, ink_z=self.ink_z, exit_lead=0.0 if up_end else None)
+        ink_z = self.ink_z if self.SLOPE > 0 else None          # write_text: 닿기(land)는 시작 경사가 있을 때만
+        return self.WT.stroke_path(st, self.LEAD, self.LAND, ink_z=ink_z, exit_lead=0.0 if up_end else None)
 
     def plan(self, text) -> F.Plan:
         missing = sorted({c for c in text if c != ' ' and c not in self.glyphs})
@@ -219,7 +246,8 @@ class RealIO:
             self.cfg, self.ws = load_setup()
             self.ps = self.cfg['pen_station']
             self.pad = float((self.cfg.get('gripper') or {}).get('pad_mm', 5))
-            self.writer = Writer(self.cfg, self.ws)
+            self.writer = Writer(self.cfg, self.ws, opts=load_opts(self.log))
+            self._log_opts(self.writer)
             gp = self.writer.grip                              # 붓펜 잡는 방식 (12/15 기본 = 기울여 깊게 잡기, robot.yaml tilt_grip)
             for m in self.writer.grip_msgs:
                 self.log(m)
@@ -378,11 +406,38 @@ class RealIO:
             self.watcher.held_gap = None
         return '꽂음 (판정값: ros2_ws/logs/place_*.csv)'
 
+    # ------------------------------------------------ 설정 다시 읽기 (12/15: PyQt에서 저장하면 다음 글씨부터)
+    def _log_opts(self, w):
+        import options_lib as O
+        ch = O.changed(w.opts)
+        self.log('글씨 옵션: ' + (', '.join(f'{k}={v}' for k, v in ch.items()) if ch else '기본값')
+                 + f' · 붓 0점 {w.offset:+.2f} mm')
+
+    def reload_writer(self):
+        """글씨·초상화 계획 직전에 options.json과 workspace.json을 다시 읽는다 (노드를 다시 켜지 않아도 다음 글씨부터 적용).
+        - 붓펜 잡는 방식·높이(grip: 기울기·잡는 z·자세)가 바뀌는 값(붓펜 길이, vertical)은 펜 집기·꽂기와 로봇 자세가
+          노드 시작 때 정해지므로 바로 적용하지 않고 '노드를 다시 켜야 적용'으로 알린다(예전 값으로 계속 씀).
+        - 파일이 깨졌거나 값이 잘못되면 예전 값으로 계속 쓰고 알린다 (작업을 막지 않음)."""
+        old = self.writer
+        try:
+            cfg, ws = load_setup()
+            new = Writer(cfg, ws, glyphs=old.glyphs, opts=load_opts(self.log))
+        except Exception as e:  # noqa: BLE001 - RobotFault·파일 오류 모두: 예전 값으로 계속
+            self.log(f'⚠ 설정 다시 읽기 실패 → 예전 값으로 씀: {e}')
+            return old
+        if new.grip != old.grip:
+            self.log('⚠ 붓펜 잡는 방식·높이가 바뀜(붓펜 길이 또는 vertical) → 노드를 다시 켜야 적용. 이번 글씨는 예전 값으로 씀')
+            return old
+        if new.opts != old.opts or new.offset != old.offset or new.ws != old.ws:
+            self._log_opts(new)
+        self.writer = new
+        return new
+
     def plan(self, text):
-        return self.writer.plan(text)
+        return self.reload_writer().plan(text)
 
     def plan_portrait(self, job):
-        return self.writer.plan_portrait(job)
+        return self.reload_writer().plan_portrait(job)
 
     def warmup(self, check):
         for s in self.writer.warmup_path():
