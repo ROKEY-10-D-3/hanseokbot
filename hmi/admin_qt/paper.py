@@ -48,7 +48,7 @@ def arrange(text, paper=None):
 
 
 def info_text(text, L=None):
-    """미리보기 아래 안내 문장 (웹 robot.js renderPreview와 같은 내용)"""
+    """미리보기 아래 안내 문장"""
     L = L or layout()
     n = len(text)
     if not n:

@@ -106,6 +106,7 @@ HS.app = (function () {
     qtWarned = false;
     qtPing = setInterval(() => HS.api.adminQt('ping').then(qtCheck).catch(() => {}), 5000);
     try { qtCheck(await HS.api.adminQt('start')); } catch (_) { /* 서버 꺼짐은 lock.js가 따로 알림 */ }
+    HS.screens.admin.renderQt();   // 대시보드 'PyQt 창' 표시를 바로 고침
   }
   function adminQtStop() {
     clearInterval(qtPing);
@@ -142,8 +143,8 @@ HS.app = (function () {
       return;
     }
     // 관리자 '로봇 조작' 동작이 끝나기 전에는 관람객 화면으로 돌아가지 않는다 (펜 집는 중 쓰기 시작 방지, QA P1)
-    if (HS.screens.robotCtl.busy() || HS.ros.robotStatus() === 'busy') {
-      HS.ui.toast('로봇 조작 동작이 아직 끝나지 않았습니다. "명령 기록"에서 완료를 확인한 뒤 돌아가 주세요.', 'warn');
+    if (HS.ros.robotStatus() === 'busy') {
+      HS.ui.toast('로봇 조작 동작이 아직 끝나지 않았습니다. PyQt 창의 기록에서 완료를 확인한 뒤 돌아가 주세요.', 'warn');
       return;
     }
     const stale = C().ROBOT_STATUS_STALE_MS;

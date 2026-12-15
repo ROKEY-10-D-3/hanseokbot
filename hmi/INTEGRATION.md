@@ -7,12 +7,12 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 ```
 [관람객 화면 / 관리자 화면]  ── roslibjs (WebSocket) ──▶  rosbridge_server :9090  ──▶  ROS2 토픽  ◀──▶  로봇 노드 (M0609)
          │                                                                     ▲  정지 서비스 ──▶ 두산 드라이버
-         └── HTTP (REST) ──▶  server.py (FastAPI) ──▶  hanseokbot.db (SQLite), logs/admin_robot.log
+         └── HTTP (REST) ──▶  server.py (FastAPI) ──▶  hanseokbot.db (SQLite)  + PyQt 로봇 조작 앱 켜기·끄기
 ```
 - **로봇과의 통신은 전부 ROS2 토픽**입니다. 화면이 rosbridge를 거쳐 토픽을 직접 주고받습니다.
 - `server.py`는 화면 파일 제공 + DB(문구, 기록, 붓펜 횟수, 잠금 상태) + PyQt 관리자 앱 켜기·끄기(`/api/admin-qt/start|ping|stop`)만 합니다. 로봇과는 직접 통신하지 않습니다(로봇 통신은 웹=rosbridge, PyQt 앱=rclpy).
 - 로봇 노드는 **토픽 5개**(§2) + **관리자 명령 토픽 2개와 `busy` 상태**(§2-1)만 맞추면 됩니다. rosbridge나 웹 쪽 코드를 고칠 필요는 없습니다.
-- 관리자 로봇 조작은 웹 페이지(`static/js/screens/robot.js`)와 **PyQt 앱(`admin_qt/`, rclpy로 ROS 직접 통신)** 두 가지입니다. PyQt 앱은 관리자 페이지에 들어가면 `server.py`가 켜고 나가면 끕니다(`--admin-qt ros|sim|off`, 기본 ros). ros 모드에서는 **server.py를 ROS·ws_dsr를 source한 터미널에서** 띄우세요. 토픽명을 바꾸면 `static/js/config.js`, `admin_qt/config.py`, `tools/fake_robot.py`, `tools/mock_rosbridge.py` 네 곳을 같이 바꾸세요.
+- 관리자 로봇 조작은 **PyQt 앱(`admin_qt/`, rclpy로 ROS 직접 통신) 하나**입니다(웹에 있던 같은 기능은 2026-12-15 뺌). PyQt 앱은 관리자 페이지에 들어가면 `server.py`가 켜고 나가면 끕니다(`--admin-qt ros|sim|off`, 기본 ros). ros 모드에서는 **server.py를 ROS·ws_dsr를 source한 터미널에서** 띄우세요. 토픽명을 바꾸면 `static/js/config.js`(쓰기·상태 토픽), `admin_qt/config.py`(관리자 명령·결과·정지 서비스), `tools/fake_robot.py`, `tools/mock_rosbridge.py`를 같이 바꾸세요.
 
 ---
 
@@ -60,13 +60,15 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 8. 웹은 새로고침되어도 **보낸 작업을 다시 보내지 않고** 이어서 `write_done`을 기다립니다. 새로고침 뒤 처음 받은 `robot_status`가 `idle`이면 그사이 끝난 것으로 보고 `완료`로 정리합니다. 또 `robot_status`가 `writing`·`busy`인 동안은 새 글자를 보내지 않으니, 쓰는 동안 `writing`을 꼭 유지해 주세요(`busy`는 §2-1 관리자 동작 중).
 9. 타임아웃·낙하로 잠긴 뒤에 `write_done`이 늦게 오면 웹은 붓펜 횟수만 +1 하고 기록에 메모를 남깁니다.
 
-### 2-1. 관리자 `로봇 조작` (펜던트 대신 쓰는 수동 조작)
+### 2-1. 관리자 `로봇 조작` (펜던트 대신 쓰는 수동 조작, PyQt 앱 `admin_qt/`)
+
+이 표의 토픽·서비스는 **PyQt 앱이 rclpy로 직접** 씁니다(웹은 쓰지 않음). 값은 `admin_qt/config.py`.
 
 | 용도 | 임시 이름 | 타입 | 방향 | 내용 |
 |---|---|---|---|---|
-| 명령 | `/TEMP_admin_cmd` | `std_msgs/String` (JSON) | 웹 → 로봇 | `{"id": 17340000001, "cmd": "home"}` |
-| 결과 | `/TEMP_admin_result` | `std_msgs/String` (JSON) | 로봇 → 웹 | `{"id": 17340000001, "cmd": "home", "ok": true, "msg": "홈 도착"}` — **같은 id**로 끝날 때 1번 |
-| 정지 | `/dsr01/dsr_controller2/motion/move_stop` | `dsr_msgs2/srv/MoveStop` (서비스) | 웹 → 두산 드라이버 | `{"stop_mode": 1}` (DR_QSTOP). 필드 `int32 stop_mode`, 1 = DR_QSTOP **확인함**(ws_dsr, 실제 호출 0.2초 성공, 2026-12-14). rosbridge는 **ws_dsr를 source한 터미널**에서 실행 |
+| 명령 | `/TEMP_admin_cmd` | `std_msgs/String` (JSON) | 앱 → 로봇 | `{"id": 17340000001, "cmd": "home"}` |
+| 결과 | `/TEMP_admin_result` | `std_msgs/String` (JSON) | 로봇 → 앱 | `{"id": 17340000001, "cmd": "home", "ok": true, "msg": "홈 도착"}` — **같은 id**로 끝날 때 1번 |
+| 정지 | `/dsr01/dsr_controller2/motion/move_stop` | `dsr_msgs2/srv/MoveStop` (서비스) | 앱 → 두산 드라이버 | `{"stop_mode": 1}` (DR_QSTOP). 필드 `int32 stop_mode`, 1 = DR_QSTOP **확인함**(ws_dsr, 실제 호출 0.2초 성공, 2026-12-14). server.py(→ PyQt 앱)는 **ws_dsr를 source한 터미널**에서 실행 |
 
 `cmd` 목록과 로봇 쪽에서 부를 기존 코드 (`ros2_ws/tools/`):
 
@@ -84,12 +86,12 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 1. 명령은 **한 번에 하나**. 쓰는 중(`writing`)이거나 다른 명령을 하는 중이면 바로 `ok: false, msg: "작업 중"`으로 거절. (화면도 막지만 노드가 최종 검사)
 1-1. **관리자 동작을 하는 동안 `robot_status = "busy"`**를 보내고(1초 주기 포함), 끝나면 `idle`. 그동안 `/write_text`가 오면 **쓰지 않고** `write_done(false)`. 화면은 `busy`이거나 결과를 기다리는 동안 `사용자 모드 복귀`와 관람객 전송을 막습니다. (QA P1: 펜 집기 직후 복귀 → 관람객 전송 → 집기와 쓰기가 겹침)
 2. DSR 호출은 노드의 한 스레드에서만 (`docs/FSM_DESIGN.md` 5절). 스크립트를 따로 실행하면 노드가 두 개가 되어 충돌함.
-3. 결과는 화면이 `ADMIN_CMD_TIMEOUT_MS`(90초) 안에 받아야 함. 넘으면 화면에 `응답 없음`.
+3. 결과는 앱이 `ADMIN_CMD_TIMEOUT_S`(90초, `admin_qt/config.py`) 안에 받아야 함. 넘으면 화면에 `응답 없음`.
 4. 정지 버튼은 **소프트웨어 정지**입니다. 안전 등급 비상정지는 펜던트·비상정지 버튼이고, 그 해제·전원은 로봇에서 직접 합니다.
 5. 지금 `dsr_robot.py`의 획 쓰기는 `amovesx` + 폴링이라 중간 정지와 "끝남"을 구분하지 못합니다. 획마다 `get_robot_state`를 확인해야 정지가 제대로 반영됩니다 (FSM_DESIGN E4).
 6. **점검 잠금 중에도 로봇 조작 버튼은 켜져 있습니다**(의도한 동작: 붓펜 낙하·오류 뒤 펜던트 대신 복구하려고). 잠금은 `사용자 모드 복귀` 때 풀립니다.
-6-1. 화면은 rosbridge에 딸린 **rosapi**로 2초마다 `/admin_cmd` 구독 노드 수와 서비스 목록을 조회해 `명령 받는 노드 n개`·`정지 서비스 있음/안 보임`을 보여 줍니다. **구독 노드가 0개면 정지 말고 모든 버튼을 막습니다**(로봇 노드가 꺼진 것). `ros2 topic echo`의 숨은 노드는 rosapi가 빼고 돌려주므로 세지 않습니다(QA 실측). rosapi가 없으면 `모름`으로 표시하고 막지 않습니다.
-6-2. Esc = 정지(로봇 조작 페이지가 보일 때. **미리보기 입력칸에 커서가 있어도 정지**하니 입력을 지우려고 Esc를 누르지 마세요). 정지 서비스가 실패하면 원인별 할 일(예: `dsr_msgs2`를 모름 → ws_dsr를 source한 터미널에서 rosbridge 다시 띄우기)을 빨간 경고로 띄우고 닫을 때까지 남깁니다. 명령·결과는 `server.py`가 `hmi/logs/admin_robot.log`에 남깁니다(`POST /api/robot-log`).
+6-1. 앱은 rclpy로 `/admin_cmd` 구독 노드 수와 정지 서비스가 보이는지를 확인해 표시합니다. **구독 노드가 0개면 정지 말고 버튼을 막습니다**(로봇 노드가 꺼진 것).
+6-2. Esc = 정지. 정지 서비스가 실패하면 경고 창을 띄웁니다. 명령·결과는 `hmi/logs/admin_qt.log`에 남습니다.
 7. 정지 서비스 이름은 드라이버가 `<이름공간>/dsr_controller2/motion/move_stop`으로 만듭니다(두산 서비스 약 230개가 모두 `/dsr01/dsr_controller2/…` 아래. 가상 드라이버 `m0609_rg2_bringup mode:=virtual`에서 확인, 2026-12-14 QA). 예전 문서의 `/dsr01/motion/move_stop`은 틀린 이름이라 정지가 항상 실패했습니다. 실제 로봇(`mode:=real`)도 같을 것으로 보지만 **실기에서 `ros2 service list | grep move_stop`으로 한 번 확인**하세요.
 
 ### 로봇 노드 최소 예시 (rclpy, 시작점으로 쓰세요)
@@ -319,7 +321,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | rosbridge 연결·재연결·구독 | `static/js/ros.js` |
 | 쓰기 흐름(전송·진행률·완료·타임아웃·나중에 보내기 대기열) | `static/js/screens/writing.js` |
 | 화선지 A5 미리보기 (칸·줄·글자 위치) | `static/js/paper.js` (`ui.js` `setPaper`가 부름) |
-| 관리자 로봇 조작 | `static/js/screens/robot.js`, 토픽·서비스 `static/js/ros.js` |
+| 관리자 로봇 조작 | PyQt 앱 `admin_qt/` (토픽·서비스 `admin_qt/config.py`), 켜기·끄기 `admin_qt_launcher.py` + `server.py` `/api/admin-qt` |
 | 잠금 사유·비밀번호 창 | `static/js/lock.js` |
 | 시작·화면 전환·잠금 조건 연결(로봇 응답 없음 포함) | `static/js/app.js` |
 | 영→한 변환 규칙 / 로마자 / 입력 검사 | `static/js/hangul.js` |
@@ -360,4 +362,5 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | 막을 글자 (2026-12-14) | main의 `available_chars.json`(672자)을 가져오고, 검사기 오류 글자를 `blocked_chars.json`으로 막음(v12 14자 → v13 1자, 채택안 바뀔 때 다시 만듦). 검토 글자는 막지 않고 파일에만 | 로봇 노드도 없는 글자·오류 글자는 `write_done(false)`로 거절 권장. 채택안 교체 때 두 스크립트 실행 |
 | 관리자 앱 (2026-12-14) | PyQt 데스크톱 앱 `admin_qt/`는 쓰지 않기로 하고 지움(코드는 `archive/hmi-admin-pyqt` 브랜치). 앱에만 있던 기능(명령 받는 노드 수·정지 서비스 표시, 노드 없으면 버튼 막기, Esc 정지, 정지 실패 경고, 기록 파일)을 웹 `로봇 조작`으로 옮김 | rosbridge에 rosapi가 있어야 노드·서비스 표시가 됨(기본 launch에 포함) |
 | PyQt 앱 복귀 (2026-12-14) | 과제 요구사항이라 `admin_qt/`를 보관 브랜치에서 되살림. 웹 관리자 페이지에 들어가면 `server.py`가 켜고, 나가기·탭 닫기(sendBeacon)·ping 15초 끊김·서버 종료 때 끔(`admin_qt_launcher.py`). 정지 서비스 이름은 `/dsr01/dsr_controller2/motion/move_stop`로 맞춤. 웹 로봇 조작 기능은 그대로 둠 | ros 모드는 server.py를 ROS·ws_dsr를 source한 터미널에서 띄워야 함. 실제 로봇에서 PyQt 정지 확인 필요 |
+| 웹 로봇 조작 제거 (2026-12-15) | PyQt 앱과 겹치는 웹 관리자 `로봇 조작` 페이지(정지·명령 버튼·노드/서비스 확인·A5 미리보기·명령 기록 `/api/robot-log`)를 뺌. 대시보드에 PyQt 창 상태와 `창 다시 열기`만 둠. 웹은 `robot_status`의 `busy`만 보고 관람객 전송·복귀를 막음 | 로봇 조작은 PyQt 창에서만. `--admin-qt off`면 로봇 조작 수단이 없음 |
 | 로봇 조작 (2026-12-14) | 관리자 `로봇 조작` 페이지: `/TEMP_admin_cmd`·`/TEMP_admin_result` 토픽, 정지 버튼 = `/dsr01/dsr_controller2/motion/move_stop` 서비스 직접 호출 | 로봇 노드가 §2-1 명령을 구현해야 버튼이 동작. 정지 서비스 이름·필드는 확인 필요 |

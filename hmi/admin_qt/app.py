@@ -1,6 +1,6 @@
 """app.py — 한석봇 관리자 로봇 조작 창 (PyQt5)
 
-웹 관리자 '로봇 조작'(static/js/screens/robot.js)과 같은 동작을 데스크톱 앱으로 옮겼다.
+관리자 로봇 조작은 이 앱에만 있다 (웹 관리자 페이지의 같은 기능은 2026-12-15 뺌).
   버튼 → /admin_cmd {"id","cmd"} 발행 → 로봇 노드가 같은 id로 /admin_result {"ok","msg"}
   정지 → 두산 드라이버 /dsr01/dsr_controller2/motion/move_stop(stop_mode=1) 직접 호출 + /admin_cmd 'stop'
 막는 조건 (로봇 노드도 같은 검사를 해야 한다)

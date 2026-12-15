@@ -13,7 +13,7 @@ mock_rosbridge.py — ROS2 없이 화면 흐름을 확인하는 '가짜 rosbridg
   - 관리자 '로봇 조작': /TEMP_admin_cmd {"id","cmd"}를 받으면 ADMIN_SEC초 뒤 /TEMP_admin_result {"id","cmd","ok","msg"}.
     쓰는 중이면 움직이는 명령은 ok=false(거절). 정지 서비스(/dsr01/dsr_controller2/motion/move_stop) 호출은 success=true로 응답.
   - rosapi 흉내: /rosapi/subscribers(/TEMP_admin_cmd 구독 노드 = 가짜 로봇 1개), /rosapi/services(정지 서비스 포함)
-    → 관리자 '로봇 조작'의 '명령 받는 노드'·'정지 서비스' 표시와 버튼 막기를 확인할 수 있다 (n·x 명령).
+    (2026-12-15 웹 '로봇 조작'을 뺀 뒤로 웹은 이 부분을 쓰지 않는다. 로봇 조작은 PyQt 앱이 rclpy로 한다.)
   - 터미널에 명령을 입력하고 Enter를 누르면 이상 상황을 흉내 낸다 (아래 표).
 
 실행

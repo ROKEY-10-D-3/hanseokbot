@@ -36,7 +36,7 @@ PAPER = {
     "SPACE_RATIO": 0.5,       # 가운데 정렬 줄 안 띄어쓰기 폭 = 칸 × 0.5 (paper_layout.py space_ratio)
 }
 
-# 버튼 이름 (웹 robot.js LABEL과 같음)
+# 버튼 이름
 LABEL = {
     "home": "홈 이동", "lift": "위로 올리기", "pen_pick": "펜 들기", "pen_place": "펜 꽂기",
     "grip_open": "그리퍼 열기", "grip_close": "그리퍼 닫기",

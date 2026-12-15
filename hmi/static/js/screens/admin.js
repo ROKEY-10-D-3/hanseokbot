@@ -1,8 +1,8 @@
 /*
  * screens/admin.js — 관리자 화면 (왼쪽 메뉴 + 대시보드 / 작업 기록)
- *   문구 관리는 manage.js, 로봇 조작은 robot.js
+ *   문구 관리는 manage.js. 로봇 조작은 웹이 아니라 PyQt 앱(hmi/admin_qt)이 하고, 관리자 페이지에 있는 동안만 켜진다(app.js)
  *
- * 대시보드: 상태 카드 3개 (붓펜 사용 n/X + 리셋 / ROS 연결 + 로봇 상태 / 오늘 작성 + CSV) + 최근 기록 표
+ * 대시보드: 상태 카드 3개 (붓펜 사용 n/X + 리셋 / ROS 연결 + 로봇 상태 + PyQt 창 상태 / 오늘 작성 + CSV) + 최근 기록 표
  * 작업 기록: 작성 기록·오류 기록 탭, CSV 다운로드(두 기록 모두)
  * 관리자 화면에 있는 동안 5초마다 숫자를 새로 고친다.
  */
@@ -31,7 +31,6 @@ HS.screens.admin = (function () {
     $$('#adminView .nav').forEach((n) => n.classList.toggle('on', n.dataset.page === p));
     $$('#adminView .apage').forEach((el) => el.classList.toggle('active', el.id === 'apage-' + p));
     if (p === 'manage') HS.screens.manage.enter();
-    if (p === 'robot') HS.screens.robotCtl.enter();
     refresh();
   }
 
@@ -81,7 +80,16 @@ HS.screens.admin = (function () {
     $('#rosDot').className = 'dot ' + color;
     const rs = HS.ros.robotStatus();
     $('#robotValue').textContent = rs === '-' ? '수신 전' : rs === 'busy' ? 'busy (관리자 동작 중)' : rs;
-    if (HS.screens.robotCtl) HS.screens.robotCtl.onRosStatus();
+  }
+
+  /** PyQt 로봇 조작 창 상태 (꺼져 있으면 '창 다시 열기') */
+  async function renderQt() {
+    let r = null;
+    try { r = await HS.api.adminQtStatus(); } catch (_) { /* 서버 꺼짐은 아래 표가 알림 */ }
+    const off = r && r.mode === 'off';
+    $('#qtValue').textContent = !r ? '-' : off ? '꺼 둠 (server.py --admin-qt off)'
+      : r.running ? `켜짐${r.mode === 'sim' ? ' (가짜 로봇)' : ''}` : '꺼짐';
+    $('#qtOpen').hidden = !r || off || r.running;
   }
 
   /** 잠금 중이면 위쪽에 안내 띠 */
@@ -101,6 +109,7 @@ HS.screens.admin = (function () {
     onRosStatus();
     try {
       if (page === 'dash') {
+        renderQt();
         const st = await HS.api.stats();
         renderPen(st.pen.count);
         $('#todayValue').textContent = `${st.today}건`;
@@ -135,6 +144,11 @@ HS.screens.admin = (function () {
         if (!ok) return;
         try { renderPen((await HS.api.penReset()).count); HS.ui.toast('붓펜 횟수를 0으로 되돌렸습니다'); } catch (e) { HS.ui.toast('리셋 실패: ' + e.message, 'warn'); }
       });
+      // 사람이 PyQt 창을 닫았으면 여기서 다시 연다 (관리자 페이지를 나갔다 들어와도 열림)
+      $('#qtOpen').addEventListener('click', async () => {
+        try { await HS.api.adminQt('start'); } catch (_) {}
+        setTimeout(renderQt, 1500);
+      });
       $('#csvLink').href = HS.api.csvUrl();
       $('#csvLink2').href = HS.api.csvUrl();
     },
@@ -145,5 +159,6 @@ HS.screens.admin = (function () {
     },
     leave() { clearInterval(refreshTimer); },
     onRosStatus,
+    renderQt,
   };
 })();

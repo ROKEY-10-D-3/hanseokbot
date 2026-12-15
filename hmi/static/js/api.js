@@ -55,9 +55,9 @@ HS.api = (function () {
     startHealthCheck,
     health:        ()          => request('GET', '/api/health'),
 
-    // 관리자 '로봇 조작' 명령 기록 → server.py가 logs/admin_robot.log에 한 줄씩
-    robotLog:      (d)         => request('POST', '/api/robot-log', d),
+    // PyQt 관리자 로봇 조작 앱 켜기·끄기 (관리자 페이지에 있는 동안만)
     adminQt:       (action)    => request('POST', '/api/admin-qt/' + action),   // start / ping / stop (PyQt 관리자 앱)
+    adminQtStatus: ()          => request('GET', '/api/admin-qt'),
 
     // 추천 문구
     phrases:       ()          => request('GET', '/api/phrases'),

@@ -83,8 +83,11 @@ class AdminQtLauncher:
                 out = open(self._log_path(), "ab")
             try:
                 # start_new_session: 서버 터미널의 Ctrl+C가 앱에 바로 가지 않게 (서버가 정리하며 끔)
+                env = os.environ.copy()
+                if self.log_dir:        # 앱의 명령 기록(admin_qt.log)도 서버 기록 폴더(hmi/logs)에
+                    env.setdefault("HANSEOKBOT_LOG_DIR", str(self.log_dir))
                 self.proc = subprocess.Popen(self.command(), cwd=HERE, stdout=out, stderr=subprocess.STDOUT,
-                                             stdin=subprocess.DEVNULL, start_new_session=True, env=os.environ.copy())
+                                             stdin=subprocess.DEVNULL, start_new_session=True, env=env)
                 self.msg = ""
             except OSError as e:
                 self.proc = None
