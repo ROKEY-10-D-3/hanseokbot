@@ -45,6 +45,7 @@ LLM은 진행 상황·인계를 요청받았을 때만 읽는다(AGENTS.md).
 | smooth_v13 | `smooth_v13/glyphData_best.json` (git 포함) | 이전 채택안(12/14). v12 + ㅅ 머리 20자·기둥/받침 ㄱ·겹받침·ㅁ·ㅂ 등 손 편집 28자 | 1 / 670 (12/14 검사기), 표준 획순 일치 653/653 |
 | smooth_v14 | `smooth_v14/glyphData_best.json` (git 포함) | 이전 채택안(12/14). v13 + 웃 받침 ㅅ을 것처럼 | 1 / 671, 검토 0 (12/14 검사기), 표준 획순 일치 653/653 |
 | smooth_v15 | `smooth_v15/glyphData_best.json` (git 포함) | **채택안 = write_text 기본값** (12/15, 사용자 결정, 실기 전). v14 + 자주 쓰는 글자 100자(일상 단어 빈도 상위, 82자 자동·18자 손 편집·7자 ㅅ 머리 규칙, `ext_v2/`). 시연 45자 전부 자동 통과 | 1 / 771, 검토 0 (772자), 표준 획순 일치 653/653 + 새 100/100, ㅅ 머리 검출 0 |
+| smooth_v16 | `smooth_v16/glyphData_best.json` | **후보** (12/15, 실기 전). v15 획 개수·순서·방향 그대로, 위치·폭을 폰트에 맞추고 획 경계를 바로잡음(`scripts/fit_shape_v3.py`, `fix_stroke_joins.py`). 비교 페이지 `compare_page_v6/gungseo_compare_v16.html` | 1 / 771, 검토 0 (772자), 표준 획순 일치 653/653, 오프라인 IoU 0.959679→0.986799 |
 | jamo_v1 | `jamo_v1/` | 다음 버전, 조사·설계만 | — |
 
 - 한글은 772자 (상용 2,350자 중 1,578자 없음: 쥐·쳇·퀴 등). 다음 추가 후보는 `glyph_data/outputs/ext_v2/`와 같은 방법(빈도 순).
