@@ -71,8 +71,16 @@ ls /opt/ros/jazzy/share | grep -x rosbridge_server
   python3 -c "import pymodbus; print(pymodbus.__version__)"       # 확인
   ```
   자세한 것: [ros2_ws/README.md](ros2_ws/README.md) "그리퍼 드라이버(pymodbus)"
-- [ ] 키오스크를 쓸 때만: `chromium` (다른 브라우저면 `browser:=실행파일`)
-- [ ] 선택 — 붓 초상화: `pip install opencv-contrib-python mediapipe` + `sudo apt install python3-qrcode` + 모델 파일(`hmi/README.md` 붓 초상화). 없으면 그 메뉴만 막힘
+- [ ] 전체 화면(키오스크) 브라우저: `sudo snap install chromium` — `mode:=real`은 기본으로 전체 화면을 띄움(끄려면 `kiosk:=false`). 다른 브라우저면 `browser:=실행파일`. 없으면 경고만 내고 나머지는 켜짐
+- [ ] 선택 — 붓 초상화 (안 하면 화면에 "지금은 붓 초상화를 쓸 수 없어요"가 뜨고 그 메뉴만 막힘). 저장소 폴더에서:
+  ```bash
+  pip install opencv-contrib-python mediapipe      # 그냥 opencv-python이 아니라 contrib판 (cv2.ximgproc). externally-managed면 --break-system-packages
+  sudo apt install python3-qrcode                  # 휴대폰 사진 올리기 QR (없어도 초상화는 됨)
+  mkdir -p portrait/claude/models                  # 모델 2개는 저장소에 없음 → PC마다 받기
+  wget -P portrait/claude/models https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
+  wget -P portrait/claude/models https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite
+  ```
+  설치 뒤 **웹 서버를 다시 켜기**(준비 검사는 서버가 켜질 때 한 번만 함). 확인: `curl -s localhost:8000/api/portrait/status` → `"ok":true`, 아니면 `reason`에 빠진 것이 나옴
 - [ ] 선택 — 영→한 번역: 인터넷 될 때 `bash hmi/tools/setup_translate.sh` 한 번. 없으면 번역만 꺼짐
 - [ ] 선택 — 붓글씨 글꼴 `hmi/fonts/ChosunGs.TTF` (저장소에 없음, 따로 받기. 없으면 미리보기만 다른 글꼴)
 
