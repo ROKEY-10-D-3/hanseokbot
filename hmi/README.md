@@ -42,6 +42,7 @@ python3 server.py                         # → http://localhost:8000  (Chrome�
 | 원하는 글자 | 한글만 입력(영어·숫자·기호는 입력 즉시 지움), 띄어쓰기 포함 최대 18칸 + 추천 문구 버튼(한글/발음/뜻). 추천 문구로 쓰면 작성 중·완성 화면에 속담+영어와 출처 줄(한국 속담 / 사자성어, `문구 관리`의 '종류'로 바꿈) |
 | (입력 화면 공통) | 로봇 획 데이터에 없는 글자는 미리보기에서 빨간색 + '아직 쓸 수 없는 글자예요 · Not available yet: 꿀', 확인 버튼 비활성. 영어 이름은 한글로 바꾼 결과로 확인 |
 | K-스타 이름 | 아이돌·캐릭터·드라마 탭, 그룹별 이름 버튼 |
+| 붓 초상화 | ① 글(이름이나 짧은 글, 띄어쓰기 빼고 8글자) ② 사진: **웹캠 3·2·1 촬영**(기본) 또는 **휴대폰 QR 업로드**(보조) ③ 로봇이 그릴 획 그대로 미리보기·다시 찍기 → 그리기. 초상화(108 mm 정사각)는 가운데, 글은 오른쪽 끝에 세로로(아래쪽 맞춤, 칸 15 mm, 7~8자면 12.9~14.7 mm로 줄임). 아래 '붓 초상화' 절 |
 | 작성 중 | 흐린 밑글씨 위에 로봇 진행률(`/write_progress`)만큼 먹색으로 채움, 로봇팔 라인아트 |
 | 완성 | 작품 안내, 10초 뒤 처음으로 (`처음으로 · Home` 버튼으로 바로 이동 가능) |
 | 관리자 | 대시보드(붓펜 n/X·ROS 연결·오늘 작성), 작업 기록(작성·오류, CSV), 문구 관리(DB 편집), 로봇 조작(정지·홈·펜 들기/꽂기·그리퍼·A5 배치 미리보기), 사용자 모드 복귀 |
@@ -54,6 +55,15 @@ python3 server.py                         # → http://localhost:8000  (Chrome�
 - 붓펜 낙하·통신 끊김·타임아웃·로봇 오류·DB 서버 꺼짐(로봇 응답 없음 잠금은 기본 꺼짐, `config.js`에서 켤 수 있음) → 점검 잠금(비밀번호로만 통과, 새로고침해도 유지).
 - DB 서버가 꺼진 사이 끝난 작업의 기록·붓펜 횟수는 브라우저에 쌓아 두었다가 서버가 살아나면 보냅니다.
 
+## 붓 초상화
+
+- 변환: `portrait.py`가 `portrait/claude`의 로봇용 '혼합' 선화(`pipeline.py` `Pipeline(video=False)` + `make_strokes('hybrid')`: 눈·눈썹·입·턱은 얼굴 랜드마크, 머리·어깨는 XDoG 선)를 사진 한 장에 돌려 종이 mm 획으로 바꿉니다. CPU만으로 약 1초. 선 굵기는 1 px → 0.5 mm로 붓펜 측정표 범위(0.52~2.0 mm)에 맞춥니다.
+- 준비(처음 한 번): `pip install opencv-contrib-python mediapipe qrcode` + `portrait/claude/models/`에 MediaPipe `face_landmarker.task`, `selfie_segmenter.tflite`(portrait/claude/README.md). 없으면 서버 시작 때 `붓 초상화: 쓸 수 없음 — 이유`가 나오고 화면은 다음 버튼을 막습니다.
+- 휴대폰 업로드: `server.py`가 업로드 전용 서버를 `0.0.0.0:8001`에 같이 띄웁니다(경로 `/p/<토큰>` GET·POST 둘뿐, 토큰은 세션마다 새로, 10분). DB·관리자 API는 그대로 127.0.0.1에만 있습니다. 휴대폰과 PC가 같은 와이파이여야 하고, 방화벽이 8001을 막으면 `sudo ufw allow 8001/tcp`. QR 주소가 틀리면 `HANSEOKBOT_LAN_HOST=192.168.x.x python3 server.py`. 쓰지 않으려면 `--no-upload`(웹캠만).
+- 웹캠: 브라우저가 `http://localhost`에서 카메라 권한을 한 번 묻습니다(허용). 카메라가 없으면 화면이 QR만 안내합니다.
+- 원본 사진은 저장하지 않습니다. 변환 결과(획 좌표·글)만 `hmi/portraits/`(커밋 안 함)에 남고, 로봇 쪽은 `ros2_ws/tools/draw_portrait.py`가 같은 파일을 그립니다(INTEGRATION.md §2-2).
+- 글 방향·크기·초상화 위치는 `portrait.py` 위쪽 상수(`NAME_DIR` = `vertical`/`horizontal`, `NAME_CELL`, `NAME_CELL_MIN`, `NAME_MAX`)에서 바꿉니다.
+
 ## 폴더 구조
 
 ```
@@ -64,6 +74,8 @@ hmi/
 ├─ requirements.txt
 ├─ server.py            FastAPI: 화면 파일 제공 + REST API (python server.py)
 ├─ db.py                SQLite 테이블 생성·초기 데이터·쿼리
+├─ portrait.py          붓 초상화: 사진 → 획(종이 mm) + 글 배치 (portrait/claude 혼합 선화)
+├─ portrait_api.py      붓 초상화: 세션·QR·웹캠 사진 API + 휴대폰 업로드 서버(:8001)
 ├─ seed_data.json       초기 데이터 (추천 문구·속담, K-스타 이름, 예외 글자)
 ├─ fonts/               ChosunGs.TTF 넣는 곳 (커밋 안 함)
 ├─ logs/               관리자 로봇 조작 기록 admin_robot.log (server.py가 만듦, 커밋 안 함)
@@ -89,7 +101,7 @@ hmi/
       ├─ name_dict.js   영어 이름 예외 사전 (Stephen → 스티븐 …)
       ├─ lock.js        점검 잠금 + 관리자 비밀번호 창
       ├─ app.js         시작·화면 전환·단축키·잠금 조건 연결
-      └─ screens/       home, name, word, star, writing(쓰기 흐름), done, admin, manage, robot(관리자 로봇 조작)
+      └─ screens/       home, name, word, star, portrait(붓 초상화), writing(쓰기 흐름), done, admin, manage, robot(관리자 로봇 조작)
 ```
 통합 때 손볼 곳은 `TODO(통합)`으로 표시했습니다: `grep -rn "TODO(통합)" hmi`
 

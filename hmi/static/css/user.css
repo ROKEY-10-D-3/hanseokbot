@@ -16,6 +16,9 @@
 .card-name { background: var(--teal); }
 .card-word { background: var(--yellow); color: var(--ink); }
 .card-star { background: var(--red); }
+.card-portrait { background: var(--ink-deep, #2b2622); }
+.cards.four { gap: 28px; }                       /* 붓 초상화 카드가 있으면 네 장: 1600 폭에 맞게 줄임 */
+.cards.four .card { width: 340px; }
 .brush { font-family: 'Ma Shan Zheng', var(--gs); font-size: 110px; line-height: 1; text-shadow: 1px 1px 0 rgba(0, 0, 0, .15); transition: text-shadow .3s, filter .3s; }
 .card:hover .brush { text-shadow: 0 0 10px rgba(0, 0, 0, .25); }  /* 먹이 살짝 번지는 느낌 */
 .card-ko { font-size: 34px; font-weight: 700; margin-top: 4px; }
@@ -92,3 +95,32 @@
 .done-home { width: 320px; min-height: 60px; padding: 12px; margin: 14px auto 0; font-size: 22px; background: var(--teal); }
 .done-meaning { font-size: 22px; }
 .done-count { margin-top: 10px; }
+
+/* ───────── 붓 초상화 (screens/portrait.js) ───────── */
+.pt-steps { display: flex; gap: 10px; list-style: none; padding: 0; margin: 6px 0 18px; counter-reset: s; }
+.pt-steps li { counter-increment: s; padding: 6px 14px; border-radius: 999px; background: #efe6d6; color: var(--muted); font-size: 18px; }
+.pt-steps li::before { content: counter(s) '. '; }
+.pt-steps li.on { background: var(--teal); color: #fff; }
+.pt-steps li.done { background: #cfe3e0; color: var(--teal); }
+.pt-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.pt-counter { float: right; color: var(--muted); font-weight: 400; }
+.pt-counter.over { color: var(--red); }
+.pt-shoot { font-size: 26px; padding: 22px; }
+.pt-or { margin: 26px 0 10px; color: var(--muted); font-size: 18px; border-top: 1px solid #e3d7c3; padding-top: 18px; }
+.pt-qr-row { display: flex; gap: 20px; align-items: center; }
+.pt-qr { width: 170px; height: 170px; flex-shrink: 0; background: #fff; border-radius: 12px; padding: 6px; }
+.pt-qr svg { width: 100%; height: 100%; }
+.pt-qr-text { font-size: 19px; line-height: 1.5; }
+.pt-url { margin-top: 8px; font-family: monospace; font-size: 15px; color: var(--muted); word-break: break-all; }
+.pt-msg { margin-top: 16px; font-size: 20px; min-height: 30px; }
+.pt-msg.err { color: var(--red); }
+.pt-preview-ko { font-size: 40px; margin-top: 10px; }
+.pt-btns { display: flex; gap: 16px; }
+.pt-btns .btn { flex: 1; }
+.btn-sub { background: #fff !important; color: var(--teal) !important; border: 2px solid var(--teal); }
+.pt-view { position: relative; width: 100%; max-width: 710px; align-self: center; }
+.pt-view .paper { width: 100%; }
+.pt-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 12px; transform: scaleX(-1); background: #000; }
+.pt-count { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 200px; color: #fff; text-shadow: 0 4px 24px rgba(0,0,0,.5); font-weight: 700; }
+.pt-count.flash { background: rgba(255,255,255,.85); }
+.pt-busy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 28px; background: rgba(246,241,231,.85); border-radius: 12px; }

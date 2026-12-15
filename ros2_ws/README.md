@@ -17,6 +17,7 @@ tools/gripper.py         RG2 open / close(디지털 출력 → 펜던트 그리�
 tools/pen_station.py     붓펜 거치대에서 집기·꽂기 (pick / place / up)
 tools/export_layout.py   글자 크기(robot.yaml writing.cell_mm) → HMI 최대 칸 수 hmi/static/layout.json (25 mm = 6 × 3 = 18칸)
 tools/write_text.py      시험용: 쓰기 영역에 글자 쓰기 (기본 가운데 정렬·어절 줄바꿈, --align top_left 예전 왼쪽 위 방식(--row/--col), --cell-mm 크기, --hover-mm 허공 시험, --plan 미리 보기, --resample 1 점 재분할, 속도 기록 → logs/)
+tools/draw_portrait.py   HMI 붓 초상화 작업(hmi/portraits/*.json) 그리기: 초상화 획(굵기 → 측정표 깊이) + 오른쪽 세로 글(write_text 획 처리), --plan, --hover-mm. plan()/run()은 ROS 노드가 부를 함수
 tools/write_text_vtest.py 세로획 시험: 한 글자를 칸마다 다른 끝·몸통 옵션으로 (12/14, 트러블슈팅 12/14 ①)
 tools/pen_station_tilt.py 기울여 깊게 집기·꽂기 시험 (자세 A 90, B 180 − 기울기, C 90, 기본값 robot.yaml tilt_grip, 12/14 ④)
 tools/write_text_tilt.py  기울여 잡은 붓펜으로 쓰기 시험 (붓펜 수직 유지, --end needle = D1 현침, 서예식 역입 굵기 맞춤, 12/14 ④⑤)

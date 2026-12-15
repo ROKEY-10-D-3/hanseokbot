@@ -1,0 +1,79 @@
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import draw_portrait as D  # noqa: E402
+import workspace_lib as W  # noqa: E402
+
+CFG = {'zero': {'max_depth_mm': 2.2}, 'writing': {'lut': 'none'}}
+GLYPHS = {'가': {'s': [{'p': [[100, -800, 50], [900, -800, 110]]}, {'p': [[500, -880, 60], [500, 100, 110]]}]},
+          '나': {'s': [{'p': [[100, -500, 80], [900, -500, 80]]}]}}
+
+
+def ws():
+    f = W.frame_from_anchor((420.0, 108.0), [210, 148], 20, '+x', '-y')
+    return {'workspace': {**f, 'plane': {'a': 0.0, 'b': 0.0, 'c': 30.0}}, 'pen': {'length_mm': 95.0},
+            'pen_zero': {'offset_mm': 1.0, 'max_depth_mm': 2.2, 'max_press_mm': 3.2}}
+
+
+def job(strokes=None, cells=None):
+    strokes = strokes or [[[30, 30, 0.5], [60, 30, 1.0], [90, 40, 2.0]], [[40, 80, 1.2], [40, 110, 1.2]]]
+    cells = cells if cells is not None else [{'ch': '가', 'x': 160.0, 'y': 112.7, 'size': 15.0},
+                                             {'ch': '나', 'x': 175.0, 'y': 112.7, 'size': 15.0}]
+    return {'paper': {'w': 210, 'h': 148, 'margin': 20}, 'portrait': {'strokes': strokes},
+            'name': {'text': '가나', 'cells': cells}, 'total': len(strokes) + len(cells)}
+
+
+def test_progress_counts_strokes_then_name_chars():
+    steps = D.plan(job(), ws(), CFG, glyphs=GLYPHS)
+    marks = [n for _, n, _ in steps if n is not None]
+    assert marks == [1, 2, 3, 4]                         # 2 portrait strokes, then 가, 나
+    assert any(up for _, _, up in steps)                 # 가's vertical stroke gets the 세로획 끝처리
+
+
+def test_paper_mapping_and_depth_limits():
+    steps = D.plan(job(), ws(), CFG, glyphs=GLYPHS, start_slope=0)
+    first = steps[0][0]
+    # paper (30, 30) top-left origin = 10 mm right / 10 mm down of the writing-area top-left (anchor 420, 108)
+    assert first[0][:2] == pytest.approx((430.0, 98.0))
+    for st, _, _ in steps:
+        for _, _, z, press in st:
+            assert 1.0 - 1e-9 <= press <= 3.2 + 1e-9        # between first ink and the max press
+            assert z == pytest.approx(30.0 - press + 95.0)
+
+
+def test_long_stroke_is_split_and_progress_once():
+    long_ = [[20 + i * 0.5, 50, 1.0] for i in range(300)]   # 150 mm line → ~75 pts at 2 mm, 300 at 0.5 mm
+    steps = D.plan(job([long_], []), ws(), CFG, glyphs=GLYPHS, resample=0.5)
+    assert len(steps) > 1 and all(len(s) <= D.MAX_PTS for s, _, _ in steps)
+    assert [n for _, n, _ in steps] == [None] * (len(steps) - 1) + [1]
+    assert steps[0][0][-1][:2] == steps[1][0][0][:2]     # pieces join
+
+
+def test_rejects_outside_area_and_missing_glyph():
+    with pytest.raises(ValueError, match='쓰기 영역 밖'):
+        D.plan(job([[[5, 5, 1.0], [30, 30, 1.0]]]), ws(), CFG, glyphs=GLYPHS)
+    with pytest.raises(ValueError, match='글자 데이터에 없음'):
+        D.plan(job(cells=[{'ch': '똠', 'x': 160.0, 'y': 112.7, 'size': 15.0}]), ws(), CFG, glyphs=GLYPHS)
+
+
+class FakeRobot:
+    def __init__(self):
+        self.calls = []
+
+    def travel(self, *a, **k): self.calls.append('travel')
+    def line(self, *a, **k): self.calls.append('line')
+    def spline(self, pts, **k): self.calls.append(('spline', len(pts)))
+
+
+def test_run_reports_progress_and_stops():
+    w = ws()
+    steps = D.plan(job(), w, CFG, glyphs=GLYPHS)
+    seen = []
+    assert D.run(FakeRobot(), steps, w, on_progress=seen.append)
+    assert seen == [1, 2, 3, 4]
+    seen = []
+    assert not D.run(FakeRobot(), steps, w, on_progress=seen.append, should_stop=lambda: len(seen) >= 1)
+    assert seen == [1]

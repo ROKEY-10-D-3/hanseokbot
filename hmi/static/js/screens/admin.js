@@ -15,7 +15,7 @@ HS.screens.admin = (function () {
   let dashKind = 'write', logsKind = 'write';
   let refreshTimer = null;
 
-  const MODE_KO = { name: '이름', word: '글자', star: 'K-스타' };
+  const MODE_KO = { name: '이름', word: '글자', star: 'K-스타', portrait: '붓 초상화' };
   const RESULT_KO = {
     writing: '<span class="tag gray">작성 중</span>',
     done: '<span class="tag green">완료</span>',

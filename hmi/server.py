@@ -41,6 +41,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import db
+import portrait_api
 
 HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
@@ -100,7 +101,7 @@ STAR_TABS = {"idol", "character", "drama"}
 WRITE_RESULTS = {"done", "failed", "timeout"}
 
 
-WRITE_MODES = {"name", "word", "star"}
+WRITE_MODES = {"name", "word", "star", "portrait"}
 HANGUL_RE = re.compile(r"[가-힣 ]+")
 
 
@@ -253,7 +254,7 @@ def post_log(l: WriteLogIn):
     """작성 요청을 보낼 때 기록을 만든다(결과는 writing). 돌려준 id로 나중에 결과를 적는다."""
     mode = _need(l.mode, "mode")
     if mode not in WRITE_MODES:
-        raise HTTPException(400, "mode는 name / word / star 중 하나여야 합니다")
+        raise HTTPException(400, "mode는 name / word / star / portrait 중 하나여야 합니다")
     return {"id": db.add_write_log(mode, _hangul(l.text, "text"))}
 
 
@@ -295,7 +296,7 @@ def post_robot_log(r: RobotLogIn):
 @app.get("/api/logs.csv")
 def logs_csv():
     """작성 기록과 오류 기록을 한 CSV 파일로 내려준다. 엑셀에서 한글이 깨지지 않게 BOM을 붙인다."""
-    mode_ko = {"name": "이름", "word": "글자", "star": "K-스타"}
+    mode_ko = {"name": "이름", "word": "글자", "star": "K-스타", "portrait": "붓 초상화"}
     result_ko = {"writing": "작성 중", "done": "완료", "failed": "실패", "timeout": "타임아웃"}
     reason_ko = {"pen_drop": "붓펜 낙하", "network": "로봇 통신 끊김", "timeout": "작성 시간 초과",
                  "robot_error": "로봇 오류", "robot_silent": "로봇 응답 없음", "write_failed": "작성 실패",
@@ -343,6 +344,9 @@ def release_lock():
     return db.release_lock()
 
 
+# ───────────────────────── 붓 초상화 (portrait_api.py) ─────────────────────────
+app.include_router(portrait_api.router)
+
 # ───────────────────────── 화면 파일 ─────────────────────────
 # 폰트: hmi/fonts/ChosunGs.TTF (저장소에 없음, 직접 넣기). 없어도 서버는 뜨고 대체 글꼴로 보인다.
 FONTS_DIR.mkdir(exist_ok=True)
@@ -356,15 +360,33 @@ def main():
     parser.add_argument("--host", default="127.0.0.1",
                         help="기본 127.0.0.1 (이 노트북에서만 접속). API에 인증이 없으므로 0.0.0.0 등으로 외부에 열지 말 것")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--upload-port", type=int, default=portrait_api.UPLOAD_PORT,
+                        help="붓 초상화 휴대폰 업로드 서버 포트 (LAN에 열림, 경로 /p/<토큰> 두 개만). 기본 8001")
+    parser.add_argument("--no-upload", action="store_true",
+                        help="휴대폰 업로드 서버를 켜지 않음 (QR 대신 웹캠만)")
     args = parser.parse_args()
+    portrait_api.UPLOAD_PORT = args.upload_port
 
     db.init_db()
     if not (FONTS_DIR / "ChosunGs.TTF").exists() and not (FONTS_DIR / "ChosunGs.ttf").exists():
         print("⚠ hmi/fonts/ChosunGs.TTF 가 없습니다. 조선궁서체 대신 대체 글꼴로 보입니다. (fonts/README.md 참고)")
     print(f"한석봇 HMI → http://localhost:{args.port}  (종료: Ctrl+C)")
 
+    ok, reason = portrait_api.portrait.available()
+    print("붓 초상화: " + ("준비됨" if ok else f"쓸 수 없음 — {reason}"))
+
+    import asyncio
     import uvicorn
-    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    servers = [uvicorn.Server(uvicorn.Config(app, host=args.host, port=args.port, log_level="warning"))]
+    if not args.no_upload:
+        # 휴대폰이 접속해야 하므로 0.0.0.0. 업로드 앱에는 /p/<토큰> GET·POST만 있다 (DB·관리자 API 없음)
+        servers.append(uvicorn.Server(uvicorn.Config(portrait_api.upload_app, host="0.0.0.0",
+                                                     port=args.upload_port, log_level="warning")))
+        print(f"휴대폰 사진 올리기 → http://{portrait_api.lan_host()}:{args.upload_port}/p/<토큰> (QR로 안내, 같은 와이파이)")
+
+    async def serve():
+        await asyncio.gather(*(s.serve() for s in servers))
+    asyncio.run(serve())
 
 
 if __name__ == "__main__":

@@ -107,6 +107,10 @@ button { font-family: inherit; font-size: inherit; color: inherit; cursor: point
 .paper-svg .guides .num { font-family: var(--sans); font-size: 2.6px; fill: #b0a38c; }
 .paper-svg .guides .dim { font-family: var(--sans); font-size: 3.6px; fill: var(--muted); }
 .paper.over { border-color: var(--red); }
+/* 붓 초상화 획 (paper.js renderPortrait): 작성 중에는 흐린 밑그림 → 그린 획부터 먹색 */
+.paper-svg .pst { fill: none; stroke: var(--ink-deep); stroke-linecap: round; stroke-linejoin: round; }
+.paper-svg.fade .pst { stroke: rgba(29, 26, 23, .09); transition: stroke .9s ease; }
+.paper-svg.fade .pst.inked { stroke: var(--ink-deep); }
 .below { text-align: center; margin-top: 14px; min-height: 64px; }
 .pron { font-size: 26px; letter-spacing: 2px; min-height: 34px; }
 

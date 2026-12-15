@@ -11,7 +11,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 ```
 - **로봇과의 통신은 전부 ROS2 토픽**입니다. 화면이 rosbridge를 거쳐 토픽을 직접 주고받습니다.
 - `server.py`는 화면 파일 제공 + DB(문구, 기록, 붓펜 횟수, 잠금 상태) 전용입니다. 로봇과는 통신하지 않습니다.
-- 로봇 노드는 **토픽 5개**(§2) + **관리자 명령 토픽 2개와 `busy` 상태**(§2-1)만 맞추면 됩니다. rosbridge나 웹 쪽 코드를 고칠 필요는 없습니다.
+- 로봇 노드는 **토픽 5개**(§2) + **관리자 명령 토픽 2개와 `busy` 상태**(§2-1) + **붓 초상화 토픽 1개**(§2-2)만 맞추면 됩니다. rosbridge나 웹 쪽 코드를 고칠 필요는 없습니다.
 - 관리자 로봇 조작은 웹 페이지(`static/js/screens/robot.js`) 하나입니다. PyQt 데스크톱 앱(`admin_qt`)은 쓰지 않기로 해서(2026-12-14) 지웠고, 코드는 **`archive/hmi-admin-pyqt` 브랜치**에 보관했습니다(머지하지 않는 보관용). 토픽명을 바꾸면 `static/js/config.js`, `tools/fake_robot.py`, `tools/mock_rosbridge.py` 세 곳을 같이 바꾸세요.
 
 ---
@@ -91,6 +91,19 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 6-1. 화면은 rosbridge에 딸린 **rosapi**로 2초마다 `/admin_cmd` 구독 노드 수와 서비스 목록을 조회해 `명령 받는 노드 n개`·`정지 서비스 있음/안 보임`을 보여 줍니다. **구독 노드가 0개면 정지 말고 모든 버튼을 막습니다**(로봇 노드가 꺼진 것). `ros2 topic echo`의 숨은 노드는 rosapi가 빼고 돌려주므로 세지 않습니다(QA 실측). rosapi가 없으면 `모름`으로 표시하고 막지 않습니다.
 6-2. Esc = 정지(로봇 조작 페이지가 보일 때. **미리보기 입력칸에 커서가 있어도 정지**하니 입력을 지우려고 Esc를 누르지 마세요). 정지 서비스가 실패하면 원인별 할 일(예: `dsr_msgs2`를 모름 → ws_dsr를 source한 터미널에서 rosbridge 다시 띄우기)을 빨간 경고로 띄우고 닫을 때까지 남깁니다. 명령·결과는 `server.py`가 `hmi/logs/admin_robot.log`에 남깁니다(`POST /api/robot-log`).
 7. 정지 서비스 이름은 드라이버가 `<이름공간>/dsr_controller2/motion/move_stop`으로 만듭니다(두산 서비스 약 230개가 모두 `/dsr01/dsr_controller2/…` 아래. 가상 드라이버 `m0609_rg2_bringup mode:=virtual`에서 확인, 2026-12-14 QA). 예전 문서의 `/dsr01/motion/move_stop`은 틀린 이름이라 정지가 항상 실패했습니다. 실제 로봇(`mode:=real`)도 같을 것으로 보지만 **실기에서 `ros2 service list | grep move_stop`으로 한 번 확인**하세요.
+
+### 2-2. 붓 초상화 (`/TEMP_draw_portrait`)
+
+| 용도 | 임시 토픽명 | 타입 | 방향 | 내용 |
+|---|---|---|---|---|
+| 초상화 작업 | `/TEMP_draw_portrait` | `std_msgs/String` (JSON) | 웹 → 로봇 | `{"id": 기록 id, "name": "사랑해 대한민국", "total": 46, "job": {...}}` (약 10 KB) |
+| 진행률 | `/TEMP_write_progress` (글씨와 같음) | `std_msgs/Int32` | 로봇 → 웹 | 초상화 획을 하나 끝낼 때마다 1, 2 … 획 수, 이어서 글 글자마다 … `total` |
+| 완료 | `/TEMP_write_done` (글씨와 같음) | `std_msgs/Bool` | 로봇 → 웹 | 끝날 때 1번 |
+
+- `job`은 `hmi/portrait.py convert()` 결과입니다. 종이 mm(왼쪽 위 원점, y 아래) 좌표의 초상화 획 `portrait.strokes = [[[x, y, 굵기mm], …], …]`(그리는 순서)과 글 칸 `name.cells = [{ch, x, y, size}]`(세로쓰기, 오른쪽 끝·아래쪽 맞춤). 같은 내용이 `hmi/portraits/<시각>_<토큰>.json`에도 남습니다(원본 사진은 저장 안 함).
+- 로봇 쪽은 `ros2_ws/tools/draw_portrait.py`의 `plan(job, ws, cfg)` → `run(robot, steps, ws, on_progress=…, should_stop=…)`를 부르면 됩니다. `on_progress(n)`이 위 진행률 숫자를 그대로 줍니다. 손으로 돌리기: `python3 ros2_ws/tools/draw_portrait.py hmi/portraits/<파일>.json --plan`(계획만) / `--hover-mm 30`(허공).
+- 글씨와 같은 약속(§2 약속 3·4·8: 한 번에 하나, 쓰는 동안 `writing` 유지, 실패면 `write_done(false)`)을 지킵니다. 초상화 타임아웃은 `config.js PORTRAIT.TIMEOUT_MS`(20분)입니다.
+- 글자 데이터에 없는 글자가 오면 `plan()`이 `ValueError`(글자 데이터에 없음)를 내니 `write_done(false)`를 보내 주세요.
 
 ### 로봇 노드 최소 예시 (rclpy, 시작점으로 쓰세요)
 궤적 실행은 수십 초 걸리므로 **구독 콜백 안에서 직접 쓰면 안 됩니다.** 콜백이 막히면 상태·진행률 발행과 다른 콜백이 멈춥니다.
@@ -326,6 +339,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | 영어 이름 예외 사전 (Stephen → 스티븐) | `static/js/name_dict.js` |
 | 초기 문구·K-스타 데이터 | `seed_data.json` (DB가 비어 있을 때만 들어감) |
 | DB 테이블·쿼리 / API | `db.py` / `server.py` |
+| 붓 초상화: 사진 → 획 변환·배치 / 세션·QR·휴대폰 페이지 / 화면 | `portrait.py` / `portrait_api.py` / `static/js/screens/portrait.js` |
 
 **REST API** (`http://localhost:8000/api/docs`에서 직접 눌러 볼 수 있음)
 | 메서드 | 경로 | 용도 |
@@ -335,7 +349,9 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | GET/POST, PUT/DELETE | `/api/stars`, `/api/stars/{id}` | K-스타 이름 (`tab`: idol/character/drama, `name_ko`는 한글+띄어쓰기만) |
 | GET/POST, DELETE | `/api/exceptions`, `/api/exceptions/{id}` | 예외 글자 (한글 한 글자) |
 | GET, POST | `/api/pen-count`, `/api/pen-count/increment`, `/api/pen-count/reset` | 붓펜 횟수 |
-| GET/POST, PUT | `/api/logs?kind=write\|error`, `/api/logs/{id}` | 작성 기록 생성(`mode`: name/word/star, `text`: 한글)·결과, 기록 조회 |
+| GET/POST, PUT | `/api/logs?kind=write\|error`, `/api/logs/{id}` | 작성 기록 생성(`mode`: name/word/star/portrait, `text`: 한글)·결과, 기록 조회 |
+| GET, POST, DELETE | `/api/portrait/status`, `/api/portrait/layout?name=`, `/api/portrait/sessions`, `/api/portrait/sessions/{token}`, `…/{token}/photo` | 붓 초상화: 준비 여부, 배치, 세션(QR) 만들기·상태·닫기, 웹캠 사진 변환 |
+| GET, POST | `:8001/p/{token}` (LAN, `portrait_api.upload_app`) | 휴대폰 사진 올리기 페이지 (경로 둘뿐, 토큰 10분) |
 | GET | `/api/logs.csv` | 작성+오류 기록 CSV |
 | GET | `/api/stats` | 오늘 작성 건수·붓펜 횟수 |
 | GET/POST | `/api/lock`, `/api/lock/release` | 잠금 상태·걸기·해제 |

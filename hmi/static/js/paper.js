@@ -5,6 +5,7 @@
  *  HS.paper.arrange(text, mode)       글자 배치 → {lines, wrap, cells:[{ch, line, x, y, size}], bbox, ok, errors}
  *  HS.paper.countCells(text)          띄어쓰기 포함 칸 수 (입력 제한 기준, 최대 18칸)
  *  HS.paper.render(el, text, opts)    .paper 요소 안에 SVG(viewBox = 종이 mm)를 그림
+ *  HS.paper.renderPortrait(el, job, opts)  붓 초상화 미리보기 (로봇이 그릴 획 + 오른쪽 아래 이름, hmi/portrait.py job)
  *      opts.guides  'light'(관람객: 여백·글자 칸을 연하게) | 'full'(관리자: 줄 칸·번호·치수까지) | 'none'
  *      opts.fade    true면 글자를 흐린 밑글씨로 (작성 중 화면이 완료한 글자에 .inked를 붙임)
  *      opts.bad     빨간색으로 보일 글자 목록
@@ -212,6 +213,44 @@ HS.paper = (function () {
     box.appendChild(svg);
   }
 
+  /**
+   * 붓 초상화 미리보기: 로봇이 그릴 획(job.portrait.strokes, 종이 mm·굵기 mm) + 오른쪽 아래 이름 (hmi/portrait.py).
+   * 획 하나 = .pst polyline (굵기 = 그 획 점 굵기 평균), 이름 글자 = .ch. 진행률 순서 = 획 순서 → 이름 순서.
+   * @param {HTMLElement} box   .paper 요소
+   * @param {object} job        portrait.py convert() 결과 (없으면 빈 종이)
+   * @param {object} opts       {fade: 흐린 밑그림(작성 중), guides: 'light'|'none'}
+   */
+  function renderPortrait(box, job, opts = {}) {
+    const { fade = false, guides = 'light' } = opts;
+    const L = layout();
+    box.textContent = '';
+    box.classList.toggle('empty', !job);
+    box.classList.remove('over');
+    const svg = el('svg', { viewBox: `0 0 ${L.pw} ${L.ph}`, class: `paper-svg portrait-svg g-${guides}${fade ? ' fade' : ''}` });
+    if (guides !== 'none') {
+      const g = el('g', { class: 'guides' });
+      g.appendChild(el('rect', { class: 'area', x: L.ax, y: L.ay, width: L.aw, height: L.ah }));
+      if (job && job.portrait.box && !job.portrait.strokes.length) {   // 사진 전: 초상화가 들어갈 칸
+        const [bx, by, bs] = job.portrait.box;
+        g.appendChild(el('rect', { class: 'cell pbox', x: bx, y: by, width: bs, height: bs }));
+      }
+      (job ? job.name.cells : []).forEach((c) => g.appendChild(el('rect', { class: 'cell', x: c.x, y: c.y, width: c.size, height: c.size })));
+      svg.appendChild(g);
+    }
+    if (job) {
+      const ink = el('g', { class: 'ink' });
+      job.portrait.strokes.forEach((st) => {
+        const w = st.reduce((a, p) => a + p[2], 0) / st.length;
+        ink.appendChild(el('polyline', { class: 'pst', points: st.map((p) => `${p[0]},${p[1]}`).join(' '), 'stroke-width': w.toFixed(2) }));
+      });
+      job.name.cells.forEach((c) => ink.appendChild(el('text', {
+        class: 'ch', x: c.x + c.size / 2, y: c.y + 0.88 * c.size, 'font-size': c.size, 'text-anchor': 'middle',
+      }, c.ch)));
+      svg.appendChild(ink);
+    }
+    box.appendChild(svg);
+  }
+
   /** layout.json이 있으면 읽어 둔다 (없으면 config.js 값). 읽은 뒤 화면을 다시 그리도록 콜백. */
   async function load(onChange) {
     try {
@@ -223,5 +262,5 @@ HS.paper = (function () {
     } catch (_) { /* 파일 없음: config.js 값 사용 */ }
   }
 
-  return { layout, arrange, countCells, clean, render, load };
+  return { layout, arrange, countCells, clean, render, renderPortrait, load };
 })();

@@ -8,7 +8,9 @@
  *   ※ 쓰는 동안 busy=true → 새 전송 막음(중복 전송 방지)
  *   ※ WRITE_TIMEOUT_MS 안에 완료 신호가 없으면 'timeout' 잠금
  *
- * job 객체: { mode:'name'|'word'|'star', text, pron, meaning, proverb?, proverbEn?, proverbKind? }
+ * job 객체: { mode:'name'|'word'|'star'|'portrait', text, pron, meaning, proverb?, proverbEn?, proverbKind?, portrait? }
+ *   mode 'portrait'(붓 초상화): text = 이름, portrait = hmi/portrait.py job. /draw_portrait로 보내고
+ *   진행률 n = 그린 획 수(+ 이름 글자 수), 끝 = portrait.total. 타임아웃은 PORTRAIT.TIMEOUT_MS
  */
 window.HS = window.HS || {};
 HS.screens = HS.screens || {};
@@ -72,9 +74,15 @@ HS.writing = (function () {
   function clearJob() { localStorage.removeItem(LS_JOB); }
   function loadJob() { try { return JSON.parse(localStorage.getItem(LS_JOB)); } catch (_) { return null; } }
 
+  const isPortrait = (j) => !!(j && j.mode === 'portrait' && j.portrait);
+  /** 진행률 끝 값: 글씨 = 공백 뺀 글자 수, 초상화 = 획 수 + 이름 글자 수 */
+  const totalOf = (j) => isPortrait(j) ? j.portrait.total : HS.hangul.countChars(j.text);
+  const timeoutOf = (j) => isPortrait(j) ? HS.CONFIG.PORTRAIT.TIMEOUT_MS : HS.CONFIG.WRITE_TIMEOUT_MS;
+
   function startTimeout(ms) {
     clearTimeout(timeoutTimer);
-    timeoutTimer = setTimeout(() => HS.lock.lock('timeout', `${HS.CONFIG.WRITE_TIMEOUT_MS / 1000}초 안에 완료 신호 없음`), ms);
+    const limit = timeoutOf(job);
+    timeoutTimer = setTimeout(() => HS.lock.lock('timeout', `${limit / 1000}초 안에 완료 신호 없음`), ms);
   }
 
   /** 로봇에 쓰기를 요청한다. 화면들(name/word/star)의 '확인' 버튼이 부른다. */
@@ -97,7 +105,7 @@ HS.writing = (function () {
     }
     busy = true;
     job = j;
-    total = HS.hangul.countChars(j.text);
+    total = totalOf(j);
     logId = null;
     orphan = null;
     // 서버가 꺼진 사이 밀린 기록부터 보낸다. 먼저 보내야 이전 작업이 '완료 신호 없이 다음 작업 시작'(실패)으로 바뀌지 않는다.
@@ -116,7 +124,11 @@ HS.writing = (function () {
     if (!busy) return;                                   // 기록을 만드는 사이에 잠금이 걸린 경우
 
     // TODO(통합): 로봇 노드가 받는 형식 확인 — 지금은 std_msgs/String에 한글 문자열을 그대로(공백 포함) 넣는다.
-    if (!HS.ros.sendWriteText(j.text)) {
+    // 초상화: {id, name, total, job} JSON (INTEGRATION.md §2-2). 글씨: 문자열 그대로
+    const sent = isPortrait(j)
+      ? HS.ros.sendPortrait({ id: logId, name: j.text, total, job: j.portrait })
+      : HS.ros.sendWriteText(j.text);
+    if (!sent) {
       busy = false;
       finishLog('failed', '전송 실패');
       HS.lock.lock('network', '전송 실패');
@@ -124,7 +136,7 @@ HS.writing = (function () {
     }
     saveJob();
     HS.app.go('writing', j);
-    startTimeout(HS.CONFIG.WRITE_TIMEOUT_MS);
+    startTimeout(timeoutOf(j));
   }
 
   /**
@@ -135,10 +147,10 @@ HS.writing = (function () {
   function resume() {
     const saved = loadJob();
     if (!saved || !saved.job) return false;
-    const left = HS.CONFIG.WRITE_TIMEOUT_MS - (Date.now() - saved.startedAt);
+    const left = timeoutOf(saved.job) - (Date.now() - saved.startedAt);
     job = saved.job;
     logId = saved.logId;
-    total = HS.hangul.countChars(job.text);
+    total = totalOf(job);
     busy = true;
     if (left <= 0 || HS.lock.isLocked()) {
       HS.lock.isLocked() ? abort(HS.lock.state()) : HS.lock.lock('timeout', '새로고침 후 완료 신호 없음');
@@ -231,21 +243,27 @@ HS.writing = (function () {
   }
 
   /** 작성 중 화면 그리기: A5 종이 칸 위치에 흐린 밑글씨(SVG), 완료한 글자는 .inked (먹색) */
-  function build(text) {
-    HS.ui.setPaper($('#writePaper'), text, { fade: true });
+  function build(j) {
+    if (isPortrait(j)) HS.paper.renderPortrait($('#writePaper'), j.portrait, { fade: true });
+    else HS.ui.setPaper($('#writePaper'), j.text, { fade: true });
   }
 
   function render(n) {
-    const chars = $$('#writePaper .ch');
-    chars.forEach((el, i) => el.classList.toggle('inked', i < n));
+    // 초상화: 획(.pst) 다음 이름 글자(.ch) 순서 = 로봇 진행률 순서
+    const els = $$('#writePaper .pst, #writePaper .ch');
+    els.forEach((el, i) => el.classList.toggle('inked', i < n));
     $('#writeBar').style.width = total ? (n / total) * 100 + '%' : '0%';
-    $('#writeCount').textContent = `${n} / ${total} 글자 · 잠시만 기다려 주세요 · Please wait`;
+    $('#writeCount').textContent = isPortrait(job)
+      ? `${n} / ${total} 획 · 잠시만 기다려 주세요 · Please wait`
+      : `${n} / ${total} 글자 · 잠시만 기다려 주세요 · Please wait`;
   }
 
   // 화면 등록
   HS.screens.writing = {
     enter(j) {
-      build(j.text);
+      build(j);
+      $('#scr-writing .writing-ko').textContent = isPortrait(j) ? '로봇이 붓으로 얼굴을 그리고 있어요' : '로봇이 한 획씩 쓰고 있어요';
+      $('#scr-writing .writing-en').textContent = isPortrait(j) ? 'The robot is drawing your portrait with a brush' : 'The robot is writing, stroke by stroke';
       const hasProverb = j.mode === 'word' && j.proverb;   // 추천 문구일 때만
       $('#writeProverb').hidden = !hasProverb;
       $('#writeProverbKo').textContent = hasProverb ? `“${j.proverb}”` : '';

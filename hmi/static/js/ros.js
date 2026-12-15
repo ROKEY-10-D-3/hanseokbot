@@ -90,6 +90,11 @@ HS.ros = (function () {
     topics.status = mk(T.ROBOT_STATUS);
     topics.status.subscribe((m) => { robotStatus = String(m.data); emit('robot', robotStatus); });
 
+    if (T.DRAW_PORTRAIT) {
+      topics.portrait = mk(T.DRAW_PORTRAIT);
+      topics.portrait.advertise();
+    }
+
     topics.adminCmd = mk(T.ADMIN_CMD);
     topics.adminCmd.advertise();
 
@@ -171,8 +176,15 @@ HS.ros = (function () {
     return true;
   }
 
+  /** 붓 초상화 작업 보내기 (JSON 문자열). 진행률·완료는 글씨와 같은 토픽으로 돌아온다. */
+  function sendPortrait(obj) {
+    if (state !== 'connected' || !topics.portrait) return false;
+    topics.portrait.publish(new ROSLIB.Message({ data: JSON.stringify(obj) }));
+    return true;
+  }
+
   return {
-    connect, on, sendWriteText, sendAdminCmd, callStop, probe,
+    connect, on, sendWriteText, sendPortrait, sendAdminCmd, callStop, probe,
     state: () => state,
     everConnected: () => everConnected,
     robotStatus: () => robotStatus,

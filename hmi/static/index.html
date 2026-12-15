@@ -62,6 +62,11 @@
             <div class="card-ko">K-스타 이름 쓰기</div>
             <div class="card-en">K-pop &amp; K-drama names</div>
           </button>
+          <button class="card card-portrait" data-go="portrait" id="cardPortrait">
+            <div class="brush">畵</div>
+            <div class="card-ko">붓 초상화</div>
+            <div class="card-en">Brush portrait</div>
+          </button>
         </div>
         <div class="quote">
           <div class="gs quote-ko">나랏말싸미 듕귁에 달아 … 새로 스믈여덟 자를 맹가노니</div>
@@ -135,6 +140,68 @@
             <div id="starPron" class="pron"></div>
             <div id="starInfo" class="sub"></div>
           </div>
+        </div>
+      </div>
+
+      <!-- ③-2 붓 초상화: 이름 → 사진(웹캠 또는 휴대폰 QR) → 미리보기 → 그리기 (screens/portrait.js) -->
+      <div class="screen split" id="scr-portrait">
+        <div class="left">
+          <div class="scr-title"><span class="gs">붓 초상화</span> <span class="sub">Brush portrait</span><button class="back-link" data-back>← 뒤로 · Back</button></div>
+          <ol class="pt-steps"><li data-step="name">글 · Text</li><li data-step="photo">사진 · Photo</li><li data-step="preview">확인 · Preview</li></ol>
+
+          <!-- 1) 이름 -->
+          <div class="pt-pane" data-pane="name">
+            <label class="lbl" for="ptName">이름이나 짧은 글 · Your name or a short phrase <span id="ptNameCount" class="pt-counter"></span></label>
+            <input id="ptName" name="hs-ptName" type="text" autocapitalize="off" autocorrect="off" data-lpignore="true" data-1p-ignore lang="ko" class="input" autocomplete="off" spellcheck="false" maxlength="30" placeholder="Michael / 홍길동 / 사랑해">
+            <div class="hint">그림 오른쪽에 세로로 붓글씨로 써 드려요 (띄어쓰기 빼고 8글자까지) · Written vertically beside your portrait, up to 8 letters</div>
+            <div id="ptConvBox" class="conv" hidden>
+              <div class="arrow">↓</div>
+              <label class="lbl" for="ptNameKo">한글 이름 (수정 가능) · Edit if needed</label>
+              <input id="ptNameKo" name="hs-ptNameKo" type="text" autocapitalize="off" autocorrect="off" data-lpignore="true" data-1p-ignore lang="ko" class="input input-edit" autocomplete="off" spellcheck="false" maxlength="30">
+            </div>
+            <div id="ptNameErr" class="err"></div>
+            <div class="grow"></div>
+            <button id="ptNameOk" class="btn" disabled>다음 · Next</button>
+          </div>
+
+          <!-- 2) 사진: 웹캠(기본) 또는 휴대폰 QR(보조) -->
+          <div class="pt-pane" data-pane="photo" hidden>
+            <button id="ptShoot" class="btn pt-shoot">📷 여기서 찍기 · Take a photo here</button>
+            <div class="hint">화면 위 카메라를 보고 정면으로 앉아 주세요 · Look at the camera above the screen</div>
+            <div class="pt-or">또는 휴대폰 사진으로 · Or use a photo from your phone</div>
+            <div class="pt-qr-row">
+              <div id="ptQr" class="pt-qr"></div>
+              <div class="pt-qr-text">
+                <div>휴대폰 카메라로 QR을 찍고 사진 한 장을 올려 주세요</div>
+                <div class="sub">Scan the QR code and upload one photo (same Wi-Fi)</div>
+                <div id="ptUrl" class="pt-url"></div>
+              </div>
+            </div>
+            <div id="ptPhotoMsg" class="pt-msg"></div>
+            <div class="grow"></div>
+            <button id="ptBackName" class="btn btn-sub">← 이름 고치기 · Change name</button>
+          </div>
+
+          <!-- 3) 미리보기 -->
+          <div class="pt-pane" data-pane="preview" hidden>
+            <div class="gs pt-preview-ko">이렇게 그려 드릴게요</div>
+            <div class="sub">This is what the robot will draw</div>
+            <div id="ptStats" class="pt-msg"></div>
+            <div class="grow"></div>
+            <div class="pt-btns">
+              <button id="ptRetake" class="btn btn-sub">다시 찍기 · Retake</button>
+              <button id="ptDraw" class="btn">이대로 그리기 · Draw it</button>
+            </div>
+          </div>
+        </div>
+        <div class="right">
+          <div class="pt-view">
+            <div id="ptPaper" class="paper"></div>
+            <video id="ptVideo" class="pt-video" autoplay playsinline muted hidden></video>
+            <div id="ptCount" class="pt-count" hidden></div>
+            <div id="ptBusy" class="pt-busy" hidden>붓 그림으로 바꾸는 중… · Converting…</div>
+          </div>
+          <div class="below"><div id="ptBelow" class="sub"></div></div>
         </div>
       </div>
 
@@ -374,6 +441,7 @@
 <script src="js/screens/name.js"></script>
 <script src="js/screens/word.js"></script>
 <script src="js/screens/star.js"></script>
+<script src="js/screens/portrait.js"></script>
 <script src="js/screens/writing.js"></script>
 <script src="js/screens/done.js"></script>
 <script src="js/screens/admin.js"></script>
