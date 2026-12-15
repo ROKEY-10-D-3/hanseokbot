@@ -1,7 +1,7 @@
 """hmi_topics.py — 로봇 노드 ↔ HMI 화면 토픽 이름 (한 곳에서만 정한다).
 
 결정 2026-12-14: 토픽은 /hanseokbot/ 아래 (두산 드라이버 /dsr01과 분리).
-화면 쪽 같은 값: hmi/static/js/config.js TOPICS, hmi/tools/fake_robot.py, hmi/tools/mock_rosbridge.py.
+화면 쪽 같은 값: hmi/static/js/config.js TOPICS, hmi/admin_qt/config.py TOPICS(관리자), hmi/tools/fake_robot.py, hmi/tools/mock_rosbridge.py.
 규약 설명: hmi/INTEGRATION.md §2, §2-1.
 """
 NS = '/hanseokbot'
@@ -16,7 +16,11 @@ TOPICS = {
     'admin_result': (f'{NS}/admin_result', 'std_msgs/String'),     # 로봇 → 화면, JSON {"id","cmd","ok","msg"}
     'write_rejected': (f'{NS}/write_rejected', 'std_msgs/String'), # 로봇 → 화면, 움직이기 전 거절 이유 (화면은 잠그지 않음)
     'robot_detail': (f'{NS}/robot_detail', 'std_msgs/String'),     # 로봇 → (관리자), JSON 상세 상태. 화면 표시는 나중
+    'draw_portrait': (f'{NS}/draw_portrait', 'std_msgs/String'),   # 화면 → 로봇, JSON {"id","name","total","job"} (12/15 #27). 노드는 아직 안 받음
 }
+
+# 관리자 명령·결과는 웹이 아니라 PyQt 앱(hmi/admin_qt/config.py)이 쓴다 (12/15 #27, 웹 로봇 조작 제거)
+ADMIN_KEYS = ('admin_cmd', 'admin_result')
 
 # ⚠ 1초 상태 발행 (robot_status). 화면은 이 상태가 ROBOT_STATUS_STALE_MS(hmi/static/js/config.js, 5000 ms,
 #   2026-12-14 사용자 결정) 동안 안 오면 '로봇 응답 없음'으로 잠근다. 이 주기를 늘리거나 발행을 없애면 화면이

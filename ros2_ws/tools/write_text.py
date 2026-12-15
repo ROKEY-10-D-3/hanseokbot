@@ -1,5 +1,11 @@
 """Write a short text with the brush pen, centered on the paper (test script).
 
+붓펜은 기본으로 기울여 깊게 잡은 상태 (2026-12-15, robot.yaml tilt_grip, pen_station.py pick과 같은 자세): 모든 이동을
+그 자세(A 90, B 180 − 30, C 90)로 하고, 붓펜은 수직 그대로라 붓 끝 높이 계산은 같으며 손끝 아래 붓펜 길이만 짧다
+(calibrate.py pen --touch를 기울여 잡은 채로 잰 값, 없으면 잡는 z − 거치대 붓 끝 계산값 + 경고). --vertical = 예전 수직 잡기.
+세로획 끝처리 --end hold(D2 수로, 기본)/needle(D1 현침)/off, 역입 --reverse-mm(서예식 굵기 맞춤 기본).
+
+
   python3 ros2_ws/tools/write_text.py              # 가나다, home → write → home
   python3 ros2_ws/tools/write_text.py 한석봇 --plan                          # 배치·획만 출력 (로봇 안 움직임)
   python3 ros2_ws/tools/write_text.py "사랑해 대한민국" --hover-mm 30        # 30 mm 위 허공 시험
@@ -309,6 +315,59 @@ def reverse_entry(st, ws, offset, dist=1.5, side=0.4, ratio=0.5, min_len=None):
     return [(ax, ay, W.pen_z(flat, ax, ay, press), press)] + list(st)
 
 
+def head_width(st, offset, lut_rows, within=3.0):
+    """Font target width [mm] at a stroke's head = width (measured table) at the deepest press within the first
+    `within` mm, BEFORE the start slope thins the head. No table → None."""
+    if not lut_rows or len(st) < 2:
+        return None
+    c = _cum(st)
+    d = max(p[3] - offset for p, ci in zip(st, c) if ci <= within)
+    dd = [r['depth_mm'] for r in lut_rows]
+    ww = list(np.maximum.accumulate([r['width_mm'] for r in lut_rows]))
+    return float(np.interp(d, dd, ww))
+
+
+def reverse_back(st, ws, offset, width, k=0.5, max_mm=1.5, side_k=0.12, depth=0.2, min_seg=MIN_SEG_MM):
+    """역입, 서예 방식 (逆锋入笔, Guo 2025), 획 굵기에 맞춤 (12/14 실기: 고정 1~2.5 mm·옆 0.5 mm는 가는 획 머리
+    밖으로 궤적이 드러남 → 굵기 비례로).
+    The brush lands INSIDE the stroke a little ahead of the start S (P), sweeps backwards PAST S by
+    d = k × head width (capped at max_mm) to B at a shallow depth (`depth` mm below first ink), then writes the
+    stroke on from its second point (S itself is skipped). So the reverse goes only about half the head width
+    behind S (inside the font's rounded head) and the landing mark is covered by the stroke.
+    Segment lengths stay >= min_seg (movesx constant speed, 12/13 ⑤): P sits a = max(0.3, min_seg − d) mm ahead of S.
+    Sideways: P is e = side_k × width to the right, B e to the left (u = stroke direction), so the turn at B is
+    about 165° rather than a full 180° fold (12/13 ⑪) while staying inside the stroke.
+    → (stroke, d) — unchanged and d = 0 when the head is too thin/short or there is no width."""
+    if not width or len(st) < 3:
+        return list(st), 0.0
+    j = 1
+    while j < len(st) and math.hypot(st[j][0] - st[0][0], st[j][1] - st[0][1]) < 1.0:
+        j += 1
+    if j >= len(st):
+        return list(st), 0.0
+    dx, dy = st[j][0] - st[0][0], st[j][1] - st[0][1]
+    n = math.hypot(dx, dy)
+    ux, uy = dx / n, dy / n
+    nx, ny = -uy, ux                                     # left of the stroke direction
+    d = min(max_mm, k * width)
+    if d < 0.2:
+        return list(st), 0.0
+    a = max(0.3, min_seg - d)
+    e = side_k * width
+    sx, sy = st[0][0], st[0][1]
+    px, py = sx + a * ux - e * nx, sy + a * uy - e * ny
+    bx, by = sx - d * ux + e * nx, sy - d * uy + e * ny
+    rest = list(st[1:])
+    while rest and math.hypot(rest[0][0] - bx, rest[0][1] - by) < min_seg:
+        rest.pop(0)
+    if len(rest) < 1:
+        return list(st), 0.0
+    flat = {**ws, 'pen_zero': None}
+    p0 = (px, py, W.pen_z(flat, px, py, st[0][3]), st[0][3])           # land at the start's depth (first ink)
+    press = offset + max(0.0, depth)
+    return [p0, (bx, by, W.pen_z(flat, bx, by, press), press)] + rest, d
+
+
 def _cum(st):
     c = [0.0]
     for a, b in zip(st, st[1:]):
@@ -331,6 +390,28 @@ def vertical_stroke(st, ws, min_len=5.0, ratio=2.5, straight=0.85):
     d = np.array([st[-1][0] - st[0][0], st[-1][1] - st[0][1]])
     dv, dh = float(d @ down), float(d @ right)
     return dv >= min_len and abs(dh) * ratio < dv
+
+
+def needle_end(st, offset, taper):
+    """세로획 끝처리 D1 현침 (write_text_vtest.py와 같음): over the last `taper` mm (at most half the stroke) the depth
+    falls in a straight line from its value there to 0 at the end; the brush keeps moving while it lifts slowly
+    (the font's own tail is about 5 mm). Normal exit (ahead of the end). 12/14 '사' test (vertical grip): the
+    hooked tail stayed — tried again here with the tilted, deeper grip. z follows the press change."""
+    c = _cum(st)
+    L = c[-1]
+    taper = min(taper, 0.5 * L)
+    if taper <= 0 or len(st) < 2:
+        return list(st)
+    i = next(k for k in range(1, len(st)) if c[k] >= L - taper)
+    f = 0.0 if c[i] == c[i - 1] else (L - taper - c[i - 1]) / (c[i] - c[i - 1])
+    d0 = st[i - 1][3] + f * (st[i][3] - st[i - 1][3]) - offset
+    out = []
+    for p, ci in zip(st, c):
+        if ci >= L - taper:
+            press = offset + max(0.0, d0 * (L - ci) / taper)
+            p = (p[0], p[1], p[2] + (p[3] - press), press) + tuple(p[4:])
+        out.append(p)
+    return out
 
 
 def hold_end(st, offset, keep):
@@ -444,8 +525,8 @@ def stroke_path(st, lead, lift, min_dir=1.0, ink_z=None, exit_lead=None):
 
 def warmup_strokes(ws, press, length=20.0, top_mm=15.0, n=1, gap=5.0, step=1.5):
     """길들이기 선 (12/13 ③: 처음 긋는 선이 가늚 = 붓이 덜 풀림): n short horizontal lines top_mm below the paper
-    top (in the top margin: margin 20 mm, the first row's ink starts a little below it), centred left-right as a
-    group (the paper's corner fixtures are at the corners), gap mm apart. → strokes [(x, y, z, press), ...] like
+    top, centred left-right as a group (the paper's corner fixtures are at the corners), gap mm apart. Where:
+    place_warmup() (inside the writing area since 2026-12-15 — the margin is never inked). → strokes [(x, y, z, press), ...] like
     plan_text's. press is plane-relative."""
     w = ws['workspace']
     pw, ph = w['size_mm']
@@ -464,6 +545,56 @@ def warmup_strokes(ws, press, length=20.0, top_mm=15.0, n=1, gap=5.0, step=1.5):
 
 
 
+WARMUP_EDGE_MM = 2.0      # 길들이기 선 중심: 쓰기 영역 위·아래 가장자리에서 이만큼 안쪽 (선 반폭 약 0.75 mm + 여유)
+WARMUP_CLEAR_MM = 3.0     # 길들이기 선 중심 ↔ 글자 중심선 최소 거리 (두 먹 반폭 약 0.75 + 1.0 + 여유)
+
+
+def place_warmup(ws, strokes, press, length, n, top_mm=None):
+    """길들이기 선 위치 고르기 (2026-12-15, 여백 25 mm·여백에는 붓펜이 닿지 않음): inside the writing area, first the
+    top band (WARMUP_EDGE_MM below the area's top edge), else the bottom band, whichever is >= WARMUP_CLEAR_MM away
+    from every glyph point; top_mm given → only that (must be inside the area). → (strokes, top_mm, clearance).
+    No room (e.g. 3 full rows) → SystemExit: write without --warmup or warm up on a test sheet."""
+    u0, v0, u1, v1 = W.writing_area(ws)
+    ph = ws['workspace']['size_mm'][1]
+    lo, hi = (ph - v1) + WARMUP_EDGE_MM, (ph - v0) - WARMUP_EDGE_MM        # allowed top_mm range (from the paper top)
+    cands = [top_mm] if top_mm is not None else [lo, hi]
+    for t in cands:
+        if not lo - 1e-9 <= t <= hi + 1e-9:
+            raise SystemExit(f'--warmup-top-mm {t:g}: 쓰기 영역 안({lo:g}~{hi:g} mm)이어야 함 (여백에는 붓펜이 닿지 않음)')
+        warm = warmup_strokes(ws, press, length, t, n)
+        gap = clearance(strokes, warm) if strokes else math.inf
+        if gap >= WARMUP_CLEAR_MM:
+            return warm, t, gap
+    raise SystemExit(f'길들이기 선을 놓을 빈 곳이 없음 (쓰기 영역 위·아래 모두 글자와 {WARMUP_CLEAR_MM:g} mm 안): '
+                     f'--warmup 없이 쓰거나, 시험 종이에서 길들인 뒤 작품 종이로 바꾸기')
+
+
+def ink_outside(ws, groups, offset, lut_rows=None, tol=0.05):
+    """여백 침범 검사 (2026-12-15): every point that leaves ink (press > first-ink offset) must keep its ink disc
+    (half the width at that depth: measured table, else 0.6 mm) inside the writing area. groups: {name: strokes}.
+    → [(name, stroke no., u, v, mm into the margin)] (empty = OK)."""
+    u0, v0, u1, v1 = W.writing_area(ws)
+    if lut_rows:
+        dd = [r['depth_mm'] for r in lut_rows]
+        ww = list(np.maximum.accumulate([r['width_mm'] for r in lut_rows]))
+        half = lambda d: float(np.interp(d, dd, ww)) / 2                    # noqa: E731
+    else:
+        half = lambda d: 0.6                                                # noqa: E731
+    bad = []
+    for name, sts in groups.items():
+        for k, st in enumerate(sts or [], 1):
+            for p in st:
+                d = p[3] - offset
+                if d <= 1e-6:
+                    continue
+                u, v = W.base_to_paper(ws, p[0], p[1])
+                r = half(d)
+                over = max(u0 - (u - r), (u + r) - u1, v0 - (v - r), (v + r) - v1)
+                if over > tol:
+                    bad.append((name, k, u, v, over))
+    return bad
+
+
 def mark_strokes(ws, press, arm=4.0, step=2.0):
     """기준 표식 (12/13, 사진 측정용 — 로봇은 카메라를 쓰지 않음, 사진은 오프라인 채점만): an L at each corner of the
     writing area (paper inset margin_mm on every side), arms arm mm pointing INTO the area along its edges. Inward
@@ -475,6 +606,7 @@ def mark_strokes(ws, press, arm=4.0, step=2.0):
     m, (pw, ph) = w['margin_mm'], w['size_mm']
     flat = {**ws, 'pen_zero': None}
     k = max(1, int(round(arm / step)))
+    m += W.MARK_INSET_MM               # 2026-12-15: ㄱ자 꼭짓점을 조금 안쪽으로 → 먹이 여백에 안 닿음 (score_photo도 같은 값)
     corners = [(m, ph - m, 1, -1), (pw - m, ph - m, -1, -1), (pw - m, m, -1, 1), (m, m, 1, 1)]
     out = []
     for u, v, du, dv in corners:
@@ -533,27 +665,44 @@ def main():
                     help='획 끝 들기(12/13 저녁, 시험): 이탈점을 끝점 뒤 MM에 둠(기본: --lead-mm). 0 = 끝점 바로 위로 들기. '
                          '로그상 끝점 뒤 약 0.5 mm까지 닿아 있었음(앞으로 가면서 올라감). 이탈 구간이 1.05 mm보다 짧으면 더 높이 듦')
     ap.add_argument('--marks', action='store_true',
-                    help='기준 표식: 쓰기 영역 네 꼭짓점(여백 20 mm 선)에 안쪽으로 뻗는 ㄱ자 4개를 글씨 전에 그음. '
+                    help='기준 표식: 쓰기 영역 네 꼭짓점(여백선에서 0.75 mm 안쪽)에 안쪽으로 뻗는 ㄱ자 4개를 글씨 전에 그음. '
                          '사진 채점(오프라인)에서 호모그래피 기준점. 글자와 가까우면 경고. 기본 끔')
     ap.add_argument('--marks-arm', type=float, default=4.0, help='기준 표식 팔 길이 [mm] (기본 4)')
     ap.add_argument('--marks-depth', type=float, default=1.0, help='기준 표식 깊이 [mm, 0점 기준] (기본 1.0)')
     ap.add_argument('--warmup', action='store_true',
-                    help='길들이기 선: 글씨 전에 종이 위쪽 여백 가운데에 짧은 가로선 1개 (12/13 ③ 첫 선이 가늚). 기본 끔')
+                    help='길들이기 선: 글씨 전에 쓰기 영역 안 위쪽(또는 아래쪽) 가장자리 가운데에 짧은 가로선 1개 (12/13 ③ 첫 선이 가늚, 12/15 여백에서 쓰기 영역 안으로). 기본 끔')
     ap.add_argument('--warmup-mm', type=float, default=20.0, help='길들이기 선 길이 [mm] (기본 20)')
     ap.add_argument('--warmup-depth', type=float, default=1.6, help='길들이기 선 깊이 [mm, 0점 기준] (기본 1.6)')
     ap.add_argument('--warmup-n', type=int, default=1, help='길들이기 선 개수 (가로로 나란히, 붓이 말랐으면 3)')
-    ap.add_argument('--warmup-top-mm', type=float, default=15.0,
-                    help='길들이기 선 위치: 종이 위 끝에서 [mm] (기본 15, 여백 20 안쪽. 첫 줄 글자가 가까우면 줄이기)')
+    ap.add_argument('--warmup-top-mm', type=float, default=None,
+                    help='길들이기 선 위치: 종이 위 끝에서 [mm] (기본: 쓰기 영역 안 위쪽 가장자리, 글자와 가까우면 아래쪽 가장자리. '
+                         '여백에는 긋지 않음, 2026-12-15)')
     ap.add_argument('--start-slope', type=float, default=0.5, metavar='A',
                     help='시작 깊이 경사 (경로 v2 B1, 기본 0.5 — 12/13 채택, 0 = 끔): 시작점에서 첫 먹 깊이로 닿고 획 안에서 '
                          '깊이 ≤ A × 시작점에서 거리[mm]로 점점 누름 (시험 0.5·1.0). --land-mm을 안 주면 0.5로 '
                          '(진입을 시작점 바로 위로 낮춤)')
     ap.add_argument('--reverse-mm', type=float, default=0.0, metavar='MM',
-                    help='역입 (시험, 기본 0 = 끔): 획 시작점에서 진행 방향으로 MM 앞(살짝 위쪽)에 먼저 가볍게 닿아 '
-                         '시작점으로 거슬러 간 뒤 획을 씀. 닿는 자국이 획 안에 묻힘. 시험 1.5. 획이 2×MM보다 짧으면 그대로')
-    ap.add_argument('--reverse-ratio', type=float, default=0.5, help='역입 첫 점 깊이 = 시작 깊이 × 이 값 (기본 0.5)')
+                    help='역입 켜기 (기본 0 = 끔). 서예식(기본)에서는 시작점 뒤로 가는 거리의 최대값 [mm] (실제 = 머리 굵기 × '
+                         '--reverse-k), 예전 방식(--reverse-style ahead)에서는 시작점 앞 거리. 예: 1.5')
+    ap.add_argument('--reverse-ratio', type=float, default=0.5,
+                    help='예전 방식(--reverse-style ahead)만: 역입 첫 점 깊이 = 시작 깊이 × 이 값 (기본 0.5. 시작 깊이 경사가 켜져 있으면 시작 깊이가 0이라 효과 없음)')
+    ap.add_argument('--reverse-style', choices=('back', 'ahead'), default='back',
+                    help='역입 방식: back = 서예식(기본, 12/14): 시작점에 닿아 획 반대쪽(뒤)으로 --reverse-mm 갔다가 돌아와 획 / '
+                         'ahead = 예전 방식: 시작점 앞에 먼저 닿아 시작점으로 거슬러 감')
+    ap.add_argument('--reverse-k', type=float, default=0.5, metavar='K',
+                    help='서예식 역입: 시작점 뒤로 가는 거리 = 획 머리 굵기 × K (기본 0.5 = 머리 반지름만큼, 폰트 머리 안). '
+                         '--reverse-mm은 그 최대값')
+    ap.add_argument('--reverse-side-k', type=float, default=0.12, metavar='K',
+                    help='서예식 역입: 옆으로 비키는 폭 = 머리 굵기 × K (기본 0.12, 꺾임이 180°로 접히지 않을 만큼만)')
+    ap.add_argument('--reverse-depth', type=float, default=0.2, metavar='MM',
+                    help='서예식 역입에서 뒤로 간 점의 깊이 [mm, 0점 기준] (기본 0.2 = 아주 얕게, Guo 2025: 역입은 최소 누름)')
     ap.add_argument('--drag-k', type=float, default=0.0, metavar='K',
                     help='끌림 보상: 붓끝이 뒤로 처지는 거리 = K × 깊이[mm]만큼 경로를 진행 방향으로 앞당김 (0 = 끔, 시험 0.6·1.2)')
+    ap.add_argument('--end', choices=('hold', 'needle', 'off'), default='hold',
+                    help='세로획 끝처리 방식: hold = D2 수로(기본, --end-hold) / needle = D1 현침(--needle-mm에 걸쳐 천천히 들기) / '
+                         'off = 데이터 그대로')
+    ap.add_argument('--needle-mm', type=float, default=8.0, metavar='MM',
+                    help='D1 현침: 끝에서 깊이를 0까지 줄이는 길이 [mm] (기본 8, 짧은 획은 길이의 절반까지)')
     ap.add_argument('--end-hold', type=float, default=0.8, metavar='K',
                     help='세로획 끝처리 (D2 수로, 12/14 채택, 기본 0.8, 0 = 끔): 세로획(아래로 5 mm 이상, 수직 ±22°)은 끝 쪽 최대 '
                          '깊이 × K를 끝까지 유지하고 끝점 바로 위로 들기. 움직이며 들 때 생기던 갈고리 꼬리를 없앰. '
@@ -567,6 +716,15 @@ def main():
     ap.add_argument('--log-file', help='속도 기록 CSV 경로 (기본 ros2_ws/logs/write_<시각>.csv)')
     ap.add_argument('--glyphs', help='글자 데이터 파일 (기본 glyph_data 채택안)')
     ap.add_argument('--plan', action='store_true', help='로봇을 움직이지 않고 배치·획만 출력')
+    ap.add_argument('--vertical', action='store_true',
+                    help='예전 수직 잡기로 씀 (자세 robot.orientation, 붓펜 길이 pen.length_mm). 기본은 기울여 깊게 잡기 '
+                         '(robot.yaml tilt_grip, pen_station.py pick과 같아야 함)')
+    ap.add_argument('--tilt', type=float, default=None,
+                    help='그리퍼 기울기 [deg, 0~45] (기본 robot.yaml tilt_grip.tilt_deg = 30): 자세 A 90, B 180 − tilt, C 90')
+    ap.add_argument('--grip-z', type=float, default=None,
+                    help='붓펜을 잡은 손끝 z [mm] (기본 robot.yaml tilt_grip.grip_z_mm = 105.87) → 손끝 아래 붓펜 길이 계산')
+    ap.add_argument('--pen-length-mm', type=float,
+                    help='손끝 → 붓 끝 길이를 직접 [mm] (기본: 기울여 잡고 잰 값 pen.tilt, 없으면 --grip-z − 거치대 붓 끝 높이)')
     a = ap.parse_args()
     cfg = yaml.safe_load((CONFIG / 'robot.yaml').read_text())
     ws = W.load(CONFIG / 'workspace.json')
@@ -581,6 +739,14 @@ def main():
         raise SystemExit('붓펜 길이 없음: calibrate.py pen --length <그리퍼 손끝→붓 끝 mm> → zero')
     if ws['pen_zero'].get('stale'):
         print('경고: pen_zero가 붓펜 길이·작업면 변경 뒤 다시 재지 않은 값입니다 (calibrate.py zero 권장)')
+    # 붓펜 잡는 방식 (기본 = 기울여 깊게 잡기, 2026-12-15): 자세와 손끝 아래 붓펜 길이만 바뀜 (workspace.json은 그대로)
+    try:
+        ws, grip, a.pen_len, msgs = W.setup_grip(ws, cfg, a.vertical, a.tilt, a.grip_z, a.pen_length_mm)
+    except ValueError as e:
+        raise SystemExit(str(e))
+    a.ori, a.tilt, a.grip_mode = grip['ori'], grip['tilt'], grip['mode']
+    for m_ in msgs:
+        print(m_)
     pz = ws['pen_zero']
     dlim = pz.get('max_depth_mm', cfg['zero']['max_depth_mm'])
     dmax = dlim if a.depth_max is None else a.depth_max
@@ -594,10 +760,12 @@ def main():
     if missing:                                    # 2026-12-14 로컬 시험: '닳'이 KeyError traceback으로 끝남 → 한 줄로
         raise SystemExit(f"글자 데이터에 없음: {' '.join(missing)} (로봇 명령 전에 멈춤)")
     lut_path = a.lut or wcfg.get('lut')
+    lut_rows = None
     press = None
     if lut_path and lut_path != 'none':
         lp = Path(lut_path) if Path(lut_path).is_absolute() else ROOT / lut_path
-        press = lut_press(json.loads(lp.read_text())['h'], pz['offset_mm'], a.depth_min, dmax,
+        lut_rows = json.loads(lp.read_text())['h']
+        press = lut_press(lut_rows, pz['offset_mm'], a.depth_min, dmax,
                           a.cell_mm / EM if a.true_width else None)
         print(f'측정표 {lp.relative_to(ROOT) if lp.is_relative_to(ROOT) else lp}: 획 굵기 = 폭 × {press.mm_per_unit:.4f} mm '
               f'→ 깊이 (붓 굵기 {press.range[0]:.2f}~{press.range[1]:.2f} mm'
@@ -628,11 +796,19 @@ def main():
     elif g0:
         print(f'점 간격 최소/중앙/최대 {g0[0]:.2f}/{g0[1]:.2f}/{g0[2]:.2f} mm (재분할 끔: 1 mm 미만 구간이면 등속 거부·약 9 mm/s)')
     end_up = [False] * len(strokes)                    # 세로획 끝처리: lift straight up over the end point
-    if a.end_hold > 0:
+    if a.end == 'needle':                              # D1 현침: 끝을 길게 천천히 들기 (끝점 바로 위로 들지 않음)
+        vert = [vertical_stroke(s, ws) for s in strokes]
+        strokes = [needle_end(s, pz['offset_mm'], a.needle_mm) if v else s for s, v in zip(strokes, vert)]
+        print(f'세로획 끝처리(D1 현침): {sum(vert)}/{len(strokes)}획 — 끝 {a.needle_mm:g} mm(짧은 획은 길이의 절반)에 걸쳐 '
+              f'깊이를 직선으로 0까지, 움직이며 들기')
+    elif a.end == 'hold' and a.end_hold > 0:
         for k, s in enumerate(strokes):
             if vertical_stroke(s, ws):
                 strokes[k], end_up[k] = hold_end(s, pz['offset_mm'], a.end_hold), True
         print(f'세로획 끝처리(D2): {sum(end_up)}/{len(strokes)}획 — 끝 쪽 최대 깊이 × {a.end_hold:g} 유지, 끝점 바로 위로 들기')
+    else:
+        print('세로획 끝처리: 끔 (데이터 그대로, 움직이며 들기)')
+    head_w = [head_width(s, pz['offset_mm'], lut_rows) for s in strokes]     # 역입 크기용 (시작 깊이 경사 전)
     if a.start_slope > 0:
         if a.land_mm is None:
             a.land_mm = 0.5
@@ -645,10 +821,21 @@ def main():
         print(f'끌림 보상 {a.drag_k:g} × 깊이 (처음 2 mm는 서서히): 점 간격 최소/중앙/최대 {g2[0]:.2f}/{g2[1]:.2f}/{g2[2]:.2f} mm')
     if a.reverse_mm > 0:
         before = [len(s) for s in strokes]
-        strokes = [reverse_entry(s, ws, pz['offset_mm'], a.reverse_mm, ratio=a.reverse_ratio) for s in strokes]
+        if a.reverse_style == 'back':
+            if not 0 <= a.reverse_depth <= dlim:
+                raise SystemExit(f'--reverse-depth {a.reverse_depth} mm가 0~{dlim} 밖')
+            res = [reverse_back(s, ws, pz['offset_mm'], w, a.reverse_k, a.reverse_mm, a.reverse_side_k, a.reverse_depth)
+                   for s, w in zip(strokes, head_w)]
+            strokes = [r_[0] for r_ in res]
+            ds = [r_[1] for r_ in res if r_[1] > 0]
+            how = (f'서예식(굵기 맞춤): 획 안 시작점 앞에 닿아 시작점 뒤로 머리 굵기 × {a.reverse_k:g}'
+                   f'(최대 {a.reverse_mm:g} mm, 실제 {min(ds):.2f}~{max(ds):.2f} mm' if ds else '(해당 획 없음')
+            how += f', 옆 ±굵기 × {a.reverse_side_k:g}, 깊이 0점 +{a.reverse_depth:g} mm) 갔다가 획'
+        else:
+            strokes = [reverse_entry(s, ws, pz['offset_mm'], a.reverse_mm, ratio=a.reverse_ratio) for s in strokes]
+            how = f'예전 방식: 시작점 앞 {a.reverse_mm:g} mm에 먼저 닿아 시작점으로 거슬러 감 (첫 점 깊이 × {a.reverse_ratio:g})'
         n_rev = sum(len(s) > b for s, b in zip(strokes, before))
-        print(f'역입 {a.reverse_mm:g} mm (첫 점 깊이 × {a.reverse_ratio:g}): {n_rev}/{len(strokes)}획 '
-              f'(짧은 획은 그대로)')
+        print(f'역입 {how}: {n_rev}/{len(strokes)}획')
     if a.exit_lead_mm is not None:
         print(f'획 끝 들기: 이탈점 = 끝점 뒤 {a.exit_lead_mm:g} mm (진입은 {a.lead_mm:g} mm), 이탈 구간이 1.05 mm보다 짧으면 더 높이')
     long_ = [k for k, s in enumerate(strokes, 1) if len(s) + 1 > 100]
@@ -676,9 +863,10 @@ def main():
     if a.warmup:
         if not 0 <= a.warmup_depth <= dlim:
             raise SystemExit(f'길들이기 깊이 {a.warmup_depth} mm가 0~{dlim} 밖')
-        warm = warmup_strokes(ws, pz['offset_mm'] + a.warmup_depth, a.warmup_mm, a.warmup_top_mm, a.warmup_n)
+        warm, a.warmup_top_mm, wgap = place_warmup(ws, strokes, pz['offset_mm'] + a.warmup_depth, a.warmup_mm,
+                                                   a.warmup_n, a.warmup_top_mm)
         print(f'길들이기 선: {a.warmup_n}개 × {a.warmup_mm:g} mm, 깊이 {a.warmup_depth:g} mm, '
-              f'종이 위 끝에서 {a.warmup_top_mm:g} mm 가운데 (속도 기록 안 함)')
+              f'종이 위 끝에서 {a.warmup_top_mm:g} mm 가운데 = 쓰기 영역 안 (글자 중심선까지 {wgap:.1f} mm, 속도 기록 안 함)')
     marks = None
     if a.marks:
         if not 0 <= a.marks_depth <= dlim:
@@ -688,6 +876,14 @@ def main():
         print(f'기준 표식: 쓰기 영역 꼭짓점 4곳 ㄱ자(팔 {a.marks_arm:g} mm, 깊이 {a.marks_depth:g} mm, 종이 mm '
               + ', '.join(f'({u:g}, {v:g})' for u, v in corners) + f'), 글자 중심선까지 최소 {gap:.1f} mm'
               + (' — 경고: 2 mm 미만이면 먹이 닿을 수 있음 (--col 2 등으로 피하기)' if gap < 2.0 else ''))
+    # 여백 침범 검사 (2026-12-15): 먹이 닿는 점이 하나라도 여백에 들어가면 로봇을 움직이기 전에 멈춤
+    bad = ink_outside(ws, {'글자': strokes, '길들이기 선': warm, '기준 표식': marks}, pz['offset_mm'], lut_rows)
+    if bad:
+        lines = '\n'.join(f'  {n_} {k_}번째 획: 종이 ({u_:.1f}, {v_:.1f}) mm, 여백으로 {o_:.2f} mm'
+                           for n_, k_, u_, v_, o_ in bad[:6])
+        raise SystemExit(f"여백 침범 {len(bad)}점 — 로봇을 움직이지 않음 (여백 {ws['workspace']['margin_mm']:g} mm에는 "
+                         f"붓펜이 닿으면 안 됨):\n{lines}")
+    print(f"여백 검사: 먹 닿는 점 모두 쓰기 영역 안 (여백 {ws['workspace']['margin_mm']:g} mm)")
     if a.hover_mm:
         h = a.hover_mm
         up = lambda sts: [[(x, y, z + h, *rest) for x, y, z, *rest in st] for st in sts] if sts else sts
@@ -699,7 +895,7 @@ def main():
     if a.plan:
         return
     from dsr_robot import Robot
-    r = Robot(cfg['robot'], 'hanseokbot_write', tcps=cfg.get('tcps'))
+    r = Robot({**cfg['robot'], 'orientation': a.ori}, 'hanseokbot_write', tcps=cfg.get('tcps'))
     safe = cfg['robot']['safe_height']
     logs = []
     try:
@@ -742,7 +938,7 @@ def report_log(a, logs):
             'speed': a.speed, 'acc': a.acc, 'const_vel': a.const_vel, 'resample_mm': a.resample,
             'lead_mm': a.lead_mm, 'lift_mm': a.lift_mm, 'depth': f'{a.depth_min}~{a.depth_max}',
             # 12/13: compare_log.py rebuilds the commanded path from these (drag_k was missing → row 3 not identifiable)
-            'land_mm': a.land_mm, 'exit_lead_mm': a.exit_lead_mm, 'start_slope': a.start_slope, 'reverse_mm': a.reverse_mm, 'reverse_ratio': a.reverse_ratio, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'marks': f'L{a.marks_arm}mm@{a.marks_depth}' if a.marks else 'off', 'row': a.row, 'col': a.col, 'align': a.align, 'hover_mm': a.hover_mm, 'line_mm': a.line_mm, 'drag_k': a.drag_k, 'end_hold': a.end_hold,
+            'land_mm': a.land_mm, 'exit_lead_mm': a.exit_lead_mm, 'start_slope': a.start_slope, 'reverse_mm': a.reverse_mm, 'reverse_ratio': a.reverse_ratio, 'reverse_style': a.reverse_style, 'reverse_depth': a.reverse_depth, 'reverse_k': a.reverse_k, 'reverse_side_k': a.reverse_side_k, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'marks': f'L{a.marks_arm}mm@{a.marks_depth}' if a.marks else 'off', 'row': a.row, 'col': a.col, 'align': a.align, 'hover_mm': a.hover_mm, 'line_mm': a.line_mm, 'drag_k': a.drag_k, 'end_hold': a.end_hold, 'end_mode': a.end, 'needle_mm': a.needle_mm, 'grip': a.grip_mode, 'tilt': a.tilt, 'orientation': a.ori, 'pen_length_mm': a.pen_len,
             'approach_speed': a.approach_speed, 'approach_acc': a.approach_acc, 'true_width': a.true_width,
             'lut': a.lut or '', 'glyphs': a.glyphs or ''}
     write_log(path, meta, logs)

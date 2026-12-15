@@ -10,10 +10,11 @@ mock_rosbridge.py — ROS2 없이 화면 흐름을 확인하는 '가짜 rosbridg
   - ws://localhost:9090 에서 rosbridge v2 프로토콜의 일부(advertise/subscribe/publish)를 흉내 낸다.
   - 화면이 /hanseokbot/write_text 를 보내면, 글자마다 CHAR_SEC초 간격으로 /hanseokbot/write_progress(1,2,3…)를 보내고
     마지막에 /hanseokbot/write_done(true)를 보낸다. /hanseokbot/robot_status 는 writing → idle.
+  - 붓 초상화 /hanseokbot/draw_portrait {"id","name","total","job"}: 획마다 STROKE_SEC초 간격으로 진행률 1…total, 마지막에 완료.
   - 관리자 '로봇 조작': /hanseokbot/admin_cmd {"id","cmd"}를 받으면 ADMIN_SEC초 뒤 /hanseokbot/admin_result {"id","cmd","ok","msg"}.
     쓰는 중이면 움직이는 명령은 ok=false(거절). 정지 서비스(/dsr01/dsr_controller2/motion/move_stop) 호출은 success=true로 응답.
   - rosapi 흉내: /rosapi/subscribers(/hanseokbot/admin_cmd 구독 노드 = 가짜 로봇 1개), /rosapi/services(정지 서비스 포함)
-    → 관리자 '로봇 조작'의 '명령 받는 노드'·'정지 서비스' 표시와 버튼 막기를 확인할 수 있다 (n·x 명령).
+    (2026-12-15 웹 '로봇 조작'을 뺀 뒤로 웹은 이 부분을 쓰지 않는다. 로봇 조작은 PyQt 앱이 rclpy로 한다.)
   - 터미널에 명령을 입력하고 Enter를 누르면 이상 상황을 흉내 낸다 (아래 표).
 
 실행
@@ -46,6 +47,7 @@ import websockets
 
 # 토픽 이름 (/hanseokbot/ 아래, 2026-12-14 확정) — static/js/config.js TOPICS, ros2_ws/tools/hmi_topics.py와 같아야 한다.
 T_WRITE_TEXT = "/hanseokbot/write_text"
+T_PORTRAIT = "/hanseokbot/draw_portrait"   # 붓 초상화 작업 (JSON: id, name, total, job)
 T_PROGRESS = "/hanseokbot/write_progress"
 T_DONE = "/hanseokbot/write_done"
 T_PEN = "/hanseokbot/pen_dropped"
@@ -132,6 +134,27 @@ async def write(text):
     await publish(T_STATUS, "idle")
 
 
+async def draw_portrait(data):
+    """가짜 로봇: 붓 초상화. 획(+이름 글자)마다 진행률 1…total, 마지막에 완료 (실제: ros2_ws/tools/draw_portrait.py run())."""
+    try:
+        m = json.loads(data)
+        total = int(m["total"])
+    except (ValueError, KeyError, TypeError):
+        print("  초상화 JSON이 아님 → write_done(false)")
+        await publish(T_DONE, False)
+        return
+    await publish(T_STATUS, "writing")
+    for i in range(1, total + 1):
+        await asyncio.sleep(args.stroke_sec)
+        if silent:
+            print("  (무응답 모드: 진행률을 보내지 않음)")
+            return
+        await publish(T_PROGRESS, i, log=(i == total or i % 10 == 0))
+    await asyncio.sleep(0.3)
+    await publish(T_DONE, True)
+    await publish(T_STATUS, "idle")
+
+
 async def admin(data):
     """가짜 로봇: 관리자 명령 처리 (실제 노드가 해야 할 동작의 예시)"""
     global admin_job
@@ -199,6 +222,18 @@ async def handler(ws):
                     continue
                 cancel_job()
                 job = asyncio.create_task(write(text))
+            elif op == "publish" and m.get("topic") == T_PORTRAIT:
+                data = m["msg"]["data"]
+                try:
+                    info = json.loads(data)
+                    print(f"[수신] {T_PORTRAIT} 이름 '{info.get('name')}', 진행률 끝 {info.get('total')} ({len(data)} B)")
+                except ValueError:
+                    print(f"[수신] {T_PORTRAIT} (JSON 아님)")
+                if admin_job and not admin_job.done():
+                    await publish(T_DONE, False)
+                    continue
+                cancel_job()
+                job = asyncio.create_task(draw_portrait(data))
             elif op == "publish" and m.get("topic") == T_ADMIN_CMD:
                 print(f"[수신] {T_ADMIN_CMD} = {m['msg']['data']}")
                 if fsm is not None:
@@ -277,6 +312,7 @@ async def main():
     ap = argparse.ArgumentParser(description="가짜 rosbridge + 가짜 로봇")
     ap.add_argument("--port", type=int, default=9090)
     ap.add_argument("--char-sec", type=float, default=1.5, help="글자 하나 쓰는 데 걸리는 시간(초)")
+    ap.add_argument("--stroke-sec", type=float, default=0.3, help="붓 초상화 획 하나 그리는 데 걸리는 시간(초)")
     ap.add_argument("--no-node", action="store_true", help="처음부터 '로봇 노드 없음' (n 명령과 같음)")
     ap.add_argument("--no-stop", action="store_true", help="처음부터 '정지 서비스 없음' (x 명령과 같음)")
     ap.add_argument("--fsm", action="store_true", help="가짜 로봇 대신 로봇 노드의 FSM 코어 + 가짜 로봇 동작(sim_io)으로")

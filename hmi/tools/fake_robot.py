@@ -34,6 +34,7 @@ from std_msgs.msg import Bool, Int32, String
 
 # 토픽 이름 (/hanseokbot/ 아래, 2026-12-14 확정) — static/js/config.js TOPICS, ros2_ws/tools/hmi_topics.py와 같아야 한다.
 T_WRITE_TEXT = "/hanseokbot/write_text"
+T_PORTRAIT = "/hanseokbot/draw_portrait"     # 붓 초상화 작업 (JSON: id, name, total, job)
 T_PROGRESS = "/hanseokbot/write_progress"
 T_DONE = "/hanseokbot/write_done"
 T_PEN = "/hanseokbot/pen_dropped"
@@ -57,6 +58,8 @@ class FakeRobot(Node):
         self.pub_status = self.create_publisher(String, T_STATUS, 10)
         self.pub_rejected = self.create_publisher(String, T_REJECTED, 10)
         self.create_subscription(String, T_WRITE_TEXT, self.on_text, 10)
+        self.declare_parameter("stroke_sec", 0.3)
+        self.create_subscription(String, T_PORTRAIT, self.on_portrait, 10)
         self.pub_admin = self.create_publisher(String, T_ADMIN_RESULT, 10)
         self.create_subscription(String, T_ADMIN_CMD, self.on_admin, 10)
         self.admin_timer = None
@@ -100,6 +103,25 @@ class FakeRobot(Node):
         self.status("writing")
         sec = self.get_parameter("char_sec").value
         self.timer = self.create_timer(sec, self.step)
+
+    def on_portrait(self, msg):
+        """붓 초상화 작업 → 획(+이름 글자)마다 진행률 1…total (실제 로봇: ros2_ws/tools/draw_portrait.py run())"""
+        try:
+            m = json.loads(msg.data)
+            total = int(m["total"])
+        except (ValueError, KeyError, TypeError):
+            self.get_logger().warn("  초상화 JSON이 아님 → write_done(false)")
+            self.pub_done.publish(Bool(data=False))
+            return
+        self.get_logger().info(f"[수신] 초상화 이름 '{m.get('name')}', 진행률 끝 {total}")
+        if self.admin_timer is not None:
+            self.pub_done.publish(Bool(data=False))
+            return
+        self.stop_job()
+        self.chars = [None] * total
+        self.done_n = 0
+        self.status("writing")
+        self.timer = self.create_timer(self.get_parameter("stroke_sec").value, self.step)
 
     def step(self):
         """타이머마다 한 글자씩 '쓴' 것으로 하고 진행률 발행"""

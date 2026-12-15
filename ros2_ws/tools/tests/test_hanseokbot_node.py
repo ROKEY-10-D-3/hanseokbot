@@ -16,11 +16,17 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def test_topic_names_match_hmi_config():
     js = (ROOT / 'hmi/static/js/config.js').read_text()
+    qt = (ROOT / 'hmi/admin_qt/config.py').read_text()
     for key, (name, typ) in T.TOPICS.items():
         if key == 'robot_detail':                          # 화면 표시는 나중 (노드만 발행)
             continue
+        if key in T.ADMIN_KEYS:                            # 관리자 명령·결과는 PyQt 앱 (12/15)
+            assert f'"{name}"' in qt, key
+            continue
         assert f"name: '{name}'" in js and f"type: '{typ}'" in js.split(f"name: '{name}'")[1][:60], key
-    assert f"name: '{T.SRV_STOP}'" in js
+    for key in ('robot_status', 'write_progress', 'write_done', 'pen_dropped'):
+        assert f'"{T.name(key)}"' in qt, key                # PyQt 앱도 상태·진행률을 봄
+    assert f'"{T.SRV_STOP}"' in qt
     for tool in ('hmi/tools/fake_robot.py', 'hmi/tools/mock_rosbridge.py'):
         src = (ROOT / tool).read_text()
         for key, (name, _) in T.TOPICS.items():
@@ -28,7 +34,8 @@ def test_topic_names_match_hmi_config():
                 continue
             assert f'"{name}"' in src, (tool, name)
         assert f'"{T.SRV_STOP}"' in src
-    assert 'TEMP_' not in js
+    for f in (js, qt):
+        assert 'TEMP_' not in f
 
 
 def run(fsm, until, timeout=10):

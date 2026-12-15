@@ -53,6 +53,10 @@ def main():
     ap.add_argument('--cols-reverse', action='store_true',
                     help='한 장 배치에서 마지막 열부터 긋기 (열=위치와 반복=시간 효과 가르기)')
     ap.add_argument('--sheet', type=int, help='이 장만 긋기 (종이를 바꿔 가며 장마다 따로 실행)')
+    ap.add_argument('--vertical', action='store_true',
+                    help='예전 수직 잡기로 씀. 기본은 기울여 깊게 잡기 (robot.yaml tilt_grip, pen_station.py pick과 같아야 함)')
+    ap.add_argument('--tilt', type=float, default=None, help='그리퍼 기울기 [deg] (기본 robot.yaml tilt_grip.tilt_deg)')
+    ap.add_argument('--grip-z', type=float, default=None, help='기울여 잡은 손끝 z [mm] (기본 robot.yaml tilt_grip.grip_z_mm)')
     ap.add_argument('--config', default=str(HERE / 'config.yaml'))
     ap.add_argument('--robot-config', default=str(CONFIG / 'robot.yaml'))
     ap.add_argument('--workspace', default=str(CONFIG / 'workspace.json'))
@@ -72,6 +76,15 @@ def main():
         ws = demo_workspace(size, margin)
     if (ws.get('pen_zero') or {}).get('stale'):
         print('경고: pen_zero가 붓펜 길이·작업면 변경 뒤 다시 재지 않은 값입니다 (calibrate.py zero 권장)')
+    ori = None
+    if (ws.get('pen') or {}).get('length_mm') is not None:   # demo workspace (--plan without calibration) has no pen
+        try:                                          # 붓펜 잡는 방식 (기본 기울여 잡기, 2026-12-15): 글씨와 같아야 측정표가 맞음
+            ws, grip, _, msgs = W.setup_grip(ws, rc, a.vertical, a.tilt, a.grip_z)
+        except ValueError as e:
+            raise SystemExit(str(e))
+        ori = grip['ori']
+        for m_ in msgs:
+            print(m_)
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -81,7 +94,7 @@ def main():
     robot = None
     if not a.plan:
         from dsr_robot import Robot
-        robot = Robot(rc['robot'], 'brush_lut', tcps=rc.get('tcps'))
+        robot = Robot(rc['robot'] if ori is None else {**rc['robot'], 'orientation': ori}, 'brush_lut', tcps=rc.get('tcps'))
         robot.home()                                        # start at home
     safe = rc['robot']['safe_height']
     sheets = layout(L['depths'], L['repeats'], a.dir, L['length'], L['spacing'], L['gap'], size[0], size[1], margin,

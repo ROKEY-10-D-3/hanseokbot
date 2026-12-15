@@ -55,8 +55,9 @@ HS.api = (function () {
     startHealthCheck,
     health:        ()          => request('GET', '/api/health'),
 
-    // 관리자 '로봇 조작' 명령 기록 → server.py가 logs/admin_robot.log에 한 줄씩
-    robotLog:      (d)         => request('POST', '/api/robot-log', d),
+    // PyQt 관리자 로봇 조작 앱 켜기·끄기 (관리자 페이지에 있는 동안만)
+    adminQt:       (action)    => request('POST', '/api/admin-qt/' + action),   // start / ping / stop (PyQt 관리자 앱)
+    adminQtStatus: ()          => request('GET', '/api/admin-qt'),
 
     // 추천 문구
     phrases:       ()          => request('GET', '/api/phrases'),
@@ -82,6 +83,24 @@ HS.api = (function () {
     finishLog:     (id, result, detail = '') => request('PUT', '/api/logs/' + id, { result, detail }),
     csvUrl:        ()          => base() + '/api/logs.csv',
     stats:         ()          => request('GET', '/api/stats'),
+    // 붓 초상화 (portrait_api.py): 세션 = 이름 + 토큰. 사진은 웹캠(photo) 또는 휴대폰 QR로 들어온다
+    portraitStatus: ()         => request('GET', '/api/portrait/status'),
+    portraitLayout: (name)     => request('GET', '/api/portrait/layout?name=' + encodeURIComponent(name)),
+    portraitStart: (name)      => request('POST', '/api/portrait/sessions', { name }),
+    portraitGet:   (t)         => request('GET', '/api/portrait/sessions/' + t),
+    portraitClose: (t)         => request('DELETE', '/api/portrait/sessions/' + t),
+    portraitDraw:  (t)         => request('POST', '/api/portrait/sessions/' + t + '/draw'),   // 그리기 시작: 이 사진만 작업 파일로 남김
+    /** 웹캠 사진(Blob, JPEG)을 보내고 변환 결과 상태를 받는다 (약 1초) */
+    async portraitPhoto(t, blob) {
+      let res;
+      try { res = await fetch(base() + '/api/portrait/sessions/' + t + '/photo', { method: 'POST', body: blob }); } catch (e) {
+        markDown(); throw new Error('서버에 연결할 수 없습니다');
+      }
+      markUp();
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { const err = new Error(d.detail || res.status + ''); err.status = res.status; throw err; }
+      return d;
+    },
     // 잠금
     getLock:       ()          => request('GET', '/api/lock'),
     setLock:       (reason, detail = '', since = null) => request('POST', '/api/lock', { reason, detail, since }),

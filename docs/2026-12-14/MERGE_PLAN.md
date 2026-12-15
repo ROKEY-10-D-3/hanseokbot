@@ -27,7 +27,7 @@ HMI(`feat/sbh-dboard`)와 가운데 정렬(`claude/project-thread-2n71ha`)을 ma
 
 - [ ] `python3 -m pytest ros2_ws/tools/tests -q` → 89 passed (① 합친 뒤 기준. numpy·pyyaml·opencv·pillow 필요)
   - pytest 9에서는 `test_write_text.py`의 5개가 `pytest.approx()` 중첩 튜플 오류로 실패한다. Ubuntu 24.04 apt pytest(7.4)에서는 통과. 테스트 코드 문제이고 기능 문제는 아님.
-- [ ] `cd hmi && python3 -m pytest tests -q` → 30 passed (PyQt 앱을 지운 뒤 기준. 합칠 때는 admin_qt 포함 43)
+- [ ] `cd hmi && python3 -m pytest tests -q` → 30 passed (PyQt 앱을 지운 뒤 기준). PyQt 복귀(feat/sbh-admin-qt-1214) 뒤에는 `QT_QPA_PLATFORM=offscreen python3 -m pytest tests admin_qt/tests -q` → 50 passed
   - `hmi/tests/test_paper_js_matches_python.py`: 같은 문구 15개 × (center·top_left)로 웹 `paper.js`와 로봇 `paper_layout.py`의 줄 나눔·칸 좌표가 0.001 mm 안에서 같은지 비교 (node 필요)
 - [ ] 브라우저로 원하는 글자 `사랑해 대한민국` → 두 줄 가운데 정렬, 작성 중·완성 화면도 같은 배치 (`hmi/TESTING.md` 체크리스트)
 - [ ] `python3 ros2_ws/tools/paper_layout.py "사랑해 대한민국"`의 칸 좌표와 HMI 미리보기가 같은 자리

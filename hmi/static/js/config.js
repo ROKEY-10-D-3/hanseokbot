@@ -28,30 +28,19 @@ HS.CONFIG = {
     WRITE_PROGRESS: { name: '/hanseokbot/write_progress', type: 'std_msgs/Int32'  }, // 로봇 → 웹: 완료한 글자 수
     WRITE_DONE:     { name: '/hanseokbot/write_done',     type: 'std_msgs/Bool'   }, // 로봇 → 웹: 쓰기 끝(성공 여부)
     PEN_DROPPED:    { name: '/hanseokbot/pen_dropped',    type: 'std_msgs/Bool'   }, // 로봇 → 웹: 붓펜 낙하
-    ROBOT_STATUS:   { name: '/hanseokbot/robot_status',   type: 'std_msgs/String' }, // 로봇 → 웹: idle / writing / busy / error
+    ROBOT_STATUS:   { name: '/hanseokbot/robot_status',   type: 'std_msgs/String' }, // 로봇 → 웹: idle / writing / busy / error (1초마다)
     WRITE_REJECTED: { name: '/hanseokbot/write_rejected', type: 'std_msgs/String' }, // 로봇 → 웹: 쓰지 않고 거절(이유). 잠그지 않고 안내 후 첫 화면 (2026-12-14)
-    // 관리자 '로봇 조작' (INTEGRATION.md §2-1). data는 JSON 문자열
-    ADMIN_CMD:      { name: '/hanseokbot/admin_cmd',      type: 'std_msgs/String' }, // 웹 → 로봇: {"id":1,"cmd":"home"}
-    ADMIN_RESULT:   { name: '/hanseokbot/admin_result',   type: 'std_msgs/String' }, // 로봇 → 웹: {"id":1,"cmd":"home","ok":true,"msg":"..."}
+    // 붓 초상화 (INTEGRATION.md §2-2). data는 JSON 문자열 {"id", "name", "total", "job"} — 진행률·완료는 위 WRITE_PROGRESS·WRITE_DONE을 같이 씀
+    DRAW_PORTRAIT:  { name: '/hanseokbot/draw_portrait',  type: 'std_msgs/String' }, // 웹 → 로봇: 초상화 작업 (로봇 노드는 아직 안 받음, 12/15)
+    // 관리자 '로봇 조작'(/hanseokbot/admin_cmd·/hanseokbot/admin_result·정지 서비스)은 PyQt 앱이 쓴다 → hmi/admin_qt/config.py
   },
-
-  // 정지 버튼: 우리 로봇 노드를 거치지 않고 두산 드라이버 서비스를 바로 부른다 (노드가 멈춰 있어도 정지가 가도록).
-  // ※ 소프트웨어 정지일 뿐, 안전 등급 비상정지가 아니다. 사람이 위험하면 펜던트·비상정지 버튼을 누른다.
-  // 필드 `int32 stop_mode`, 1 = DR_QSTOP (급정지, 서보 유지) — ws_dsr에서 확인, 실제 호출 성공 (2026-12-14 QA)
-  // ⚠️ rosbridge를 ws_dsr를 source한 터미널에서 띄워야 한다 (안 하면 No module named 'dsr_msgs2' → 정지 안 됨)
-  // 두산 드라이버는 서비스를 <이름공간>/dsr_controller2/… 아래에 만든다 (가상 드라이버에서 확인, 2026-12-14 QA).
-  // 실기에서 `ros2 service list | grep move_stop`으로 한 번 확인할 것.
-  STOP_SERVICE: { name: '/dsr01/dsr_controller2/motion/move_stop', type: 'dsr_msgs2/srv/MoveStop', request: { stop_mode: 1 } },
-
-  // 관리자 명령을 보낸 뒤 이 시간 안에 결과(ADMIN_RESULT)가 없으면 '응답 없음'으로 표시 (펜 집기·꽂기가 가장 오래 걸림)
-  ADMIN_CMD_TIMEOUT_MS: 90 * 1000,
 
   /* ───────── 종이·글자 배치 (paper.js) ───────── */
   // TODO(통합): 로봇 설정 ros2_ws/config/robot.yaml의 paper·writing 값과 같아야 한다.
   //   static/layout.json(ros2_ws/tools/export_layout.py가 만듦)이 있으면 그 값을 먼저 쓴다.
   PAPER: {
     SIZE_MM: [210, 148],    // A5 가로 (글씨 방향 기준 가로 × 세로)
-    MARGIN_MM: 20,          // 여백 2 cm (상하좌우)
+    MARGIN_MM: 25,          // 여백 2.5 cm (상하좌우, 2026-12-15 20 → 25. 여백에는 붓펜이 닿지 않음)
     CELL_MM: 25,            // 글자 칸 크기 25 mm (robot.yaml writing.cell_mm)
     LINE_RATIO: 1.15,       // 줄 간격 = 칸 × 이 값 (28.75 mm)
     INK_BOTTOM: 1.02,       // 글자 먹이 칸 아래로 내려오는 정도 (write_text.py INK_BOTTOM, 줄 수 계산용)
@@ -82,6 +71,16 @@ HS.CONFIG = {
 
   // 작성 타임아웃: 보낸 뒤 이 시간 안에 완료 신호가 없으면 잠금 (요청서: 5분)
   WRITE_TIMEOUT_MS: 5 * 60 * 1000,
+
+  /* ───────── 붓 초상화 ───────── */
+  PORTRAIT: {
+    ENABLED: true,                  // false면 첫 화면에서 '붓 초상화' 카드를 숨김
+    TIMEOUT_MS: 20 * 60 * 1000,     // 초상화 작성 타임아웃 (획 40개 안팎 + 이름: 화면 추정 5분 안팎, 실측 전이라 넉넉히)
+    IDLE_MS: 3 * 60 * 1000,         // 초상화 화면 무입력 시 처음으로 (휴대폰으로 사진 고르는 시간 포함)
+    COUNTDOWN_S: 3,                 // 웹캠 촬영 카운트다운
+    POLL_MS: 1000,                  // 휴대폰 업로드 결과를 확인하는 간격
+    NAME_MAX: 8,                    // 그림 옆 글(이름·짧은 글) 최대 글자 수 (공백 제외) = hmi/portrait.py NAME_MAX. 칸 20 mm 고정, 세로 4자마다 열 바꿈(최대 2열)
+  },
 
   /* ───────── 화면 동작 ───────── */
   IDLE_HOME_MS: 60 * 1000,        // 입력 화면에서 아무 입력이 없으면 첫 화면으로 (60초)

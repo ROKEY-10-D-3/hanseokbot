@@ -14,9 +14,13 @@ tools/calibrate.py       작업 영역 보정 스크립트
 tools/workspace_lib.py   종이 좌표 ↔ 로봇 좌표, 작업면 높이, 누름 깊이 계산 (ROS 노드도 이것을 쓴다)
 tools/dsr_robot.py       DSR_ROBOT2 래퍼 (교육 예제와 같은 방식)
 tools/gripper.py         RG2 open / close(디지털 출력 → 펜던트 그리퍼 프로그램 50·5 mm), mm(OnRobot 드라이버), width. 소유권 이전 없이 PC에서
-tools/pen_station.py     붓펜 거치대에서 집기·꽂기 (pick / place / up)
+tools/pen_station.py     붓펜 거치대에서 집기·꽂기 (pick / place / up / home). **기본 = 기울여 깊게 잡기**(12/15), --vertical = 예전 수직
 tools/export_layout.py   글자 크기(robot.yaml writing.cell_mm) → HMI 최대 칸 수 hmi/static/layout.json (25 mm = 6 × 3 = 18칸)
-tools/write_text.py      시험용: 쓰기 영역에 글자 쓰기 (기본 가운데 정렬·어절 줄바꿈, --align top_left 예전 왼쪽 위 방식(--row/--col), --cell-mm 크기, --hover-mm 허공 시험, --plan 미리 보기, --resample 1 점 재분할, 속도 기록 → logs/)
+tools/write_text.py      시험용: 쓰기 영역에 글자 쓰기 (기울여 잡은 붓펜 기본·--vertical 예전 수직, --end hold/needle/off, 서예식 역입 --reverse-mm, 기본 가운데 정렬·어절 줄바꿈, --align top_left 예전 왼쪽 위 방식(--row/--col), --cell-mm 크기, --hover-mm 허공 시험, --plan 미리 보기, --resample 1 점 재분할, 속도 기록 → logs/)
+tools/draw_portrait.py   HMI 붓 초상화 작업(hmi/portraits/*.json) 그리기: 초상화 획(굵기 → 측정표 깊이) + 오른쪽 세로 글(write_text 획 처리), --plan, --hover-mm. plan()/run()은 ROS 노드가 부를 함수
+tools/write_text_vtest.py 세로획 시험: 한 글자를 칸마다 다른 끝·몸통 옵션으로 (12/14, 트러블슈팅 12/14 ①)
+tools/pen_station_tilt.py 호환용: pen_station.py를 그대로 부름 (12/14 기울여 잡기 시험 파일, 12/15 본 코드에 합침)
+tools/write_text_tilt.py  호환용: write_text.py를 그대로 부름 (--end needle·서예식 역입도 write_text.py로 옮김)
 tools/paper_layout.py    A5 글자 배치 계산 (문구 → 글자별 칸 좌표 mm, 가운데 정렬). 설명: docs/2026-12-14/PAPER_LAYOUT.md
 tools/plot_paper_layout.py  배치 방식 비교 그림(SVG)
 tools/compare_log.py     속도 기록(실제 손끝) ↔ 명령 경로 비교: 명령보다 깊이 눌린 양, 닿을 때 하강 속도, xy 이탈, 획별 깊이 프로필 (로봇 없이)
@@ -49,6 +53,7 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
 - 쓰기 값은 `write_text.py` CLI 기본값과 같다(`robot_io.Writer`). 쓰기가 끝나면 펜을 쥔 채 홈. 꽂기는 꺼 둠(`place_after_job`).
 - 시험: `python3 -m pytest ros2_ws/tools/tests -q` (FSM·노드 연결·실제 동작 판정·launch 구조, 로봇 없이). 화면까지: `hmi/TESTING.md` A절 `--fsm`.
 
+- 12/15 main(#22~#27) 반영: 노드도 **기울여 깊게 잡기**(robot.yaml `tilt_grip`, 자세 A 90 B 150 C 90, 거치대 잡는 z `grip_z_mm`)로 집고 씀(`robot_io.Writer`가 `workspace_lib.setup_grip`을 write_text와 같이 부름). 여백 25 mm 침범 검사·길들이기 선 쓰기 영역 안도 같음. 관리자 조작은 PyQt 앱(`hmi/admin_qt`)이 `/hanseokbot/admin_cmd`로 보냄(웹 로봇 조작 없음). 붓 초상화 `/hanseokbot/draw_portrait`는 노드가 **아직 안 받음**
 **ROS PC·실기에서 확인할 것** (12/14 1차 ROS PC QA: fake 6/8, virtual 4/7, real 안 함 → 아래 1·2·3 고침, 다시 확인)
 - 격리: `domain:=99`만으로는 bashrc의 `ROS_DISCOVERY_SERVER`·`ROS_SUPER_CLIENT`가 남음 → 시험 전에 `unset` (virtual도 `domain:=99` 권장)
 - 고친 것: ① 노드 홈(거치대 홈 포함) 뒤마다 팔 자세(solution space)를 다시 읽음. 접속 때 자세로 movejx가 돌아 팔이 뒤집혀 특이점·J1 속도 알람(가상 2-5) ② rosbridge·rosapi를 실행 파일로 직접 띄워 각각 다시 뜸 ③ 화면 로봇 응답 없음 잠금 5초로 켬
@@ -65,8 +70,23 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
 
 ## TCP는 하나 (2026-12-12 통일)
 모든 스크립트(높이 측정·0점·글씨·붓펜 집기·pose)가 **그리퍼 손끝 TCP `GripperDA_v1`**(펜던트 등록, z 208.4 mm) 하나만 씁니다.
-붓 끝은 손끝 아래 **붓펜 길이**(`workspace.json`의 `pen.length_mm`, `calibrate.py pen --length L`)만큼에 있고,
-`workspace_lib.pen_z()`가 그 길이를 더해 손끝 z를 계산합니다. 붓이 늘 수직(`robot.yaml` orientation 0 180 0)이라 z만 더하면 됩니다.
+붓 끝은 손끝 아래 **붓펜 길이**만큼에 있고, `workspace_lib.pen_z()`가 그 길이를 더해 손끝 z를 계산합니다. 붓펜은 어느 잡기에서도 수직이라 z만 더하면 됩니다.
+
+## 붓펜 잡는 방식: 기울여 깊게 잡기가 기본 (2026-12-15)
+위쪽을 수직으로 잡으면 붓펜이 그리퍼 안에서 밀려 꽂기가 실패했습니다(12/14 사례 ②④). 그래서 그리퍼를 손가락이 닫히는 축 둘레로 30° 기울여 붓펜 아래쪽(손끝 z 105.87, 손끝 아래 약 37 mm)을 잡는 것을 **모든 스크립트의 기본**으로 바꿨습니다(12/14 실기: 꽂기 성공 −0.88 mm, +15.4 N).
+
+| | 기울여 잡기 (기본) | 수직 잡기 (`--vertical`) |
+|---|---|---|
+| 자세 A B C | 90, 180 − 30, 90 (`robot.yaml` `tilt_grip`) | 0 180 0 (`robot.orientation`) |
+| 잡는 손끝 z | `tilt_grip.grip_z_mm` 105.87 | `poses.pen_holder` 158.37 |
+| 붓펜 길이 | `pen.tilt.length_mm` (기울여 잡고 `pen --touch`), 없으면 계산값 = 잡는 z − 거치대 붓 끝(68.7) + 경고 | `pen.length_mm` (89.7) |
+| 0점 | `pen_zero.grip`이 `tilt`인 값 (아니면 경고) | `grip`이 `vertical`이거나 없는 값 |
+
+- 쥐는 방식은 **한 번 집으면 끝까지 같아야** 합니다: `pen_station.py pick` → `calibrate.py pen --touch`·`zero` → `write_text.py`·`write_text_vtest.py`·`brush_lut/draw_lines.py` → `pen_station.py place`. 예전 방식으로 하려면 모두에 `--vertical`. 섞으면 로봇이 손목을 돌려 붓펜이 기울어집니다.
+- `robot.yaml` `tilt_grip.default: false`로 바꾸면 모든 스크립트가 예전처럼 수직으로 잡습니다.
+- 붓펜 없이 재는 `calibrate.py workspace`·`check`·`anchor`·`pose`는 예전처럼 수직 자세입니다.
+- 기울여 잡은 길이·0점을 아직 안 쟀으면 계산값으로 쓰고 경고합니다. 12/14 실기에서는 계산값으로 쓰면 글씨가 굵고 진해 `--hover-mm` 0.6~0.7로 맞췄습니다 → **기울여 잡은 채로 `pen --touch` → `zero`를 다시 재는 것**이 먼저입니다.
+- 코드: `workspace_lib.grip`·`grip_length`·`setup_grip` 한 곳에서 정하고, 각 스크립트는 `--vertical`·`--tilt`·`--grip-z`만 받습니다.
 
 ```
 손끝 z = 평면 z − (pen_zero + 깊이) + 붓펜 길이
@@ -75,20 +95,20 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
 - 붓펜을 바꾸면 펜던트는 그대로 두고 `pen --touch` → `zero`만 다시 합니다. `pen --touch`: 붓펜을 쥔 채 로봇이 BR 여백 점 위에서 0.2 mm씩 내려가고, 붓 끝이 종이에 닿는 순간 `q` → 길이 = 손끝 z − 종이 z(설정 `robot.yaml` pen_touch). 자로 잰 값은 3 mm 넘게 틀린 적이 있음(12/12: 95 mm로 +3.5까지 먹 안 묻음). 남는 1 mm 안쪽 오차와 잡는 위치 차이는 `zero`가 보정합니다.
 - 붓펜 길이가 없으면 `pen_z()`가 멈춥니다(손끝을 종이로 보내면 붓이 약 95 mm 박힘).
 - 펜던트 좌표는 손끝 기준입니다. 붓 끝 위치는 펜던트 z − 붓펜 길이.
-- 붓을 기울여 쓰게 되면 z 덧셈으로는 안 되고 다시 붓 끝 TCP가 필요합니다.
+- 붓을 기울여 **쓰게** 되면(붓펜 자체가 기울면) z 덧셈으로는 안 되고 다시 붓 끝 TCP가 필요합니다. 기울여 **잡기**는 붓펜이 수직이라 해당 없음.
 - 왜 바꿨는지: `docs/2026-12-12/TROUBLESHOOTING.md` 사례 ⑫.
 
 ## 작업 영역 보정 (`tools/calibrate.py`)
 **xy는 한 번만 손으로, 높이는 로봇이 힘 제어로 자동 측정**합니다. 종이는 로봇 x·y축과 평행하게 놓는다고 가정하고,
-종이 크기(`robot.yaml` paper, A5 210×148)와 여백(20 mm, 상하좌우)을 알고 있으니 **기준점 TL**(종이 좌상단에서 오른쪽·아래로 20 mm) 하나만 맞추면
+종이 크기(`robot.yaml` paper, A5 210×148)와 여백(25 mm, 상하좌우, 12/15 20 → 25. **여백에는 붓펜이 닿지 않음**: `write_text`가 먹 닿는 점이 여백에 들어가면 움직이기 전에 멈춤)을 알고 있으니 **기준점 TL**(종이 좌상단에서 오른쪽·아래로 여백만큼. 지금 저장된 기준점은 12/11에 20 mm 안쪽에서 가르친 값이고 `workspace.json` `anchor.margin_mm`에 적혀 있어, 여백을 25로 바꿔도 다시 잴 필요 없음) 하나만 맞추면
 나머지 여백 모서리(BL, BR, TR)와 가운데(C)는 계산됩니다. 15 mm에서는 그리퍼가 모서리 고정판에 닿을 뻔해서 20 mm로 늘렸습니다. 이 5점의 좌표·높이는 `workspace.json`의 `workspace.points`에 저장되고,
 다른 스크립트에서는 `workspace_lib.point(ws, 'TL')`로 씁니다.
 
 | 항목 | 저장하는 값 | 다시 잴 때 | 명령 |
 |---|---|---|---|
 | `workspace` | 기준점 TL 자세, 종이 크기, 작업면 평면 z = ax + by + c, 5점(TL BL BR TR C) | 판·종이를 옮겼을 때 | `workspace` (높이만: `workspace --heights 1`) |
-| `pen` | 붓펜 길이: 그리퍼 손끝(TCP) → 붓 끝 mm | 붓펜 교체·잡는 위치 변경 (→ zero도) | `pen --touch`(붓펜 쥐고 조금씩 내려가다 닿는 순간 `q`) 또는 `pen --length 95` |
-| `pen_zero` | 측정 평면에서 먹이 처음 묻을 때까지 붓펜을 더 누르는 양 | 붓펜을 다시 집음, 잉크 상태 변화 | `zero` |
+| `pen` | 붓펜 길이: 그리퍼 손끝(TCP) → 붓 끝 mm. 기울여 잡기는 `pen.tilt`, 수직은 `pen.length_mm`에 따로 | 붓펜 교체·잡는 위치 변경 (→ zero도) | `pen --touch`(기울여 잡은 채로, 조금씩 내려가다 닿는 순간 `q`), 수직은 `pen --touch --vertical` |
+| `pen_zero` | 측정 평면에서 먹이 처음 묻을 때까지 붓펜을 더 누르는 양 (잰 잡기 방식 `grip`도 저장) | 붓펜을 다시 집음, 잉크 상태 변화, 잡는 방식 변경 | `zero` (수직은 `zero --vertical`) |
 | `poses` | 붓펜 거치대·종이 집기·건네기 6축 자세 | 거치대·판을 옮김 | `pose NAME` |
 
 순서: `sod` → (다른 터미널) `sodvir` 또는 `sodreal` → `python3 ros2_ws/tools/calibrate.py ...`
@@ -104,7 +124,7 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
    - `--heights 1`: 저장된 xy·기울기 그대로 가운데 1점만 찍어 높이만 갱신 (종이 장수가 바뀌었을 때 등). `--heights 3`/`4`/`5`는 기울기까지 다시.
    - `--plan`: 로봇 없이 찍을 점만 출력.
 3. **`check`**: 그리퍼 손끝을 5점의 종이 위 2 mm에 띄워 지나갑니다. 간격이 고르면 통과. **붓펜을 쥔 채로 하면 안 됩니다**(붓이 종이에 박힘).
-4. **붓펜을 집고**(`pen_station.py pick`, 붓펜 길이는 `pen --touch`, 지금 89.7 mm) → **`zero`**: 평면 위 2 mm(`zero.start_mm` −2.0)부터 평면 아래 2.0 mm(`zero.end_mm`, 12/12 저녁 3.6 → 2.0)까지
+4. **붓펜을 집고**(`pen_station.py pick` = 기울여 잡기, 붓펜 길이는 기울여 잡은 채로 `pen --touch`. 수직이면 89.7 mm) → **`zero`**(같은 잡기 자세로 움직임): 평면 위 2 mm(`zero.start_mm` −2.0)부터 평면 아래 2.0 mm(`zero.end_mm`, 12/12 저녁 3.6 → 2.0)까지
    0.1 mm(`zero.step_mm`) 간격 짧은 선을 **묻지 않고 쭉** 긋습니다(왼쪽 위부터 오른쪽, 22칸마다 아래 줄, 41줄 = 한 장).
    먹이 보이면 **`q`**(Enter 없이) → 지금 줄을 마치고 멈춤. 끝나면 먹이 처음 묻은 offset을 한 번 입력(나중에 `zero --set V`도 됨).
    `--range A B`로 구간만(예: `--range 1 3`), `--step`으로 간격, 같은 종이에 이어 그을 땐 `--col N`(끝날 때 알려 줌). 붓펜이 8 N 이상 밀리면 멈춤.
@@ -113,7 +133,7 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
    모든 pose는 **그리퍼 손끝 TCP `GripperDA_v1`**(robot.yaml `robot.tcp`)로 읽어 저장합니다. 펜던트 숫자를 옮겨 적지 말고
    로봇을 붓펜 잡는 자세에 두고 이 명령으로 읽으세요(2026-12-12: 옮겨 적은 값 z 371.72 → 공중에서 집음, 로봇에서 읽은 값 z 158.37 → 성공).
 6. **붓펜 집기·꽂기** (`tools/pen_station.py`, 팀 실기 패턴 `rokey/block_sort.py`: 이동은 `movel`, 홈만 `movej`, 반환값 ≠ 0이면 멈춤):
-   `pen_station.py pick` (홈 → 거치대 위 100 mm → 수직 하강 → 닫기 → 80 mm 들어 올림 → 홈, **2026-12-12 실기 성공**),
+   `pen_station.py pick` (홈 → 거치대 위 100 mm → 수직 하강 → 닫기 → 80 mm 들어 올림 → 홈. 기본은 기울여 잡기: 자세 90 150 90, 잡는 z 105.87. 수직 잡기 `--vertical`은 **2026-12-12 실기 성공**, 기울여 잡기는 12/14 실기 성공),
    `pen_station.py place` (뚜껑 입구 3 mm 위까지 movel → 순응 + 힘 제어 20 N으로 한 번에 밀기 → 잡는 높이 −4~+2 mm 안에서 힘이 12 N 넘게 오르면 바로 바닥(12/14 2차: 바닥에서 붓펜이 손가락 사이로 미끄러져 "멈춤"이 안 옴) → **누른 채 그리퍼를 연 뒤 힘 해제**, 매번 `ros2_ws/logs/place_<시각>.csv`에 z·힘 기록(12/14: 힘부터 풀면 팔이 튀어 올라 붓펜이 뚜껑에서 빠짐, 글씨 쓰며 붓펜이 밀려 −2.07 mm에서 실패 → 아래 허용 4 mm). 뚜껑 깊이 15 mm 실측. 2026-12-13 실기 성공 1회, docs/2026-12-13/TROUBLESHOOTING.md ①), `pen_station.py up --mm 100` (지금 위치에서 위로).
    `--plan`이면 로봇 없이 순서·좌표만 출력. 속도·높이는 robot.yaml `pen_station`.
 
@@ -150,7 +170,7 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
 2. 글자 높이 H ≈ W / 0.12, 칸 ≈ 1.15 H, 배율 = H / 869 [mm/단위] (XY와 굵기에 같이 적용).
 3. 가장 얇은 붓 자국(깊이 0 근처)이 이 배율의 가는 획보다 굵으면 가는 획이 뭉개짐 → 글자를 키우거나 감수.
 
-A5 여백 20 mm(쓸 수 있는 영역 170×108 mm) 기준 예 (W는 가정, 측정 전):
+A5 여백 20 mm(쓸 수 있는 영역 170×108 mm, 12/15부터 여백 25 mm → 160×98 mm) 기준 예 (W는 가정, 측정 전):
 
 | W | H | 칸 | 글자 수 |
 |---|---|---|---|

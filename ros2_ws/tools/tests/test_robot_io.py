@@ -43,16 +43,50 @@ def test_end_hold_default_matches_cli():
     src = (Path(WT.__file__)).read_text()
     m = re.search(r"'--end-hold', type=float, default=([0-9.]+)", src)
     assert m and float(m.group(1)) == R.Writer.END_HOLD
+    assert re.search(r"'--end', choices=\('hold', 'needle', 'off'\), default='hold'", src)   # 끝처리 방식 기본 hold
+    assert re.search(r"'--reverse-mm', type=float, default=0\.0", src)                      # 역입 기본 끔
+    for k, v in (('speed', R.Writer.SPEED), ('acc', R.Writer.ACC), ('lead-mm', R.Writer.LEAD),
+                 ('start-slope', R.Writer.SLOPE), ('resample', R.Writer.RESAMPLE),
+                 ('approach-speed', R.Writer.APPROACH[0]), ('approach-acc', R.Writer.APPROACH[1]),
+                 ('warmup-mm', R.Writer.WARM['length']), ('warmup-depth', R.Writer.WARM['depth']),
+                 ('warmup-n', R.Writer.WARM['n'])):
+        m = re.search(rf"'--{k}', type=(?:float|int), default=([0-9.]+)", src)
+        assert m and float(m.group(1)) == v, k
+    assert re.search(r"'--warmup-top-mm', type=float, default=None", src)
+
+
+def test_writer_uses_default_grip_like_write_text(writer):
+    import workspace_lib as W
+    cfg, ws = R.load_setup()
+    ws_g, gp, L, _ = W.setup_grip(ws, cfg)                 # write_text main과 같은 호출 (--vertical 없음)
+    assert writer.grip == gp and writer.ws['pen']['length_mm'] == L
+    if (cfg.get('tilt_grip') or {}).get('default'):
+        assert gp['mode'] == 'tilt' and gp['ori'] == [90.0, 180.0 - cfg['tilt_grip']['tilt_deg'], 90.0]
 
 
 def test_plan_rejects(writer):
     with pytest.raises(F.Reject):
-        writer.plan('닳')                                 # 글자 데이터에 없는 글자 (write_text 12/14 로컬 시험)
+        writer.plan('★')                                   # 글자 데이터에 없는 글자
+    with pytest.raises(F.Reject):
+        writer.plan('가나다라마바사아자차카타파하가나다라마')   # 18칸 넘음
 
 
-def test_warmup_path(writer):
+def test_margin_check_rejects(writer, monkeypatch):
+    monkeypatch.setattr(WT, 'ink_outside', lambda *a, **k: [('글자', 1, 10.0, 10.0, 0.4)])
+    with pytest.raises(F.Reject) as e:
+        writer.plan('봇')
+    assert '여백 침범' in str(e.value)
+
+
+def test_warmup_inside_writing_area(writer):
+    import workspace_lib as W
+    writer.plan('봇')
     w = writer.warmup_path()
     assert len(w) == 1 and len(w[0]) == 3
+    u0, v0, u1, v1 = W.writing_area(writer.ws)
+    for x, y, z in w[0][1]:
+        u, v = W.base_to_paper(writer.ws, x, y)
+        assert u0 - 1e-6 <= u <= u1 + 1e-6 and v0 - 1e-6 <= v <= v1 + 1e-6
 
 
 class FakeD:

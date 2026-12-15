@@ -26,6 +26,12 @@
 # 획순 비교 페이지 v11→v12→v13 (compare_page_v3, data.json은 올리지 않음)
 !/glyph_data/outputs/compare_page_v3/index.html
 !/glyph_data/outputs/compare_page_v3/gungseo_compare_v13.html
+# 획순 비교 페이지 v11→v12→v13→v14 (compare_page_v4, data.json은 올리지 않음)
+!/glyph_data/outputs/compare_page_v4/index.html
+!/glyph_data/outputs/compare_page_v4/gungseo_compare_v14.html
+# 획순 비교 페이지 v13→v14→v15 (compare_page_v5, data.json은 올리지 않음)
+!/glyph_data/outputs/compare_page_v5/index.html
+!/glyph_data/outputs/compare_page_v5/gungseo_compare_v15.html
 # 12/14 후보·채택 smooth_v12: 로봇용 glyphData·그림·실행 기록, 중간 단계는 실행 기록만 (glyph_data/outputs/smooth_v12/RESULTS.md)
 !/glyph_data/outputs/smooth_v12/*.json
 !/glyph_data/outputs/smooth_v12/RUN.txt
@@ -38,6 +44,10 @@
 !/glyph_data/outputs/smooth_v13/*.json
 !/glyph_data/outputs/smooth_v13/RUN.txt
 !/glyph_data/outputs/smooth_v13/before_after.png
+# 12/14 후보·채택 smooth_v14: smooth_v13 + 웃 (glyph_data/outputs/smooth_v14/RESULTS.md)
+!/glyph_data/outputs/smooth_v14/*.json
+!/glyph_data/outputs/smooth_v14/RUN.txt
+!/glyph_data/outputs/smooth_v14/before_after.png
 # 로봇용 최종 glyphData·수정본·작업 스크립트·그림 (glyph_data/outputs/stroke_fix_v1/RESULTS.md)
 !/glyph_data/outputs/stroke_fix_v1/**
 # 목록 밖 19자 추가 (glyph_data/outputs/hangul_ext_v1/RESULTS.md). 생성 원본(gen*/)은 RUN.txt만
@@ -45,6 +55,22 @@
 !/glyph_data/outputs/hangul_ext_v1/final_19.png
 !/glyph_data/outputs/hangul_ext_v1/tools/*.py
 !/glyph_data/outputs/hangul_ext_v1/gen*/RUN.txt
+# 12/15 상용 빈도 상위 100자 추가 (glyph_data/outputs/ext_v2/RESULTS.md). 생성 원본·단계 결과는 RUN.txt·점수만
+!/glyph_data/outputs/ext_v2/tools/*.py
+!/glyph_data/outputs/ext_v2/chars.txt
+!/glyph_data/outputs/ext_v2/RESULTS.md
+!/glyph_data/outputs/ext_v2/picked*.json
+!/glyph_data/outputs/ext_v2/hand.json
+!/glyph_data/outputs/ext_v2/stages.json
+!/glyph_data/outputs/ext_v2/ref_composed.strokes*.json
+!/glyph_data/outputs/ext_v2/hw_772.strokes.json
+!/glyph_data/outputs/ext_v2/*.png
+!/glyph_data/outputs/ext_v2/gen*/RUN.txt
+!/glyph_data/outputs/ext_v2/compose.log
+# 12/15 smooth_v15 = smooth_v14 + 새 100자 (glyph_data/outputs/smooth_v15/RESULTS.md)
+!/glyph_data/outputs/smooth_v15/*.json
+!/glyph_data/outputs/smooth_v15/RUN.txt
+!/glyph_data/outputs/smooth_v15/*.png
 # 외부에서 받은 당시 계획 문서 사본 (현재 계획과 혼동 방지)
 /glyph_data/outputs/check_review_v1/supplied/*.md
 # ROS 2 빌드 산출물
@@ -64,3 +90,5 @@ __pycache__/
 /brush_lut/data/**/raw/
 # HMI 관리자 로봇 조작 기록 파일 (server.py)
 /hmi/logs/
+# 붓 초상화: 변환 결과 작업 파일(획 좌표, 사진 아님) — hmi/portrait_api.py
+/hmi/portraits/

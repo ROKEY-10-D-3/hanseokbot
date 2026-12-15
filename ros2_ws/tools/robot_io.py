@@ -52,24 +52,31 @@ def load_setup():
 
 class Writer:
     """write_text.py main()의 기본 경로 계산을 글자 단위로 나눠서 한다 (진행률을 글자마다 보내려고).
-    값은 write_text CLI 기본값과 같다: 속도 6 mm/s, 가속 100, 재분할 1.5 mm, 시작 경사 0.5(→ 닿기 0.5 mm),
-    lead 0.5 mm, 세로획 끝처리 0.8, 측정표 robot.yaml writing.lut, 가운데 정렬, 최대 깊이 = 0점 max_depth_mm. 바꾸면 write_text도 같이."""
+    값은 write_text CLI 기본값과 같다: 붓펜 기울여 잡기(robot.yaml tilt_grip, 12/15 #25), 속도 6 mm/s, 가속 100,
+    재분할 1.5 mm, 세로획 끝처리 hold 0.8, 시작 경사 0.5(→ 닿기 0.5 mm), lead 0.5 mm, 역입 끔, 측정표 robot.yaml
+    writing.lut, 가운데 정렬, 최대 깊이 = 0점 max_depth_mm, 길들이기 선은 쓰기 영역 안(place_warmup), 여백 침범
+    검사(ink_outside, 12/15 #24). 바꾸면 write_text도 같이 (tests/test_robot_io.py가 비교)."""
 
     SPEED, ACC = 6.0, 100.0
     APPROACH = (10.0, 30.0)
     LEAD, LAND, RESAMPLE, SLOPE = 0.5, 0.5, 1.5, 0.5
-    END_HOLD = 0.8                    # 세로획 끝처리 D2 (12/14 #19, write_text --end-hold 기본). 0 = 끔
-    WARM = dict(length=20.0, top_mm=15.0, n=1, depth=1.6)
+    END_HOLD = 0.8                    # 세로획 끝처리 D2 (12/14 #19, write_text --end hold --end-hold 기본). 0 = 끔
+    WARM = dict(length=20.0, top_mm=None, n=1, depth=1.6)   # top_mm None = 쓰기 영역 안 위/아래 가장자리 (12/15)
 
     def __init__(self, cfg, ws, glyphs=None):
         import write_text as WT
         import workspace_lib as W
         self.WT, self.W = WT, W
-        self.cfg, self.ws = cfg, ws
+        self.cfg = cfg
         if not ws.get('workspace') or not ws.get('pen_zero'):
             raise F.RobotFault('E11', 'workspace.json에 workspace/pen_zero 없음: calibrate.py workspace → zero')
         if (ws.get('pen') or {}).get('length_mm') is None:
             raise F.RobotFault('E11', '붓펜 길이 없음: calibrate.py pen')
+        try:                                                   # 붓펜 잡는 방식 (write_text main과 같음)
+            ws, self.grip, self.pen_len, self.grip_msgs = W.setup_grip(ws, cfg)
+        except ValueError as e:
+            raise F.RobotFault('E11', f'붓펜 잡기 설정: {e}')
+        self.ws = ws
         w = cfg.get('writing') or {}
         self.cell = float(w.get('cell_mm', 25.0))
         self.line = self.cell * float(w.get('line_ratio', 1.15))
@@ -78,21 +85,28 @@ class Writer:
         self.dmax = pz.get('max_depth_mm', cfg['zero']['max_depth_mm'])
         self.pmin, self.pmax = self.offset, self.offset + self.dmax
         self.glyphs = glyphs if glyphs is not None else WT.load_glyphs()
-        self.press = None
+        self.press = self.lut_rows = None
         lut = w.get('lut')
         if lut and lut != 'none':
             lp = Path(lut) if Path(lut).is_absolute() else ROOT / lut
-            self.press = WT.lut_press(json.loads(lp.read_text())['h'], self.offset, 0.0, self.dmax, None)
+            self.lut_rows = json.loads(lp.read_text())['h']
+            self.press = WT.lut_press(self.lut_rows, self.offset, 0.0, self.dmax, None)
         flat = {**ws, 'pen_zero': None}
         self.ink_z = lambda x, y: W.pen_z(flat, x, y, self.offset)     # 붓 끝이 첫 먹 높이일 때 TCP z
         self.safe = cfg['robot']['safe_height']
+        self._warm = []
+        self.warm_note = ''
 
-    def _path(self, st):
+    def _proc(self, st):
+        """획 점 가공 (write_text main 순서): 재분할 → 세로획 끝처리 → 시작 경사. → (점, 끝점 바로 위로 들지)"""
         st = self.WT.resample(st, self.RESAMPLE)
         up_end = self.END_HOLD > 0 and self.WT.vertical_stroke(st, self.ws)
         if up_end:                                             # 세로획: 끝 깊이 유지, 끝점 바로 위로 들기
             st = self.WT.hold_end(st, self.offset, self.END_HOLD)
         st = self.WT.start_slope(st, self.offset, self.SLOPE)
+        return st, up_end
+
+    def _path(self, st, up_end=False):
         return self.WT.stroke_path(st, self.LEAD, self.LAND, ink_z=self.ink_z, exit_lead=0.0 if up_end else None)
 
     def plan(self, text) -> F.Plan:
@@ -103,24 +117,36 @@ class Writer:
             places, _ = self.WT.center_places(self.ws, text, self.cell, self.line)
         except ValueError as e:
             raise F.Reject(str(e))
-        chars = []
+        raw, chars = [], []
         for ch, u, v, size in places:
             if ch == ' ':
                 continue
             strokes = self.WT.plan_text(self.ws, self.glyphs, ch, self.cell, self.pmin, self.pmax, press=self.press,
                                         places=[(ch, u, v, size)])
-            chars.append((ch, [self._path(s) for s in strokes]))
+            done = [self._proc(s) for s in strokes]
+            raw += [s for s, _ in done]
+            chars.append((ch, [self._path(s, up) for s, up in done]))
+        d = self.WARM                                          # 길들이기 선: 쓰기 영역 안, 글자와 떨어진 곳 (12/15)
+        try:
+            warm, top, gap = self.WT.place_warmup(self.ws, raw, self.offset + d['depth'], d['length'], d['n'], d['top_mm'])
+            self.warm_note = f'길들이기 선: 종이 위 끝에서 {top:g} mm (글자까지 {gap:.1f} mm)'
+        except SystemExit as e:
+            warm, self.warm_note = None, f'길들이기 선 생략: {e}'
+        bad = self.WT.ink_outside(self.ws, {'글자': raw, '길들이기 선': warm}, self.offset, self.lut_rows)
+        if bad:                                                # 여백에는 붓펜이 닿으면 안 됨 (12/15 #24)
+            n_, k_, u_, v_, o_ = bad[0]
+            raise F.Reject(f'여백 침범 {len(bad)}점 ({n_} {k_}번째 획, 여백으로 {o_:.2f} mm)')
         for _, sts in chars:                                   # E12: 경로가 너무 깊으면 거절 (pen_z가 한계로 자르지만 이중 확인)
             for entry, pts, exit_ in sts:
                 for x, y, z in pts:
                     if z < self.ink_z(x, y) - self.dmax - 0.05:
                         raise F.Reject(f'최대 깊이 {self.dmax} mm보다 깊은 점')
+        self._warm = [self._path(s) for s in (warm or [])]
         return F.Plan(text, chars)
 
     def warmup_path(self):
-        d = self.WARM
-        sts = self.WT.warmup_strokes(self.ws, self.offset + d['depth'], d['length'], d['top_mm'], d['n'])
-        return [self.WT.stroke_path(s, self.LEAD, self.LAND, ink_z=self.ink_z) for s in sts]
+        """마지막 plan()의 길들이기 선 (글자 자리에 따라 위치가 바뀜). 자리가 없으면 빈 목록."""
+        return list(self._warm)
 
 
 # ---------------------------------------------------------------- 실제 로봇 동작
@@ -150,12 +176,19 @@ class RealIO:
             self.ps = self.cfg['pen_station']
             self.pad = float((self.cfg.get('gripper') or {}).get('pad_mm', 5))
             self.writer = Writer(self.cfg, self.ws)
-            self.r = Robot(self.cfg['robot'], 'hanseokbot_dsr', tcps=self.cfg.get('tcps'))
+            gp = self.writer.grip                              # 붓펜 잡는 방식 (12/15 기본 = 기울여 깊게 잡기, robot.yaml tilt_grip)
+            for m in self.writer.grip_msgs:
+                self.log(m)
+            rcfg = {**self.cfg['robot'], 'orientation': gp['ori']}   # 쥔 동안 이 자세 (pen_station·write_text와 같음)
+            self.cfg = {**self.cfg, 'robot': rcfg}
+            self.r = Robot(rcfg, 'hanseokbot_dsr', tcps=self.cfg.get('tcps'))
             self.st = PS.Station.from_robot(self.r, self.cfg, self.ps['home_speed'])
             self.PS = PS
             hp = PS.holder_pose(self.ws)
             PS.check_tcp(hp.get('tcp_at_measure'), self.cfg['robot']['tcp'])
             self.grip = PS.grip_xyz(self.ws)
+            if gp['mode'] == 'tilt':                           # x y는 가르친 값, z는 기울여 잡는 높이 (pen_station main과 같음)
+                self.grip = [self.grip[0], self.grip[1], gp['grip_z']]
         except BaseException as e:  # noqa: BLE001 - SystemExit 포함
             raise _fault(e, 'E11')
         self._make_clients()

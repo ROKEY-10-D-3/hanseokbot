@@ -1,0 +1,261 @@
+"""calib.py — PyQt 관리자 창의 '작업면 보정' 패널 (ros2_ws/tools/calibrate.py를 버튼으로)
+
+보여 주는 것: calibrate.py show (현재 보정값·측정 시각·다시 잴 조건). 로봇 안 움직임.
+버튼 두 개 (로봇이 움직임):
+  - 높이 확인    = calibrate.py check : 기준점 5곳을 종이 위 2 mm로 지나감. 점마다 '계속 ▶'을 눌러 넘김 (저장 없음)
+  - 가운데 높이  = calibrate.py workspace --heights 1 : 홈 → 종이 가운데를 손끝으로 대서 높이를 다시 잼
+안전
+  - 보정은 workspace.json **임시 복사본**(--file)에 저장되게 돌린다. 끝나면 이전 → 새 값을 보여 주고
+    '저장'을 누를 때만 실제 파일에 반영(이전 파일은 config/history/에). 정지·실패·취소면 실제 파일은 처음 그대로.
+  - 관람객 작업 중(writing)·관리자 동작 중(busy)·앞 명령 대기 중·시뮬레이션 모드에서는 버튼을 끈다.
+  - workspace가 한 번도 측정되지 않았으면(기준점·5점) 버튼을 끄고 터미널 안내 (사람 손으로 잡는 단계라서).
+  - 보정이 도는 동안 창의 다른 조작 버튼은 꺼진다. 정지(Esc)는 보정 프로세스를 바로 끝내고(SIGKILL: 끝날 때
+    홈으로 가는 정리 동작도 하지 않게) 드라이버 정지 서비스를 부른다.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+from PyQt5.QtCore import QProcess, QProcessEnvironment
+from PyQt5.QtWidgets import (QGroupBox, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton,
+                             QVBoxLayout)
+
+HERE = Path(__file__).resolve().parent
+ROS2_WS = Path(os.environ.get("HANSEOKBOT_ROS2_WS", HERE.parents[1] / "ros2_ws"))
+CALIB = ROS2_WS / "tools" / "calibrate.py"
+WS_JSON = ROS2_WS / "config" / "workspace.json"
+
+JOBS = {
+    "check": {
+        "args": ["check"], "label": "높이 확인 (2 mm 위)",
+        "confirm": ("높이 확인", "로봇이 홈으로 간 뒤 기준점 5곳을 종이 위 2 mm까지 내려가 지나갑니다.\n"
+                    "붓펜을 쥐고 있지 않은지 확인하세요. 점마다 간격을 보고 '계속 ▶'을 누르세요.", "시작"),
+    },
+    "heights": {
+        "args": ["workspace", "--heights", "1"], "label": "가운데 높이 다시 재기",
+        "confirm": ("가운데 높이 다시 재기", "로봇이 홈으로 간 뒤 종이 가운데를 그리퍼 손끝으로 대서 높이를 잽니다.\n"
+                    "붓펜을 빼고 그리퍼를 완전히 닫아 두세요. 종이 위에 다른 물건이 없어야 합니다.\n"
+                    "끝나면 새 값을 저장할지 물어봅니다 (저장 전에는 지금 보정값이 그대로).", "시작"),
+    },
+}
+
+
+def load_ws(path: Path) -> dict:
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def summary(ws: dict) -> dict:
+    """비교용 핵심 값: 가운데 높이, 평면 RMS·기울기, 측정 시각"""
+    w = ws.get("workspace") or {}
+    pl = w.get("plane") or {}
+    c = ((w.get("points") or {}).get("C") or {}).get("xyz") or [None, None, None]
+    a, b = pl.get("a"), pl.get("b")
+    tilt = None if a is None or b is None else round(float((a * a + b * b) ** 0.5) * 57.2958, 3)
+    return {"center_z": c[2], "rms": pl.get("rms_mm"), "tilt_deg": tilt, "measured": w.get("heights_measured"),
+            "version": ws.get("version")}
+
+
+def compare_text(old: dict, new: dict) -> str:
+    o, n = summary(old), summary(new)
+    lines = []
+    if o["center_z"] is not None and n["center_z"] is not None:
+        lines.append(f"가운데 높이: {o['center_z']:.3f} → {n['center_z']:.3f} mm ({n['center_z'] - o['center_z']:+.3f})")
+    if o["tilt_deg"] is not None and n["tilt_deg"] is not None:
+        lines.append(f"기울기: {o['tilt_deg']:.3f}° → {n['tilt_deg']:.3f}°")
+    lines.append(f"측정 시각: {o['measured']} → {n['measured']}")
+    return "\n".join(lines)
+
+
+def accept(real: Path, new_file: Path) -> Path:
+    """새 값을 실제 파일로. 이전 파일은 history/에 (workspace_lib.save와 같은 이름 규칙)"""
+    old = load_ws(real)
+    hist = real.parent / "history"
+    hist.mkdir(parents=True, exist_ok=True)
+    stamp = (old.get("updated") or "unknown").replace(":", "")
+    keep = hist / f"workspace_v{old.get('version', 0)}_{stamp}.json"
+    if real.exists():
+        shutil.copy(real, keep)
+    shutil.copy(new_file, real)
+    return keep
+
+
+class CalibPanel(QGroupBox):
+    def __init__(self, win, sim=False, python=None):
+        super().__init__("작업면 보정 (종이 높이)")
+        self.win, self.sim = win, sim
+        self.python = python or sys.executable
+        self.proc = None
+        self.job = None
+        self.tmpdir = None
+        self.waiting = False
+        self.buf = ""
+
+        v = QVBoxLayout(self)
+        self.lb_status = QLabel("")
+        self.lb_status.setObjectName("calibStatus")
+        self.lb_status.setWordWrap(True)
+        v.addWidget(self.lb_status)
+        row = QHBoxLayout()
+        self.btns = {}
+        for key, j in JOBS.items():
+            b = QPushButton(j["label"])
+            b.clicked.connect(lambda _=False, key=key: self.start(key))
+            row.addWidget(b)
+            self.btns[key] = b
+        self.btn_next = QPushButton("계속 ▶")
+        self.btn_next.setObjectName("calibNext")
+        self.btn_next.clicked.connect(self.next)
+        row.addWidget(self.btn_next)
+        v.addLayout(row)
+        self.lb_why = QLabel("")
+        self.lb_why.setProperty("class", "k")
+        self.lb_why.setWordWrap(True)
+        v.addWidget(self.lb_why)
+        self.out = QPlainTextEdit()
+        self.out.setReadOnly(True)
+        self.out.setMaximumBlockCount(300)
+        self.out.setFixedHeight(84)
+        self.out.hide()                 # 보정이 돌 때만 보임
+        self.out.setObjectName("calibOut")
+        v.addWidget(self.out)
+        self.load_status()
+        self.refresh()
+
+    # ───────── 상태 ─────────
+    def running(self):
+        return self.proc is not None and self.proc.state() != QProcess.NotRunning
+
+    def load_status(self):
+        """workspace.json에서 핵심 값만 요약 (로봇 안 움직임)"""
+        ws = load_ws(WS_JSON)
+        w = ws.get("workspace") or {}
+        if not w.get("points"):
+            self.lb_status.setText("작업면 보정값 없음 (calibrate.py anchor → workspace)")
+            return
+        sm = summary(ws)
+        parts = [f"보정 v{sm['version']}", f"높이 측정 {sm['measured']}"]
+        if sm["center_z"] is not None:
+            parts.append(f"가운데 z {sm['center_z']:.3f} mm")
+        if sm["tilt_deg"] is not None:
+            parts.append(f"기울기 {sm['tilt_deg']:.2f}°")
+        if sm["rms"] is not None:
+            parts.append(f"평면 오차 {sm['rms']:.3f} mm")
+        if w.get("margin_mm") is not None:
+            parts.append(f"여백 {w['margin_mm']:g} mm")
+        line2 = ""
+        pz = ws.get("pen_zero") or {}
+        if pz:
+            line2 = f"붓펜 0점 {pz.get('offset_mm', pz.get('value', '?'))} mm" + (" — 높이를 다시 쟀으니 zero도 다시 재세요" if pz.get("stale") else "")
+        self.lb_status.setText(" · ".join(parts) + ("\n" + line2 if line2 else ""))
+
+    def blocked(self):
+        """버튼을 끄는 이유 (없으면 None)"""
+        if self.sim:
+            return "시뮬레이션 모드에서는 보정을 실행하지 않습니다 (server.py --admin-qt ros 에서)"
+        if not CALIB.exists():
+            return f"보정 도구가 없습니다: {CALIB}"
+        if not (load_ws(WS_JSON).get("workspace") or {}).get("points"):
+            return "작업면을 한 번도 재지 않았습니다 → 터미널에서 calibrate.py anchor / workspace 먼저 (손으로 잡는 단계)"
+        if self.win.busy_robot():
+            return "로봇이 다른 일을 하는 중입니다"
+        if self.win.pending:
+            return "앞 명령의 결과를 기다리는 중입니다"
+        return None
+
+    def refresh(self):
+        why = None if self.running() else self.blocked()
+        for b in self.btns.values():
+            b.setEnabled(not self.running() and why is None)
+        self.btn_next.setEnabled(self.running() and self.waiting)
+        self.lb_why.setText(("보정 중 — 다른 조작 버튼은 꺼집니다. 멈추려면 정지(Esc)" if self.running() else why) or "")
+
+    # ───────── 실행 ─────────
+    def ask(self, title, text, ok, cancel):
+        """확인 창 (기본 버튼은 취소 쪽: Enter 실수로 움직이거나 덮어쓰지 않게). 테스트에서 바꿔 끼움"""
+        box = QMessageBox(QMessageBox.Warning, title, title, parent=self)
+        box.setInformativeText(text)
+        yes = box.addButton(ok, QMessageBox.AcceptRole)
+        box.addButton(cancel, QMessageBox.RejectRole)
+        box.setDefaultButton(box.buttons()[-1])
+        box.exec_()
+        return box.clickedButton() is yes
+
+    def start(self, key):
+        if self.running() or self.blocked():
+            return
+        title, text, ok = JOBS[key]["confirm"]
+        if not self.ask(title, text, ok, "취소") or self.blocked():
+            return
+        self.tmpdir = Path(tempfile.mkdtemp(prefix="hanseokbot_calib_"))
+        shutil.copy(WS_JSON, self.tmpdir / "workspace.json")
+        self.job, self.waiting, self.buf = key, False, ""
+        self.out.clear()
+        self.out.show()
+        p = QProcess(self)
+        p.setProcessChannelMode(QProcess.MergedChannels)
+        env = QProcessEnvironment.systemEnvironment()
+        env.insert("PYTHONUNBUFFERED", "1")
+        p.setProcessEnvironment(env)
+        p.setWorkingDirectory(str(ROS2_WS.parent))
+        p.readyReadStandardOutput.connect(self.on_output)
+        p.finished.connect(self.on_finished)
+        self.proc = p
+        p.start(self.python, ["-u", str(CALIB), *JOBS[key]["args"], "--file", str(self.tmpdir / "workspace.json")])
+        self.win.add_log("calib", "sent", f"{JOBS[key]['label']} 시작")
+        self.win.refresh()
+
+    def on_output(self):
+        s = bytes(self.proc.readAllStandardOutput()).decode("utf-8", "replace")
+        self.buf += s
+        self.out.moveCursor(self.out.textCursor().End)
+        self.out.insertPlainText(s)
+        self.out.ensureCursorVisible()
+        tail = self.buf.rstrip(" ")
+        self.waiting = tail.endswith("Enter:") and not s.endswith("\n")     # input() 프롬프트에서 기다리는 중
+        self.refresh()
+
+    def next(self):
+        if self.running() and self.waiting:
+            self.proc.write(b"\n")
+            self.waiting = False
+            self.out.insertPlainText("\n")
+            self.refresh()
+
+    def abort(self):
+        """정지 버튼: 보정 프로세스를 바로 끝냄 (드라이버 정지 서비스는 창이 따로 부름). 실제 보정 파일은 그대로."""
+        if self.running():
+            self.proc.kill()
+            self.win.add_log("calib", "fail", "정지로 보정 중단 — 보정값은 바뀌지 않음")
+
+    def on_finished(self, code, _status):
+        key, tmp = self.job, (self.tmpdir / "workspace.json") if self.tmpdir else None
+        self.waiting = False
+        try:
+            if key == "heights" and code == 0 and tmp and tmp.exists() and tmp.read_bytes() != WS_JSON.read_bytes():
+                old, new = load_ws(WS_JSON), load_ws(tmp)
+                if self.ask("새로 잰 값으로 바꿀까요?",
+                            compare_text(old, new) + "\n\n저장하면 붓펜 0점(zero)도 다시 재는 것이 좋습니다.",
+                            "저장", "저장 안 함"):
+                    keep = accept(WS_JSON, tmp)
+                    self.win.add_log("calib", "ok", f"새 높이 저장 (이전 값 {keep.name})")
+                else:
+                    self.win.add_log("calib", "info", "새 높이를 저장하지 않음 — 보정값 그대로")
+            elif code == 0:
+                self.win.add_log("calib", "ok", f"{JOBS[key]['label']} 끝")
+            elif self.proc and self.proc.exitStatus() == QProcess.NormalExit:
+                last = (self.buf.strip().splitlines() or [""])[-1][:200]
+                self.win.add_log("calib", "fail", f"{JOBS[key]['label']} 실패 (코드 {code}) — 보정값 그대로. {last}")
+        finally:
+            if self.tmpdir:
+                shutil.rmtree(self.tmpdir, ignore_errors=True)
+            self.tmpdir, self.job = None, None
+            self.load_status()
+            self.win.refresh()
