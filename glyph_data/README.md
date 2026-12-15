@@ -80,6 +80,14 @@ outputs/                실행 결과 (git에는 .md 문서와 점수 요약만)
 | `scripts/smooth_strokes.py IN_glyphData.json outputs/<새 실행명> [--slope 1.0]` | 로봇용 획 다듬기(머리·꼬리 되짚기, 폭 0 돌기, 굵기 급변 제한; 획 수·순서 그대로) + 동선 지표 motion.md |
 | `scripts/fix_jamo_bars.py IN_glyphData.json outputs/<새 실행명>` | ㄷ·ㄹ·ㅌ을 정답 획(ㅡ·ㄴ / ㄱ·ㅡ·ㄴ / ㅡ·ㅡ·ㄴ)으로 다시 자름. 정답 일치·판정·IoU 관문을 통과한 글자만 바꿈(fixes.json) |
 | `scripts/jamo_answer.py outputs/<새 실행명> [glyphData]` | 자모 획순 정답표(`data/jamo/answer_table.json`)와 데이터 대조 → RESULTS.md, `docs/JAMO_ANSWER.md` 다시 만듦 |
+| `scripts/compare_standard.py OUT_DIR 이름=glyphData.json …` | 표준 획순(hangul-writer)과 획 순서·방향 비교 → '표준 획순 일치' 수치 |
+| `scripts/fix_order_by_standard.py IN outputs/<새 실행명> [--only 글자들]` | 표준 획순(hangul-writer)에 맞춰 획 순서·방향 고치기 (v12) |
+| `scripts/unify_jieut_touch.py IN outputs/<새 실행명>` | 초성 ㅈ·ㅊ의 삐침이 가로에 닿게 통일 (v12) |
+| `scripts/fix_manual_v11.py`, `fix_manual_v13.py`, `fix_manual_v14.py` | 버전별 손 편집(원래 점만 자르기·뒤집기·잇기·순서 바꾸기) → smooth_v12·v13·v14 |
+| `scripts/fit_shape_v3.py outputs/<새 실행명>` | v15 획 개수·순서·방향 그대로 위치·폭을 폰트 먹에 맞춤(v3 내접원 중심선 + 점 조정) = smooth_v16 (opencv-contrib 필요) |
+| `scripts/fix_stroke_joins.py` | 획 경계 바로잡기(앞머리·꼬리 겹침, ㅇ 시작점 등; 획 개수·순서·방향 그대로). fit_shape_v3.py가 부름 |
+| `scripts/export_blocked_chars.py [--check]` | 채택안에서 검사기 '오류' 글자 → `../hmi/static/blocked_chars.json` (HMI가 막음) |
+| `scripts/make_compare_page_v16.py` | v15·v16 획순 + IoU 비교 페이지(`outputs/compare_page_v6/`) |
 | `scripts/make_eval_page.py` | (이전) 12/11 후보 비교 페이지 데이터 |
 | `scripts/compare_variants.py`, `review_check.py`, `verify_report.py` | 이전 단계 비교·검증 (기록 재현용) |
 
@@ -116,7 +124,7 @@ python3 scripts/plot_glyphs.py outputs/my_run/check.png 각갈수 mine=outputs/m
 
 **채택안을 바꾸거나 glyphData_best에 글자를 추가하면** `data/adopted.json`을 고친 뒤 `python3 scripts/demo_status.py --plot`, `python3 scripts/export_available_chars.py`, `python3 scripts/export_blocked_chars.py`를 다시 실행합니다. 안 하면 HMI가 새 글자를 막거나, 없는 글자를 로봇에 보냅니다(`--check`로 최신인지 확인).
 
-이전 채택안(gungseo-sujung-fix2)은 같은 명령에서 레퍼런스만 `gungseo-sujung-fix2.strokes.json`으로, 덮기 단계 없이 재현합니다.
+이전 채택안은 smooth_v15(`outputs/smooth_v15/`, 8e61d6b)입니다. 650자 실험 당시 채택안(gungseo-sujung-fix2)은 같은 명령에서 레퍼런스만 `gungseo-sujung-fix2.strokes.json`으로, 덮기 단계 없이 재현합니다.
 
 ## 개발·커밋 규칙
 저장소 공통 규칙은 [루트 README](../README.md#개발-규칙)를 따릅니다. 이 폴더에서 추가로 지킬 것:

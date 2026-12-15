@@ -18,13 +18,13 @@ from gungseo_strokes.hangul import decompose  # noqa: E402
 
 
 def jieut_note(c, r):
-    """R1-only errors in glyphs with ㅈ/ㅊ: the count depends on the team's ㅈ·ㅊ convention (2·3 vs 3·4)."""
+    """R1-only errors in glyphs with ㅈ/ㅊ: check the stroke count against the 3·4 convention (EVALUATION.md §0)."""
     js = [j for j in decompose(c) if j]  # empty final '' would match any 'in' test
     n = sum(j in 'ㅈㅊ' for j in js) + 2 * sum(j == 'ㅉ' for j in js)
     errs = [e for e in r['errors'].split(' | ') if e]
     if n and errs and all(e.startswith('R1 ') for e in errs):
         over = int(r['strokes']) - int(r['ref'])
-        return 'ㅈ·ㅊ 관례로 해소' if over <= n else 'ㅈ·ㅊ 관례로 일부 해소'
+        return 'ㅈ·ㅊ 획 수 확인' if over <= n else 'ㅈ·ㅊ 외 획 수도 확인'
     return ''
 
 
@@ -67,7 +67,7 @@ def main():
         '| 구분 | 글자 수 | 글자 |',
         '|---|---|---|',
         f"| 전체 | {len(chars)} | {''.join(chars)} |",
-        f"| **650자 세트에 없음 (생성 필요)** | {len(missing)} | {''.join(missing)} |",
+        f"| **채택 {len(rows)}자 세트에 없음 (생성 필요)** | {len(missing)} | {''.join(missing)} |",
         f"| **자동 검사 오류 (수정 필요)** | {len(by['오류'])} | {''.join(by['오류'])} |",
         f"| 검토 | {len(by['검토'])} | {''.join(by['검토'])} |",
         f"| 자동 통과 | {len(by['통과'])} | {''.join(by['통과'])} |",
@@ -83,10 +83,10 @@ def main():
         cell = lambda t: t.replace(' | ', '<br>') or '-'
         L.append(f"| {c} | {', '.join(used_in[c])} | {r['strokes']}/{r['ref']} | {cell(r['errors'])} | {cell(r['reviews'])} | {jieut_note(c, r)} |")
     for c in missing:
-        L.append(f"| {c} | {', '.join(used_in[c])} | - | 650자 세트에 없음 | - | Tegaki로 추가 생성 |")
-    jn = [c for c in by['오류'] if jieut_note(c, rows[c]) == 'ㅈ·ㅊ 관례로 해소']
-    L += ['', f"- 획 수 초과(R1)만 걸린 ㅈ·ㅊ 글자 {len(jn)}자({''.join(jn)})는 팀이 ㅈ 3획·ㅊ 4획 관례를 택하면 오류가 아니게 된다 "
-          "(현재 기준 ㅈ 2획·ㅊ 3획, docs/EVALUATION.md §0). 관례 결정이 먼저다.",
+        L.append(f"| {c} | {', '.join(used_in[c])} | - | 채택 {len(rows)}자 세트에 없음 | - | Tegaki로 추가 생성 |")
+    jn = [c for c in by['오류'] if jieut_note(c, rows[c]) == 'ㅈ·ㅊ 획 수 확인']
+    L += ['', f"- 획 수 초과(R1)만 걸린 ㅈ·ㅊ 글자 {len(jn)}자{'(' + ''.join(jn) + ')' if jn else ''}: 기준은 ㅈ 3획·ㅊ 4획(2026-12-11 결정, "
+          "docs/EVALUATION.md §0). 그림으로 획 수를 확인한다.",
           '- 규칙 코드 뜻은 docs/EVALUATION.md §1. 그림: `docs/demo_errors.png` (`--plot`으로 생성).', '']
     out = ROOT / 'docs/DEMO_GLYPHS.md'
     out.write_text('\n'.join(L))

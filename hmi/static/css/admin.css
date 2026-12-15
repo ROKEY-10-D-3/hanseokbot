@@ -13,7 +13,13 @@
 
 /* 오른쪽 본문 */
 .admin-main { position: absolute; left: 340px; right: 50px; top: 52px; bottom: 50px; display: flex; flex-direction: column; }
-.lock-banner { background: #fbe9e7; border: 1.5px solid var(--red); color: var(--red); border-radius: 12px; padding: 12px 18px; font-size: 17px; margin-bottom: 14px; }
+.lock-banner { background: #fbe9e7; border: 1.5px solid var(--red); color: var(--red); border-radius: 12px; padding: 14px 20px; font-size: 18px; margin-bottom: 14px; line-height: 1.5; }
+.lock-banner.ok { background: #e8f3ee; border-color: var(--teal, #1f7a6e); color: #1d1a17; }
+.lock-banner .lb-sub { font-size: 14px; opacity: .75; margin-left: 6px; }
+.lock-banner .lb-list { margin: 8px 0 0 22px; padding: 0; color: #1d1a17; }
+.lock-banner .lb-list li { margin: 6px 0; }
+.lock-banner .lb-list b { color: var(--red); }
+.lock-banner .lb-ready { margin-top: 6px; color: #1d1a17; }
 
 /* 입구 안내 */
 .gate { margin: auto 0; max-width: 1100px; }

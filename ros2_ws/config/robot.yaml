@@ -9,6 +9,10 @@ robot:
                                    # 정확한 손끝일 필요 없음: 길이 오차와 붓펜 잡는 위치는 zero가 보정
   probe_grip_width_mm: 0           # 높이 잴 때 그리퍼 폭 (0 = 완전히 닫음). RG2는 폭에 따라 손끝 높이가 달라지므로 측정 내내 같은 폭
   home_posj: [0.0, 0.0, 90.0, 0.0, 90.0, 0.0]   # 테스트 시작·끝 자세 [deg] (교육 예제 move.py의 homej). movej로 이동
+  home_pen_posj: null               # 붓펜 쥔 홈 (12/15, 켜려면 auto): 기울여 잡기 자세로 움직이는 스크립트는 홈에서도 그 자세 → 홈을 오갈 때
+                                   #   손목을 30° 돌렸다 되돌리지 않음. auto = 홈에서 J4·J5·J6 중 하나만 기울기만큼 돌린 후보를
+                                   #   fkin으로 계산해 잡는 자세와 3° 안인 것 (계산상 J4 ±30 예상, 실기 전). 관절 6개 목록 = 그 값,
+                                   #   null = 예전처럼 home_posj 하나 (workspace_lib.home_joints)
   orientation: [0.0, 180.0, 0.0]   # 엔드 이펙터 자세 A B C (= rx ry rz, ZYZ) [deg]. 모든 이동(travel·line·spline·move_pose)이 이 값으로 고정
                                    # (2026-12-12 결정). B=180이 수직 아래: 펜던트에서 붓펜이 아래를 볼 때 B≈−177(3° 기울어짐) 확인.
                                    # 손으로 가르친 자세(pose·anchor)는 x y z만 쓰고 A B C는 이 값으로 바꿔 저장
@@ -104,7 +108,7 @@ tilt_grip:                         # 기울여 깊게 잡기 — 2026-12-15부�
                                    #   (원래 수직으로 잡던 높이 poses.pen_holder z 158.37 − 붓펜 길이 = 거치대 붓 끝 약 68.7)
   hover_mm: 0.0                    # write_text 기본 --hover-mm. 12/15 오전엔 붓펜 길이를 계산값(37.2)으로 써서 0.6으로 올려 씀
                                    #   → 15:20 기울여 잡은 길이 39.56 실측, 15:58 '0점 0.0 + hover 0.6'이 가장 나음(사용자)
-                                   #   → 그 높이를 workspace.json pen_zero.offset_mm −0.6에 넣고 hover는 0 (main·PyQt·노드가 같은 값을 씀)
+                                   #   → 그 높이를 workspace.json pen_zero.offset_mm에 넣고 hover는 0 (main·PyQt·노드가 같은 값을 씀, 현재 값은 그 파일)
 
 pen_station:                       # 붓펜 거치대에서 집기·꽂기 (tools/pen_station.py). 기준 = poses.pen_holder (잡은 자세)
                                    # 팀 실기 패턴(rokey/block_sort.py): movel만(홈은 movej), 반환값 검사, 힘은 스텝 하강으로

@@ -20,10 +20,10 @@ stateDiagram-v2
     CHECK --> PICK: 경로 OK, 펜이 거치대에 있음
     CHECK --> PREP: 경로 OK, 펜을 이미 쥐고 있음
     PICK --> PREP: 펜 잡음 (그리퍼 폭 OK)
-    PREP --> WRITE: 길들이기 선 OK
+    PREP --> WRITE: 길들이기 선 OK (켰을 때만, 기본 꺼짐)
     WRITE --> WRITE: 획 하나 끝 (기록 저장)
-    WRITE --> PLACE: 마지막 획 끝 (꽂기 켜짐)
-    WRITE --> DONE: 마지막 획 끝 (꽂기 꺼짐, 지금)
+    WRITE --> PLACE: 마지막 획 끝 (꽂기 켜짐, 기본)
+    WRITE --> DONE: 마지막 획 끝 (꽂기 꺼짐, place_after_job:=false)
     PLACE --> DONE: 바닥 힘 감지 (꽂힘)
     DONE --> IDLE
     WRITE --> PAUSED: 통신 끊김
@@ -58,11 +58,11 @@ HMI에 보내는 `robot_status`는 계약(`hmi/INTEGRATION.md`)대로 네 값을
 | 상태 | 하는 일 (재사용할 코드) | 성공하면 | 실패하면 | 상태 값 |
 |---|---|---|---|---|
 | **INIT** | 로봇 연결, TCP·모드 설정 (`dsr_robot.py`) [구현] · `workspace.json`·0점·측정표·채택 글자 데이터 읽기 · **펜이 지금 어디 있는지 판단**(그리퍼 폭: 쥐고 있으면 → 위로 올린 뒤 홈, 꽂기를 켰을 때만 꽂기) [설계] | IDLE | ERROR (E11·E14) | — |
-| **IDLE** | 홈 자세. 펜은 거치대 **또는 손**(꽂기를 끈 지금은 첫 작업 뒤 계속 손). 주문 기다림, 1초마다 상태 보냄 | CHECK / MAINT | — | `idle` |
+| **IDLE** | 홈 자세. 펜은 보통 거치대(12/15부터 매 작업 꽂기가 기본, `place_after_job:=false`로 끄면 첫 작업 뒤 계속 손). 주문 기다림, 1초마다 상태 보냄 | CHECK / MAINT | — | `idle` |
 | **CHECK** | 주문 검사: 글자 목록·칸 수(25 mm 칸 = 18칸)·빈 문자열·쓰는 중 중복 [설계] · `write_text` 경로 계산(`--plan`과 같은 계산), 종이 여백·최대 깊이 검사 [구현 일부] | PICK | IDLE + 거절 기록 (E10·E12) | `writing` |
 | **PICK** | 펜이 거치대에 있을 때만. 홈 → 거치대 위 → 내려감 → 닫기 → 뚜껑 빼며 올림 → 홈 (`pen_station.py pick`) [구현·실기] · 닫은 뒤 **그리퍼 폭으로 잡았는지 확인** [설계] | PREP | 파지 실패는 1번 다시 → ERROR (E1), 펜 없음은 바로 ERROR (E2) | `writing` |
-| **PREP** | 길들이기 선 (`--warmup`) [구현·실기]. 높이 확인은 하지 않음(종이 교체 때 MAINT에서만) | WRITE | ERROR | `writing` |
-| **WRITE** | 획마다: 들어 올린 채 이동 → 내리기 → 등속 스플라인(`amovesx` + 상태 폴링) → 들기 [구현·실기] · **획이 끝날 때마다 "몇 번째 획까지 썼는지" 파일에 저장** [설계] · 글자 하나 끝날 때 `write_progress` (공백 빼고 1부터, HMI 계약) [설계] | PLACE | PAUSED (E3) / ERROR (E4~E6·E9) | `writing` |
+| **PREP** | 길들이기 선 (`--warmup`) [구현·실기]. **12/15부터 기본 꺼짐** — `ros2_ws/config/options.json` `write_text.warmup`으로 켬. 높이 확인은 하지 않음(종이 교체 때 MAINT에서만) | WRITE | ERROR | `writing` |
+| **WRITE** | 획마다: 들어 올린 채 이동 → 내리기 → 등속 스플라인(`amovesx` + 상태 폴링) → 들기 [구현·실기] · **획이 끝날 때마다 "몇 번째 획까지 썼는지" 파일에 저장** [설계] · 글자 하나 끝날 때 `write_progress` (공백 빼고 1부터, HMI 계약) · 획마다 `/hanseokbot/robot_detail` JSON(획 k/N·쓰는 글자, 관람객 화면이 획 단위로 표시, #48) [구현] | PLACE | PAUSED (E3) / ERROR (E4~E6·E9) | `writing` |
 | **PLACE** | **12/15부터 매 작업**(`place_after_job` 켬, 완료 알림 뒤). 거치대 위 → 빠르게 뚜껑 입구 위까지 → 순응+힘으로 밀기 → 바닥 힘 + 높이 범위면 열기 (`pen_station.py place`) [구현·실기 1회] | DONE | 3 mm 물러나 펜 쥔 채 → 1번 다시 → ERROR (E7) | `writing` |
 | **DONE** | `write_done(true)`, 작업 기록(로그 JSON) 저장. 붓펜 횟수 +1은 HMI가 함 | IDLE | — | `writing`→`idle` |
 | **PAUSED** | 모션 멈춤, 재연결 기다림. 붙으면 현재 자세 읽기 → **종이에 닿아 있으면 먼저 들기** → 멈춘 시간이 길면 길들이기 선 → 끊긴 획부터 다시 [설계] | PREP | 시간 초과 → ERROR | `writing` |
@@ -99,7 +99,7 @@ HMI에 보내는 `robot_status`는 계약(`hmi/INTEGRATION.md`)대로 네 값을
 | # | 예외 | 언제 | 감지 | 행동 | 복구 | 근거 |
 |---|---|---|---|---|---|---|
 | E5 | **과도한 누름** (높이가 틀어져 너무 깊게 누름) | WRITE | 쓰는 중 위쪽으로 받는 힘(Z)이 기준 초과. 기준은 최대 깊이 2.2 mm에서 실제로 받는 힘을 재고 그 몇 배로 정함 [확인 필요: 위 2번, 힘이 너무 작으면 이 방법은 못 씀] | 그 획 멈추고 바로 들기 → ERROR | 높이(0점) 다시 재기 → 이어 쓰기 | 12/12 ⑪ Z가 틀어져 너무 굵게 쓰다 긴급정지 |
-| E6 | **붓펜 낙하·빠짐** | 펜을 쥐고 있는 동안 내내 (꽂기를 끈 지금은 IDLE 포함) | 감시 스레드가 그리퍼 틈을 주기적으로 읽음: 쥔 직후 값보다 줄면 펜이 빠진 것 [설계] | 정지 → 들기 → `pen_dropped(true)` + `error`를 **1초마다** (HMI 계약) → ERROR | 관리자가 펜을 다시 꽂음 | HMI 계약 `pen_dropped` |
+| E6 | **붓펜 낙하·빠짐** | 펜을 쥐고 있는 동안 내내 (꽂기를 끈 경우 IDLE 포함) | 감시 스레드가 그리퍼 틈을 주기적으로 읽음: 쥔 직후 값보다 줄면 펜이 빠진 것 [설계] | 정지 → 들기 → `pen_dropped(true)` + `error`를 **1초마다** (HMI 계약) → ERROR | 관리자가 펜을 다시 꽂음 | HMI 계약 `pen_dropped` |
 | E7 | **꽂기 실패** | PLACE | 바닥 힘은 오르는데 잡는 높이보다 위 = 뚜껑 가장자리에 걸림(`blocked`) · 잡는 높이보다 아래 = 펜이 손 안에서 밀림 또는 뚜껑 없음(`too_deep`) [구현] | 3 mm 물러남, **펜은 쥔 채** [구현] | 1번 다시 → 또 실패면 거치대 위 안전 높이에서 쥔 채 ERROR | 12/13 ① 꽂기 실패 (8 N → 20 N, 바닥 힘 판정) |
 | E8 | **뚜껑이 같이 빠지거나 안 빠짐** | PICK | 들어 올릴 때 Z 힘 변화로 볼 수 있는지 아직 모름 [확인 필요] | — | 당장은 운영 점검 항목 (시작 전 거치대 확인) | — |
 | E9 | **모션 실패** (도달 불가·관절 한계) | 움직이는 모든 상태 | 모든 동작의 반환값 검사 [구현] · 경로는 CHECK에서 미리 계산 | 정지 → ERROR | 원인 확인 (보정값·종이 위치) | 팀 실기 패턴 `block_sort.py` |
@@ -129,7 +129,7 @@ HMI에 보내는 `robot_status`는 계약(`hmi/INTEGRATION.md`)대로 네 값을
 2. **보호정지·비상정지 뒤에는 스스로 다시 움직이지 않는다.** 관리자 확인(RECOVER)을 거친다.
 3. **자동 재시도는 한 번만 한다.** 파지와 꽂기만 해당한다. 두 번째 실패는 ERROR다.
 4. **멈췄다 다시 쓸 때는 붓 상태를 먼저 맞춘다.** 기준 시간보다 오래 멈췄으면 길들이기 선을 먼저 긋는다 [기준 확인 필요].
-5. **HMI 계약을 지킨다.** 바쁜 동안 `writing`을 유지하고, 실패하면 `write_done(false)`와 `error`를 보낸다. 아무것도 안 보내면 HMI가 5분 뒤 잠근다.
+5. **HMI 계약을 지킨다.** 바쁜 동안 `writing`을 유지하고, 실패하면 `write_done(false)`와 `error`를 보낸다. 작성 타임아웃은 12/15부터 꺼짐(`hmi/static/js/config.js` `WRITE_TIMEOUT_MS` 0). 대신 1초 상태(`robot_status`)가 `ROBOT_STATUS_STALE_MS` 동안 안 오면 HMI가 '로봇 응답 없음'으로 잠근다.
 6. **힘이 걸린 판정**(E4·E5·E7, 접촉)은 가상 모드에서 확인할 수 없다. 실기에서 확인하기 전까지는 완료로 보고하지 않는다.
 
 ## 5. 관리자 화면 = 펜던트 대신 [설계]
@@ -147,7 +147,7 @@ HMI에 보내는 `robot_status`는 계약(`hmi/INTEGRATION.md`)대로 네 값을
 | 이어 쓰기 / 버리기 | RECOVER | 작업 기록 파일 | 이어 쓰기 전 길들이기 선 |
 | 그리퍼 열기 / 닫기 | MAINT | `gripper.py` (출력 DO1·DO2) [구현] | 펜을 쥔 채 열면 떨어짐 → 거치대 위이거나 사람이 펜을 잡은 뒤에만 |
 | 펜 집기 / 꽂기 | MAINT | `pen_station.py pick / place` [구현] | 꽂기는 불안정 → 결과 확인 표시 |
-| **종이 교체 (높이 재기)** | MAINT | `calibrate.py workspace --heights N` [구현]. `check`는 평면 위 2 mm를 지나가며 눈으로 보는 확인용 | **높이는 펜 없이 그리퍼를 닫고 잰다**(`calibrate.py` 설명). 꽂기를 끈 지금은 관리자가 펜을 손으로 받은 뒤(그리퍼 열기) 재고, 다시 쥐여 줌 → 0점 다시 재기 |
+| **종이 교체 (높이 재기)** | MAINT | `calibrate.py workspace --heights N` [구현]. `check`는 평면 위 2 mm를 지나가며 눈으로 보는 확인용 | **높이는 펜 없이 그리퍼를 닫고 잰다**(`calibrate.py` 설명). 꽂기를 끈 경우 관리자가 펜을 손으로 받은 뒤(그리퍼 열기) 재고, 다시 쥐여 줌 → 0점 다시 재기 |
 | 0점 다시 재기 | MAINT | `calibrate.py zero` [구현] | 펜을 바꾸거나 다시 쥔 뒤 |
 | 속도 낮추기 | 항상 | `change_operation_speed` [래퍼에 있음] | 시험·점검용 |
 

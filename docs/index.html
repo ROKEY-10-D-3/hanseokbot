@@ -107,7 +107,7 @@ footer{font-size:13px;color:var(--sub)}
 <p>미리 만들어 두는 <b>오프라인</b> 부분과, 문구를 받아 바로 쓰는 <b>온라인</b> 부분으로 나뉩니다.</p>
 <div class="flow"><span>조선궁서체 TTF</span><i>→</i><span>Tegaki 획 추출</span><i>→</i><span>획순 정답표·검사·후처리</span><i>→</i><span class="on">채택 glyphData (772자)</span></div>
 <div class="flow"><span>붓펜 직선 실험</span><i>→</i><span class="on">깊이↔굵기 측정표 (LUT)</span></div>
-<div class="flow"><span>문구 입력 (HMI)</span><i>→</i><span>배치·mm 변환 (칸 25 mm)</span><i>→</i><span>3D 궤적 (x, y, z)</span><i>→</i><span class="on">M0609 필기 (6 mm/s + 시작 깊이 경사)</span></div>
+<div class="flow"><span>문구 입력 (HMI)</span><i>→</i><span>배치·mm 변환 (칸 25 mm)</span><i>→</i><span>3D 궤적 (x, y, z)</span><i>→</i><span class="on">M0609 필기 (등속 + 시작 깊이 경사)</span></div>
 <div class="arch">
 <div class="lane"><h3>glyph_data/ · 글자 데이터</h3><ul><li>폰트 → 획 위치·굵기·순서</li><li>자동 검사기, 자모 정답표</li><li>담당 A</li></ul></div>
 <div class="lane"><h3>brush_lut/ · 붓펜 측정</h3><ul><li>누름 깊이 ↔ 굵기 측정표</li><li>작업면·0점 보정</li><li>담당 B</li></ul></div>
@@ -124,8 +124,8 @@ footer{font-size:13px;color:var(--sub)}
 <h3>확인된 범위</h3>
 <ul>
 <li>한글 문장 필기 실기 기록이 있습니다. 현재 기본 배치는 A5 가운데 정렬, 최대 6칸 × 3줄입니다.</li>
-<li>12/15 기울여 잡기 실측: 붓펜 길이 39.56 mm, 붓 0점 −0.15 mm(글씨가 흐려 실기로 조절). 세로획 끝처리 기본은 D1 현침으로 바꿨습니다(12/14 D2는 <code>--end hold</code>).</li>
-<li>로봇 노드 <code>hanseokbot_node</code>로 HMI 요청 → 붓펜 뽑기 → 쓰기 → 꽂기를 잇습니다(가상 완료, 실기 전).</li>
+<li>12/15 기울여 잡기 붓펜 길이 실측, 붓 0점은 글씨가 흐려 실기로 조절(값은 <code>ros2_ws/config/workspace.json</code> <code>pen_zero.pen_length_mm</code>·<code>pen_zero.offset_mm</code>). 세로획 끝처리 기본은 D1 현침으로 바꿨습니다(12/14 D2는 <code>--end hold</code>).</li>
+<li>로봇 노드 <code>hanseokbot_node</code>로 HMI 요청 → 붓펜 뽑기 → 쓰기 → 꽂기를 잇습니다(가상 완료, <b>실기 테스트 중</b>). 12/15 실기에서 글씨는 잘 썼고, 관리자 페이지 문제가 많아 정리 중입니다.</li>
 <li>시작 깊이 경사 0.5 + 6 mm/s로 깊이 오차 +0.03 mm (12/13 실기)</li>
 <li>손끝 위치 로그 비교·사진 채점 도구 (오프라인)</li><li>관람객 웹과 PyQt 관리자 화면을 통합했습니다. 초상화는 가상 허공 시험까지 확인했습니다.</li>
 </ul>
@@ -143,8 +143,8 @@ footer{font-size:13px;color:var(--sub)}
 <div class="tw" style="margin-top:14px"><table>
 <tr><th>구역</th><th>지금 쓰는 것 (채택)</th><th>최신 후보</th></tr>
 <tr><td>글자 데이터</td><td>smooth_v16 · 772자(<a href="../glyph_data/outputs/smooth_v16/RESULTS.md">결과</a> · <a href="../glyph_data/outputs/smooth_v15/RESULTS.md">글자 범위</a>) · 오류 1 / 검토 0 / 통과 771 (12/15 검사기) · 표준 획순 일치 653/653 + 새 100/100 · 시연 45자 자동 통과 · 실기 전</td><td>— (남은 것: 벤 검사기 X1(폰트 모양), ㄱ 모서리 떨림은 로봇 경로 쪽)</td></tr>
-<tr><td>로봇 움직임</td><td>속도 6 mm/s 등속 요청 + 시작 깊이 경사 0.5, 세로획 끝 D1 현침 8 mm, 측정표 깊이 0~2.2 mm(누름 한계 검사는 지금 없음), 칸 25 mm</td><td>경로 v2 B2~B5 (<a href="2026-12-13/PATH_V2_PLAN.md">계획</a>)</td></tr>
-<tr><td>굵기 측정표</td><td>20 mm/s로 잰 표, 깊이 0~2.2 → 굵기 0.52~2.01 mm</td><td>6 mm/s로 다시 잴지 결정 전</td></tr>
+<tr><td>로봇 움직임</td><td>등속 요청(속도 <code>ros2_ws/config/options.json</code> <code>write_text.speed</code>) + 시작 깊이 경사 0.5, 세로획 끝 D1 현침(<code>needle_mm</code>), 측정표 깊이 0~2.2 mm(누름 한계 검사는 지금 없음), 칸 25 mm</td><td>경로 v2 B2~B5 (<a href="2026-12-13/PATH_V2_PLAN.md">계획</a>)</td></tr>
+<tr><td>굵기 측정표</td><td>쓰는 표는 <code>ros2_ws/config/robot.yaml</code> <code>writing.lut</code> (12/15 현재 20 mm/s로 잰 표)</td><td>글씨 속도로 다시 잴지 결정 전</td></tr>
 </table></div>
 <h3 style="margin-top:22px">일정</h3>
 <div class="tl">
@@ -156,7 +156,7 @@ footer{font-size:13px;color:var(--sub)}
 <div><b>12/18</b>발표 리허설·제출본 확정</div>
 </div>
 <p class="small">12/15 이후 일정은 <a href="2026-12-15/TEAM_BRIEFING.html">팀 브리핑</a>의 제안입니다. 담당과 제출 시각은 회의에서 확정합니다.</p>
-<p>자세한 진행 상황: <a href="STATUS.md">STATUS.md</a> · 개발 과정 이야기: <a href="DEV_OVERVIEW.html">DEV_OVERVIEW.html</a></p>
+<p>자세한 진행 상황: <a href="STATUS.md">STATUS.md</a> · 개발 과정 이야기(12/13 기준 기록): <a href="DEV_OVERVIEW.html">DEV_OVERVIEW.html</a></p>
 </div></section>
 
 
@@ -166,7 +166,7 @@ footer{font-size:13px;color:var(--sub)}
 <ol class="steps">
 <li><b>붓펜 넣기·빼기</b> — <code>python3 ros2_ws/tools/gripper.py open</code> / <code>close</code><br><span class="small">디지털 출력 → 펜던트 그리퍼 프로그램 (50·5 mm)</span></li>
 <li><b>종이 평면 재기</b> — <code>calibrate.py workspace</code> (붓펜 <b>없이</b> 그리퍼 손끝으로)<br><span class="small">평면 RMS 0.014 mm. 붓펜을 쥔 채 <code>calibrate.py check</code> 금지(펜이 종이를 찌름)</span></li>
-<li><b>붓펜 길이·0점 확인</b> — <code>calibrate.py pen --touch</code> / <code>zero</code><br><span class="small">30° 그립 실측(12/15): 길이 39.56 mm, 0점 −0.15 mm(<code>ros2_ws/config/workspace.json</code>). 89.7 mm·−1.1 mm는 예전 수직 그립 기록입니다. 0점 −0.15에서는 계획상 최대 2.05 mm까지 누르며 한계 검사는 빠져 있습니다(#33).</span></li>
+<li><b>붓펜 길이·0점 확인</b> — <code>calibrate.py pen --touch</code> / <code>zero</code><br><span class="small">30° 그립 실측(12/15). 현재 값은 <code>ros2_ws/config/workspace.json</code> <code>pen_zero.pen_length_mm</code>·<code>pen_zero.offset_mm</code> (바뀔 수 있어 파일에서 확인). 89.7 mm·−1.1 mm는 예전 수직 그립 기록입니다. 누름 한계 검사는 빠져 있습니다(#33).</span></li>
 <li><b>배치 미리 보기</b> — <code>write_text.py "문장" --plan</code><br><span class="small">로봇 안 움직임. 배치·점 간격·글자별 검사 판정만 출력</span></li>
 <li><b>글씨 쓰기</b> — <code>write_text.py "문장" --warmup</code><br><span class="small">선택한 길들이기 선은 쓰기 영역 안에 표시(기본 1개) → 칸 25 mm, 6칸 × 3줄. 후보 데이터는 <code>--glyphs glyph_data/outputs/&lt;실행&gt;/glyphData_best.json</code></span></li>
 <li><b>결과 재기 (오프라인)</b> — <code>compare_log.py ros2_ws/logs/write_&lt;시각&gt;.csv</code> · <code>ros2_ws/tools/score_photo.py</code><br><span class="small">명령보다 더 눌린 깊이·하강 속도·xy 이탈 / 사진을 조선궁서체와 겹쳐 IoU</span></li>
@@ -174,13 +174,14 @@ footer{font-size:13px;color:var(--sub)}
 <div class="tw" style="margin-top:14px"><table>
 <tr><th>기본값 (write_text.py)</th><th>값</th><th>왜</th></tr>
 <tr><td>글자 데이터</td><td>smooth_v16 (<code>glyph_data/data/adopted.json</code>)</td><td>채택안. 후보는 <code>--glyphs</code>로</td></tr>
-<tr><td>붓펜 잡기</td><td>기울여 깊게 잡기: 그리퍼 30° (자세 90 150 90), 잡는 손끝 z 105.87, 손끝 아래 39.56 mm(실측, 계산값 37.2). 붓펜은 수직 그대로. 쓸 때마다 뽑고 꽂음(<code>place_after_job</code>)</td><td>위쪽을 수직으로 잡으면 붓펜이 밀림 (12/14 ②④). 12/15 모든 스크립트 기본, 예전 방식 <code>--vertical</code></td></tr>
-<tr><td>획 속도</td><td>6 mm/s 등속 요청, 가속 100 mm/s²</td><td>느린 쪽이 더 고움 (12/13 ⑫, 사용자 결정)</td></tr>
+<tr><td>붓펜 잡기</td><td>기울여 깊게 잡기: 그리퍼 30° (자세 90 150 90), 잡는 손끝 z <code>robot.yaml</code> <code>tilt_grip.grip_z_mm</code>, 손끝 아래 길이는 실측(<code>pen_zero.pen_length_mm</code>). 붓펜은 수직 그대로. 쓸 때마다 뽑고 꽂음(노드 파라미터 <code>place_after_job</code> 기본 켬, 끄려면 <code>--ros-args -p place_after_job:=false</code>)</td><td>위쪽을 수직으로 잡으면 붓펜이 밀림 (12/14 ②④). 12/15 모든 스크립트 기본, 예전 방식 <code>--vertical</code></td></tr>
+<tr><td>획 속도</td><td>등속 요청, 값은 <code>options.json</code> <code>write_text.speed</code>·<code>acc</code></td><td>느린 쪽이 더 고움 (12/13 ⑫, 사용자 결정)</td></tr>
 <tr><td>시작 깊이 경사</td><td>0.5 (진입 = 첫 먹 높이 위 0.5 mm)</td><td>닿는 순간 꽂힘 방지, 깊이 오차 +0.03 mm</td></tr>
 <tr><td>굵기 → 깊이</td><td>측정표 <code>writing.lut</code> (20 mm/s로 잰 표), 깊이 0~2.2 mm</td><td>깊으면 붓펜이 기울어짐</td></tr>
-<tr><td>재분할</td><td>1.5 mm (구간 1.05 mm 이상)</td><td>1 mm 미만 구간이면 로봇이 등속 거부 (12/13 ⑤)</td></tr>
+<tr><td>재분할</td><td><code>options.json</code> <code>write_text.resample</code> (구간 1.05 mm 이상)</td><td>1 mm 미만 구간이면 로봇이 등속 거부 (12/13 ⑤)</td></tr>
 <tr><td>칸</td><td>25 mm, 한 줄 6칸 × 3줄 = 18칸</td><td><code>robot.yaml writing.cell_mm</code>. 바꾸면 <code>export_layout.py</code>로 HMI 칸 수도</td></tr>
-<tr><td>끝처리·시험 옵션</td><td>세로획 D1 현침 기본(<code>--end needle</code>, <code>--needle-mm 8</code>). 예전 D2는 <code>--end hold</code></td><td>끌림 보상, 역입, 기준 표식은 기본 꺼짐. <code>options.json</code>보다 실행 인자가 우선합니다.</td></tr>
+<tr><td>끝처리·시험 옵션</td><td>세로획 D1 현침 기본(<code>options.json</code> <code>end: needle</code>, 길이 <code>needle_mm</code>). 예전 D2는 <code>--end hold</code></td><td>끌림 보상, 역입, 기준 표식, 길들이기 선(<code>warmup</code>)은 기본 꺼짐. <code>options.json</code>보다 실행 인자가 우선합니다.</td></tr>
+<tr><td>실행·화면 (<code>run_hanseokbot.sh</code>)</td><td><code>mode:=real</code>은 키오스크 전체 화면 기본(<code>kiosk:=false</code>로 끔). HMI 작성·초상화 타임아웃 끔(<code>hmi/static/js/config.js</code>)</td><td>노드가 죽으면 <code>ROBOT_STATUS_STALE_MS</code>로 화면 잠금. 붓 초상화 설치는 선택(<a href="../README.md">README</a> 체크리스트)</td></tr>
 </table></div>
 <p class="small">자세한 절차: <a href="STATUS.md">STATUS.md</a> 2절 · <a href="../ros2_ws/README.md">ros2_ws/README.md</a></p>
 </div></section>
@@ -218,7 +219,7 @@ footer{font-size:13px;color:var(--sub)}
 <tr><th>시점</th><th>방식</th><th>결과</th><th>상태</th></tr>
 <tr><td>다음</td><td>새 그립 기준선 확인 후 역입과 절 검토</td><td>실기 판단 전</td><td><a href="2026-12-15/TROUBLESHOOTING.md">검증 계획</a></td></tr>
 <tr class="cur"><td>12/15</td><td>세로획 끝처리 D1 현침 (끝 8 mm에서 깊이를 0까지)</td><td>노드·CLI 비교 시험 같음, 실기 판정 전</td><td>기본값 (사용자 결정)</td></tr>
-<tr class="cur"><td>12/15</td><td>그리퍼 30° 기울여 깊게 잡기</td><td>펜은 수직, 길이 39.56 mm·0점 −0.15 mm 실측</td><td>기본값</td></tr>
+<tr class="cur"><td>12/15</td><td>그리퍼 30° 기울여 깊게 잡기</td><td>펜은 수직, 길이·0점 실측(<code>workspace.json</code> <code>pen_zero</code>)</td><td>기본값</td></tr>
 <tr><td>12/14</td><td>세로획 D2 끝처리 0.8</td><td>기존 그립에서 ‘사’ 기둥 끝 갈고리 개선</td><td>이전 (<code>--end hold</code>)</td></tr>
 <tr class="cur"><td>12/13 저녁</td><td><span class="best">★</span> 6 mm/s 등속 + 시작 깊이 경사 0.5</td><td>깊이 오차 +0.22 → +0.03 mm, 하강 19 → 5.5 mm/s, 4글자 획 22 → 54 s</td><td><b>채택</b></td></tr>
 <tr><td>12/13 오후</td><td>비스듬한 진입(<code>--land-mm</code>) · 역입(<code>--reverse-mm</code>)</td><td>바늘 꼬리 / 둥근 공, 깊이 오차 악화</td><td>기각</td></tr>
@@ -303,9 +304,9 @@ footer{font-size:13px;color:var(--sub)}
 <p>저장소 기준 점검표입니다. 외부 문서의 최신 상태와 제출본 링크, 작성·검토자는 회의에서 확인합니다.</p>
 <div class="tw"><table>
 <tr><th>산출물</th><th>원본</th><th>상태</th><th>부족한 점</th><th>작성 / 검토</th></tr>
-<tr><td>BRD (사업 요구)</td><td>Notion BRD · 사본 <a href="notion/BRD_요약본.md">BRD_요약본.md</a></td><td><span class="st weak">갱신 필요</span></td><td>기획 목표와 실측 구분, v15 결과·실기 검증 범위 대조</td><td>미정</td></tr>
+<tr><td>BRD (사업 요구)</td><td>Notion BRD · 사본 <a href="notion/BRD_요약본.md">BRD_요약본.md</a></td><td><span class="st weak">갱신 필요</span></td><td>기획 목표와 실측 구분, v16 결과·실기 검증 범위 대조</td><td>미정</td></tr>
 <tr><td>SRD (시스템 요구)</td><td>—</td><td><span class="st none">저장소 미확인</span></td><td>BRD의 SR-01~07와 FSM의 E번호를 요구사항 ID로 묶어 새로 작성</td><td>미정</td></tr>
-<tr><td>시스템 아키텍처</td><td><a href="ARCHITECTURE.html">ARCHITECTURE.html</a> · Notion "시스템 아키텍처"</td><td><span class="st draft">초안</span></td><td>12/15 HTML 기준으로 외부 원본의 필기 속도(6 mm/s)와 임시 토픽 대조. 통합 노드는 설계 단계</td><td>미정</td></tr>
+<tr><td>시스템 아키텍처</td><td><a href="ARCHITECTURE.html">ARCHITECTURE.html</a> · Notion "시스템 아키텍처"</td><td><span class="st draft">초안</span></td><td>12/15 HTML 기준으로 외부 원본의 필기 속도(6 mm/s)와 임시 토픽 대조. 통합 노드는 가상 완료·실기 테스트 중</td><td>미정</td></tr>
 <tr><td>기능 다이어그램 / 동작 순서도</td><td>Notion "동작 순서도 (초안)" · <a href="FSM_DESIGN.md">FSM_DESIGN.md</a></td><td><span class="st draft">초안</span></td><td>순서도에 FSM 상태도 반영, 속도 수치 갱신</td><td>미정</td></tr>
 <tr><td>FSM 상태도</td><td><a href="FSM_DESIGN.md">FSM_DESIGN.md</a></td><td><span class="st draft">설계</span></td><td>설계 상태 12개와 실제 전이·복구 대조</td><td>C</td></tr>
 <tr><td>예외·오류 처리 목록</td><td>저장소 E1~E17 · Notion R1~R14 + HMI 7종</td><td><span class="st weak">번호 둘</span></td><td>두 번호 체계 대응표 없음. 실기로 확인한 것은 꽂기뿐</td><td>미정</td></tr>
@@ -374,7 +375,7 @@ footer{font-size:13px;color:var(--sub)}
 <tr><td>개요·구조·커밋 규칙</td><td><a href="../README.md">README.md</a></td></tr>
 <tr><td>진행 상황·다음 작업</td><td><a href="STATUS.md">STATUS.md</a></td></tr>
 <tr><td>측정값 변화 (숫자 원본)</td><td><a href="PERF_LOG.md">PERF_LOG.md</a></td></tr>
-<tr><td>개발 과정 한눈에</td><td><a href="DEV_OVERVIEW.html">DEV_OVERVIEW.html</a></td></tr>
+<tr><td>개발 과정 한눈에 (12/13 기준 기록)</td><td><a href="DEV_OVERVIEW.html">DEV_OVERVIEW.html</a></td></tr>
 <tr><td>시스템 아키텍처·기술 스택·토픽</td><td><a href="ARCHITECTURE.html">ARCHITECTURE.html</a></td></tr>
 <tr><td>획순·IoU 비교 (글자 입력 → 표준·v15·채택 v16, 772자)</td><td><a href="../glyph_data/outputs/compare_page_v6/gungseo_compare_v16.html">compare_page_v6</a> · 이전 <a href="../glyph_data/outputs/compare_page_v5/gungseo_compare_v15.html">v5</a> · <a href="../glyph_data/outputs/compare_page_v4/gungseo_compare_v14.html">v4</a> · <a href="../glyph_data/outputs/compare_page_v3/gungseo_compare_v13.html">v3</a> · <a href="../glyph_data/outputs/compare_page_v2/gungseo_compare_v12.html">v2</a> · 팀 원본 <a href="../glyph_data/outputs/compare_page_v1/gungseo_compare.html">compare_page_v1</a></td></tr>
 <tr><td>글자 100자 추가 (12/15, smooth_v15)</td><td><a href="../glyph_data/outputs/smooth_v15/RESULTS.md">smooth_v15/RESULTS.md</a> (글자 범위 표·ㅅ 머리) · 만든 과정 <a href="../glyph_data/outputs/ext_v2/RESULTS.md">ext_v2</a></td></tr>

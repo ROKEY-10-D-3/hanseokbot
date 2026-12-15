@@ -59,7 +59,7 @@ python3 -m admin_qt --sim                # ROS 없이 화면만 (앱 안의 가�
 | 진단 (개발자) | 연결 점검, A5 배치 미리보기, 시뮬레이션 흉내 버튼 | `recovery.py` |
 
 - **개발자 모드:** 머리줄 버튼 → 비밀번호(웹 관리자와 같은 `admin`, 한/영 상태로 쳐도 됨. 바꾸려면 환경변수 `HANSEOKBOT_DEV_PASSWORD`). 옵션·오프셋 편집과 진단 탭이 보입니다.
-- **옵션·오프셋 (JSON):** 글씨 옵션은 `ros2_ws/config/options.json`(`ros2_ws/tools/options_lib.py`가 범위 검사·이력), 붓 0점·붓펜 길이는 `workspace.json`. 저장 전 "이전 → 새 값" 확인, 이전 파일은 `config/history/`. `write_text.py`는 이 값을 기본값으로 씁니다(명령줄 옵션이 우선). 로봇 노드(PR #20, 커밋 7a33c7d)는 글씨마다 두 파일을 다시 읽어 **다음 글씨부터** 적용합니다. 붓펜 길이·예전 수직 잡기는 잡는 높이가 바뀌어 노드를 다시 켜야 적용, 길들이기 선 켜기는 write_text 전용(노드는 늘 그음).
+- **옵션·오프셋 (JSON):** 글씨 옵션은 `ros2_ws/config/options.json`(`ros2_ws/tools/options_lib.py`가 범위 검사·이력), 붓 0점·붓펜 길이는 `workspace.json`. 저장 전 "이전 → 새 값" 확인, 이전 파일은 `config/history/`. `write_text.py`는 이 값을 기본값으로 씁니다(명령줄 옵션이 우선). 로봇 노드(PR #20, 커밋 7a33c7d)는 글씨마다 두 파일을 다시 읽어 **다음 글씨부터** 적용합니다. 붓펜 길이·예전 수직 잡기는 잡는 높이가 바뀌어 노드를 다시 켜야 적용, 길들이기 선 켜기는 노드도 `options.json` `warmup`을 따름(기본 끔, #39).
 - **로봇 오류(획 단위):** 로봇 노드 상세 상태(`ROBOT_DETAIL` 토픽)를 받아 오류가 나면 "'랑' 3/6획 (전체 7/16) — E9 …"로 기록(`<기록 폴더>/robot_faults.jsonl`). 노드가 정확한 자리를 보내면 '정확', 아니면 오류 직전 상태와 글자 데이터 획 수로 '추정'.
 - **대시보드·기록 새로 고침:** 그 탭을 보고 있을 때 10초마다(서버 API). 서버 호출은 화면 스레드에서 하므로 서버가 응답하지 않으면 최대 2초 멈출 수 있음(로컬 서버는 약 20 ms).
 - 3D 팔 그림은 넣지 않음(관리자가 옆에서 실물을 봄).
@@ -80,7 +80,8 @@ python3 -m admin_qt --sim                # ROS 없이 화면만 (앱 안의 가�
   관람객 작업 중·다른 동작 중·결과 대기 중·`--sim`·작업면 미측정이면 버튼 꺼짐. 보정 중에는 다른 조작 버튼 꺼짐. 정지(Esc)는 보정 프로세스를 바로 끝냄(SIGKILL: 끝날 때 홈으로 가는 정리 동작도 막음).
   기준점 잡기(`anchor`)·붓 0점(`zero`)·붓펜 길이(`pen --touch`)는 사람이 보고 입력하는 단계라 터미널에서.
 - **넣지 않은 것**: 조그·시험 쓰기·속도 조절 (펜던트·터미널에서. 위험에 비해 이득이 작음).
-- **기록**: 화면 아래 표(최근 50줄) + 파일 `~/.hanseokbot/admin_qt.log`(1 MB × 4개 순환). `HANSEOKBOT_LOG_DIR`로 위치 변경.
+- **기록**: 화면 아래 `명령 기록` 칸(최근 500줄, 한 줄씩·긴 메모는 두 번 눌러 전체 보기, 머리줄 `작게/반반/크게/접기`·경계선 끌기로 크기 조절, 작은 화면(1366×768 등)은 `작게`로 시작, `파일 열기`, 줄 수는 `config.LOG_ROWS`) + 파일 `~/.hanseokbot/admin_qt.log`(1 MB × 4개 순환). `HANSEOKBOT_LOG_DIR`로 위치 변경. 붓펜 낙하 신호는 처음 받을 때와 멈출 때만 한 줄씩 남깁니다.
+- **로봇 노드 오류·붓펜 낙하:** 상태 카드 `로봇 노드`에 오류 문구(`/robot_detail`의 error)를 붙여 보이고, `복구` 탭(이름이 `복구 ⚠`로 바뀜) 맨 위에 할 일(오류 → 홈 이동, 낙하 → 붓펜을 꽂고 `펜 들기`)을 띄웁니다. 이 상태에서는 `관람객 화면 잠금 풀기`를 하지 않고 이유를 한국어로 알려 줍니다(풀어도 1초 안에 다시 잠기므로). 로봇이 동작 중일 때도 풀지 않습니다. 낙하 뒤 `홈 이동 → 붓펜 꽂기 → 펜 들기` 순서는 가짜 로봇으로만 확인(실기 확인 필요).
 
 ## 토픽 (웹 `static/js/config.js`, `tools/fake_robot.py`, `tools/mock_rosbridge.py`와 같아야 함 → 바꾸면 네 곳 모두)
 
@@ -123,7 +124,7 @@ rclpy와 Qt 이벤트 루프: rclpy는 `SingleThreadedExecutor`를 **별도 스�
 ## 확인
 
 ```bash
-cd hmi && QT_QPA_PLATFORM=offscreen python3 -m pytest -q admin_qt/tests    # 53개, ROS 없이
+cd hmi && QT_QPA_PLATFORM=offscreen python3 -m pytest -q admin_qt/tests    # 60개(12/15), ROS 없이
 ```
 
 실기·ROS 확인 순서 (fake_robot):

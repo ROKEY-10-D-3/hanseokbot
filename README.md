@@ -105,7 +105,7 @@ ls /opt/ros/jazzy/share | grep -x rosbridge_server
 - [ ] 붓펜이 **거치대에 꽂혀 있음**(로봇이 직접 집음). 손에 쥐고 있으면 PyQt `펜 꽂기` 먼저
 - [ ] 종이(화선지)가 판 위 제자리에 있음
 - [ ] **비상정지 버튼 옆에 사람**이 있음 (real)
-- [ ] 보정값 확인: `ros2_ws/config/workspace.json` — 기울여 잡은 붓펜 길이 **39.56 mm**, 붓 0점 **−0.15 mm**(12/15 실기 조절)
+- [ ] 보정값 확인: `ros2_ws/config/workspace.json` `pen_zero.pen_length_mm`(기울여 잡은 붓펜 길이)·`pen_zero.offset_mm`(붓 0점). 바뀔 수 있는 값이라 숫자는 파일에서 확인
   ```bash
   python3 -c "import json;p=json.load(open('ros2_ws/config/workspace.json'))['pen_zero'];print(p['pen_length_mm'],p['offset_mm'])"
   ```
@@ -146,7 +146,7 @@ docs/         팀 제출물 원본: 아키텍처, 순서도, 인터페이스 정
 
 **[진행 상황과 다음 작업](docs/STATUS.md)** · **[프로젝트 허브](docs/index.html)** · **[12월 15일 팀 브리핑](https://rokey-10-d-3.github.io/hanseokbot/docs/2026-12-15/TEAM_BRIEFING.html)**
 
-12월 15일 현재 글자 데이터는 `smooth_v16`(한글 772자)입니다. 12/15 밤 실기에서 로봇 노드로 종이에 '봇'을 끝까지 썼고(52초, 정지·꽂기 포함), 종이 비교로 붓 0점 **−0.15 mm**·세로획 끝처리 **D1(현침)** 을 정했습니다(기울여 잡은 붓펜 길이 39.56 mm). 남은 것: v16 글자와 붓 초상화의 실기 확인, 실기 일시정지·보호정지 확인.
+12월 15일 현재 글자 데이터는 `smooth_v16`(한글 772자)입니다. 로봇 노드(hanseokbot_node)는 가상 완료·**실기 테스트 중**입니다. 12/15 실기에서 글씨는 잘 썼고, 종이 비교로 붓 0점(`ros2_ws/config/workspace.json` `pen_zero.offset_mm`)·세로획 끝처리 **D1(현침)** 을 정했습니다. 관리자 페이지에서 실기 문제가 많아 정리 중입니다. 남은 것: 관리자 페이지 실기 문제 정리, v16 글자와 붓 초상화의 실기 확인, 실기 일시정지·보호정지 확인.
 
 ## 역할 분담 (2026-12-11 기준, 잠정)
 | 역할 | 담당 | 구역 | 주요 일 |

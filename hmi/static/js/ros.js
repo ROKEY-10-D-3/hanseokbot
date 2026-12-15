@@ -27,6 +27,8 @@ HS.ros = (function () {
   let everConnected = false;
   let retryTimer = null;
   let robotStatus = '-';
+  let penDropAt = 0;          // 마지막 /pen_dropped = true 수신 시각 (로봇 노드는 다시 집을 때까지 1초마다 true를 보냄)
+  let lastDetail = null;      // 마지막 /robot_detail (상태 이름·오류 문구)
 
   /** 이벤트 함수 등록 */
   function on(evt, fn) { (listeners[evt] = listeners[evt] || []).push(fn); }
@@ -89,11 +91,11 @@ HS.ros = (function () {
 
     if (T.ROBOT_DETAIL) {                                // 획 단위 진행 (없거나 JSON이 깨지면 글자 단위 진행만 씀)
       topics.detail = mk(T.ROBOT_DETAIL);
-      topics.detail.subscribe((m) => { try { emit('detail', JSON.parse(m.data)); } catch (e) { /* 무시 */ } });
+      topics.detail.subscribe((m) => { try { lastDetail = JSON.parse(m.data); emit('detail', lastDetail); } catch (e) { /* 무시 */ } });
     }
 
     topics.pen = mk(T.PEN_DROPPED);
-    topics.pen.subscribe((m) => emit('pen', !!m.data));
+    topics.pen.subscribe((m) => { penDropAt = m.data ? Date.now() : 0; emit('pen', !!m.data); });
 
     topics.status = mk(T.ROBOT_STATUS);
     topics.status.subscribe((m) => { robotStatus = String(m.data); emit('robot', robotStatus); });
@@ -126,5 +128,8 @@ HS.ros = (function () {
     state: () => state,
     everConnected: () => everConnected,
     robotStatus: () => robotStatus,
+    /** 붓펜 낙하 신호가 아직 오는지 (최근 PEN_DROP_FRESH_MS 안에 true를 받았으면 true) */
+    penDropped: () => !!penDropAt && Date.now() - penDropAt < (HS.CONFIG.PEN_DROP_FRESH_MS || 3000),
+    lastDetail: () => lastDetail,
   };
 })();

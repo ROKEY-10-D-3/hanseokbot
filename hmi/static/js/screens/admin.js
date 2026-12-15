@@ -27,7 +27,9 @@ HS.screens.admin = (function () {
     $('#rosValue').textContent = txt;
     $('#rosDot').className = 'dot ' + color;
     const rs = HS.ros.robotStatus();
-    $('#robotValue').textContent = rs === '-' ? '수신 전' : rs === 'busy' ? 'busy (관리자 동작 중)' : rs;
+    const RS_KO = { '-': '수신 전', idle: '대기 (idle)', writing: '쓰는 중 (writing)', busy: '관리자 동작 중 (busy)', error: '오류 (error)' };
+    $('#robotValue').textContent = (RS_KO[rs] || rs) + (HS.ros.penDropped() ? ' · 붓펜 낙하 신호' : '');
+    $('#robotValue').style.color = rs === 'error' || HS.ros.penDropped() ? 'var(--red)' : '';
   }
 
   /** PyQt 관리자 창 상태 (꺼져 있으면 '창 다시 열기') */
@@ -41,15 +43,23 @@ HS.screens.admin = (function () {
     $('#qtOpen').hidden = !r || off || r.running;
   }
 
-  /** 잠금 중이면 위쪽에 안내 띠 */
+  /** 위쪽 안내 띠: 잠금 사유(처음 잠긴 이유)와, 지금 사용자 모드로 돌아갈 수 있는지 + 할 일.
+   *  12/15 QA: 처음 사유만 보여서 지금 무엇을 해야 하는지(예: 통신은 돌아왔는데 로봇이 오류) 알 수 없었음 */
   function renderLockBanner() {
     const s = HS.lock.state();
+    const blk = HS.app.returnBlockers();
     const b = $('#adminLockBanner');
-    b.hidden = !s.locked;
-    if (s.locked) {
-      b.innerHTML = `⚠ 점검 잠금 중 — 사유: <b>${esc(HS.lock.reasonText(s.reason).ko)}</b> (${esc(s.since || '')})
-        · 문제를 해결한 뒤 <b>사용자 모드 복귀</b>를 누르면 잠금이 해제됩니다.`;
-    }
+    b.hidden = !s.locked && !blk.length;
+    b.classList.toggle('ok', s.locked && !blk.length);
+    if (b.hidden) return;
+    const head = s.locked
+      ? `<div class="lb-head">⚠ 관람객 화면 잠금 중 — 처음 사유: <b>${esc(HS.lock.reasonText(s.reason).ko)}</b>
+          <span class="lb-sub">${esc(s.detail || '')} · ${esc(s.since || '')}</span></div>`
+      : '<div class="lb-head">관람객 화면은 잠겨 있지 않아요. 다만 지금 돌아가면 곧 잠길 수 있어요</div>';
+    const body = blk.length
+      ? `<ol class="lb-list">${blk.map((x) => `<li><b>${esc(x.what)}</b><br>→ ${esc(x.todo)}</li>`).join('')}</ol>`
+      : '<div class="lb-ready">✓ 지금 상태는 정상이에요. 왼쪽 아래 <b>사용자 모드 복귀</b>를 누르면 잠금이 풀려요.</div>';
+    b.innerHTML = head + body;
   }
 
   function refresh() {
@@ -70,10 +80,11 @@ HS.screens.admin = (function () {
     enter() {
       refresh();
       clearInterval(refreshTimer);
-      refreshTimer = setInterval(refresh, 5000);
+      refreshTimer = setInterval(refresh, 2000);   // 복구하는 동안 안내 띠가 바로 바뀌게
     },
     leave() { clearInterval(refreshTimer); },
     onRosStatus,
     renderQt,
+    refresh,
   };
 })();
