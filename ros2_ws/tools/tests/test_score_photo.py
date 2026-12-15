@@ -6,7 +6,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import score_photo as S  # noqa: E402
-import write_text as T  # noqa: E402
+import write_text_tilt as T  # noqa: E402
 
 
 def test_paper_transform_maps_points_to_canvas():

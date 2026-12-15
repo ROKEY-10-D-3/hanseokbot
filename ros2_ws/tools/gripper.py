@@ -62,6 +62,36 @@ def width_now(node, timeout=5.0):
     return (math.cos(j + t3) * L3 + dy + L1 * math.cos(t1)) * 2 * 1000
 
 
+class GapWatch:
+    """Keeps one subscription to /onrobot_joint_states (driver: 50 Hz) and remembers the newest gap between the
+    rubber pads [mm]; read() returns it if it is fresh. For watching the pen while writing (E6, 12/15): one
+    subscription for the whole run instead of a new one per check (width_now)."""
+
+    def __init__(self, node, pad_mm):
+        from sensor_msgs.msg import JointState
+        self.node, self.pad = node, pad_mm
+        self.last = None                                   # (monotonic time, gap)
+        self.sub = node.create_subscription(JointState, '/onrobot_joint_states', self._cb, 5)
+
+    def _cb(self, m):
+        import math
+        j = m.position[0]
+        L1, L3, t1, t3, dy = 0.108505, 0.055, 1.41371, 0.76794, -0.0144     # RG2 values in the driver (width_now)
+        w = (math.cos(j + t3) * L3 + dy + L1 * math.cos(t1)) * 2 * 1000
+        self.last = (time.monotonic(), w - 2 * self.pad)
+
+    def read(self, max_age=0.5, wait=0.0):
+        """Newest gap if not older than max_age s (spins the node briefly; waits up to `wait` s for a first one)."""
+        end = time.monotonic() + wait
+        while True:
+            rclpy.spin_once(self.node, timeout_sec=0.0)
+            if self.last and time.monotonic() - self.last[0] <= max_age:
+                return self.last[1]
+            if time.monotonic() >= end:
+                return None
+            time.sleep(0.02)
+
+
 def by_modbus(node, cmd):
     from onrobot_rg_msgs.srv import SetCommand
     cli = node.create_client(SetCommand, '/onrobot/sendCommand')
@@ -73,6 +103,20 @@ def by_modbus(node, cmd):
     if res is None or not res.success:
         raise SystemExit(f'그리퍼 명령 실패: {getattr(res, "message", "응답 없음")}')
     time.sleep(2.0)                                # the service returns before the fingers stop
+
+
+def record_pen_state(arg, gap, gw):
+    """붓펜 상태 기록 (pen_state.py, 12/15 예외 처리): open → 안 쥐고 있음(쥐고 있었다면 떨어뜨림).
+    close·폭 지정 → 폭을 읽으면 폭으로, 못 읽으면 '모름' (손으로 붓펜을 넣었으면 pen_station_tilt.py state held)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import pen_state as PST
+    if arg == 'open':
+        PST.save('empty', 'gripper.py open', '그리퍼 엶')
+        return
+    st = PST.from_gap(gap, tuple(gw.get('pen_gap_mm', (5.0, 30.0))))
+    PST.save(st or 'unknown', f'gripper.py {arg}', '폭 ' + ('못 읽음' if gap is None else f'{gap:.1f} mm'))
+    if st is None:
+        print('  붓펜 상태를 "모름"으로 기록 (폭을 못 읽음) → 붓펜을 쥐었으면: python3 ros2_ws/tools/pen_station.py state held')
 
 
 def main():
@@ -102,6 +146,7 @@ def main():
             by_modbus(node, str(int(round(mm * 10))))
         after = width_now(node)
         print(f'{arg}: 고무 사이 폭 {show(before)} → {show(after)}')
+        record_pen_state(arg, None if after is None else after - pad2, gw)
         if before is not None and after is not None and abs(after - before) < 1.0 and arg != 'width':
             print('  폭이 안 바뀜: 이미 그 폭이거나 그리퍼가 명령을 안 받음 (전원·케이블·펜던트 OnRobot 설정 확인)')
     finally:

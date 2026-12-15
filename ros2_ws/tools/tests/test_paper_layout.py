@@ -6,7 +6,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import paper_layout as P  # noqa: E402
 import workspace_lib as W  # noqa: E402
-import write_text as T  # noqa: E402
+import write_text_tilt as T  # noqa: E402
 
 S = P.PaperSpec()
 AX, AY, AW, AH = S.area                                       # 25, 25, 160, 98 (12/15 여백 20 → 25)

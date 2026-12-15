@@ -29,7 +29,7 @@ CONFIG = HERE.parent / 'ros2_ws' / 'config'
 sys.path.insert(0, str(TOOLS))
 import workspace_lib as W  # noqa: E402
 from lutlib import layout  # noqa: E402
-import write_text as T  # noqa: E402  (stroke_path, resample, speed_summary: same motion as writing)
+import write_text_tilt as T  # noqa: E402  (stroke_path, resample, speed_summary: same motion as writing)
 
 
 def demo_workspace(size, margin):

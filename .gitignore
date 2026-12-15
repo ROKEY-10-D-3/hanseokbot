@@ -79,6 +79,8 @@
 /ros2_ws/log/
 # write_text.py 속도 기록 (실기마다 생성)
 /ros2_ws/logs/
+# 붓펜 상태 기록 (pen_state.json, 로봇 PC마다 다름)
+/ros2_ws/state/
 # Python / 도구
 __pycache__/
 *.pyc
