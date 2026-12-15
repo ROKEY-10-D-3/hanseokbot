@@ -52,8 +52,10 @@ button { font-family: inherit; font-size: inherit; color: inherit; cursor: point
 .hdr { position: relative; display: flex; align-items: center; gap: 16px; padding: 22px 48px; height: 112px; }
 .logo { font-family: var(--gs); font-size: 64px; line-height: 1; }
 /* 왼쪽 위 한석봇 얼굴 (img/hanseokbot_logo.jpg): 눈 레이저처럼 금빛이 은은하게 */
-.logo-img { width: 84px; height: 84px; border-radius: 18px; object-fit: cover; display: block;
-  border: 2px solid #d9a441; margin-top: 10px; animation: laser-glow 2.4s ease-in-out infinite; }
+/* 헤더(112px) 안에 들어가는 크기: 위 색띠(노란 줄 포함 27px)와 겹치지 않게 72px + 위쪽 여백 */
+.hdr:has(.logo-img) { padding-top: 30px; padding-bottom: 10px; }
+.logo-img { width: 72px; height: 72px; box-sizing: border-box; border-radius: 16px; object-fit: cover; display: block;
+  border: 2px solid #d9a441; animation: laser-glow 2.4s ease-in-out infinite; }
 @keyframes laser-glow {
   0%, 100% { box-shadow: 0 0 6px rgba(255, 196, 40, .35); }
   50%      { box-shadow: 0 0 18px rgba(255, 196, 40, .85), 0 0 4px rgba(255, 230, 120, .9); }
