@@ -79,8 +79,15 @@ def test_margin_check_rejects(writer, monkeypatch):
     assert '여백 침범' in str(e.value)
 
 
+def test_warmup_off_by_default(writer):                     # 12/15 사용자: 쓰기 전 한일자 선 빼기 (options.json warmup 기본 false)
+    writer.plan('봇')
+    assert writer.warmup_path() == [] and '꺼짐' in writer.warm_note
+
+
 def test_warmup_inside_writing_area(writer):
     import workspace_lib as W
+    cfg, ws = R.load_setup()
+    writer = R.Writer(cfg, ws, glyphs=writer.glyphs, opts={'warmup': True})
     writer.plan('봇')
     w = writer.warmup_path()
     assert len(w) == 1 and len(w[0]) == 3

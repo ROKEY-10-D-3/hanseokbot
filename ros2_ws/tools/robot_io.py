@@ -75,7 +75,8 @@ class Writer:
     def __init__(self, cfg, ws, glyphs=None, opts=None):
         """opts: options_lib 값 (None = 기본값 = write_text CLI 기본값). 노드는 load_opts()로 options.json을 넘긴다.
         노드가 쓰는 옵션: speed acc depth_min depth_max lead_mm lift_mm start_slope end needle_mm end_hold resample cell_mm warmup_depth.
-        warmup(길들이기 선 켜기)은 노드에서는 늘 켬(12/15 결정, 쓰기 영역 안에 자리가 있을 때만), vertical(잡는 방식)은
+        warmup(길들이기 선 켜기)은 options.json warmup을 따름 (12/15 사용자 결정으로 기본 끔 — 쓰기 전 한일자 선 안 그음.
+        켜면 쓰기 영역 안에 자리가 있을 때만), vertical(잡는 방식)은
         노드가 켜질 때 정해져 바꾸려면 노드를 다시 켜야 함."""
         import options_lib as O
         import write_text as WT
@@ -91,6 +92,7 @@ class Writer:
         # write_text: 시작 경사가 있으면 닿기(진입·이탈점 = 첫 먹 높이 위 0.5 mm), 없으면 획 첫·끝 점 위 lift_mm
         self.LAND = self.__class__.LAND if self.SLOPE > 0 else float(o['lift_mm'])
         self.WARM = {**self.__class__.WARM, 'depth': float(o['warmup_depth'])}
+        self.WARM_ON = bool(o['warmup'])                       # 길들이기 선 (options.json warmup, 기본 끔 12/15)
         if not ws.get('workspace') or not ws.get('pen_zero'):
             raise F.RobotFault('E11', 'workspace.json에 workspace/pen_zero 없음: calibrate.py workspace → zero')
         if (ws.get('pen') or {}).get('length_mm') is None:
@@ -161,6 +163,8 @@ class Writer:
             chars.append((ch, [self._path(s, up) for s, up in done]))
         d = self.WARM                                          # 길들이기 선: 쓰기 영역 안, 글자와 떨어진 곳 (12/15)
         try:
+            if not self.WARM_ON:
+                raise SystemExit('꺼짐 (options.json warmup)')
             warm, top, gap = self.WT.place_warmup(self.ws, raw, self.offset + d['depth'], d['length'], d['n'], d['top_mm'])
             self.warm_note = f'길들이기 선: 종이 위 끝에서 {top:g} mm (글자까지 {gap:.1f} mm)'
         except SystemExit as e:
@@ -213,6 +217,8 @@ class Writer:
                         raise F.Reject(f'최대 깊이 {self.dmax} mm보다 깊은 점')
         d = self.WARM                                          # 길들이기 선: 초상화·이름과 떨어진 쓰기 영역 안
         try:
+            if not self.WARM_ON:
+                raise SystemExit('꺼짐 (options.json warmup)')
             warm, top, gap = self.WT.place_warmup(self.ws, raw, self.offset + d['depth'], d['length'], d['n'], d['top_mm'])
             if self.WT.ink_outside(self.ws, {'길들이기 선': warm}, self.offset, self.lut_rows):
                 raise SystemExit('여백에 닿음')
