@@ -11,9 +11,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+import headwear
 from hairflow import hair_lines
 from landmarks import PARTS, FaceParts, chain
-from vectorize import Stroke, simplify
+from vectorize import Stroke, mask_to_strokes, simplify
 
 PARTS_MODEL = Path(__file__).parent / "models" / "selfie_multiclass_256x256.tflite"
 BG, HAIR, BODY, FACE, CLOTHES, OTHER = range(6)
@@ -100,8 +101,41 @@ def _near(shape, strokes: list[Stroke], px: int) -> np.ndarray:
     return m > 0
 
 
-# 눈 크기 단계 → (가로, 세로) 배율. 1 = 사진의 눈꺼풀 그대로. 굵은 붓선이 안쪽을 먹어 1은 실제보다 작아 보이므로 기본 2.
-EYE_SIZE = {1: (1.0, 1.0), 2: (1.12, 1.28), 3: (1.25, 1.55)}
+# 눈 크기 1~5, 기본 3. 눈꺼풀 점의 (가로, 세로) 배율. 1 = 사진의 눈꺼풀 그대로. 굵은 붓선이 안쪽을 먹어 1은 실제보다 작아 보인다.
+EYE_SIZE = {1: (1.0, 1.0), 2: (1.06, 1.14), 3: (1.12, 1.28), 4: (1.25, 1.55), 5: (1.36, 1.8)}
+EYE_ZOOM = {1: 0.8, 2: 0.9, 3: 1.0, 4: 1.15, 5: 1.3}           # 사진에서 바로 따는 눈(ink)의 배율. 3 = 사진 그대로
+
+
+def zoom_eyes(im: np.ndarray, lm: np.ndarray, size: int) -> np.ndarray:
+    """사진의 눈 부분만 키우거나 줄인 사본. 눈 밖으로 갈수록 원래대로 돌아가 얼굴·눈썹은 거의 그대로다. lm은 im 좌표."""
+    z = EYE_ZOOM[size]
+    if z == 1.0:
+        return im
+    h, w = im.shape[:2]
+    my, mx = np.mgrid[:h, :w].astype(np.float32)
+    y0, x0 = my.copy(), mx.copy()
+    for up, low in EYES:
+        ids = sorted(set(up + low))
+        c = lm[ids].mean(0)
+        half = np.linalg.norm(lm[up[-1]] - lm[up[0]]) / 2
+        dx, dy = x0 - c[0], y0 - c[1]
+        t = np.clip((np.hypot(dx, dy) / max(half, 1) - 1.1 * max(z, 1)) / 1.0, 0, 1)     # 눈꼬리까지 고르게, 그 밖은 서서히
+        g = (1 / z - 1) * (1 - t * t * (3 - 2 * t))
+        mx += (dx * g).astype(np.float32)
+        my += (dy * g).astype(np.float32)
+    return cv2.remap(im, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+
+
+def zoom_lids(lm: np.ndarray, size: int) -> np.ndarray:
+    """zoom_eyes로 키운 사진에서의 눈꺼풀·홍채 자리."""
+    out = lm.copy()
+    for i, (up, low) in enumerate(EYES):
+        ids = sorted(set(up + low))
+        c = lm[ids].mean(0)
+        if len(lm) >= 478:
+            ids = ids + min((list(range(468, 473)), list(range(473, 478))), key=lambda r: np.linalg.norm(lm[r].mean(0) - c))
+        out[ids] = c + EYE_ZOOM[size] * (lm[ids] - c)
+    return out
 
 
 def scale_eyes(lm: np.ndarray, size: int) -> np.ndarray:
@@ -140,6 +174,48 @@ def _eye_depth(up: np.ndarray, low: np.ndarray, k: int = 4):
     d = cv2.distanceTransform(m, cv2.DIST_L2, 5) / k
     ys, xs = np.nonzero(m)
     return np.stack([xs, ys], 1) / k + org, d[ys, xs]
+
+
+def open_lids(lm: np.ndarray) -> np.ndarray:
+    """눈꺼풀 선을 선 굵기만큼 바깥으로 민 사본: 굵은 붓선이 눈 안쪽을 먹어 눈과 눈동자가 작아지는 것을 막는다."""
+    out = lm.copy()
+    for up, low in EYES:
+        ax = lm[up[-1]] - lm[up[0]]
+        ay = np.array([-ax[1], ax[0]]) / (np.linalg.norm(ax) + 1e-6)
+        if (lm[low].mean(0) - lm[up].mean(0)) @ ay < 0:
+            ay = -ay                                           # 아래 방향
+        arch = np.sin(np.linspace(0, np.pi, len(up)))[:, None] ** 0.5
+        out[up] = out[up] - 1.2 * arch * ay
+        out[low] = out[low] + 0.5 * arch * ay
+    return out
+
+
+LASH_DARK = 0.38   # 눈꼬리 바깥 선이 양옆 피부보다 이만큼 어두워야 속눈썹·아이라인으로 봄 (화장한 눈 0.46·0.58, 안 한 눈·안경 5장 0~0.30)
+
+
+def lash_tail(lm: np.ndarray, up, low, hi: np.ndarray | None, k: int) -> np.ndarray | None:
+    """눈꼬리에서 바깥으로 뻗는 선(속눈썹·아이라인)이 사진에 보이면 그 방향과 길이(크롭 px). 안 보이면 None."""
+    if hi is None:
+        return None
+    c, ax = lm[up[0]], lm[up[0]] - lm[up[-1]]
+    n = np.linalg.norm(ax)
+    if n < 12:
+        return None
+    ax = ax / n
+    ay = np.array([-ax[1], ax[0]])
+    if ay @ (lm[low].mean(0) - lm[up].mean(0)) < 0:
+        ay = -ay
+    g = cv2.GaussianBlur(hi, (0, 0), 0.35 * k)
+    best, vec = LASH_DARK, None
+    for deg in (-30, -20, -10, 0):                             # 음수 = 위로 올라감
+        a = np.deg2rad(deg)
+        d, e = np.cos(a) * ax + np.sin(a) * ay, np.cos(a) * ay - np.sin(a) * ax
+        p = c + np.linspace(0.06, 0.18, 8)[:, None] * n * d
+        side = np.minimum(*[_at(g, (p + q * 0.10 * n * e) * k).astype(float).mean() for q in (-1, 1)])
+        v = 1 - _at(g, p * k).mean() / (side + 1e-6)
+        if v > best:
+            best, vec = v, 0.2 * n * d
+    return vec
 
 
 def irises(lm: np.ndarray) -> list[Stroke]:
@@ -212,6 +288,38 @@ def nostrils(lm: np.ndarray, hi: np.ndarray | None, k: int) -> list[np.ndarray]:
     return out
 
 
+def bridge(lm: np.ndarray, gray: np.ndarray | None = None) -> Stroke:
+    """콧대 한 줄. 정면: 그늘진 쪽 옆선, 돌린 얼굴: 먼 쪽 옆선(비스듬하면 코끝까지 = 코의 윤곽)."""
+    nw = float(np.linalg.norm(lm[358] - lm[129]))
+    yaw = turn(lm)
+    if abs(yaw) >= PROFILE:
+        d = (lm[358] - lm[129]) / (nw + 1e-6) * (1 if yaw > 0 else -1)
+        c = curve(lm[[6, 197, 195, 5, 4]] + np.array([0.06, 0.05, 0.05, 0.07, 0.10])[:, None] * nw * d)
+        return _stroke(c[len(c) // 4:], 1.5, "lm:bridge", 0.5)
+
+    def ridge(side_id):
+        side = lm[side_id] - lm[4]
+        side = side / (np.linalg.norm(side) + 1e-6)
+        return curve(lm[[6, 197, 195, 5]] + np.array([0.20, 0.17, 0.19, 0.30])[:, None] * nw * side)
+
+    a, b = ridge(129), ridge(358)
+    use = a
+    if abs(yaw) > 0.12:
+        use = b if yaw > 0 else a                              # 고개를 돌리면 먼 쪽(좁은 쪽) 콧대가 보임
+    elif gray is not None and _at(gray, b).mean() < 0.94 * _at(gray, a).mean():
+        use = b
+    return _stroke(use[len(use) // 6:], 1.5, "lm:nose", 0.5)
+
+
+def with_bridge(strokes: list[Stroke], lm: np.ndarray, gray: np.ndarray | None) -> list[Stroke]:
+    """사진에서 딴 그림에 콧대를 더한다. 콧등에 이미 있던 사진선(양쪽 옆선·조각)은 겹쳐 보이므로 뺀다."""
+    line = bridge(lm, gray)
+    line.source = "lm:bridge"
+    hull = cv2.convexHull(np.vstack([lm[[197, 196, 419, 198, 420, 4]], line.pts]).astype(np.float32))
+    inside = lambda s: np.mean([cv2.pointPolygonTest(hull, (float(x), float(y)), True) > -2 for x, y in s.pts]) > 0.7
+    return [s for s in strokes if s.source not in ("ink", "line", "edge") or not inside(s)] + [line]
+
+
 def nose(lm: np.ndarray, gray: np.ndarray | None = None, hi: np.ndarray | None = None, k: int = 1) -> list[Stroke]:
     """코 윤곽. 정면: 콧망울~코끝 아래 한 획 + 그늘진 쪽 콧대. 비스듬: 먼 쪽 콧대가 코끝까지 옆선이 되고 먼 콧망울은 숨는다.
     콧구멍은 또렷이 보일 때만, 그때는 코끝 아래 가로선 대신 그린다."""
@@ -220,12 +328,7 @@ def nose(lm: np.ndarray, gray: np.ndarray | None = None, hi: np.ndarray | None =
     nw = float(np.linalg.norm(lm[358] - lm[129]))
     yaw = turn(lm)
     wing = {-1: [49, 129, 98], 1: [279, 358, 327]}             # 콧망울: 사진 왼쪽·오른쪽
-    puff = lambda ids: np.array([lm[ids[0]], lm[ids[1]] + 0.10 * (lm[ids[1]] - lm[2]), lm[ids[2]]])
-
-    def ridge(side_id):
-        mid, side = lm[[6, 197, 195, 5]], lm[side_id] - lm[4]
-        side = side / (np.linalg.norm(side) + 1e-6)
-        return curve(mid + np.array([0.20, 0.17, 0.19, 0.30])[:, None] * nw * side)
+    puff = lambda ids: np.array([lm[ids[0]], lm[ids[1]] - 0.03 * (lm[ids[1]] - lm[2]), lm[ids[2]]])
 
     if abs(yaw) >= PROFILE:
         far = 1 if yaw > 0 else -1
@@ -249,19 +352,13 @@ def nose(lm: np.ndarray, gray: np.ndarray | None = None, hi: np.ndarray | None =
             out.append(_stroke(curve(tip), 1.6, "lm:nose", 0.5))
     else:
         p = lm[NOSE].copy()
-        for i in (1, 7):                                       # 콧망울 옆점을 조금 밖으로 밀어 둥글게
-            p[i] += 0.10 * (p[i] - lm[2])
+        for i in (0, 1, 7, 8):                                 # 랜드마크 콧망울은 실제보다 조금 바깥 (12/16 사진에 겹쳐 확인)
+            p[i] -= (0.10 if i in (0, 8) else 0.04) * (p[i] - lm[2])
         p[4] -= 0.04 * nw * up                                 # 코끝은 내려오고 콧망울 안쪽은 올라간 물결
         for i in (3, 5):
             p[i] += 0.03 * nw * up
-        out = [_stroke(curve(p), 2.0, "lm:nose", 0.4)]
-    a, b = ridge(129), ridge(358)
-    use = a
-    if abs(yaw) > 0.12:
-        use = b if yaw > 0 else a                              # 고개를 돌리면 먼 쪽(좁은 쪽) 콧대가 보임
-    elif gray is not None and _at(gray, b).mean() < 0.94 * _at(gray, a).mean():
-        use = b
-    return out + [_stroke(use[len(use) // 6:], 1.5, "lm:nose", 0.5)]
+        out = [_stroke(curve(p), 1.7, "lm:nose", 0.4)]
+    return out + [bridge(lm, gray)]
 
 
 def mouth(lm: np.ndarray) -> list[Stroke]:
@@ -281,30 +378,39 @@ def mouth(lm: np.ndarray) -> list[Stroke]:
     ends = []
     for e, i in ((61, 0), (291, -1)):                          # 입꼬리: 실제 휘는 방향으로 살짝 더 나감
         d = lm[e] - part[2 if i == 0 else -3]
-        ends.append(lm[e] + 0.02 * fw * d / (np.linalg.norm(d) + 1e-6))
+        ends.append(lm[e] + 0.01 * fw * d / (np.linalg.norm(d) + 1e-6))
     line = curve(np.vstack([ends[0], part[1:-1], ends[1]]))
     n = len(line)
     out = []
     for half in (line[:int(0.56 * n)][::-1], line[int(0.44 * n):]):
         q = simplify(half, 0.35)
-        out.append(Stroke(q, np.linspace(1.7, 2.4, len(q)), "lm:lips"))
+        out.append(Stroke(q, np.linspace(1.6, 1.9, len(q)), "lm:lips"))
     out.append(_stroke(cut(top, 0.16, 0.84), 1.4, "lm:lips", 0.5))
     if is_open:
         out += [_stroke(cut(lm[LIP_LOW], 0.10, 0.90), 1.4, "lm:lips", 0.5),
                 _stroke(curve(np.vstack([lm[61], lm[LIP_IN_LOW][1:-1], lm[291]])), 1.7, "lm:lips", 0.6)]   # 벌린 입은 입꼬리에서 닫힘
     else:
-        out.append(_stroke(cut(lm[LIP_LOW], 0.25, 0.75), 1.4, "lm:lips", 0.5))
+        out.append(_stroke(cut(lm[LIP_LOW], 0.18, 0.82), 1.4, "lm:lips", 0.5))
     return out
 
 
-def features(lm: np.ndarray, gray: np.ndarray | None = None, eye: int = 2, hi: np.ndarray | None = None, k: int = 1) -> list[Stroke]:
+def features(lm: np.ndarray, gray: np.ndarray | None = None, eye: int = 3, hi: np.ndarray | None = None, k: int = 1) -> list[Stroke]:
     """눈(위 눈꺼풀 굵게)·눈썹(굵은 한 획)·코·입."""
     out = []
-    big = scale_eyes(lm, eye)
+    big = open_lids(scale_eyes(lm, eye))
     for up, low in EYES:
-        out += [_stroke(curve(big[up]), 2.6, "lm:eye", 0.4), _stroke(curve(big[low]), 1.2, "lm:eye", 0.2)]
+        line = curve(big[up])                                  # 눈꼬리 → 눈머리
+        tail = lash_tail(lm, up, low, hi, k)
+        if tail is not None:
+            line = np.vstack([line[0] + tail, line])
+        s = _stroke(line, 2.6, "lm:eye")
+        t = np.linspace(0, 1, len(s.pts))
+        s.width = np.interp(t, [0, 0.12, 0.45, 1], [1.2 if tail is not None else 1.8, 2.6, 2.6, 1.4])   # 눈꼬리 쪽이 진하게
+        lower = curve(big[low])
+        out += [s, _stroke(lower[:int(0.8 * len(lower))], 1.1, "lm:eye", 0.2)]      # 아래 눈꺼풀은 눈머리 앞에서 멈춤
     for top, bot in BROWS:
-        out.append(_stroke(curve((lm[top] + lm[bot]) / 2), 4.0, "lm:brow", 0.6))
+        thick = np.linalg.norm(lm[top] - lm[bot], axis=1)[1:-1].mean()     # 사진의 눈썹 두께를 따름 (굵기 1 = 크롭 2 px)
+        out.append(_stroke(curve((lm[top] + lm[bot]) / 2), float(np.clip(0.36 * thick, 2.0, 3.4)), "lm:brow"))
     out += nose(lm, gray, hi, k)
     out += mouth(lm)
     return out + irises(big)
@@ -432,6 +538,72 @@ def glasses(cat: np.ndarray, conf: np.ndarray, lm: np.ndarray, gray: np.ndarray 
     return out
 
 
+def tilt(lm: np.ndarray) -> np.ndarray:
+    """고개 기울기를 없애는 회전 (pts @ tilt = 고개를 똑바로 세운 좌표, 되돌리기 pts @ tilt.T). 두 눈을 잇는 방향 기준."""
+    a, b = (lm[sorted(set(u + v))].mean(0) for u, v in EYES)
+    d = b - a if b[0] > a[0] else a - b
+    c, t = d / (np.linalg.norm(d) + 1e-6)
+    return np.array([[c, -t], [t, c]])
+
+
+def _blobs(m: np.ndarray) -> list[np.ndarray]:
+    n, lb = cv2.connectedComponents(m.astype(np.uint8), connectivity=8)
+    return [lb == i for i in range(1, n)]
+
+
+def tidy(cat: np.ndarray, lm: np.ndarray, fw: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """부위 구분에서 머리 윤곽을 망치는 조각 정리 → (고친 구분, 귀 자리, 머리띠·머리 장식 자리).
+    귀: 머리카락에 반쯤 덮이거나 이어폰을 끼면 머리 윤곽이 귀 둘레를 파고들어 뜯긴 모양이 된다 → 귀 자리를 먼저 떼어 둔다.
+    머리띠: 머리를 둘로 갈라 이중선이 된다 → 머리카락으로 메우고 띠는 따로 그린다.
+    긴 머리 속 작은 옷·피부 조각은 구분이 틀린 것이거나 너무 작아 못 그린다 → 머리카락으로."""
+    cat = cat.copy()
+    h, w = cat.shape
+    rot = tilt(lm)
+    up = lm @ rot
+    yy, xx = np.mgrid[:h, :w]
+    y = xx * rot[0, 1] + yy * rot[1, 1]                        # 고개를 세운 높이
+    oval = np.zeros((h, w), np.uint8)
+    cv2.fillPoly(oval, [lm[max(chain(PARTS["face_oval"]), key=len)].round().astype(np.int32)], 1)
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(0.05 * fw) | 1,) * 2)
+    out = cv2.dilate(oval, k) == 0
+    brow, lip = up[BROWS[0][0] + BROWS[1][0], 1].min(), up[13, 1]
+    hairy = lambda m: (cat[(cv2.dilate(m.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0) & ~m] == HAIR).mean()
+
+    ears = np.zeros((h, w), bool)
+    for m in _blobs((cat == FACE) & out & (y > brow - 0.1 * fw) & (y < lip + 0.1 * fw)):
+        ys, xs = np.nonzero(m)
+        c = np.array([xs.mean(), ys.mean()])
+        if min(np.linalg.norm(c - lm[i]) for i in (234, 454)) > 0.45 * fw or m.sum() < 0.001 * fw * fw:
+            continue
+        around = hairy(m)
+        if m.sum() > 0.018 * fw * fw and np.ptp(y[m]) > 0.2 * fw:
+            if around > 0.35:                                  # 머리카락과 맞닿은 귀만: 이어폰 자리까지 메운 덩어리
+                hull = np.zeros((h, w), np.uint8)
+                cv2.fillConvexPoly(hull, cv2.convexHull(np.stack([xs, ys], 1).astype(np.int32)), 1)
+                ears |= (hull > 0) & out
+        elif around > 0.5:
+            cat[m] = HAIR
+    cat[ears & (cat != FACE)] = FACE
+    # 귀와 얼굴 사이의 좁은 틈(구레나룻)은 귀가 얼굴에 붙어 보이게 메운다
+    if ears.any():
+        gap = cv2.morphologyEx(((cat == FACE) | (cat == OTHER)).astype(np.uint8), cv2.MORPH_CLOSE, k) > 0
+        cat[gap & (cv2.dilate(ears.astype(np.uint8), k) > 0) & (cat == HAIR)] = FACE
+
+    band = np.zeros((h, w), bool)
+    eye_c = [lm[sorted(set(a + b))].mean(0) for a, b in EYES]
+    for m in _blobs(cat == OTHER):
+        ys, xs = np.nonzero(m)
+        near_eye = min(np.hypot(xs - c[0], ys - c[1]).min() for c in eye_c) < 0.26 * fw      # 안경
+        if not near_eye and hairy(m) > 0.4 and np.median(y[m]) < brow + 0.1 * fw:
+            cat[m] = HAIR
+            if m.sum() > 0.012 * fw * fw:
+                band |= m
+    for m in _blobs(cat == CLOTHES):
+        if m.sum() < 0.08 * fw * fw and hairy(m) > 0.5:
+            cat[m] = HAIR
+    return cat, ears, band
+
+
 def ear(pts: np.ndarray, cx: float, fw: float) -> list[Stroke]:
     """귀: 위치·크기만 사진에서, 모양은 정해 둔 귀 모양(바깥 귓바퀴 + 안쪽 한 획). 이어폰·머리카락에 가려도 귀로 보이게."""
     side = 1.0 if pts[:, 0].mean() > cx else -1.0
@@ -490,15 +662,16 @@ def face_line(lm: np.ndarray, skin: np.ndarray, skip: list[tuple[bool, float, fl
 
 
 def part_strokes(conf: np.ndarray, lm: np.ndarray, edge: np.ndarray | None = None,
-                 outline: list[Stroke] = (), gray: np.ndarray | None = None, eye: int = 2,
-                 hi: np.ndarray | None = None) -> list[Stroke]:
+                 outline: list[Stroke] = (), gray: np.ndarray | None = None, eye: int = 3,
+                 hi: np.ndarray | None = None, hat: np.ndarray | None = None, crop: np.ndarray | None = None) -> list[Stroke]:
     """conf: (6, H, W) 부위 확률. 사람 전체를 부위 경계 획으로.
     outline: 사람 전체 실루엣 획 — 부위 획이 없는 곳(민머리·모자 등)만 채우는 데 쓴다.
     gray: 크롭 흑백 — 머릿결 방향과 콧대 그늘을 재는 데 쓴다. 없으면 머릿결은 그리지 않는다. eye: 눈 크기 1~3.
-    hi: 원본 화질 흑백(크롭의 정수배) — 콧구멍용."""
+    hi: 원본 화질 흑백(크롭의 정수배) — 콧구멍·속눈썹용. hat: 머리띠 위 장식(headwear.find), crop: 그 안쪽 색을 볼 크롭."""
     h, w = conf.shape[1:]
-    cat = conf.argmax(0)
+    raw = conf.argmax(0)
     fw = float(np.linalg.norm(lm[454] - lm[234]))
+    cat, ear_at, band = tidy(raw, lm, fw)
     frame = np.zeros((h, w), bool)                             # 크롭 테두리·사진 끝: 윤곽이 아님
     frame[:6] = frame[-6:] = True
     frame[:, :6] = frame[:, -6:] = True
@@ -509,7 +682,7 @@ def part_strokes(conf: np.ndarray, lm: np.ndarray, edge: np.ndarray | None = Non
     yaw = turn(lm)
     far = 0 if abs(yaw) < TURNED else (1 if yaw > 0 else -1)
     ref = fw * (1 + 0.35 * abs(yaw)) if far else fw            # 정면이었다면의 얼굴 폭 (돌리면 폭이 좁게 찍힘)
-    specs = glasses(cat, conf[OTHER], lm, gray, ref)
+    specs = glasses(raw, conf[OTHER], lm, gray, ref)
 
     hair = []
     hm = (cat == HAIR).astype(np.uint8)
@@ -518,8 +691,39 @@ def part_strokes(conf: np.ndarray, lm: np.ndarray, edge: np.ndarray | None = Non
     yy, xx = np.mgrid[:h, :w]
     crown = np.where(body.any(0), body.argmax(0), 0)           # 열마다 머리 덩어리의 맨 위. 그보다 위로 삐져나온 잔머리만 정리
     hm[(body == 0) & (yy < crown[None]) & (yy < lm[10, 1] - 0.12 * fw) & (xx > lm[234, 0]) & (xx < lm[454, 0])] = 0
+    by_ear = cv2.dilate(ear_at.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0       # 귀 둘레는 귀 획이 맡는다
+    by_face = cv2.dilate((cat == FACE).astype(np.uint8), np.ones((13, 13), np.uint8)) > 0
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(0.16 * fw) | 1,) * 2)
+    pad = int(0.16 * fw) + 2                                   # 긴 머리 가닥 사이로 배경이 비치는 좁은 틈은 메운다 (선이 뭉침)
+    full = cv2.morphologyEx(cv2.copyMakeBorder(hm, pad, pad, pad, pad, cv2.BORDER_REPLICATE), cv2.MORPH_CLOSE, k)[pad:-pad, pad:-pad]
+    low = yy > lm[BROWS[0][0] + BROWS[1][0], 1].max()          # 정수리·앞머리 모양은 그대로
+    hm[(full > 0) & (cat == BG) & low] = 1
     for c in _outline(hm > 0, 0.02 * fw * fw):
-        hair += [_stroke(r, 2.6, "seg:hair") for r in _runs(c, ~_at(frame, c), 0.15 * fw)]
+        for r in _runs(c, ~_at(frame, c) & ~_at(by_ear, c), 0.15 * fw):
+            s = _stroke(r, 2.6, "seg:hair")
+            s.width = np.where(_at(by_face, s.pts), 2.0, s.width)     # 얼굴과 맞닿은 선은 가늘게: 눈·코·입보다 무겁지 않게
+            hair.append(s)
+    fat = cv2.morphologyEx(band.astype(np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(0.11 * fw) | 1,) * 2))
+    strip = band & ~(cv2.dilate(fat, np.ones((5, 5), np.uint8)) > 0)      # 띠에 붙은 뭉툭한 장식은 빼고 띠만
+    bands = []
+    for m in _blobs(strip):                                    # 머리띠: 띠 가운데를 따라 굵은 한 획
+        if m.sum() < 0.006 * fw * fw:
+            continue
+        for s in mask_to_strokes(cv2.GaussianBlur(m.astype(np.uint8) * 255, (0, 0), 1.5) // 128 * 255, min_len_px=0.18 * fw):
+            wide = 2 * cv2.distanceTransform(m.astype(np.uint8), cv2.DIST_L2, 5).max()
+            bands.append(_stroke(curve(simplify(s.pts, 1.5), 2), float(np.clip(0.4 * wide, 1.6, 3.6)), "seg:band", 0.3))
+
+    if hat is not None and crop is not None:                   # 머리띠 위 장식: 바깥 윤곽 + 색 있는 속(토끼 귀)
+        hat = hat & (cat != FACE) & ~(cv2.dilate(strip.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
+        done = _near((h, w), hair, 9)
+        edge_h = []
+        for c in _outline(hat, 0.02 * fw * fw, 11):
+            edge_h += [_stroke(r, 2.0, "img:hat") for r in _runs(c, ~_at(frame, c) & ~_at(done, c), 0.12 * fw)]
+        done = _near((h, w), edge_h + bands + hair, 5)
+        core = headwear.inner(crop, hat, fw) & ~(cv2.dilate(band.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0)
+        for c in _outline(core, 0.03 * fw * fw, 7):
+            edge_h += [_stroke(r, 1.3, "img:hat", 0.3) for r in _runs(c, ~_at(frame, c) & ~_at(done, c), 0.2 * fw)]
+        bands += edge_h
 
     # 앞머리·안경테에 가린 눈썹 부분은 뺀다 (겹치면 먹이 뭉침)
     cover = (cat == HAIR) | _near((h, w), specs + hair, 7)
@@ -529,29 +733,39 @@ def part_strokes(conf: np.ndarray, lm: np.ndarray, edge: np.ndarray | None = Non
         d = np.linspace(0, 1, 40)
         u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(s.pts, axis=0), axis=1))] / max(s.length(), 1e-6)
         q = np.stack([np.interp(d, u, s.pts[:, i]) for i in range(2)], 1)
-        out += [_stroke(r, 3.6, "lm:brow", 0.6) for r in _runs(q, ~_at(cover, q), 0.15 * fw, closed=False)]
+        for r in _runs(q, ~_at(cover, q), 0.15 * fw, closed=False):
+            b = _stroke(r, float(s.width.max()), "lm:brow")
+            t = np.linspace(0, 1, len(b.pts))                  # 꼬리(바깥)는 가늘게, 앞머리는 조금 풀리게
+            b.width = b.width * np.interp(t, [0, 0.35, 0.75, 1], [0.4, 0.9, 1.0, 0.65])
+            out.append(b)
 
     # 귀: 얼굴 피부 윤곽 중 얼굴 타원 밖으로 나온 곳 (눈썹~입 높이)
     oval = max(chain(PARTS["face_oval"]), key=len)
     fo = np.zeros((h, w), np.uint8)
     cv2.fillPoly(fo, [lm[oval].round().astype(np.int32)], 255)
     fo = cv2.dilate(fo, np.ones((5, 5), np.uint8)) > 0
-    y0, y1 = lm[BROWS[0][0], 1].min(), lm[13, 1]
+    rot = tilt(lm)                                             # 귀는 고개를 똑바로 세운 좌표에서 찾고 그린다
+    up = lm @ rot
+    y0, y1 = up[BROWS[0][0], 1].min(), up[13, 1]
     by_hair = _near((h, w), hair, 9)
     ears, ear_rows = [], []
     side_ok = lambda c: np.minimum(*[np.linalg.norm(c - lm[i], axis=1) for i in (234, 454)]) < 0.45 * ref     # 손·손가락은 귀가 아님
     for c in _outline((cat == FACE) | (cat == OTHER), 0.05 * fw * fw, 5):
-        ok = ~_at(fo, c) & (c[:, 1] > y0) & (c[:, 1] < y1) & ~_at(by_hair, c) & ~_at(frame, c) & side_ok(c)
+        ch = c @ rot
+        ok = ~_at(fo, c) & (ch[:, 1] > y0) & (ch[:, 1] < y1 + 0.08 * fw) & ~_at(by_hair, c) & ~_at(frame, c) & side_ok(c)
         runs = _runs(c, ok, 0.12 * fw)
         for right in (False, True):                            # 이어폰 때문에 둘로 끊겨도 한쪽에 귀 하나
             q = [r for r in runs if (r[:, 0].mean() > lm[2, 0]) == right]
             if q and far != (1 if right else -1):              # 돌아서 안 보이는 쪽에 나온 것은 귀가 아니라 광대·볼
                 q = np.vstack(q)
-                ears += ear(q, lm[2, 0], fw)
+                made = ear(q @ rot, up[2, 0], fw)
+                for s in made:
+                    s.pts = s.pts @ rot.T
+                ears += made
                 ear_rows.append((right, q[:, 1].min() - 0.05 * fw, q[:, 1].max() + 0.05 * fw))
     line = curve(face_line(lm, conf[FACE] + conf[OTHER], ear_rows, fw, far), 1)
     ok = ~_at(by_hair, line) | (line[:, 1] > lm[13, 1])        # 이마 쪽에서 머리카락 윤곽과 겹치는 부분은 뺌
-    jaw = max((_stroke(r, 2.5, "seg:jaw") for r in _runs(line, ok if far else ok | True, 1.0, closed=False)), key=Stroke.length)
+    jaw = max((_stroke(r, 2.2, "seg:jaw") for r in _runs(line, ok if far else ok | True, 1.0, closed=False)), key=Stroke.length)
 
     clothes = []
     for c in _outline(cat == CLOTHES, 0.03 * fw * fw):
@@ -563,8 +777,8 @@ def part_strokes(conf: np.ndarray, lm: np.ndarray, edge: np.ndarray | None = Non
     neck = []
     for c in _outline(cat == BODY, 0.06 * fw * fw):
         neck += [_stroke(r, 2.0, "seg:neck") for r in _runs(c, ~_at(used, c) & ~_at(frame, c), 0.22 * fw)]
-    flow = [_stroke(p, 2.0, "seg:hair_flow", 0.6) for p in hair_lines(gray, cat == HAIR, fw)] if gray is not None else []
-    out += specs + [jaw] + hair + flow + ears + clothes + neck
+    flow = [_stroke(p, 2.0, "seg:hair_flow", 0.6) for p in hair_lines(gray, (cat == HAIR) & ~_near((h, w), bands, 9), fw)] if gray is not None else []
+    out += specs + [jaw] + hair + bands + flow + ears + clothes + neck
     used = _near((h, w), out, 25)
     for s in outline:
         t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(s.pts, axis=0), axis=1))]

@@ -108,9 +108,14 @@ def streamlines(dirs: np.ndarray, hair: np.ndarray, rank: np.ndarray, sep: float
     return out
 
 
-def hair_lines(gray: np.ndarray, hair: np.ndarray, fw: float, n_max: int = 10) -> list[np.ndarray]:
+def hair_lines(gray: np.ndarray, hair: np.ndarray, fw: float, n_max: int | None = None) -> list[np.ndarray]:
+    """머릿결 획. n_max를 안 주면 머리 면적에 맞춘다: 짧은 머리 10개, 긴 머리는 최대 18개에 길이도 길게."""
     if hair.sum() < 0.05 * fw * fw:
         return []
+    big = hair.sum() / (fw * fw)                               # 짧은 머리 0.5~1.3, 긴 머리 2 안팎
+    if n_max is None:
+        n_max = int(np.clip(round(8 * big / 0.9), 10, 18))
+    max_len = float(np.clip(0.75 * big / 0.9, 0.75, 1.3)) * fw
     ys, xs = np.nonzero(hair)                                  # 머리카락 둘레만 잘라 계산 (결과는 같고 빠름)
     pad = int(0.25 * fw) + 24                                  # 흐리게 하기·필터가 닿는 거리보다 넓게
     y0, x0 = max(0, ys.min() - pad), max(0, xs.min() - pad)
@@ -122,4 +127,4 @@ def hair_lines(gray: np.ndarray, hair: np.ndarray, fw: float, n_max: int = 10) -
                       borderValue=0) > 0                        # 윤곽선과 붙지 않게
     dist = cv2.distanceTransform(inner.astype(np.uint8), cv2.DIST_L2, 5)
     rank = conf / (conf.max() + 1e-6) + 0.5 * dist / (dist.max() + 1e-6)
-    return [p + [x0, y0] for p in streamlines(dirs, inner, rank, 0.12 * fw, 0.75 * fw, 0.16 * fw, n_max)]
+    return [p + [x0, y0] for p in streamlines(dirs, inner, rank, (0.15 if big > 1.6 else 0.12) * fw, max_len, (0.28 if big > 1.6 else 0.16) * fw, n_max)]

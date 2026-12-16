@@ -137,8 +137,6 @@
 .pt-live { background: #fbf7ec; box-shadow: 0 6px 20px rgba(0, 0, 0, .08); }
 /* 카메라를 켜는 동안 뒤 종이의 사각 테두리·그림자가 둥근 모서리 밖으로 비치지 않게 */
 .pt-view:has(.pt-live:not([hidden])) .paper { border-color: transparent; box-shadow: none; border-radius: 12px; }
-.pt-count { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 200px; color: #fff; text-shadow: 0 4px 24px rgba(0,0,0,.5); font-weight: 700; }
-.pt-count.flash { background: rgba(255,255,255,.85); }
 .pt-busy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 28px; background: rgba(246,241,231,.85); border-radius: 12px; }
 
 /* 한글 이야기 (속담 자리, 추천 문구가 아닐 때) — 붓글씨 대신 읽기 쉬운 글꼴, 조금 작게 */

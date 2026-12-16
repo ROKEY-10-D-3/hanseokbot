@@ -53,11 +53,11 @@ def chain(conns) -> list[list[int]]:
 
 
 class FaceParts:
-    def __init__(self, model: Path = MODEL, video: bool = False):
+    def __init__(self, model: Path = MODEL, video: bool = False, *, reject_multiple: bool = False):
         self.video = video
         mode = vision.RunningMode.VIDEO if video else vision.RunningMode.IMAGE
         opts = vision.FaceLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(model)),
-                                            running_mode=mode, num_faces=1, output_face_blendshapes=True)
+                                            running_mode=mode, num_faces=2 if reject_multiple else 1, output_face_blendshapes=True)
         self.shapes: dict = {}     # 마지막 얼굴의 표정 값 {이름: 0~1}
         self.det = vision.FaceLandmarker.create_from_options(opts)
 
@@ -65,6 +65,8 @@ class FaceParts:
         rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
         img = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
         res = self.det.detect_for_video(img, ts_ms) if self.video else self.det.detect(img)
+        if len(res.face_landmarks) > 1:
+            raise ValueError("여러 얼굴 검출")
         if not res.face_landmarks:
             return None
         self.shapes = {c.category_name: c.score for c in res.face_blendshapes[0]} if res.face_blendshapes else {}

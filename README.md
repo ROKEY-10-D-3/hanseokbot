@@ -81,10 +81,11 @@ ls /opt/ros/jazzy/share | grep -x rosbridge_server
     "mediapipe==1.4.0" "absl-py==2.5.1" "flatbuffers==25.12.19" "sounddevice==0.5.6"
   # 2-b) 없으면 → 버전을 묶어서 (설치 미리보기로만 확인)
   #   pip3 install --user --break-system-packages "numpy<2" "opencv-contrib-python<4.12" mediapipe
-  # 3) 모델 2개 (저장소에 없음, PC마다). 홈 폴더에서 하면 ~/portrait/...에 받아져 안 쓰임
+  # 3) 모델 3개 (저장소에 없음, PC마다). 홈 폴더에서 하면 ~/portrait/...에 받아져 안 쓰임
   mkdir -p portrait/claude/models
   wget -P portrait/claude/models https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
   wget -P portrait/claude/models https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite
+  wget -P portrait/claude/models https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite
   # 4) 확인
   python3 -c "import cv2, mediapipe, numpy; cv2.ximgproc; print(cv2.__version__, mediapipe.__version__, numpy.__version__)"   # 4.6.0 1.4.0 1.26.4
   source /opt/ros/jazzy/setup.bash && python3 -c "import rclpy, PyQt5.QtWidgets; print('ok')"                       # ROS·PyQt 그대로인지

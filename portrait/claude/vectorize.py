@@ -251,15 +251,15 @@ def stats(strokes: list[Stroke], robot: RobotModel, start=(0.0, 0.0)) -> dict:
     }
 
 
-def render(strokes: list[Stroke], shape, scale: float = 1.0, color=(0, 0, 0)) -> np.ndarray:
-    """실제로 그릴 획을 굵기대로 그린 미리보기(흰 바탕)."""
+def render(strokes: list[Stroke], shape, scale: float = 1.0, color=(0, 0, 0), paper: bool = False) -> np.ndarray:
+    """획 미리보기(흰 바탕). paper=True면 종이에서의 굵기(굵기 1 = 0.5 mm = 2 px), 아니면 그 절반으로 가늘게."""
     h, w = shape[:2]
     img = np.full((int(h * scale), int(w * scale), 3), 255, np.uint8)
     for s in strokes:
         p = s.pts * scale
         for k in range(len(p) - 1):
             wk = 1.0 if s.width is None else float(s.width[min(k, len(s.width) - 1)])
-            t = max(1, int(round(wk * scale * (2 if s.source in ("lm:iris", "img:mole") else 1))))   # 눈동자·점은 종이 굵기(1 px = 0.5 mm)로 채워 보임
+            t = max(1, int(round(wk * scale * (2 if paper or s.source in ("lm:iris", "img:mole") else 1))))   # 눈동자·점은 종이 굵기(1 px = 0.5 mm)로 채워 보임
             cv2.line(img, tuple(np.round(p[k]).astype(int)), tuple(np.round(p[k + 1]).astype(int)),
                      color, t, cv2.LINE_AA)
     return img

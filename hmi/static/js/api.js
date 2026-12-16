@@ -96,9 +96,13 @@ HS.api = (function () {
     portraitClose: (t)         => request('DELETE', '/api/portrait/sessions/' + t),
     portraitDraw:  (t)         => request('POST', '/api/portrait/sessions/' + t + '/draw'),   // 그리기 시작: 이 사진만 작업 파일로 남김
     /** 웹캠 사진(Blob, JPEG)을 보내고 변환 결과 상태를 받는다 (약 1초) */
-    async portraitPhoto(t, blob) {
+    async portraitLive(blob) {                            // 카메라 미리보기 한 장 → 먹 그림 Blob, 없으면 null
+      const res = await fetch(base() + '/api/portrait/live', { method: 'POST', body: blob });
+      return res.status === 200 ? res.blob() : null;
+    },
+    async portraitPhoto(t, blob, shown = false) {
       let res;
-      try { res = await fetch(base() + '/api/portrait/sessions/' + t + '/photo', { method: 'POST', body: blob }); } catch (e) {
+      try { res = await fetch(base() + '/api/portrait/sessions/' + t + '/photo' + (shown ? '?shown=1' : ''), { method: 'POST', body: blob }); } catch (e) {
         markDown(); throw new Error('서버에 연결할 수 없습니다');
       }
       markUp();

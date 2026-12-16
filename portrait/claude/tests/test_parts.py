@@ -2,6 +2,7 @@
 import sys
 from pathlib import Path
 
+import cv2
 import numpy as np
 import pytest
 
@@ -164,11 +165,41 @@ def test_eye_size_levels():
     _, lm = face()
     before = lm.copy()
     ids = parts.EYES[0][0] + parts.EYES[0][1]
-    h = [np.ptp(parts.scale_eyes(lm, n)[ids, 1]) for n in (1, 2, 3)]
-    assert h[0] == np.ptp(lm[ids, 1]) and h[0] < h[1] < h[2]
+    h = [np.ptp(parts.scale_eyes(lm, n)[ids, 1]) for n in (1, 2, 3, 4, 5)]
+    assert h[0] == np.ptp(lm[ids, 1]) and (np.diff(h) > 0).all()
     assert (lm == before).all()
     rest = np.setdiff1d(np.arange(468), sum((a + b for a, b in parts.EYES), []))
     assert (parts.scale_eyes(lm, 3)[rest] == lm[rest]).all()
+
+
+def test_bridge_replaces_photo_lines_on_nose():
+    """콧대는 한 줄: 콧등의 사진선은 빼고, 다른 곳의 사진선은 남긴다."""
+    _, lm = face()
+    for i, p in {6: (192, 175), 197: (192, 187), 196: (184, 187), 419: (200, 187), 195: (192, 198), 5: (192, 208), 4: (192, 215),
+                 198: (178, 212), 420: (206, 212), 129: (172, 218), 358: (212, 218), 2: (192, 224)}.items():
+        lm[i] = p
+    on = parts.Stroke(np.array([[189., 190.], [188., 208.]]), np.ones(2), "ink")
+    off = parts.Stroke(np.array([[120., 300.], [160., 300.]]), np.ones(2), "ink")
+    out = parts.with_bridge([on, off], lm, None)
+    assert [s.source for s in out] == ["ink", "lm:bridge"] and out[0] is off
+    assert out[1].length() * 0.25 >= 3.0                        # 로봇 최소 획 길이
+
+
+def test_zoom_eyes_changes_only_eyes():
+    """사진에서 따는 눈: 3은 그대로, 단계가 오를수록 눈이 넓어지고 눈에서 먼 곳은 안 변한다."""
+    _, lm = face()
+    im = np.full((384, 384, 3), 255, np.uint8)
+    c = []
+    for up, low in parts.EYES:
+        p = lm[sorted(set(up + low))]
+        c.append(p.mean(0))
+        cv2.circle(im, tuple(int(v) for v in c[-1]), max(2, int(np.ptp(p[:, 0]) / 4)), (0, 0, 0), -1)
+    area = [(parts.zoom_eyes(im, lm, n)[..., 0] < 128).sum() for n in (1, 2, 3, 4, 5)]
+    assert (np.diff(area) > 0).all() and (parts.zoom_eyes(im, lm, 3) == im).all()
+    tex = np.random.default_rng(0).integers(0, 255, im.shape, np.uint8)
+    yy, xx = np.mgrid[:384, :384]
+    far = np.min([np.hypot(xx - a, yy - b) for a, b in c], 0) > 110
+    assert far.any() and (parts.zoom_eyes(tex, lm, 5)[far] == tex[far]).all()
 
 
 def test_iris_is_round_when_eye_is_open():
@@ -233,3 +264,60 @@ def test_iris_stays_inside_eyelids():
                 out = cv2.distanceTransform(255 - eye, cv2.DIST_L2, 5) / 4
                 assert out[render([s], (384, 384), 4)[..., 0] < 128].max() <= 1.0      # 0.25 mm: 눈꺼풀 선 굵기 안
                 assert (np.linalg.norm(np.diff(s.pts, axis=0), axis=1) * 0.25 >= 1.05).all()
+
+
+def bunny(fw=130):
+    """파스텔 배경 앞, 머리카락 위에 빨간 머리띠와 흰 테두리 빨간 토끼 귀 두 개. → 사진, 랜드마크, 띠, 머리, 사람 확률."""
+    import cv2
+    h, w = 420, 400
+    im = np.full((h, w, 3), (235, 205, 225), np.uint8)
+    im[:, :150] = (240, 190, 190)
+    for x, a in ((160, -15), (240, 15)):
+        cv2.ellipse(im, (x, 95), (24, 62), a, 0, 360, (250, 250, 250), -1)
+        cv2.ellipse(im, (x, 95), (14, 50), a, 0, 360, (20, 20, 200), -1)
+    hair = np.zeros((h, w), np.uint8)
+    cv2.ellipse(hair, (200, 260), (85, 115), 0, 0, 360, 1, -1)
+    band = np.zeros((h, w), np.uint8)
+    cv2.ellipse(band, (200, 250), (80, 102), 0, 185, 355, 1, 9)
+    im[hair > 0] = (25, 20, 20)
+    im[band > 0] = (20, 20, 200)
+    lm = np.tile([200.0, 270.0], (478, 1))
+    lm[454], lm[234], lm[10], lm[152] = (265, 270), (135, 270), (200, 200), (200, 350)
+    return im, lm, band > 0, (hair > 0) & (band == 0), hair.astype(np.float32)
+
+
+def test_bunny_ears_found_only_with_band():
+    import headwear
+    im, lm, band, hair, person = bunny()
+    hat = headwear.find(im, lm, band, hair, person)
+    assert hat is not None and hat[95, 160] and hat[95, 240]     # 두 귀
+    assert not hat[95, 200] and not hat[60, 60] and not hat[60, 340]     # 귀 사이·배경은 아님
+    assert headwear.find(im, lm, np.zeros_like(band), hair, person) is None      # 머리띠가 없으면 안 찾음
+    plain = np.where((band | hair)[..., None], im, (235, 205, 225)).astype(np.uint8)
+    assert headwear.find(plain, lm, band, hair, person) is None  # 솟은 장식이 없는 머리띠
+
+
+def test_tilt_undoes_head_roll():
+    _, lm = face()
+    for up, low in parts.EYES:
+        lm[low] = lm[up] + [0, 4]
+    a = np.deg2rad(20)
+    rolled = lm @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]])
+    eyes = [(rolled @ parts.tilt(rolled))[sorted(set(u + v))].mean(0) for u, v in parts.EYES]
+    assert abs(eyes[0][1] - eyes[1][1]) < 1e-6
+
+
+def test_band_does_not_split_hair_but_glasses_stay():
+    """머리 위 띠는 머리카락으로 메우고, 눈 둘레 '기타'(안경)는 건드리지 않는다."""
+    import cv2
+    _, lm = face()
+    fw = float(np.linalg.norm(lm[454] - lm[234]))
+    top = int(lm[:, 1].min())
+    cat = np.zeros((384, 384), np.uint8)
+    cv2.ellipse(cat, (192, top + 40), (int(0.7 * fw), 80), 0, 0, 360, parts.HAIR, -1)
+    cat[top - 25:top - 15, 150:234] = parts.OTHER
+    x, y = lm[parts.EYES[0][0]].mean(0).astype(int)
+    cat[y - 2:y + 2, x - 10:x + 10] = parts.OTHER
+    got, _, band = parts.tidy(cat, lm, fw)
+    assert (got[top - 25:top - 15, 150:234] == parts.HAIR).all() and band[top - 20, 190]
+    assert (got[y - 2:y + 2, x - 10:x + 10] == parts.OTHER).all()

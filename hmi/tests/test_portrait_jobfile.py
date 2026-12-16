@@ -1,6 +1,8 @@
 """붓 초상화 작업 파일: '이대로 그리기'를 누른 사진만 hmi/portraits/에 남는다 (12/15 QA B12).
 다시 찍기·중간에 그만둔 사진의 얼굴 선화가 파일로 쌓이지 않게."""
+import asyncio
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -13,8 +15,8 @@ import portrait_api as PA  # noqa: E402
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     monkeypatch.setattr(PA, "JOB_DIR", tmp_path)
-    monkeypatch.setattr(PA.portrait, "convert", lambda data, name: {"version": 1, "name": {"text": name}, "total": 3})
-    s = {"token": "tok123", "name": "홍길동", "created": __import__("time").time(), "state": "waiting", "job": None, "error": None}
+    monkeypatch.setattr(PA.portrait, "convert", lambda data, name, **kw: {"version": 1, "name": {"text": name}, "total": 3})
+    s = {"token": "tok123", "name": "홍길동", "created": time.time(), "state": "waiting", "job": None, "error": None}
     PA._sessions["tok123"] = s
     yield tmp_path, s
     PA._sessions.pop("tok123", None)
@@ -41,3 +43,18 @@ def test_draw_before_photo_is_rejected(env):
     with pytest.raises(PA.HTTPException) as e:
         PA.start_draw("tok123")
     assert e.value.status_code == 409
+
+
+def test_webcam_photo_keeps_shown_frame_and_mirror(monkeypatch):      # 12/16: 미리보기에 보인 그림 그대로, 휴대폰 사진은 그대로
+    seen = []
+    monkeypatch.setattr(PA.portrait, "convert", lambda data, name, **kw: seen.append(kw) or {"version": 1, "total": 1})
+    s = {"token": "t", "name": "가", "created": time.time(), "state": "waiting", "job": None, "error": None}
+    monkeypatch.setitem(PA._sessions, "t", s)
+
+    class Req:
+        async def body(self):
+            return b"x"
+    assert asyncio.run(PA.kiosk_photo("t", Req(), shown=True))["state"] == "ready"
+    asyncio.run(PA.kiosk_photo("t", Req()))
+    PA._process(s, b"x", "phone")
+    assert seen == [{"shown": True, "mirror": True}, {"shown": False, "mirror": True}, {}]

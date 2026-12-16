@@ -4,7 +4,7 @@
  * 1) 글: 이름이나 짧은 글 (한글 그대로, 영어 이름은 한글로 바꿔 수정 가능). 띄어쓰기 빼고 PORTRAIT.NAME_MAX(8)글자.
  *    그림 오른쪽 끝에 세로쓰기(칸 20 mm, 4자·어절마다 왼쪽으로 열 바꿈, 최대 2열), 아래쪽 맞춤 (배치는 서버 portrait.layout() 하나: /api/portrait/layout).
  * 2) 사진: 두 길 모두 같은 서버 세션(portrait_api.py)에 붙는다.
- *    - 웹캠(기본): getUserMedia → 3·2·1 카운트다운 → 한 장 찍어 JPEG로 POST (사진은 서버가 변환 뒤 버림)
+ *    - 웹캠(기본): 누르면 미리보기에 떠 있던 그 장면을 바로 POST, 보인 선 그대로 획이 됨 (사진은 서버가 변환 뒤 버림)
  *    - 휴대폰(보조): QR → 휴대폰 페이지에서 사진 올림 → 이 화면이 1초마다 세션 상태를 확인
  * 3) 미리보기: 로봇이 그릴 획 그대로(paper.js renderPortrait) + 예상 시간. 다시 찍기 / 이대로 그리기
  * 4) 이대로 그리기 → HS.writing.start({mode:'portrait', text:이름, portrait:job}) (작성 중·완성 화면은 글씨와 같음)
@@ -206,37 +206,30 @@ HS.screens.portrait = (function () {
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  /** 3·2·1 카운트다운 뒤 한 장 찍어 서버로 */
+  /** 누른 순간 화면에 떠 있던 그림 그대로 (카운트다운 없음, 12/16). 서버 그림이 아직 없었으면 지금 영상을 찍어 보냄 */
   async function shoot() {
     if (shooting || !stream || !session) return;
     shooting = true;
     $('#ptShoot').disabled = true;
-    const c = $('#ptCount');
-    c.hidden = false;
+    const cam = live;
+    let blob = cam ? cam.freeze() : null;
+    const shown = !!blob;
     try {
-      for (let n = P().COUNTDOWN_S; n > 0; n--) {
-        c.textContent = n; c.classList.remove('flash');
-        await sleep(1000);
-        if (step !== 'photo') return;
+      if (!blob) {
+        const v = $('#ptVideo');
+        const cv = document.createElement('canvas');
+        cv.width = v.videoWidth; cv.height = v.videoHeight;
+        cv.getContext('2d').drawImage(v, 0, 0);
+        blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.92));
       }
-      c.textContent = ''; c.classList.add('flash');
-      const v = $('#ptVideo');
-      const cv = document.createElement('canvas');
-      cv.width = v.videoWidth; cv.height = v.videoHeight;
-      cv.getContext('2d').drawImage(v, 0, 0);                  // 저장은 거울상이 아닌 원래 방향
-      const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.92));
-      await sleep(150);
-      c.hidden = true; c.classList.remove('flash');
       busy(true);
-      const d = await HS.api.portraitPhoto(session.token, blob);
-      handleState(d);
+      handleState(await HS.api.portraitPhoto(session.token, blob, shown));
     } catch (e) {
       msg(`사진을 보내지 못했어요 · Upload failed (${e.message})`, true);
     } finally {
-      c.hidden = true;
       busy(false);
       shooting = false;
-      if (step === 'photo') $('#ptShoot').disabled = !stream;
+      if (step === 'photo') { if (cam) cam.resume(); $('#ptShoot').disabled = !stream; }
     }
   }
 
@@ -293,7 +286,6 @@ HS.screens.portrait = (function () {
     });
     $$('#scr-portrait .pt-pane').forEach((p) => { p.hidden = p.dataset.pane !== s; });
     busy(false);
-    $('#ptCount').hidden = true;
     if (s === 'name') { stopCamera(); stopPoll(); job = null; renderName(); setTimeout(() => $('#ptName').focus(), 80); }
     if (s === 'photo') { job = null; HS.paper.renderPortrait($('#ptPaper'), previewOf(session.name, session.layout)); showPhoto(); }
     if (s === 'preview') showPreview();

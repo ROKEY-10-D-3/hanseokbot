@@ -81,7 +81,6 @@ HS.CONFIG = {
     ENABLED: true,                  // false면 첫 화면에서 '붓 초상화' 카드를 숨김
     TIMEOUT_MS: 0,                  // 초상화 작성 타임아웃, 0 = 끔 (12/15 사용자 결정, 위 WRITE_TIMEOUT_MS와 같음)
     IDLE_MS: 3 * 60 * 1000,         // 초상화 화면 무입력 시 처음으로 (휴대폰으로 사진 고르는 시간 포함)
-    COUNTDOWN_S: 3,                 // 웹캠 촬영 카운트다운
     POLL_MS: 1000,                  // 휴대폰 업로드 결과를 확인하는 간격
     NAME_MAX: 8,                    // 그림 옆 글(이름·짧은 글) 최대 글자 수 (공백 제외) = hmi/portrait.py NAME_MAX. 칸 20 mm 고정, 세로 4자마다 열 바꿈(최대 2열)
   },

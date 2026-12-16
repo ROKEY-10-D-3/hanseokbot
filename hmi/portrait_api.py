@@ -12,7 +12,8 @@ portrait_api.py — 붓 초상화 메뉴의 서버 쪽 (사진 받기 → 획 �
   GET    /api/portrait/layout?name=홍길동              이름 칸·초상화 칸 배치 (사진 전 미리보기)
   POST   /api/portrait/sessions        {name}         세션 만들기 → {token, url, qr_svg, expires_s}
   GET    /api/portrait/sessions/{token}               상태 {state: waiting|processing|ready|error, job?, error?, source?}
-  POST   /api/portrait/sessions/{token}/photo         (본문 = 사진 바이트) 웹캠 사진 → 바로 변환해 상태 반환
+  POST   /api/portrait/sessions/{token}/photo         (본문 = 사진 바이트) 웹캠 사진 → 바로 변환해 상태 반환 (?shown=1: 미리보기에 떠 있던 장면)
+  POST   /api/portrait/live                           (본문 = 카메라 한 장) 미리보기용 먹 그림 JPEG, 없으면 204 (저장 안 함)
   POST   /api/portrait/sessions/{token}/draw          '이대로 그리기' → 이때만 작업 파일(hmi/portraits/…json) 저장
   DELETE /api/portrait/sessions/{token}               세션 닫기 (다시 찍기·처음으로)
 
@@ -30,7 +31,7 @@ import time
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 
 import portrait
@@ -142,7 +143,7 @@ def _public(s: dict) -> dict:
     return out
 
 
-def _process(s: dict, data: bytes, source: str) -> dict:
+def _process(s: dict, data: bytes, source: str, **opts) -> dict:
     """사진 → 획 변환 (요청 스레드에서, 약 1초). 실패는 세션 상태 error로 남긴다(화면이 안내)."""
     if not data:
         raise HTTPException(400, "사진이 비어 있습니다")
@@ -150,7 +151,7 @@ def _process(s: dict, data: bytes, source: str) -> dict:
         raise HTTPException(413, "사진이 너무 큽니다 (15 MB 이하)")
     s.update(state="processing", source=source, error=None, job=None)
     try:
-        job = portrait.convert(data, s["name"])
+        job = portrait.convert(data, s["name"], **opts)
     except portrait.PortraitError as e:
         s.update(state="error", error=str(e))
         return _public(s)
@@ -200,6 +201,17 @@ def portrait_layout(name: str = ""):
         raise HTTPException(400, str(e))
 
 
+@router.post("/api/portrait/live")
+async def live_preview(request: Request):
+    """카메라 미리보기: 찍었을 때와 같은 방식의 먹 그림. 얼굴이 없거나 바쁘면 204 (화면은 브라우저 XDoG로). 사진은 남기지 않는다."""
+    data = await request.body()
+    if not data or len(data) > 2_000_000:
+        raise HTTPException(400, "미리보기 사진 크기가 맞지 않습니다")
+    from starlette.concurrency import run_in_threadpool
+    out = await run_in_threadpool(portrait.live, data)
+    return Response(out, media_type="image/jpeg", headers={"Cache-Control": "no-store"}) if out else Response(status_code=204)
+
+
 @router.post("/api/portrait/sessions")
 def create_session(b: SessionIn):
     name = " ".join((b.name or "").split())
@@ -225,11 +237,12 @@ def get_session(token: str):
 
 
 @router.post("/api/portrait/sessions/{token}/photo")
-async def kiosk_photo(token: str, request: Request):
+async def kiosk_photo(token: str, request: Request, shown: bool = False):
+    """웹캠 사진. shown=1 = 미리보기에 떠 있던 그 장면 (보인 선 그대로). 화면이 거울상이라 그림도 거울상으로 (12/16)."""
     s = _get(token)
     data = await request.body()
     from starlette.concurrency import run_in_threadpool
-    return await run_in_threadpool(_process, s, data, "webcam")
+    return await run_in_threadpool(lambda: _process(s, data, "webcam", shown=shown, mirror=True))
 
 
 @router.post("/api/portrait/sessions/{token}/draw")

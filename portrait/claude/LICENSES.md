@@ -14,6 +14,12 @@
 
 상업 모드는 QMUPD·Informative Drawings 가중치를 불러오지 않는다(엔진에 빈 선화 함수를 넣음, 코드로 확인).
 
+## 붓펜 초상화(`portrait_ink.py`)에 들어가는 것 (2026-12-16 확인)
+| 부품 | 용도 | 라이선스 | 상업 | 출처 |
+|---|---|---|---|---|
+| U²-Net portrait (LiteRT 변환본) | 사진 → 먹 그림 | Apache-2.0 (원 저장소 LICENSE 원문, 변환본은 모델 카드 표기) | **확인 필요**: 학습 자료 APDrawing 데이터셋의 이용 조건을 찾지 못함 | github.com/xuebinqin/U-2-Net, huggingface.co/litert-community/U2Net-Portrait-Sketch-LiteRT |
+| ai-edge-litert | 모델 실행기 | Apache-2.0으로 알려짐, 확인 필요 | 확인 필요 | pypi.org/project/ai-edge-litert |
+
 ## 우리 모델이 지켜야 할 것 (OpenRAIL-M)
 라이선스는 "모델 출력으로 만든 합성 데이터로 다른 모델을 학습"(증류)을 **파생 모델**로 정의한다. 배포·서비스할 때:
 1. 사용 제한 조항(Attachment A)을 이용 조건에 포함하고 사용자에게 알린다.

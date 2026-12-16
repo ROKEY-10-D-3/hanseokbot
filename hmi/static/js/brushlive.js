@@ -4,9 +4,12 @@
  * 방식: portrait/claude/lineart.py xdog_response()와 같은 XDoG(Winnemöller 2012)를 브라우저에서 작게(가로 320px) 계산
  *   회색조 → 밝기 늘이기(대비 보정) → 가우시안 두 번(σ, kσ) → d = (1+p)·g1 − p·g2 → 먹 = 1 + tanh(φ(d − ε)) (d < ε)
  *   → 프레임 사이 평균(깜빡임 줄이기) → 한지색 바탕에 먹색.
- * 실제로 로봇이 그릴 그림은 지금처럼 찍은 사진을 서버(hmi/portrait.py)가 바꾼 것이다. 이건 '이런 느낌으로 그려져요' 미리보기.
+ * 위 그림은 바탕이고, 서버(hmi/portrait.py live)가 찍었을 때와 같은 방식으로 바꾼 먹 그림이 오면 그것을 보여 준다 (12/16).
+ *   한 장 보내고 답이 오면 다음 장을 보낸다. 얼굴이 없거나 서버가 늦으면(STALE_MS) 다시 바탕 그림.
  *
  *   const live = HS.brushLive.start(videoEl, canvasEl);   // 시작
+ *   const shot = live.freeze();                            // 화면을 멈추고, 떠 있던 서버 그림의 사진(Blob). 바탕 그림이었으면 null
+ *   live.resume();                                         // 다시 움직임
  *   live.stop();                                           // 끝
  */
 window.HS = window.HS || {};
@@ -15,6 +18,9 @@ HS.brushLive = (function () {
   const W = 480;                         // 계산 해상도 (가로). 화면에는 CSS로 늘려서 보여 줌
   const SIGMA = 1.0, K = 1.6, P = 20, EPS = 0.02, PHI = 10;
   const SMOOTH = 0.45;                   // 이전 프레임 비중 (깜빡임 줄이기)
+  const SEND_W = 640, GAP_MS = 60;       // 서버로 보내는 크기 (가로), 장 사이 쉬는 시간
+  const STALE_MS = 2500;                 // 서버 그림이 이보다 오래되면 바탕 그림으로
+  const RETRY_MS = 1000;                 // 서버가 그림을 못 줄 때 다시 물어보는 간격
   const PAPER = [251, 247, 236];         // --paper (#fbf7ec)
   const INK = [29, 26, 23];              // --ink-deep (#1d1a17)
 
@@ -59,7 +65,9 @@ HS.brushLive = (function () {
     const grab = document.createElement('canvas');
     const gctx = grab.getContext('2d', { willReadFrequently: true });
     const ctx = canvas.getContext('2d');
-    let w = 0, h = 0, gray, tmp, g1, g2, prev, img, raf = 0, stopped = false;
+    let w = 0, h = 0, gray, tmp, g1, g2, prev, img, raf = 0, stopped = false, frozen = false;
+    let shown = null;                     // 지금 떠 있는 서버 그림을 만든 사진
+    let servedAt = -Infinity;             // 마지막 서버 그림 시각
 
     function setup() {
       w = W;
@@ -75,8 +83,9 @@ HS.brushLive = (function () {
     function frame() {
       if (stopped) return;
       raf = requestAnimationFrame(frame);
+      if (frozen || performance.now() - servedAt < STALE_MS) return;        // 서버 그림을 보여 주는 중
       if (video.readyState < 2 || !video.videoWidth) return;
-      if (!w || h !== Math.round(W * video.videoHeight / video.videoWidth)) setup();
+      if (!w || canvas.width !== w || h !== Math.round(W * video.videoHeight / video.videoWidth)) setup();
       gctx.drawImage(video, 0, 0, w, h);
       const px = gctx.getImageData(0, 0, w, h).data;
       // 회색조 + 밝기 늘이기 (어두운 방·역광에서도 선이 나오게: 하위 2%~상위 98%를 0~1로)
@@ -106,7 +115,41 @@ HS.brushLive = (function () {
       ctx.putImageData(img, 0, 0);
     }
     raf = requestAnimationFrame(frame);
-    return { stop() { stopped = true; cancelAnimationFrame(raf); ctx.clearRect(0, 0, canvas.width, canvas.height); } };
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    async function serve() {
+      const c = document.createElement('canvas');
+      while (!stopped) {
+        let ok = false;
+        try {
+          if (!frozen && video.readyState >= 2 && video.videoWidth) {
+            c.width = SEND_W;
+            c.height = Math.round(SEND_W * video.videoHeight / video.videoWidth);
+            c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+            const shot = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
+            const ink = shot && await HS.api.portraitLive(shot);
+            if (ink) {
+              const bmp = await createImageBitmap(ink);
+              if (stopped) return;
+              if (frozen) { bmp.close(); continue; }       // 멈춘 뒤 도착한 그림은 안 씀
+              canvas.width = bmp.width; canvas.height = bmp.height;
+              ctx.drawImage(bmp, 0, 0);
+              bmp.close();
+              servedAt = performance.now();
+              shown = shot;
+              ok = true;
+            }
+          }
+        } catch (e) { /* 서버가 없으면 바탕 그림만 */ }
+        await sleep(ok ? GAP_MS : RETRY_MS);
+      }
+    }
+    serve();
+    function freeze() {
+      frozen = true;
+      return performance.now() - servedAt < STALE_MS ? shown : null;
+    }
+    return { freeze, resume() { frozen = false; }, stop() { stopped = true; cancelAnimationFrame(raf); ctx.clearRect(0, 0, canvas.width, canvas.height); } };
   }
 
   return { start };
