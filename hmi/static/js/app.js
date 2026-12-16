@@ -274,7 +274,9 @@ HS.app = (function () {
       const stale = C().ROBOT_STATUS_STALE_MS;
       if (!stale || !robotSeen || HS.ros.state() !== 'connected' || HS.lock.isLocked()) return;
       if (Date.now() - lastRobotAt > stale) {
-        HS.lock.lock('robot_silent', `/robot_status ${Math.round(stale / 1000)}초 이상 수신 없음`);
+        // 쉬던 중에 노드만 꺼졌으면(프로그램을 껐다 켤 때 등) 다시 '대기'가 이어질 때 자동으로 푼다 (12/16)
+        const working = HS.writing.busy() || HS.ros.robotStatus() !== 'idle';
+        HS.lock.lock('robot_silent', working ? `동작 중 /robot_status ${Math.round(stale / 1000)}초 이상 수신 없음` : '대기 중 로봇 상태 수신 없음');
       }
     }, 1000);
   }

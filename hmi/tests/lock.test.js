@@ -37,9 +37,17 @@ test('대기 중 통신 끊김 잠금은 다시 연결되면 풀리고 첫 화�
   assert.equal(els['#lockModal'].hidden, true);
 });
 
+test('대기 중 로봇 노드가 꺼진 잠금도 다시 대기가 되면 풀림', async () => {
+  const { HS } = setup();
+  await HS.lock.init();
+  HS.lock.lock('robot_silent', '대기 중 로봇 상태 수신 없음');
+  await HS.lock.autoRelease();
+  assert.equal(HS.lock.isLocked(), false);
+});
+
 test('동작 중 끊김과 다른 사유는 자동으로 풀지 않음', async () => {
   for (const [reason, detail] of [['network', '동작 중 rosbridge 연결 끊김'], ['network', '전송 실패'],
-    ['robot_error', 'rosbridge 연결 끊김'], ['pen_drop', ''], ['write_failed', ''], ['robot_silent', '']]) {
+    ['robot_error', 'rosbridge 연결 끊김'], ['pen_drop', ''], ['write_failed', ''], ['robot_silent', '동작 중 /robot_status 5초 이상 수신 없음']]) {
     const { HS, els } = setup();
     await HS.lock.init();
     HS.lock.lock(reason, detail);
