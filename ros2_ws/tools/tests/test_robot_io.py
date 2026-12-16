@@ -918,6 +918,8 @@ def test_smooth_for_text_and_portrait_are_separate(writer):
     assert not io.smooth_for('text') and not io.smooth_for('portrait')        # 래퍼에 함수가 없음 → 예전 방식
     d.amoveb = d.amovel = lambda *a, **kw: 0
     assert not io.smooth_for('text') and io.smooth_for('portrait')
+    io.writer = _pw(writer, smooth_air=True)                 # 설정 탭에서 글씨만 켬
+    assert io.smooth_for('text') and not io.smooth_for('portrait')
     io.writer, io.smooth_air = writer, True
     assert io.smooth_for('text') and not io.smooth_for('portrait')
 

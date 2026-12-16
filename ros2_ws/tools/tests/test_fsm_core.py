@@ -526,6 +526,30 @@ def test_smooth_portrait_links_all_strokes():              # 12/16: 초상화는
     assert [c[2] for c in calls] == [False] * (len(calls) - 1) + [True] and r.of('done') == [True]
 
 
+def test_join_counts_each_stroke_and_resumes_after_comm_loss():
+    fsm, io, r = make()
+    io.join_for = lambda kind: kind == 'text'
+    calls, cut = [], [True]
+
+    def joined(strokes, check, done, *, previous=None):
+        calls.append((list(strokes), previous))
+        if len(strokes) == 1:
+            return 0, previous                               # 하나는 못 이음 → write_stroke
+        done()
+        if cut and cut.pop():
+            raise F.CommLost('끊김')
+        done()
+        return 2, 'prev'
+    io.write_joined = joined
+    single = []
+    io.write_stroke = lambda s, check, previous, lift: single.append((s, previous, lift))
+    fsm.submit_text('사랑')
+    fsm.run_once(0)
+    assert calls == [(['사1', '사2', '랑1', '랑2'], None), (['사2', '랑1', '랑2'], None), (['랑2'], 'prev')]
+    assert single == [('랑2', 'prev', True)]
+    assert r.of('progress') == [1, 2] and r.of('done') == [True]
+
+
 def test_smooth_air_stop_before_next_stroke():
     fsm, io, r = make(hand=True)
     io.smooth_air = True

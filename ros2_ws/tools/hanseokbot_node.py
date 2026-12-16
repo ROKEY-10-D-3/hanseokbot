@@ -217,7 +217,7 @@ def main(argv=None):
         grip_check['t'] = node.create_timer(T.GRIP_WATCH_CHECK_S, _check_grip_watch)
         io = robot_io.RealIO(log=log, watcher=watch)
         io.smooth_air = node.get_parameter('smooth_air').value is True
-        log(f'글씨 획 사이 부드러운 이동: {io.smooth_air}')
+        log('글씨 획 사이 부드러운 이동: ' + ('늘 켬 (실행 명령 smooth_air:=true)' if io.smooth_air else '설정 탭(options.json smooth_air)을 따름'))
     elif robot == 'sim':
         import sim_io
         import robot_io

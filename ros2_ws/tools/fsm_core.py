@@ -581,22 +581,13 @@ class HanseokFSM:
             ends[k] = plan.mark(ci)     # 이 획까지 끝나면 보낼 진행률 (글씨: ci+1 글자)
         smooth_for = getattr(self.io, 'smooth_for', None)            # 글씨·초상화를 따로 켬 (RealIO.smooth_for)
         smooth = bool(smooth_for and smooth_for(plan.kind))
+        join_for = getattr(self.io, 'join_for', None)                # 글씨 획을 멈춤 없이 이어 한 번에 (RealIO.join_for)
+        join = bool(join_for and join_for(plan.kind))
         previous = None   # 작업 시작·재개 시 위에서 접근
         i = rec.done_strokes
-        while i < len(flat):
-            self._at = self._stroke_at(plan, flat, i, rec.text)
-            self.check()
-            try:
-                stroke = flat[i][1]
-                if smooth:
-                    self.io.write_stroke(stroke, self.check, previous=previous, lift=i == len(flat) - 1)
-                    previous = stroke
-                else:
-                    self.io.write_stroke(stroke, self.check)
-            except CommLost as e:
-                previous = None
-                self._paused(e)         # 다시 붙으면 같은 획 처음부터 (FSM_DESIGN 2절)
-                continue
+
+        def stroke_done():
+            nonlocal i
             i += 1
             self._last_ink = self.clock()
             rec.done_strokes, rec.last_ink_t = i, time.time()
@@ -605,6 +596,28 @@ class HanseokFSM:
                 self.out.progress(rec.done_chars)    # 공백 뺀 글자 수, 줄어들지 않음
             self.on_record(rec)
             self._detail()
+            if i < len(flat):
+                self._at = self._stroke_at(plan, flat, i, rec.text)
+
+        while i < len(flat):
+            self._at = self._stroke_at(plan, flat, i, rec.text)
+            self.check()
+            try:
+                if join:        # 이을 수 있는 만큼 쓰고 획마다 stroke_done. 0이면 이 획만 아래 방식으로
+                    n, previous = self.io.write_joined([s for _, s in flat[i:]], self.check, stroke_done, previous=previous)
+                    if n:
+                        continue
+                stroke = flat[i][1]
+                if smooth or join:
+                    self.io.write_stroke(stroke, self.check, previous=previous, lift=i == len(flat) - 1)
+                    previous = stroke
+                else:
+                    self.io.write_stroke(stroke, self.check)
+            except CommLost as e:
+                previous = None
+                self._paused(e)         # 다시 붙으면 같은 획 처음부터 (FSM_DESIGN 2절)
+                continue
+            stroke_done()
         self._at = None                 # 다 씀: 이 뒤(홈 등) 오류는 획 자리 없음
         # 획이 없는 묶음은 없지만, 혹시 있으면 진행률을 끝까지 채운다 (초상화: job total)
         if rec.done_chars < plan.total:

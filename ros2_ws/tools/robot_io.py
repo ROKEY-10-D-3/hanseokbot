@@ -30,6 +30,7 @@ from pathlib import Path
 
 import fsm_core as F
 import hmi_topics as T
+import join_path as J
 
 HERE = Path(__file__).resolve().parent
 CONFIG = HERE.parent / 'config'
@@ -148,6 +149,8 @@ class Writer:
         self.safe = cfg['robot']['safe_height']
         up = o['portrait_air_up_mm']
         self.PORTRAIT_AIR = (float(self.safe if up is None else up), float(o['portrait_air_speed']), float(o['portrait_air_acc']))
+        self.JOIN = bool(o['text_join'])                   # 글씨 획 멈춤 없이 잇기 (12/16, join_path.py)
+        self.JOIN_SPEED, self.JOIN_UP = float(o['text_join_speed']), float(o['text_join_up_mm'])
         self._warm = []
         self.warm_note = ''
 
@@ -358,6 +361,8 @@ class RealIO:
         self.no_pen_gap_mm = no_pen_gap_mm          # 닫은 뒤 고무 사이 폭이 이보다 작으면 펜 없음 (빈손으로 닫으면 2.7 mm, 2026-12-12) [기준 확인 필요]
         self.r = self.st = self.writer = None
         self._srv = {}
+        self._ratio = 100                           # 로봇 전체 속도 비율 [%], None = 모름 (이어 쓰기만 바꿈)
+        self._join_cut = False                      # 이어 쓰는 중 통신이 끊김 → 다시 붙으면 움직이기 전에 세움
         self._sol_home = False                      # 홈에서 팔 자세를 읽었는지 (movejx sol)
 
     # ------------------------------------------------ 연결 (INIT, FSM 스레드)
@@ -375,6 +380,8 @@ class RealIO:
                 self.watcher.pen_range = self.pen_range
             self.writer = Writer(self.cfg, self.ws, opts=load_opts(self.log))
             self._log_opts(self.writer)
+            if self.writer.JOIN:
+                self._ratio = None                             # 지난 노드가 이어 쓰다 죽었으면 낮은 비율이 남음 → 첫 이동 전에 100%로
             gp = self.writer.grip                              # 붓펜 잡는 방식 (12/15 기본 = 기울여 깊게 잡기, robot.yaml tilt_grip)
             for m in self.writer.grip_msgs:
                 self.log(m)
@@ -688,15 +695,15 @@ class RealIO:
             self.write_stroke(s, check, guard=False)           # 길들이기 선은 E5 감시 안 함 (write_text_tilt와 같음)
 
     def smooth_for(self, kind):
-        """이 작업에서 획 사이를 부드럽게 이을지 (FSM이 물음). 글씨 = 노드 파라미터 smooth_air, 초상화 = options.json
-        portrait_smooth_air. 서로 영향 없음. 초상화 옵션은 작업마다 읽으므로 래퍼 함수가 없으면 여기서 예전 방식으로."""
-        if kind == 'text':
-            return self.smooth_air
-        if not (self.writer and self.writer.PORTRAIT_SMOOTH):
+        """이 작업에서 획 사이를 부드럽게 이을지 (FSM이 물음). options.json의 글씨 smooth_air, 초상화 portrait_smooth_air로
+        따로 켠다. 작업마다 읽으므로 래퍼 함수가 없으면 여기서 예전 방식으로. 노드 파라미터 smooth_air:=true면 글씨는 늘 켬."""
+        if kind == 'text' and self.smooth_air:
+            return True
+        if not (self.writer and (self.writer.opts['smooth_air'] if kind == 'text' else self.writer.PORTRAIT_SMOOTH)):
             return False
         if all(callable(getattr(self.r.D, name, None)) for name in ('amoveb', 'amovel', 'check_motion')):
             return True
-        self.log('경고: 래퍼에 amoveb/amovel/check_motion이 없음 → 초상화 획 사이는 예전 방식으로 이동')
+        self.log('경고: 래퍼에 amoveb/amovel/check_motion이 없음 → 획 사이는 예전 방식으로 이동')
         return False
 
     def _near_transfer(self, start, entry, check, air):
@@ -738,19 +745,12 @@ class RealIO:
                 raise
             raise F.RobotFault('E9', f'공중 이동 실패: {e}', can_move=False) from e
 
-    def write_stroke(self, stroke, check, guard=True, *, previous=None, lift=True):
-        """연속 이동(smooth_for)은 이전 획 이탈점에서 진입하고 마지막 획에서만 수직으로 든다."""
-        entry, pts, exit_ = stroke
+    def _approach(self, previous, entry, check, air):
+        """다음 획 진입점까지. previous = 이전 획(이탈점에서 이어 감), None이면 위에서 접근."""
         r, w = self.r, self.writer
         av, aa = w.APPROACH
-        check()
-        if not self._sol_home:                             # 접속 뒤 아직 홈에 안 갔음 → 팔 자세를 모름: 먼저 홈
-            self.log('- 팔 자세 확인을 위해 먼저 홈')
-            self.home(check)
         above = (entry[0], entry[1], entry[2] + w.safe)
-        up = (exit_[0], exit_[1], exit_[2] + w.safe)
         try:
-            air = getattr(stroke, 'air', None)
             near = previous is not None and math.dist(previous[2][:2], entry[:2]) < r.AIR_MIN_ACROSS_MM
             if previous is not None and not near:
                 self._smooth_transfer(previous[2], entry, check, air)
@@ -771,14 +771,179 @@ class RealIO:
             raise
         except Exception as e:  # noqa: BLE001
             raise self.robot_state_fault() or _fault(e)
-        fg = None
-        if guard and self.force_guard:                     # E5 (#31): 진입점(공중)에 멈춘 채 기준 힘 → 쓰는 중 ΔFz 감시
-            from dsr_robot import ForceGuard
-            base, _ = r.force_still()
-            if math.isfinite(base[2]):
-                fg = ForceGuard(base[2], self.force_guard[0], self.force_guard[1], '획')
-            else:
-                self.log('경고: 공중 기준 힘을 못 읽음 → 이 획은 과도한 누름 감시 안 함')
+
+    def _force_base(self):
+        """E5 (#31): 진입점(공중)에 멈춘 채 기준 힘을 재고 쓰는 중 ΔFz를 볼 감시를 만든다. 못 하면 None."""
+        if not self.force_guard:
+            return None
+        from dsr_robot import ForceGuard
+        base, _ = self.r.force_still()
+        if math.isfinite(base[2]):
+            return ForceGuard(base[2], self.force_guard[0], self.force_guard[1], '획')
+        self.log('경고: 공중 기준 힘을 못 읽음 → 이 획은 과도한 누름 감시 안 함')
+        return None
+
+    # ------------------------------------------------ 글씨 획 멈춤 없이 잇기 (12/16, options.json text_join)
+    JOIN_OFF_MM = 2.0                                 # 이은 길에서 이만큼 벗어나면 정지 (가상 최대 0.2 mm)
+    JOIN_ACC = 150.0                                  # 가상 확인 값
+
+    def join_for(self, kind):
+        """이 작업에서 획을 멈춤 없이 이어 쓸지 (FSM이 물음). 글씨만."""
+        if kind != 'text' or not (self.writer and self.writer.JOIN):
+            return False
+        need = ('change_operation_speed', 'check_motion', 'amovesx', 'amoveb')
+        if all(callable(getattr(self.r.D, n, None)) for n in need):
+            return True
+        self.log('경고: 래퍼에 change_operation_speed·amoveb가 없음 → 획을 하나씩 씀')
+        return False
+
+    def _speed_ratio(self, percent):
+        """로봇 전체 속도 비율 [%]. 실패하면 예외 (느려지지 않은 채 종이에 닿으면 안 됨)."""
+        if percent == self._ratio:
+            return
+        self._ratio = None                             # 실패하면 모르는 상태 → 다음에 꼭 다시 보냄
+        ret = self.r.D.change_operation_speed(int(percent))
+        if ret != 0:
+            raise RuntimeError(f'속도 비율 {percent}% 변경 실패 (ret={ret})')
+        self._ratio = percent
+
+    def _full_speed(self):
+        """이어 쓰기가 끊겨 낮은 비율이 남았으면 100%로. 멈춘 상태에서만 부른다."""
+        if self._ratio != 100:
+            self._speed_ratio(100)
+
+    def write_joined(self, strokes, check, done, *, previous=None):
+        """strokes 앞에서부터 이을 수 있는 만큼 한 번에 쓴다. 획 하나가 끝날 때마다 done() 호출.
+        → (쓴 획 수, 다음 묶음의 previous). 0이면 이을 수 없음: 부른 쪽이 write_stroke로 쓴다.
+        예외면 로봇을 세우고 속도 비율을 되돌린 뒤 올린다. 그때까지 끝난 획은 done()으로 이미 알림."""
+        r, w = self.r, self.writer
+        path = J.join(strokes, w.JOIN_UP)
+        if path is None:
+            return 0, previous
+        check()
+        self._after_cut()
+        if not self._sol_home:
+            self.log('- 팔 자세 확인을 위해 먼저 홈')
+            self.home(check)
+        first, last = path.points[0], path.points[-1]
+        self._approach(previous, first, check, None)
+        guard = self._force_base()                     # 묶음마다 한 번 (멈추지 않으므로 획마다 못 잼)
+        fast = max(w.JOIN_SPEED, w.SPEED)
+        low = max(1, int(100 * w.SPEED / fast))
+        try:
+            self._speed_ratio(low)                     # 느리게 출발 (첫 획이 바로 앞)
+            check()
+            self._follow(path, fast, low, check, guard, done)
+            self._arrived(last, '이어 쓰기 끝', r.AIR_ARRIVE_MM)
+            self._full_speed()
+        except F.CommLost:
+            self._ratio, self._join_cut = None, True
+            try:
+                self.stop_motion()                     # 시간 제한이 있는 호출만 (나머지는 드라이버가 없으면 안 돌아옴)
+            except Exception:  # noqa: BLE001
+                pass
+            raise
+        except BaseException as e:
+            try:                                       # 반드시 세운 다음에 비율을 올린다
+                self.stop_motion()
+                self._wait_still()
+                self._full_speed()
+            except Exception as se:  # noqa: BLE001
+                self.log(f'경고: 정지 뒤 속도 비율 되돌리기 실패 ({se}) → 다음 동작 전에 다시 함')
+            if isinstance(e, F.RobotFault) or not isinstance(e, Exception):
+                raise
+            raise self.robot_state_fault() or _fault(e)
+        if len(path.strokes) == len(strokes):          # 남은 획을 다 씀 → 위로
+            self._lift_up(last, check)
+        return len(path.strokes), (last, [], last)
+
+    def _after_cut(self):
+        """이어 쓰는 중 통신이 끊겼다 다시 붙음: 로봇이 남은 획을 계속 긋고 있을 수 있어 먼저 세운다 [실기 확인 필요]."""
+        if self._join_cut:
+            self.stop_motion()
+            self._wait_still()
+            self._join_cut = False
+        self._full_speed()
+
+    def _wait_still(self, timeout_s=2.0):
+        end = time.monotonic() + timeout_s
+        while self.r.D.check_motion() != 0:
+            if time.monotonic() > end:
+                raise RuntimeError('로봇이 아직 움직임')
+            time.sleep(0.02)
+
+    def _follow(self, path, fast, low, check, guard, done):
+        """이은 길을 한 번에 보내고 끝날 때까지 본다: 정지·일시정지, 길 이탈, 과도한 누름, 속도 비율, 끝난 획."""
+        from dsr_robot import OverPress
+        D, r = self.r.D, self.r
+        ret = D.amovesx([r._posx(*p, *r.ori) for p in path.points[1:]], vel=fast, acc=self.JOIN_ACC,
+                        ref=D.DR_BASE, vel_opt=D.DR_MVS_VEL_CONST)
+        if ret is not None and ret < 0:
+            raise self.robot_state_fault() or F.RobotFault('E9', f'이어 쓰기 amovesx 실패 (ret={ret})')
+        track, n, busy, braked = J.Tracker(path), 0, False, 0
+        t0 = last = sped = time.monotonic()
+        slow_v = fast * low / 100
+        timeout = 3 * path.dist[-1] / (fast * low / 100) + 10
+        while True:
+            c0 = time.monotonic()
+            check()                                    # 일시정지면 여기서 기다림
+            wait = time.monotonic() - c0
+            t0, last, sped = t0 + wait, last + wait, sped + wait          # 멈춰 있던 시간은 시간 초과·갈 수 있는 거리에서 뺌
+            p, now = r.current(), time.monotonic()
+            s, off = track.update(p, 1.5 * fast * (now - last) + 2.0)
+            last = now
+            if off > self.JOIN_OFF_MM:
+                raise self.robot_state_fault() or F.RobotFault(
+                    'E9', f'이어 쓰기: 길에서 {off:.1f} mm 벗어나 멈춤 (이상 이동, 알람 확인)', can_move=False)
+            while n < len(path.strokes) and s > path.strokes[n][1] + 0.5:
+                n += 1
+                done()
+            if self._ratio == 100:                     # 빨라지는 중이면 그때까지 오른 속도로 제동 거리를 잡는다
+                v = slow_v + (fast - slow_v) * min(1.0, (now - sped) / J.RAMP_S)
+                if J.slow(path, s, v, slow_v):
+                    self._speed_ratio(low)
+                    braked = n                         # 이 획을 다 쓸 때까지 다시 올리지 않음 (오락가락하면 덜 늦춰짐)
+            elif n != braked and not J.slow(path, s, slow_v + (fast - slow_v) * 0.2, slow_v):    # 조금도 못 빨라질 틈이면 그대로
+                self._speed_ratio(100)
+                sped = now
+            if guard is not None:
+                if n < len(path.strokes) and path.strokes[n][0] - 1.0 <= s:     # 종이 근처에서만
+                    try:
+                        guard.check(time.monotonic(), r.force_or_nan()[2], p)
+                    except OverPress as e:
+                        raise F.RobotFault('E5', str(e))
+                else:
+                    guard.since = None
+            motion = D.check_motion()
+            if motion is None or motion < 0:
+                raise RuntimeError(f'check_motion 실패 ({motion})')
+            if motion != 0:
+                busy = True
+            elif busy or math.dist(p, path.points[-1]) <= r.AIR_ARRIVE_MM:
+                break
+            elif time.monotonic() - t0 > self.NO_START_S:
+                raise F.RobotFault('E9', '이어 쓰기: 로봇이 출발하지 않음 (명령 거부, 두산 알람 확인)', can_move=False)
+            if time.monotonic() - t0 > timeout:
+                raise F.RobotFault('E9', f'이어 쓰기가 {timeout:.0f} s 안에 안 끝남 (정지함)')
+            time.sleep(0.005)
+        f = self.robot_state_fault()
+        if f:
+            raise f
+        self._arrived(path.points[-1], '이어 쓰기 끝', r.AIR_ARRIVE_MM)   # 중간에 멈춘 것을 끝난 획으로 세지 않게
+        while n < len(path.strokes):
+            n += 1
+            done()
+
+    def write_stroke(self, stroke, check, guard=True, *, previous=None, lift=True):
+        """연속 이동(smooth_for)은 이전 획 이탈점에서 진입하고 마지막 획에서만 수직으로 든다."""
+        entry, pts, exit_ = stroke
+        check()
+        self._after_cut()
+        if not self._sol_home:                             # 접속 뒤 아직 홈에 안 갔음 → 팔 자세를 모름: 먼저 홈
+            self.log('- 팔 자세 확인을 위해 먼저 홈')
+            self.home(check)
+        self._approach(previous, entry, check, getattr(stroke, 'air', None))
+        fg = self._force_base() if guard else None
         if len(pts) == 1 and entry[:2] == pts[0][:2] == exit_[:2]:      # 수직으로만 = 점
             self._dot(pts[0], exit_, check, fg)
         else:
@@ -787,6 +952,11 @@ class RealIO:
         check()
         if not lift:
             return
+        self._lift_up(exit_, check)
+
+    def _lift_up(self, p, check):
+        av, aa = self.writer.APPROACH
+        up = (p[0], p[1], p[2] + self.writer.safe)
         try:
             self._watched('line', up, check, '획 끝 들기', vel=av, acc=aa)
             self._arrived(up, '획 끝 들기')
@@ -860,6 +1030,7 @@ class RealIO:
         """붓이 종이 가까이(안전 높이 아래)면 그 자리에서 위로 든다 (공통 규칙 1). 보호정지면 부르지 않음(FSM)."""
         if self.r is None:
             return
+        self._after_cut()
         x, y, z = self.r.current()
         top = self.writer.ink_z(x, y) + self.writer.safe
         if z < top:

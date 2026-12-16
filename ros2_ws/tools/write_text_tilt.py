@@ -782,9 +782,14 @@ def main():
     ap.add_argument('--approach-speed', type=float, default=10.0,
                     help='획 전 내리기·획 후 올리기 속도 [mm/s] (기본 10: 12/13 robot.yaml fine_l 30은 너무 빠름)')
     ap.add_argument('--approach-acc', type=float, default=30.0, help='내리기·올리기 가속 [mm/s²] (기본 30)')
-    ap.add_argument('--smooth-air', action='store_true',
+    ap.add_argument('--smooth-air', action=argparse.BooleanOptionalAction, default=False,
                     help='부드러운 공중 이동 (12/15): 획 끝 → 위로 → 다음 획 위 → 내려가기를 moveb 한 번으로 이어 '
-                         '모서리에서 멈추지 않음 (기본 끔 = movel·movejx·movel)')
+                         '모서리에서 멈추지 않음 (기본 끔 = movel·movejx·movel). --no-smooth-air = 설정 파일에서 켰어도 끔')
+    ap.add_argument('--text-join', action=argparse.BooleanOptionalAction, default=False,
+                    help='획 멈춤 없이 잇기 (12/16): 여러 획을 둥근 공중 길로 이어 한 번에 씀. 로봇 노드와 같은 코드'
+                         '(robot_io.write_joined). --smooth-air보다 우선. 획별 속도 기록은 안 남음. 실기 1회')
+    ap.add_argument('--text-join-speed', type=float, default=30.0, help='--text-join 공중 속도 [mm/s] (기본 30)')
+    ap.add_argument('--text-join-up-mm', type=float, default=4.0, help='--text-join 드는 높이 [mm] (기본 4)')
     ap.add_argument('--air-speed', type=float, default=30.0, help='--smooth-air 이동 속도 [mm/s] (기본 30)')
     ap.add_argument('--air-acc', type=float, default=100.0, help='--smooth-air 가속 [mm/s²] (기본 100)')
     ap.add_argument('--air-radius', type=float, default=2.0, help='--smooth-air 모서리 블렌딩 반지름 [mm] (기본 2, 위로 높이의 절반까지)')
@@ -1129,6 +1134,12 @@ def main():
             r.line(*entry, vel=a.approach_speed, acc=a.approach_acc)
             r.spline(pts + [exit_], vel=a.speed, acc=a.acc, const_vel=a.const_vel)   # same motion as a stroke, no log
             r.line(exit_[0], exit_[1], exit_[2] + safe, vel=a.approach_speed, acc=a.approach_acc)
+        t_write = time.monotonic()
+        if a.text_join:
+            paths = [stroke_path(st, a.lead_mm, a.lift_mm if a.land_mm is None else a.land_mm, ink_z=ink_z,
+                                 exit_lead=0.0 if up_end else a.exit_lead_mm) for st, up_end in zip(strokes, end_up)]
+            write_joined(r, a, safe, ink_z, paths)
+            strokes = []                                   # 다 씀 → 아래 획별 쓰기는 건너뜀
         pending, last_end = None, None                     # --smooth-air: 앞 획의 이탈점 (아직 위로 안 뺌)
         for k, (st, up_end) in enumerate(zip(strokes, end_up), 1):
             r.pen_check(f'획 {k} 전')                              # E6: 획 사이마다 (획 안에서는 _movesx_logged가 감시)
@@ -1171,6 +1182,8 @@ def main():
         if air_times:
             print(f"공중 이동 {'부드럽게(moveb)' if a.smooth_air else '예전(movel·movejx·movel)'}: 획 사이 "
                   f"{len(air_times)}번(앞 획 끝 → 다음 획 시작, 힘 기준 읽기 포함), 합 {sum(air_times):.1f} s, 평균 {sum(air_times) / len(air_times):.2f} s")
+        print(f"쓰는 시간 {time.monotonic() - t_write:.1f} s (첫 획으로 가기 시작 ~ 마지막 획 들기, 길들이기 선·홈 제외) — "
+              + ('멈춤 없이 잇기' if a.text_join else '부드러운 이동' if a.smooth_air else '기존 이동'))
         print('완료')
     except PST.PenDropped as e:                            # E6: 멈춘 자리에서 위로 빼고(r.end) 기록 → 오류로 끝냄
         PST.save('empty', 'write_text_tilt', str(e))
@@ -1188,6 +1201,40 @@ def main():
             path = report_log(a, logs)
             if flogs and (a.log_force or over is not None):
                 report_force(a, path, flogs, depth_at, over)
+
+
+def write_joined(r, a, safe, ink_z, paths):
+    """--text-join: 로봇 노드의 RealIO.write_joined를 그대로 부른다 (감시·정지도 같음). 못 잇는 획은 하나씩."""
+    from types import SimpleNamespace
+    import fsm_core as F
+    import robot_io as R
+    io = R.RealIO()
+    io.r, io._sol_home = r, True                           # r.home()을 이미 함
+    io.stop_motion = r.stop_motion
+    io.force_guard = (a.force_limit, a.force_hold) if a.force_guard else None
+    io.writer = SimpleNamespace(SPEED=a.speed, ACC=a.acc, APPROACH=(a.approach_speed, a.approach_acc), safe=safe, ink_z=ink_z,
+                                JOIN=True, JOIN_SPEED=a.text_join_speed, JOIN_UP=a.text_join_up_mm)
+    if not io.join_for('text'):
+        raise RuntimeError('--text-join: 설치된 두산 래퍼에 필요한 함수가 없음')
+    io._ratio = None                                       # 지난 실행이 낮춘 속도 비율이 남았을 수 있음 → 먼저 100%로
+    seen = [0.0]
+
+    def check():
+        if time.monotonic() - seen[0] > 0.1:               # E6: 붓펜 빠짐
+            seen[0] = time.monotonic()
+            r.pen_check('이어 쓰는 중')
+
+    i, groups, prev = 0, 0, None
+    try:
+        while i < len(paths):
+            n, prev = io.write_joined(paths[i:], check, lambda: None, previous=prev)
+            if not n:
+                io.write_stroke(paths[i], check, guard=a.force_guard, previous=prev, lift=i == len(paths) - 1)
+                n, prev = 1, paths[i]
+            i, groups = i + n, groups + 1
+    except F.RobotFault as e:
+        raise RuntimeError(f'{e.code} {e.msg}') from e
+    print(f'멈춤 없이 잇기: 획 {len(paths)}개를 {groups}번에 나눠 씀')
 
 
 def stroke_chars(glyphs, places):
@@ -1434,7 +1481,7 @@ def report_log(a, logs):
             'speed': a.speed, 'acc': a.acc, 'const_vel': a.const_vel, 'resample_mm': a.resample,
             'lead_mm': a.lead_mm, 'lift_mm': a.lift_mm, 'depth': f'{a.depth_min}~{a.depth_max}',
             # 12/13: compare_log.py rebuilds the commanded path from these (drag_k was missing → row 3 not identifiable)
-            'land_mm': a.land_mm, 'exit_lead_mm': a.exit_lead_mm, 'start_slope': a.start_slope, 'ring_slope': a.ring_slope, 'reverse_mm': a.reverse_mm, 'reverse_ratio': a.reverse_ratio, 'reverse_style': a.reverse_style, 'reverse_depth': a.reverse_depth, 'reverse_k': a.reverse_k, 'reverse_side_k': a.reverse_side_k, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'marks': f'L{a.marks_arm}mm@{a.marks_depth}' if a.marks else 'off', 'row': a.row, 'col': a.col, 'align': a.align, 'hover_mm': a.hover_mm, 'line_mm': a.line_mm, 'drag_k': a.drag_k, 'curve_k': a.curve_k, 'smooth_air': a.smooth_air, 'end_hold': a.end_hold, 'end_mode': a.end, 'needle_mm': a.needle_mm, 'grip': a.grip_mode, 'tilt': a.tilt, 'orientation': a.ori, 'pen_length_mm': a.pen_len,
+            'land_mm': a.land_mm, 'exit_lead_mm': a.exit_lead_mm, 'start_slope': a.start_slope, 'ring_slope': a.ring_slope, 'reverse_mm': a.reverse_mm, 'reverse_ratio': a.reverse_ratio, 'reverse_style': a.reverse_style, 'reverse_depth': a.reverse_depth, 'reverse_k': a.reverse_k, 'reverse_side_k': a.reverse_side_k, 'warmup': f'{a.warmup_n}x{a.warmup_mm}mm@{a.warmup_depth} top{a.warmup_top_mm}' if a.warmup else 'off', 'marks': f'L{a.marks_arm}mm@{a.marks_depth}' if a.marks else 'off', 'row': a.row, 'col': a.col, 'align': a.align, 'hover_mm': a.hover_mm, 'line_mm': a.line_mm, 'drag_k': a.drag_k, 'curve_k': a.curve_k, 'smooth_air': a.smooth_air, 'text_join': a.text_join, 'end_hold': a.end_hold, 'end_mode': a.end, 'needle_mm': a.needle_mm, 'grip': a.grip_mode, 'tilt': a.tilt, 'orientation': a.ori, 'pen_length_mm': a.pen_len,
             'approach_speed': a.approach_speed, 'approach_acc': a.approach_acc, 'true_width': a.true_width,
             'lut': a.lut or '', 'glyphs': a.glyphs or ''}
     write_log(path, meta, logs)

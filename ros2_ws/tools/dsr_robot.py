@@ -369,10 +369,14 @@ class Robot:
 
     def pose(self):
         """Current TCP pose [x, y, z, rx, ry, rz] in the base frame."""
-        p, _ = self.D.get_current_posx(ref=self.D.DR_BASE)
-        if not isinstance(p, (list, tuple)) or len(p) != 6 or not all(math.isfinite(v) for v in p):
-            raise RuntimeError('get_current_posx failed')
-        return [float(v) for v in p]
+        for _ in range(3):
+            p, _sol = self.D.get_current_posx(ref=self.D.DR_BASE)
+            if not isinstance(p, (list, tuple)) or len(p) != 6 or not all(math.isfinite(v) for v in p):
+                raise RuntimeError('get_current_posx failed')
+            # 성공으로 돌아왔지만 (0, 0, 0) = 로봇 받침 속이라 있을 수 없는 값 (12/16 가상에서 1번) → 다시 읽음
+            if any(abs(v) > 1e-6 for v in p[:3]):
+                return [float(v) for v in p]
+        raise RuntimeError('get_current_posx returned (0, 0, 0) three times')
 
     def current(self):
         return self.pose()[:3]

@@ -4,7 +4,7 @@
 
 - [12/14 실기 기록](2026-12-14/TROUBLESHOOTING.md) · ① 세로획 끝처리, ② 꽂기, ③ 그리퍼 응답, ④ 깊게 잡기, ⑤ 역입, ⑥ ㅅ 끝 모양
 - [12/15 실기·가상·모의 시험 기록](2026-12-15/TROUBLESHOOTING.md) · ①~⑩는 아래 표의 절 번호입니다.
-- [12/16 동선·시간 최적화](2026-12-16/TROUBLESHOOTING.md) · ① 가까운 획 이동 거부, ② 짧은 곡선 펴짐, ③ 초상화 시간, ④ 사진 변환, ⑤ 글씨 시간
+- [12/16 동선·시간 최적화](2026-12-16/TROUBLESHOOTING.md) · ① 가까운 획 이동 거부, ② 짧은 곡선 펴짐, ③ 초상화 시간, ④ 사진 변환, ⑤ 글씨 시간, ⑥ 멈춤 없이 잇기
 - [12/15 팀 브리핑](2026-12-15/TEAM_BRIEFING.html) · 실기와 제출 우선순위, 담당 제안
 원문은 `docs/<날짜>/TROUBLESHOOTING.md`에 그대로 두고 번호도 바꾸지 않습니다(STATUS·FSM_DESIGN·PERF_LOG·write_text.py·커밋 메시지가 "12/13 ⑧" 같은 번호를 참조함).
 발표용 6개 주제는 `PRESENTATION_TROUBLESHOOTING.md`, 거르기 목록은 `DEV_OVERVIEW.html`에 있습니다.
