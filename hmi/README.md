@@ -124,7 +124,7 @@ hmi/
 | 무엇 | 파일 / 위치 | 만드는 법 | 지금 |
 |---|---|---|---|
 | ① 글자 데이터가 **없는** 글자 | `static/available_chars.json` (쓸 수 있는 글자 목록) | `cd glyph_data && python3 scripts/export_available_chars.py` | 파일의 `adopted`·`count` (12/15: smooth_v16, 772자) |
-| ② 데이터는 있지만 **자동 검사기 오류**(획 수·방향 틀림) | `static/blocked_chars.json` | `cd glyph_data && python3 scripts/export_blocked_chars.py` (채택안의 검사 결과 CSV에서 `오류`만) | 파일의 `chars` (12/15 smooth_v16: 벤 1자) |
+| ② 데이터는 있지만 **자동 검사기 오류**(획 수·방향 틀림) | `static/blocked_chars.json` | `cd glyph_data && python3 scripts/export_blocked_chars.py` (채택안의 검사 결과 CSV에서 `오류`만) | 파일의 `chars` (12/16 smooth_v16: 없음) |
 | ③ 현장에서 관리자가 손으로 막는 글자 | DB (PyQt `콘텐츠 > 예외 글자`) | PyQt 창에서 추가·삭제 | 비어 있음 |
 
 - ①②는 **채택안이 바뀔 때마다 두 스크립트를 같이 다시 실행**합니다(손으로 고치지 않음). 글자 데이터가 고쳐져 검사기 오류가 없어지면 ②에서 자동으로 빠집니다.

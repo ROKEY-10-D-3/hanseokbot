@@ -20,7 +20,7 @@
 | 획 나누기·순서·방향 | 한글 획순 규칙 — 채택 레퍼런스 + 자동 검사 + 시연 글자 육안 확인 |
 | 누름 깊이, 속도 | glyph_data 밖 — LUT는 brush_lut, 등속 실행은 ros2_ws |
 
-현재 채택안은 [smooth_v16](outputs/smooth_v16/RESULTS.md)입니다. 2026-12-15 기준 한글 772자 중 자동 검사 통과 771자, 오류 1자, 검토 0자이며 평균 IoU는 0.986799입니다. 시연 후보 45자는 자동 검사 오류·검토가 없으며 실기 확인은 남아 있습니다. 파일 경로는 [data/adopted.json](data/adopted.json), 수치는 [성능 기록](../docs/PERF_LOG.md)에서 확인합니다.
+현재 채택안은 [smooth_v16](outputs/smooth_v16/RESULTS.md)입니다. 2026-12-16 검사기 기준 한글 772자 모두 자동 검사 통과(오류 0, 검토 0, 벤은 폰트 모양 예외)이며 평균 IoU는 0.986799입니다. 시연 후보 45자는 자동 검사 오류·검토가 없으며 실기 확인은 남아 있습니다. 파일 경로는 [data/adopted.json](data/adopted.json), 수치는 [성능 기록](../docs/PERF_LOG.md)에서 확인합니다.
 이전 획 수정 과정은 [docs/STROKE_FIX_NOTES.md](docs/STROKE_FIX_NOTES.md)에 정리했습니다.
 
 ### 최종으로 쓰는 파일 2개

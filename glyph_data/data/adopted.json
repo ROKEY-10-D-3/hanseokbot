@@ -4,7 +4,7 @@
   "reference": "data/references/hanseokbot-best-ext.strokes.json",
   "glyphs": "outputs/smooth_v16/glyphData_best_hangul.json",
   "robot_glyphs": "outputs/smooth_v16/glyphData_best.json",
-  "scores": "outputs/smooth_v16/scores/smooth_v16.csv",
+  "scores": "outputs/smooth_v16_ben/scores/smooth_v16.csv",
   "previous": "smooth_v15 (outputs/smooth_v15/glyphData_best.json, 8e61d6b)",
   "commit": "71b73ce"
 }

@@ -206,3 +206,21 @@ def test_r3_final_chieut_dot_is_final():
     _, bad, _, _ = check_glyph('및', _mich(dot_first=True), 8, None)
     assert not any(e.startswith('R3') for e in ok)
     assert any(e.startswith('R3') for e in bad)
+
+
+def _ben(deg):
+    """벤 = 실제 획 배치를 단순화한 8획. 3획(ㅂ 가운데 가로)의 기울기만 바꾼다."""
+    r = np.radians(deg)
+    return glyph(line(71, -590, 169, -256), line(290, -651, 354, -308),
+                 line(159, -416, 159 + 120 * np.cos(r), -416 + 120 * np.sin(r)),
+                 line(167, -285, 344, -311), line(360, -485, 553, -479),
+                 line(550, -757, 542, -174), line(700, -815, 698, -120), line(350, -100, 725, -4))
+
+
+def test_ben_slanted_bar_exception_is_narrow():
+    has = lambda g, c='벤', n=3: [e for e in check_glyph(c, g, 8, None)[1] if e.startswith((f'R2 {n}획', f'X1 {n}획'))]
+    assert has(_ben(-33)) == []                      # 벤 3획만 허용
+    assert len(has(_ben(-33), '벨')) == 2            # 다른 글자는 그대로 오류
+    assert len(has(_ben(-45))) == 2                  # −40°보다 가파르면 오류
+    g = _ben(-33); g['s'][1], g['s'][2] = g['s'][2], g['s'][1]
+    assert len(has(g, n=2)) == 2                     # 같은 모양이라도 다른 순번이면 오류
