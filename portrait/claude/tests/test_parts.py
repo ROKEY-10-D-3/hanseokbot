@@ -184,3 +184,52 @@ def test_iris_is_round_when_eye_is_open():
     for s in got:
         assert len(np.unique(s.pts.round(2), axis=0)) == 8
         assert (np.linalg.norm(np.diff(s.pts, axis=0), axis=1) * 0.25 >= 1.05).all()
+
+
+def test_iris_keeps_white_dot_in_center():
+    """눈을 뜨면 눈동자 가운데가 종이 굵기로 그려도 희게 남고(지름 1 mm 이상), 흰 점 둘레는 막혀 있다."""
+    from vectorize import render
+    _, lm = face()
+    for (a, x), (up, low) in zip(((468, 155), (473, 229)), parts.EYES):
+        lm[a] = (x, 180)
+        lm[a + 1:a + 5] = np.array([x, 180]) + 7 * np.array([[1, 0], [0, -1], [-1, 0], [0, 1]])
+        lm[up, 0] = np.linspace(x - 20, x + 20, len(up)); lm[up, 1] = 168
+        lm[low, 0] = np.linspace(x - 20, x + 20, len(low)); lm[low, 1] = 192
+    im = render(parts.irises(lm), (384, 384), 8)[..., 0]
+    for x in (155, 229):
+        yy, xx = np.mgrid[:im.shape[0], :im.shape[1]]
+        d = np.hypot(xx / 8 - x, yy / 8 - 180)
+        assert (im[d < 1.9] > 200).all() and (im[(d > 3.2) & (d < 5)] < 60).all()
+
+
+def test_mole_is_pressed_not_drawn():
+    """점은 긋지 않고 한 자리에 찍는다 (길이 0), 지름 1 mm 미만. 미리보기에는 둥글게 보인다."""
+    from details import dot
+    from vectorize import render
+    for d in (3, 12):
+        s = dot(100, 100, d)
+        assert len(s.pts) == 2 and s.length() == 0
+        assert 0.6 <= s.width.max() * 0.5 < 1.0
+        ys, xs = np.nonzero(render([s], (200, 200), 8)[..., 0] < 128)
+        assert abs(np.ptp(xs) - np.ptp(ys)) <= 2 and len(xs) > 0
+
+
+def test_iris_stays_inside_eyelids():
+    """눈을 크게·가늘게 뜨거나 옆을 봐도 눈동자 먹(굵기 포함)이 눈꺼풀 선 밖으로 나가지 않는다."""
+    import cv2
+    from vectorize import render
+    for half in (3, 5, 7, 9, 12):
+        for dx in (-9, -4, 0, 4, 9):
+            _, lm = face()
+            for (a, x), (up, low) in zip(((468, 155), (473, 229)), parts.EYES):
+                lm[a] = (x + dx, 180 - 0.3 * half)
+                lm[a + 1:a + 5] = lm[a] + 7.5 * np.array([[1, 0], [0, -1], [-1, 0], [0, 1]])
+                t = np.linspace(-1, 1, len(up))
+                lm[up] = np.stack([x + 20 * t, 180 - half * (1 - t ** 2)], 1)
+                lm[low] = np.stack([x + 20 * t, 180 + half * (1 - t ** 2)], 1)
+            for s, (up, low) in zip(parts.irises(lm), parts.EYES):
+                eye = np.zeros((384 * 4, 384 * 4), np.uint8)
+                cv2.fillPoly(eye, [np.round(np.vstack([parts.curve(lm[up]), parts.curve(lm[low])[::-1]]) * 4).astype(np.int32)], 255)
+                out = cv2.distanceTransform(255 - eye, cv2.DIST_L2, 5) / 4
+                assert out[render([s], (384, 384), 4)[..., 0] < 128].max() <= 1.0      # 0.25 mm: 눈꺼풀 선 굵기 안
+                assert (np.linalg.norm(np.diff(s.pts, axis=0), axis=1) * 0.25 >= 1.05).all()

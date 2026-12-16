@@ -266,16 +266,14 @@ def convert(data: bytes, name: str, direction: str | None = None) -> dict:
     x0, y0 = lay["box"][0], lay["box"][1]
     ox, oy = x0 + INK_PAD, y0 + INK_PAD
     out = []
-    for st in strokes:
-        if st.length() * mm_px < MIN_STROKE_MM:
-            continue
+    kept = [st for st in strokes if st.source == "img:mole" or st.length() * mm_px >= MIN_STROKE_MM]   # 점은 길이 0 = 눌렀다 들기
+    for st in kept:
         wd = st.width if st.width is not None else np.full(len(st.pts), 1.5)
         out.append([[round(ox + float(x) * mm_px, 2), round(oy + float(y) * mm_px, 2),
                      round(float(np.clip(wk * WIDTH_MM_PER_PX, 0.5, MAX_W_MM)), 2)]
                     for (x, y), wk in zip(st.pts, wd)])
     if not out:
         raise PortraitError("선을 찾지 못했어요. 밝은 곳에서 다시 찍어 주세요 · No lines found, please retry")
-    kept = [st for st in strokes if st.length() * mm_px >= MIN_STROKE_MM]
     s = m["stats"](kept, m["RobotModel"](mm_per_px=mm_px))
     job = {
         "version": 1,

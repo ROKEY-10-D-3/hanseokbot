@@ -125,11 +125,29 @@ def scale_eyes(lm: np.ndarray, size: int) -> np.ndarray:
     return out
 
 
-def irises(lm: np.ndarray, width: float = 3.0) -> list[Stroke]:
-    """눈동자: 빈틈없이 검게 채운 동그라미에 가까운 다각형.
+IRIS_HOLE = 2.2    # 눈동자 가운데 흰 점의 반지름 [크롭 px] (1 px ≈ 0.25 mm → 지름 약 1.1 mm)
+IRIS_OVER = 0.5    # 눈동자 먹이 눈꺼풀 선의 중심을 넘어도 되는 정도 [크롭 px] (눈꺼풀 선 굵기 안에 가려짐)
+IRIS_MIN = 5.7     # 흰 점을 남길 수 있는 가장 작은 눈동자 반지름 [크롭 px]. 더 좁으면 채운 눈동자
+
+
+def _eye_depth(up: np.ndarray, low: np.ndarray, k: int = 4):
+    """눈꺼풀 선 안쪽 점들(크롭 좌표)과 각 점에서 눈꺼풀 선까지의 거리. 먹이 눈 밖으로 나가는지 이 거리로 본다."""
+    eye = np.vstack([curve(up), curve(low)[::-1]])
+    org = np.floor(eye.min(0)) - 2
+    w, h = (np.ceil(np.ptp(eye, axis=0)).astype(int) + 5) * k
+    m = np.zeros((h, w), np.uint8)
+    cv2.fillPoly(m, [np.round((eye - org) * k).astype(np.int32)], 1)
+    d = cv2.distanceTransform(m, cv2.DIST_L2, 5) / k
+    ys, xs = np.nonzero(m)
+    return np.stack([xs, ys], 1) / k + org, d[ys, xs]
+
+
+def irises(lm: np.ndarray) -> list[Stroke]:
+    """눈동자: 가운데 흰 점(지름 약 1.1 mm)을 남긴 검은 고리. 동그라미에 가까운 다각형.
     로봇은 1.05 mm보다 짧은 변을 못 그리므로 변이 1.1 mm 이상인 만큼만 잘게 — 크면 팔각형, 작으면 육각형.
-    가운데 흰 점(반짝임)은 안 남긴다 — 0.5 mm쯤이라 먹이 번지면 메워져 좌우 눈이 달라 보인다.
-    한 바퀴 반(첫 바퀴는 눌리는 중) 돈 뒤 가운데를 두 방향으로 가로질러 메운다."""
+    붓 굵기까지 합친 바깥 원이 눈꺼풀 안에 들어가게 자리를 옮기고, 그래도 안 들어가면 줄인다(12/16: 눈 밖으로 튀어나옴).
+    가늘게 뜬 눈은 흰 점이 들어갈 자리가 없어 눈 높이만 한 짧은 선으로 채운다.
+    종이에서 먹이 번져 흰 점이 메워지는지는 실기 확인 필요."""
     if len(lm) < 478:
         return []
     out = []
@@ -137,21 +155,37 @@ def irises(lm: np.ndarray, width: float = 3.0) -> list[Stroke]:
         c = ring.mean(0)
         up, low = min(EYES, key=lambda e: np.linalg.norm(lm[e[0] + e[1]].mean(0) - c))
         rad = np.linalg.norm(ring - c, axis=1).mean()
-        wd = float(np.clip(0.36 * rad, width, 4.0))            # 큰 눈동자는 굵게 채움 (최대 2 mm)
-        r = max(rad - wd, 4.5)                                 # 굵기 1 px = 0.5 mm = 크롭 2 px → 반폭 = wd
-        lo, hi = lm[low][np.argsort(lm[low][:, 0])], lm[up][np.argsort(lm[up][:, 0])]
-        top, bot = np.interp(c[0], hi[:, 0], hi[:, 1]), np.interp(c[0], lo[:, 0], lo[:, 1])
-        flat = min(1.0, max(0.0, (bot - top) / 2 - 1.0) / r) if bot - top < 2 * r else 1.0     # 가늘게 뜬 눈은 납작하게
-        n = 4 if flat < 0.9 else 8 if 2 * r * np.sin(np.pi / 8) >= 4.4 else 6                   # 납작하면 짧은 변이 생기므로 마름모
-        half, turn90 = n // 2, n // 4
-        ids = list(range(n + half + 1))                        # 한 바퀴 반
-        ids += [ids[-1] + half]                                # 가로지름
-        ids += [ids[-1] + i for i in range(1, turn90 + 1)]     # 둘레를 따라 옆으로
-        ids += [ids[-1] + half]                                # 다른 방향으로 가로지름
-        ang = np.pi + 2 * np.pi * (np.array(ids) % n) / n
-        p = c + r * np.stack([np.cos(ang), np.sin(ang)], 1)
-        if flat < 1:
-            p[:, 1] = (top + bot) / 2 + (p[:, 1] - c[1]) * flat
+        q, depth = _eye_depth(lm[up], lm[low])
+        if not len(q):
+            continue                                           # 감은 눈
+        far = np.linalg.norm(q - c, axis=1)
+        size = max(rad, IRIS_MIN)
+        while size >= IRIS_MIN:                                # 사진 크기부터: 홍채 반지름 절반까지만 옮겨서 들어가는 가장 큰 원
+            ok = (depth >= size - IRIS_OVER) & (far <= 0.5 * rad)
+            if ok.any():
+                break
+            size -= 0.2
+        if size >= IRIS_MIN:
+            c = q[ok][far[ok].argmin()]
+            hole = min(max(IRIS_HOLE, 0.25 * size), 0.4 * size)
+            for n in (8, 6):                                   # 흰 점 자리: 고리 안쪽 변까지 거리(r·cos) - 반폭 = hole
+                cos = np.cos(np.pi / n)
+                r = max((size + hole) / (1 + cos), 4.5)        # r + 반폭 = size
+                if 2 * r * np.sin(np.pi / n) >= 4.4:
+                    break
+            wd = float(np.clip(size - r, 1.1, 4.0))            # 굵기 1 px = 0.5 mm = 크롭 2 px → 반폭 = wd
+            ang = np.pi + 2 * np.pi * np.arange(n + n // 2 + 1) / n     # 한 바퀴 반 (첫 바퀴는 눌리는 중)
+            p = c + r * np.stack([np.cos(ang), np.sin(ang)], 1)
+        else:
+            ax = lm[up[-1]] - lm[up[0]]
+            ax = 2.2 * ax / (np.linalg.norm(ax) + 1e-6)        # 눈 기울기를 따라 1.1 mm 선을 왕복
+            near = far <= max(rad, far.min() + 0.5)
+            at = lambda v: depth[np.linalg.norm(q[None] - (q[near] + v)[:, None], axis=2).argmin(1)]
+            room = np.minimum(at(ax), at(-ax))                 # 선의 양 끝이 눈꺼풀까지 남는 거리
+            best = np.flatnonzero(room >= room.max() - 0.2)
+            best = best[far[near][best].argmin()]
+            c, wd = q[near][best], float(np.clip(room[best] + IRIS_OVER, 1.0, 4.0))
+            p = c + np.array([-ax, ax, -ax, ax])
         out.append(Stroke(p, np.full(len(p), wd), "lm:iris"))
     return out
 

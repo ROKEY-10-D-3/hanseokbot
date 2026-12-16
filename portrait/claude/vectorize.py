@@ -259,7 +259,7 @@ def render(strokes: list[Stroke], shape, scale: float = 1.0, color=(0, 0, 0)) ->
         p = s.pts * scale
         for k in range(len(p) - 1):
             wk = 1.0 if s.width is None else float(s.width[min(k, len(s.width) - 1)])
-            t = max(1, int(round(wk * scale * (2 if s.source == "lm:iris" else 1))))   # 눈동자는 종이 굵기(1 px = 0.5 mm)로 채워 보임
+            t = max(1, int(round(wk * scale * (2 if s.source in ("lm:iris", "img:mole") else 1))))   # 눈동자·점은 종이 굵기(1 px = 0.5 mm)로 채워 보임
             cv2.line(img, tuple(np.round(p[k]).astype(int)), tuple(np.round(p[k + 1]).astype(int)),
                      color, t, cv2.LINE_AA)
     return img

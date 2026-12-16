@@ -11,6 +11,7 @@ Portrait strokes: width mm → depth through the brush LUT (robot.yaml writing.l
   mm_per_unit = 1 (the job already holds real mm), start-slope entry like write_text's default (--start-slope 0.5,
   --land-mm 0.5). Points are resampled (--resample, default 2.0 mm) and a stroke is cut into pieces of at most
   MAX_PTS points (write_text warns above 100: movesx stops midway and leaves an ink dot).
+  A stroke whose points all coincide is a dot (점): straight down to the depth for its width, straight up, no drawing.
 Name: write_text.plan_text with the job's cells (per-character size), then the same treatment write_text uses by
   default: resample 1.5 mm, 세로획 끝처리 (--end-hold 0.8), start slope.
 Progress: on_progress(n) after each portrait stroke and after each name character, n = 1 … job['total'] — what the
@@ -20,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -72,7 +74,9 @@ def portrait_strokes(ws, job, press, resample=2.0):
             pts.append((bx, by, W.pen_z(flat, bx, by, pr), pr))
         if len(pts) < 2:
             continue
-        if resample > 0:
+        if all(math.dist(p[:2], pts[0][:2]) < EPS for p in pts):
+            pts = pts[:1]                                           # 점 (12/16): 긋지 않고 그 자리에서 눌렀다 들기
+        elif resample > 0:
             pts = T.resample(pts, resample)
         for piece in split_long(pts):
             out.append(piece)
@@ -163,6 +167,8 @@ def ink_preview(steps, ws, lut, offset):
             u, v = W.base_to_paper(ws, p[0], p[1])
             w = float(np.interp(depth, d, wd)) if depth > EPS else 0.0
             pts.append([round(u, 2), round(ph - v, 2), round(w, 2)])
+        if len(pts) == 1:
+            pts.append(list(pts[0]))                            # 점: 화면은 길이 0 선(둥근 끝)으로 그림
         cur.append(pts)
         if done_n is not None:
             groups.append(cur)
@@ -187,7 +193,10 @@ def run(robot, steps, ws, speed=6.0, acc=100.0, approach_speed=10.0, approach_ac
         entry, pts, exit_ = T.stroke_path(st, lead, land, ink_z=ink_z, exit_lead=0.0 if up_end else None)
         robot.travel(entry[0], entry[1], entry[2] + safe)
         robot.line(*entry, vel=approach_speed, acc=approach_acc)
-        robot.spline(pts + [exit_], vel=speed, acc=acc, const_vel=True)
+        if len(pts) == 1:                                       # 점: 수직으로 눌렀다 듦
+            robot.line(*pts[0], vel=approach_speed, acc=approach_acc)
+        else:
+            robot.spline(pts + [exit_], vel=speed, acc=acc, const_vel=True)
         robot.line(exit_[0], exit_[1], exit_[2] + safe, vel=approach_speed, acc=approach_acc)
         if done_n is not None and on_progress:
             on_progress(done_n)

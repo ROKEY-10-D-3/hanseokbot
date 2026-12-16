@@ -81,3 +81,21 @@ def test_run_reports_progress_and_stops():
     seen = []
     assert not D.run(FakeRobot(), steps, w, on_progress=seen.append, should_stop=lambda: len(seen) >= 1)
     assert seen == [1]
+
+
+def test_dot_is_pressed_not_drawn():                     # 12/16: 얼굴 점 = 같은 자리 두 점 → 수직으로 눌렀다 들기
+    w = ws()
+    steps = D.plan(job([[[50, 50, 0.8], [50, 50, 0.8]]], []), w, CFG, glyphs=GLYPHS)
+    (st, n, _), = steps
+    assert len(st) == 1 and n == 1 and st[0][3] > w['pen_zero']['offset_mm']       # 첫 먹 높이보다 깊게
+    moves = []
+
+    class Rec(FakeRobot):
+        def line(self, *a, **k): moves.append(a)
+        def spline(self, *a, **k): raise AssertionError('점은 긋지 않음')
+    seen = []
+    assert D.run(Rec(), steps, w, on_progress=seen.append) and seen == [1]
+    assert len({m[:2] for m in moves}) == 1 and min(m[2] for m in moves) == pytest.approx(st[0][2])
+    lut = [{'depth_mm': 0.0, 'width_mm': 0.5}, {'depth_mm': 2.2, 'width_mm': 2.0}]
+    (g,), = D.ink_preview(steps, w, lut, w['pen_zero']['offset_mm'])
+    assert len(g) == 2 and g[0] == g[1] and g[0][2] > 0.5

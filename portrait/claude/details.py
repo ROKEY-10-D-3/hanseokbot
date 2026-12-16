@@ -17,9 +17,9 @@ HI_K = 3
 
 
 def dot(x: float, y: float, d: float) -> Stroke:
-    """점 하나: 1.1 mm를 제자리에서 두 번 왕복 — 로봇은 1.05 mm보다 짧게 못 꺾고, 한 번만 그으면 눌리기 전에 끝난다."""
-    p = np.array([[-2.2, 0], [2.2, 0], [-2.2, 0.2], [2.2, 0.2], [-2.2, 0]])
-    return Stroke(np.array([x, y]) + p, np.full(5, float(np.clip(0.5 * d, 1.6, 2.4))), "img:mole")
+    """점 하나: 긋지 않고 그 자리에서 눌렀다 든다 = 같은 점 두 개짜리 길이 0 획 (로봇: draw_portrait.py가 점으로 알아봄).
+    굵기 0.7~0.9 mm — 측정표의 가장 얕은 0.52 mm는 종이에 겨우 닿는 높이라 안 찍힐 수 있다."""
+    return Stroke(np.array([[x, y], [x, y]], float), np.full(2, float(np.clip(0.3 * d, 1.4, 1.8))), "img:mole")
 
 
 def clothes_lines(mask: np.ndarray, cat: np.ndarray, edge: np.ndarray, drawn: list[Stroke], fw: float, n_max: int = 4) -> list[Stroke]:
