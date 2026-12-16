@@ -2,7 +2,7 @@
 
   scripts/run_hanseokbot.sh mode:=fake domain:=99          # 드라이버 없이 (가짜 로봇 동작), 실제 로봇과 분리
   scripts/run_hanseokbot.sh mode:=virtual                   # 가상 드라이버(에뮬레이터) + 실제 로봇 동작 코드
-  scripts/run_hanseokbot.sh mode:=real                      # 실제 로봇 (+ 전체 화면 브라우저 기본, kiosk:=false로 끔). 사람이 비상정지 버튼 옆에 있을 때만
+  scripts/run_hanseokbot.sh                                 # 기본 mode:=real 실제 로봇 (+ 전체 화면 브라우저 기본, kiosk:=false로 끔). 사람이 비상정지 버튼 옆에 있을 때만
   (스크립트 없이: source 다 한 셸에서 ros2 launch ros2_ws/launch/bringup_all.launch.py mode:=fake)
 
 띄우는 것과 순서 (7-1)
@@ -65,6 +65,7 @@ def _setup(context):
 
     # 3 HMI 서버
     out.append(ExecuteProcess(cmd=['python3', 'server.py'], cwd=str(HMI), name='hmi_server', output='screen',
+                              additional_env={'HANSEOKBOT_MODE': mode},      # real이 아니면 화면 맨 위에 모드 표시
                               respawn=True, respawn_delay=2.0))
 
     # 4 로봇 노드 (자동 재시작 안 함)
@@ -100,7 +101,7 @@ def _setup(context):
 
 def generate_launch_description():
     args = [
-        DeclareLaunchArgument('mode', default_value='fake', description='real / virtual / fake'),
+        DeclareLaunchArgument('mode', default_value='real', description='real / virtual / fake'),
         DeclareLaunchArgument('host', default_value='', description='로봇 IP (비우면 mode 기본값)'),
         DeclareLaunchArgument('port', default_value='12345'),
         DeclareLaunchArgument('model', default_value='m0609'),

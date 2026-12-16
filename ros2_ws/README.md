@@ -41,7 +41,7 @@ launch/bringup_all.launch.py  드라이버·rosbridge·HMI 서버·노드(·키�
 # 한 번에 (권장): 환경 source·dsr_msgs2 확인 후 launch
 scripts/run_hanseokbot.sh mode:=fake domain:=99      # 드라이버 없이, 실제 로봇과 분리 (가짜 동작 hanseokbot_node robot:=sim)
 scripts/run_hanseokbot.sh mode:=virtual               # 가상 드라이버 + 실제 동작 코드 (힘 판정은 확인 불가)
-scripts/run_hanseokbot.sh mode:=real                  # 실제 로봇 + 전체 화면 브라우저(기본, 끄려면 kiosk:=false). 사람이 비상정지 버튼 옆에 있을 때만
+scripts/run_hanseokbot.sh                             # 기본 = mode:=real (12/16). 붓펜을 쥐고 있으면 켜자마자 들고 홈으로 움직임. 실제 로봇 + 전체 화면 브라우저(기본, 끄려면 kiosk:=false). 사람이 비상정지 버튼 옆에 있을 때만
 #   인자: host:= domain:= rosbridge_port:= kiosk:= browser:= fake_robot:=true(예전 가짜) char_sec:= node_delay:=
 #   경로: ROS_SETUP=/opt/ros/jazzy/setup.bash, WS_DSR=~/ws_cobot_pjt/ws_dsr (다르면 환경 변수로)
 

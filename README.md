@@ -14,7 +14,7 @@ DOOSAN ROKEY 협동로봇 프로젝트(1주, 팀 D-3)의 결과물입니다.
 
 ```bash
 git checkout main && git pull                           # 저장소 폴더에서, 최신 main
-scripts/run_hanseokbot.sh mode:=real                    # 실제 로봇 + 관람객 화면 전체 화면 (비상정지 버튼 옆에 사람이 있을 때만)
+scripts/run_hanseokbot.sh                               # 기본 = mode:=real. 붓펜을 쥐고 있으면 켜자마자 들고 홈으로 움직임. 실제 로봇 + 관람객 화면 전체 화면 (비상정지 버튼 옆에 사람이 있을 때만)
 scripts/run_hanseokbot.sh mode:=real kiosk:=false       # 전체 화면 없이 (브라우저는 직접 열기)
 scripts/run_hanseokbot.sh mode:=virtual domain:=99      # 두산 에뮬레이터(가상 로봇)
 scripts/run_hanseokbot.sh mode:=fake domain:=99         # 로봇 없이 (가짜 로봇 동작, 화면 시험)

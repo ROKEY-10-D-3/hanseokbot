@@ -31,7 +31,7 @@ LLM은 진행 상황·인계를 요청받았을 때만 읽는다(AGENTS.md).
 - 획 속도·가속도·재분할은 `ros2_ws/config/options.json` `write_text.speed`·`acc`·`resample`, 측정표는 `robot.yaml` `writing.lut`에서 확인한다. 측정표(20 mm/s로 잰 표)의 적용성은 재검증한다.
 - 시작 깊이 경사 0.5, 진입 높이 0.5 mm, 세로획 끝처리 **D1 현침**(options.json `end: needle`, 길이는 `needle_mm`, 12/15 사용자 결정. 예전 D2는 `--end hold`). 끌림 보상·역입은 기본 꺼짐이다. 길들이기 선(`warmup`)은 12/15부터 켬: 본 종이 왼쪽에 붙인 연습지(`robot.yaml` `warmup_pad`)에 긋는다 — **연습지를 붙이고 위치를 확인한 뒤 실행**. 곡선 누름 줄이기(`curve_k`)도 켬.
 - 로봇 노드는 쓸 때마다 붓펜을 뽑고 다시 꽂는다(노드 파라미터 `place_after_job` 기본 켬, 끄려면 `--ros-args -p place_after_job:=false`). 완료 알림은 꽂기 전, 꽂기 실패(E7)는 ERROR(화면 잠금). 누름 한계 검사는 지금 없다(#33).
-- `mode:=real`은 키오스크 전체 화면이 기본(`kiosk:=false`로 끔). HMI 작성·초상화 타임아웃은 끔(`hmi/static/js/config.js`, 노드가 죽으면 `ROBOT_STATUS_STALE_MS`로 잠금). 붓 초상화 설치는 선택 — [루트 README](../README.md) 붓 초상화 체크리스트.
+- `run_hanseokbot.sh` 기본은 `mode:=real`(12/16, 붓펜을 쥐고 있으면 켜자마자 움직임), 키오스크 전체 화면이 기본(`kiosk:=false`로 끔). HMI 작성·초상화 타임아웃은 끔(`hmi/static/js/config.js`, 노드가 죽으면 `ROBOT_STATUS_STALE_MS`로 잠금). 붓 초상화 설치는 선택 — [루트 README](../README.md) 붓 초상화 체크리스트.
 
 주의: 한 번 집은 뒤에는 `--vertical`을 섞지 않는다(로봇이 손목을 돌려 붓펜이 기울어짐). 붓펜을 쥔 채 `calibrate.py check`를 돌리지 않는다(펜이 작업면과 충돌할 수 있음). 긴급정지 뒤에는 브링업을 다시 띄운다(확인 필요).
 

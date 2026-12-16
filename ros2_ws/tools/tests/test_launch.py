@@ -63,8 +63,17 @@ def run(mod, **over):
     return {p.kw['name']: (p, d) for p, d in procs}
 
 
-def test_fake_mode(monkeypatch):
+def test_default_mode_is_real(monkeypatch):
     p = run(load(monkeypatch))
+    assert 'mode:=real' in p['dsr_driver'][0].kw['cmd']
+    assert p['hmi_server'][0].kw['additional_env'] == {'HANSEOKBOT_MODE': 'real'}
+    sh = (LAUNCH.parents[2] / 'scripts' / 'run_hanseokbot.sh').read_text()
+    assert '\nMODE=real' in sh                                         # 스크립트 기본값도 같아야 함
+
+
+def test_fake_mode(monkeypatch):
+    p = run(load(monkeypatch), mode='fake')
+    assert p['hmi_server'][0].kw['additional_env'] == {'HANSEOKBOT_MODE': 'fake'}
     assert set(p) == {'rosbridge_websocket', 'rosapi', 'hmi_server', 'hanseokbot_node'}
     node = p['hanseokbot_node'][0]
     assert 'robot:=sim' in node.kw['cmd'] and node.kw['respawn'] is False
@@ -88,7 +97,7 @@ def test_real_mode_driver_shutdown_and_delay(monkeypatch):
 def test_virtual_host_and_fake_robot(monkeypatch):
     p = run(load(monkeypatch), mode='virtual')
     assert 'host:=127.0.0.1' in p['dsr_driver'][0].kw['cmd']
-    p = run(load(monkeypatch), fake_robot='true')
+    p = run(load(monkeypatch), mode='fake', fake_robot='true')
     assert 'fake_robot' in p and Path(p['fake_robot'][0].kw['cmd'][1]).as_posix().endswith('hmi/tools/fake_robot.py')
 
 
@@ -100,9 +109,9 @@ def test_bad_mode(monkeypatch):
 def test_kiosk_default_on_for_real_only(monkeypatch):        # 12/15 사용자: real은 기본 전체 화면
     assert 'kiosk' in run(load(monkeypatch), mode='real')
     assert 'kiosk' not in run(load(monkeypatch), mode='real', kiosk='false')
-    assert 'kiosk' not in run(load(monkeypatch))                         # fake 기본 끔
+    assert 'kiosk' not in run(load(monkeypatch), mode='fake')            # fake 기본 끔
     assert 'kiosk' not in run(load(monkeypatch), mode='virtual')
-    assert 'kiosk' in run(load(monkeypatch), kiosk='true')
+    assert 'kiosk' in run(load(monkeypatch), mode='fake', kiosk='true')
 
 
 def test_kiosk_skipped_when_browser_missing(monkeypatch):
