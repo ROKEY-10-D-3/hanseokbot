@@ -220,7 +220,17 @@ def main(argv=None):
         log(f'글씨 획 사이 부드러운 이동: {io.smooth_air}')
     elif robot == 'sim':
         import sim_io
-        io = sim_io.SimIO(char_sec=float(node.get_parameter('char_sec').value), log=log)
+        import robot_io
+        glyphs = {}
+
+        def stroke_counts(text):                          # 화면 미리보기와 같은 글자 획 수 (연습에서도 획이 맞게 그려짐)
+            if not glyphs:
+                import write_text as WT
+                glyphs.update(WT.load_glyphs())
+            cfg_, ws_ = robot_io.load_setup()
+            w = robot_io.Writer(cfg_, ws_, glyphs=glyphs, opts=robot_io.load_opts(lambda m: None))
+            return [len(strokes) for _, strokes in w.plan(text).chars]
+        io = sim_io.SimIO(char_sec=float(node.get_parameter('char_sec').value), log=log, stroke_counts=stroke_counts)
         watch = None
     else:
         raise SystemExit(f'robot 파라미터는 sim / real (받은 값 {robot!r})')

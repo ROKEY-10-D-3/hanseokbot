@@ -162,3 +162,44 @@ def test_options_panel_end_choice(tmp_path):
     w.setCurrentText("hold")
     v = p.values()
     assert v["end"] == "hold" and v["needle_mm"] == 8.0
+
+
+def test_options_save_without_popup():
+    """저장은 확인 창 없이 되고 결과가 버튼 옆에 보인다 (12/16 사용자)."""
+    import json
+    import shutil
+    import tempfile
+    from pathlib import Path
+
+    from PyQt5.QtWidgets import QApplication
+
+    from admin_qt.settings_panel import OptionsPanel
+    app = QApplication.instance() or QApplication([])
+    assert app is not None
+    cfg = Path(__file__).resolve().parents[3] / "ros2_ws" / "config"
+    d = Path(tempfile.mkdtemp())
+    for n in ("options.json", "workspace.json"):
+        shutil.copy(cfg / n, d / n)
+    p = OptionsPanel(options_path=d / "options.json", ws_path=d / "workspace.json")
+    assert p.save() is False and "바뀐 값이 없습니다" in p.lb_saved.text()
+    new = round(p.pen_inputs["pen_zero.offset_mm"].value() - 0.1, 2)
+    p.pen_inputs["pen_zero.offset_mm"].setValue(new)
+    assert p.save() is True and "저장되었습니다" in p.lb_saved.text()
+    assert json.loads((d / "workspace.json").read_text())["pen_zero"]["offset_mm"] == new
+    # 휠로는 안 바뀌고, 바뀐 칸은 색 표시, 저장은 바뀐 값만 (12/16)
+    from PyQt5.QtCore import QPoint, QPointF, Qt
+    from PyQt5.QtGui import QWheelEvent
+    w = p.inputs["lead_mm"]
+    old = w.value()
+    app.sendEvent(w, QWheelEvent(QPointF(5, 5), QPointF(5, 5), QPoint(), QPoint(0, -120), Qt.NoButton, Qt.NoModifier,
+                                 Qt.NoScrollPhase, False))
+    assert w.value() == old and not w.styleSheet()
+    w.setValue(old + 0.2)
+    assert w.styleSheet() and "바뀐 값 1개" in p.lb_saved.text()
+    f = json.loads((d / "options.json").read_text())
+    f["write_text"]["speed"] = 7.0                          # 창을 연 뒤 파일이 다른 곳에서 바뀜
+    (d / "options.json").write_text(json.dumps(f))
+    assert p.save() is True and not w.styleSheet()
+    got = json.loads((d / "options.json").read_text())["write_text"]
+    assert got["speed"] == 7.0 and abs(got["lead_mm"] - (old + 0.2)) < 1e-6
+    shutil.rmtree(d)

@@ -46,13 +46,15 @@ HS.api = (function () {
 
   /** 서버가 살아 있는지 주기적으로 확인한다 (config.SERVER_PING_MS 간격). */
   function startHealthCheck() {
-    const ping = () => request('GET', '/api/health').catch(() => {});
+    const ping = () => request('GET', '/api/health').then((h) => api.onHealth && api.onHealth(h)).catch(() => {});
+    ping();
     setInterval(ping, HS.CONFIG.SERVER_PING_MS);
   }
 
   const api = {
     onServerDown: null,
     onServerUp: null,
+    onHealth: null,                  // 서버 확인 응답 {ok, mode}
     isServerUp: () => serverUp,
     startHealthCheck,
     health:        ()          => request('GET', '/api/health'),

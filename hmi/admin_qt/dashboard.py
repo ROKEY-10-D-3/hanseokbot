@@ -292,10 +292,6 @@ class DashboardPanel(QWidget):
 
     def toggle_recording(self):
         target = not self.recording
-        action = "저장합니다" if target else "저장하지 않습니다"
-        if not self.confirm("작성 기록 변경", f"다음 작업부터 작성 문구와 통계를 {action}.\n"
-                            "다시 변경할 때까지 유지됩니다. 붓펜 횟수와 오류·조작 기록은 계속 남습니다."):
-            return
         try:
             self.show_recording(self.api.set_recording(target)["enabled"])
         except ApiError as e:

@@ -270,6 +270,14 @@ class Writer:
             out.append([g[0] for g in DP.ink_preview(steps, self.ws, self.lut_rows, self.offset)])
         return out
 
+    TRAVEL_S = 2.5                    # 획 사이 공중 이동·도착 확인 어림 [s] (12/16 실기 '마이크' 10획 68.6초 한 번에 맞춤, 화면이 실제 간격으로 다시 보정)
+
+    def stroke_timing(self):
+        """작성 중 화면이 획을 그려 나갈 속도의 어림값 (write_stroke 순서). 로봇 동작에는 쓰지 않는다.
+        획 하나 = pre_s(공중 이동 → 내리기 → 기준 힘 읽기) + 길이/speed + post_s(들기, 그 뒤 획 완료 신호)."""
+        down = self.safe / self.APPROACH[0]
+        return {'speed': self.SPEED, 'pre_s': round(self.TRAVEL_S + down + 0.2, 2), 'post_s': round(down, 2)}
+
     def _pad_warm(self, d):
         """연습지 길들이기 선 (robot.yaml warmup_pad, 12/15) → strokes, 연습지가 없으면 None (종이 안 예전 방식)."""
         pad = self.WT.load_pad(self.cfg)
@@ -691,7 +699,10 @@ class RealIO:
                 fg = ForceGuard(base[2], self.force_guard[0], self.force_guard[1], '획')
             else:
                 self.log('경고: 공중 기준 힘을 못 읽음 → 이 획은 과도한 누름 감시 안 함')
-        self._spline(pts + [exit_], check, fg)
+        if len(pts) == 1 and entry[:2] == pts[0][:2] == exit_[:2]:      # 수직으로만 = 점
+            self._dot(pts[0], exit_, check, fg)
+        else:
+            self._spline(pts + [exit_], check, fg)
         self._arrived(exit_, '획 끝')
         check()
         if not lift:
@@ -699,6 +710,27 @@ class RealIO:
         try:
             self._watched('line', up, check, '획 끝 들기', vel=av, acc=aa)
             self._arrived(up, '획 끝 들기')
+        except F.RobotFault:
+            raise
+        except Exception as e:  # noqa: BLE001
+            raise self.robot_state_fault() or _fault(e)
+
+    def _dot(self, pt, exit_, check, guard=None):
+        """점 (초상화 얼굴 점, 12/16): 긋지 않고 수직으로 눌렀다 든다. 누르는 동안 E5 감시는 획과 같음. 실기 확인 전."""
+        def watch():
+            check()
+            if guard is not None:
+                from dsr_robot import OverPress
+                try:
+                    guard.check(time.monotonic(), self.r.force_or_nan()[2], self.r.current())
+                except OverPress as e:
+                    self.stop_motion()
+                    raise F.RobotFault('E5', str(e))
+        av, aa = self.writer.APPROACH
+        try:
+            self._watched('line', pt, watch, '점 찍기', vel=av, acc=aa)
+            self._arrived(pt, '점 찍기')
+            self._watched('line', exit_, check, '점 들기', vel=av, acc=aa)
         except F.RobotFault:
             raise
         except Exception as e:  # noqa: BLE001

@@ -215,15 +215,10 @@ class RecoveryPanel(QWidget):
             self.win.add_log("info", "fail", f"관람객 화면 잠금 풀기 안 함 — {why}")
             return
         reason = REASON_KO.get(lk.get("reason"), lk.get("reason") or "?")
-        go = self.win.confirm_hook("잠금 풀기") if self.win.confirm_hook else (
-            QMessageBox.question(self, "잠금 풀기", f"관람객 화면 잠금을 풀까요?\n처음 사유: {reason}  {lk.get('detail', '')}\n"
-                                 f"잠긴 시각: {lk.get('since', '')}\n\n로봇 노드는 지금 정상(대기)입니다. 종이·붓펜도 확인했나요?") == QMessageBox.Yes)
-        if not go:
-            return
         try:
             api.release_lock()
             self.win.add_log("info", "ok", f"관람객 화면 잠금 풀기 ({reason})")
-            self.lb_lock.setText("잠금을 풀었습니다")
+            self.lb_lock.setText(f"잠금을 풀었습니다 (사유: {reason}, 잠긴 시각 {lk.get('since', '')})")
         except Exception as e:
             self.lb_lock.setText(f"풀지 못함: {e}")
 

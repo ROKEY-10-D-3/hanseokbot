@@ -227,21 +227,49 @@ HS.app = (function () {
     if (e.key === 'Escape' && scr.onEsc) { e.preventDefault(); scr.onEsc(); }
   }
 
+  /** 통신 끊김 잠금. 로봇이 쉬고 있을 때 끊긴 것만 자동 해제 대상 문구(lock.js AUTO_DETAILS)로 남긴다. */
+  function lockNetwork(detail) {
+    const rs = HS.ros.robotStatus();
+    const working = HS.writing.busy() || !['-', 'idle'].includes(rs);
+    HS.lock.lock('network', working ? `동작 중 ${detail}` : detail);
+  }
+
+  const AUTO_IDLE_MS = 3000;         // 다시 연결된 뒤 로봇 '대기'가 이만큼 이어지면 통신 끊김 잠금을 푼다
+  let idleSince = null;              // 이번 연결에서 '대기'가 이어진 시작 시각
+
+  /** 실행 모드 띠: 실제 로봇(real)이 아니면 맨 위에 표시 */
+  const MODES = {
+    fake: '가짜 로봇 모드 · 실제 로봇은 움직이지 않아요 (fake)',
+    virtual: '가상 로봇 모드 · 실제 로봇은 움직이지 않아요 (virtual)',
+  };
+  function showMode(m) {
+    const bar = $('#modeBar');
+    bar.hidden = m === 'real';
+    bar.textContent = MODES[m] || '모드 미지정 · 서버만 따로 켜짐';
+  }
+
   /** ROS 이벤트 중 잠금과 관련된 것 연결 (진행률·완료는 writing.js가 처리) */
   function wireRos() {
     HS.ros.on('status', (s) => {
-      if (s === 'disconnected' && C().REQUIRE_ROS && HS.ros.everConnected()) HS.lock.lock('network', 'rosbridge 연결 끊김');
+      if (s === 'disconnected' && C().REQUIRE_ROS && HS.ros.everConnected()) lockNetwork('rosbridge 연결 끊김');
+      idleSince = null;
       if (HS.screens.admin.onRosStatus) HS.screens.admin.onRosStatus();
     });
     HS.ros.on('pen', (dropped) => { if (dropped) HS.lock.lock('pen_drop', '/pen_dropped 수신'); });
     HS.ros.on('robot', (st) => {
       lastRobotAt = Date.now();
       robotSeen = true;
+      idleSince = st === 'idle' ? (idleSince ?? Date.now()) : null;
       if (st === 'error') HS.lock.lock('robot_error', '/robot_status = error');
       if (HS.screens.admin.onRosStatus) HS.screens.admin.onRosStatus();
     });
     // 로봇 응답 없음: rosbridge는 연결됐는데 /robot_status가 ROBOT_STATUS_STALE_MS 동안 안 오면 잠금 (로봇 노드가 죽은 경우)
     HS.ros.on('status', (s) => { if (s === 'connected') lastRobotAt = Date.now(); });   // 연결된 순간부터 잰다
+    setInterval(() => {
+      const fresh = Date.now() - lastRobotAt < 2500;
+      if (HS.lock.autoReleasable() && HS.ros.state() === 'connected' && fresh && idleSince !== null
+        && Date.now() - idleSince >= AUTO_IDLE_MS && !HS.ros.penDropped()) HS.lock.autoRelease();
+    }, 1000);
     setInterval(() => {
       const stale = C().ROBOT_STATUS_STALE_MS;
       if (!stale || !robotSeen || HS.ros.state() !== 'connected' || HS.lock.isLocked()) return;
@@ -265,6 +293,7 @@ HS.app = (function () {
     document.addEventListener('click', (e) => { if (e.target.closest('[data-back]')) go('home'); });
 
     // DB 서버 꺼짐 → 잠금, 다시 켜짐 → 밀린 잠금 기록 올리기
+    HS.api.onHealth = (h) => showMode(h.mode);
     HS.api.onServerDown = () => HS.lock.lock('server', 'server.py 응답 없음');
     HS.api.onServerUp = () => { HS.writing.flushPending(); HS.lock.syncToServer(); reloadData(); };
 
@@ -284,7 +313,7 @@ HS.app = (function () {
     HS.ros.connect();
     // 켜고 나서 일정 시간 안에 rosbridge에 못 붙으면 잠금
     setTimeout(() => {
-      if (C().REQUIRE_ROS && HS.ros.state() !== 'connected') HS.lock.lock('network', '시작 후 rosbridge 연결 실패');
+      if (C().REQUIRE_ROS && HS.ros.state() !== 'connected') lockNetwork('시작 후 rosbridge 연결 실패');
     }, C().CONNECT_GRACE_MS);
   }
 

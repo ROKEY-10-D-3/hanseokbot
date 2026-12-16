@@ -302,3 +302,13 @@ def test_grip_watch_warns_when_no_width_topic():
     import hanseokbot_node as N
     assert any('/onrobot_joint_states 안 옴' in m for m in N.gripper_watch_warnings(_W(None)))
     assert N.gripper_watch_warnings(_W(30.0)) == []
+
+
+def test_sim_uses_real_stroke_counts():                      # 12/16: 가짜 로봇도 화면 미리보기와 획 수가 같게
+    io = sim_io.SimIO(stroke_counts=lambda t: [5, 2])
+    assert [len(st) for _, st in io.plan('마 이').chars] == [5, 2]
+
+    def broken(t):
+        raise RuntimeError('글자 데이터 없음')
+    io = sim_io.SimIO(stroke_counts=broken, log=lambda m: None)
+    assert [len(st) for _, st in io.plan('마이').chars] == [sim_io.STROKES_PER_CHAR] * 2

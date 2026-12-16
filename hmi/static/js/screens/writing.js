@@ -6,6 +6,8 @@
  *   4) 작성 중 화면: 흐린 밑글씨 위에 /write_progress(완료 글자 수)만큼 먹색으로 채움
  *   5) /write_done 수신 → 붓펜 횟수 +1, 기록 결과 저장 → 성공이면 완성 화면, 실패면 잠금
  *      /write_rejected 수신(움직이기 전 거절) → 잠그지 않고 안내 후 첫 화면, 붓펜 횟수 그대로
+ *      로봇이 긋는 중인 획은 대략의 시간(서버 timing = 속도·내리기·들기)에 맞춰 시작점부터 그려 나간다 (12/16).
+ *      붓의 실제 위치가 아니라 어림값이고, 획 완료 신호가 올 때마다 맞춘다. 먼저 다 그리면 신호를 기다린다.
  *   ※ 쓰는 동안 busy=true → 새 전송 막음(중복 전송 방지)
  *   ※ WRITE_TIMEOUT_MS 안에 완료 신호가 없으면 'timeout' 잠금
  *
@@ -243,6 +245,7 @@ HS.writing = (function () {
     if (!isPortrait(job) && d.text && !matches) return;
     if (strokeView && matches && d.strokes > 0 && d.stroke < strokeView.stroke) return;
     showPhase(d.state, !!d.paused);
+    if (phase !== 'WRITE' && phase !== 'PAUSED') stopAnim();
     if (isPortrait(job) || !matches || !(d.strokes > 0)) return;
     if (!Number.isInteger(d.stroke) || !Number.isInteger(d.strokes) || d.stroke < 0 || d.stroke > d.strokes) return;
     expectResult = true;
@@ -302,8 +305,8 @@ HS.writing = (function () {
     countPen();
     if (ok) {
       if (strokeView) strokeView = { ...strokeView, stroke: strokeView.strokes };
+      finishLog('done');                 // 화면 그리기보다 먼저: 그리다 오류가 나도 기록은 남게
       render(total);
-      finishLog('done');
       showDone();
     } else {
       finishLog('failed', '/write_done = false');
@@ -343,12 +346,73 @@ HS.writing = (function () {
    *  글씨는 서버에서 로봇이 쓸 획을 받아 획 단위로 다시 그린다 (12/15 사용자: 획별로). 못 받으면 글꼴 그대로. */
   let lastN = 0;
   let buildSeq = 0;
+
+  /* ── 긋는 중인 획 그려 나가기 ── */
+  let timing = null;                 // 서버가 준 어림값 {speed mm/s, pre_s, post_s}
+  let pace = 1;                      // 실제 획 간격 / 어림값 (획이 끝날 때마다 고침)
+  let anim = null;                   // {g, index, t0, pausedAt, pre, draw, whole}
+  let frame = 0;
+  const now = () => Date.now();
+
+  function stopAnim() {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    if (anim) anim.g.classList.toggle('drawing', false);
+    anim = null;
+  }
+
+  /** 그리기 효과의 오류가 진행률·완료 처리를 막지 않게 한다 (12/16 실기: 오류 하나로 0획에서 멈추고 기록도 안 끝남) */
+  function safely(fn) {
+    try { fn(); } catch (e) {
+      console.error('[writing] 획 그리기 효과를 끔 (진행 표시는 계속)', e);
+      timing = null;
+      try { stopAnim(); } catch (_) { anim = null; }
+    }
+  }
+
+  /** index번째(0부터, 문구 전체) 획을 그리기 시작한다. 같은 획이면 이어서, 일시정지면 멈춘다. */
+  function animate(g, index) {
+    const paused = phase === 'PAUSED';
+    if (!g || !timing || !busy || !(paused || phase === 'WRITE')) { stopAnim(); return; }
+    if (anim && anim.g === g) {
+      if (paused && anim.pausedAt == null) anim.pausedAt = now();
+      if (!paused && anim.pausedAt != null) { anim.t0 += now() - anim.pausedAt; anim.pausedAt = null; anim.wasPaused = true; }
+      return;
+    }
+    if (paused) { stopAnim(); return; }
+    // 바로 앞 획에 실제로 걸린 시간으로 다음 획 속도를 보정 (일시정지가 낀 획은 뺌)
+    if (anim && index === anim.index + 1 && !anim.wasPaused && anim.pausedAt == null && anim.whole > 0) {
+      const k = Math.max(0.05, Math.min(4, (now() - anim.t0) / anim.whole));
+      pace = anim.index === 0 ? k : 0.5 * pace + 0.5 * k;
+    }
+    stopAnim();
+    const draw = 1000 * HS.paper.strokeLength(g) / timing.speed;
+    const pre = 1000 * timing.pre_s;
+    anim = { g, index, t0: now(), pausedAt: null, wasPaused: false, pre, draw, whole: pre + draw + 1000 * timing.post_s };
+    HS.paper.drawPart(g, 0);
+    g.classList.toggle('drawing', true);
+    tick();
+  }
+
+  const tick = () => safely(step);
+  function step() {
+    if (!anim) return;
+    const t = (anim.pausedAt ?? now()) - anim.t0;
+    const frac = (t - anim.pre * pace) / Math.max(1, anim.draw * pace);
+    HS.paper.drawPart(anim.g, Math.max(0, Math.min(1, frac)));
+    frame = requestAnimationFrame(tick);
+  }
+
   function build(j) {
     const seq = ++buildSeq;
+    stopAnim();
+    timing = null;
+    pace = 1;
     if (isPortrait(j)) { HS.paper.renderPortrait($('#writePaper'), j.portrait, { fade: true }); return; }
     HS.ui.setPaper($('#writePaper'), j.text, { fade: true });
     HS.api.textPreview(j.text).then((d) => {
       if (seq !== buildSeq || !d || !d.chars) return;
+      timing = d.timing || null;
       HS.paper.render($('#writePaper'), j.text, { fade: true, strokes: d.chars });
       render(lastN);
     }).catch((e) => console.info('[writing] 획 미리보기 없음 (글꼴로 표시)', e && e.message));
@@ -359,22 +423,26 @@ HS.writing = (function () {
     // 글자와 획 신호는 서로 다른 토픽이라 도착 순서가 달라도 이미 쓴 먹을 지우지 않는다.
     n = lastN = Math.min(total, Math.max(lastN, n, d ? d.chars | 0 : 0));
     const chars = $$('#writePaper .chg');
-    let current = n;
     if (chars.length) {
       const groups = chars.map(cg => $$('.pst', cg));
       // 전체 획 수가 일치하면 cur_char_* 없는 노드도 누적 완료 획 수로 그린다.
       const samePlan = d && groups.reduce((sum, group) => sum + group.length, 0) === d.strokes;
-      if (samePlan) current = total;
-      let index = 0;
+      let index = 0, next = null, nextIndex = 0;       // next = 로봇이 지금 긋는 획 (아직 안 끝난 첫 획)
       groups.forEach((group, i) => {
-        if (samePlan && i >= n && index + group.length > d.stroke && current === total) current = i;
         group.forEach((g, k) => {
           const completed = samePlan ? index < d.stroke :
             d && i === d.cur_char && group.length === d.cur_char_strokes && k < d.cur_char_stroke;
-          g.classList.toggle('inked', i < n || !!completed);
+          const inked = i < n || !!completed;
+          if (inked && timing) safely(() => HS.paper.drawPart(g, 1));
+          g.classList.toggle('inked', inked);
+          if (!inked && !next && (samePlan || (d && i === d.cur_char && group.length === d.cur_char_strokes))) {
+            next = g;
+            nextIndex = index;
+          }
           index++;
         });
       });
+      safely(() => animate(next, nextIndex));
     } else {
       // 초상화: 획(.pst) 다음 이름 글자(.ch) 순서 = 로봇 진행률 순서. 글씨(획 미리보기 없음): 글자 단위
       const els = $$('#writePaper .pst, #writePaper .ch');
@@ -384,11 +452,6 @@ HS.writing = (function () {
         const part = d && i === d.cur_char && i >= n && d.cur_char_strokes > 0 ? d.cur_char_stroke / d.cur_char_strokes : 0;
         el.style.fill = part > 0 ? `rgba(29, 26, 23, ${(0.09 + 0.91 * part).toFixed(3)})` : '';
       });
-    }
-    if (!isPortrait(job)) {
-      const writing = busy && (!phase || phase === 'WRITE' || phase === 'WRITING' || phase === 'PAUSED');
-      $$('#writePaper .guides .cell').forEach((cell, i) =>
-        cell.classList.toggle('current', writing && i === current));
     }
     if (d) {
       const s = Math.max(0, Math.min(d.strokes, d.stroke | 0));
@@ -405,6 +468,7 @@ HS.writing = (function () {
 
   // 화면 등록
   HS.screens.writing = {
+    leave: stopAnim,
     enter(j) {
       build(j);
       phase = '';

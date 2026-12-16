@@ -6,7 +6,8 @@
  *   - 화면 전체를 먹색으로 덮고 '잠시 점검 중입니다'와 사유를 보여준다. 뒤로가기 없음, 비밀번호로만 통과.
  *   - 잠금 상태는 localStorage와 DB(/api/lock) 두 곳에 저장 → 새로고침·브라우저 재시작에도 유지.
  *   - 비밀번호가 맞으면 관리자 페이지로 간다. 잠금 '해제'는 관리자가 '사용자 모드 복귀'를 누를 때 한다.
- *   - 연결이 돌아와도 자동으로 풀지 않는다(요청서 2-3).
+ *   - 대기 중에 통신만 끊긴 잠금(network, AUTO_DETAILS)은 다시 연결되고 로봇 '대기'가 3초 이어지면 자동으로 푼다
+ *     (12/16 사용자 결정, 요청서 2-3에서 바꿈). 쓰는 중·보내는 순간·관리자 동작 중에 끊긴 것과 나머지 사유는 자동으로 풀지 않는다.
  *   - PyQt 관리자 '복구 > 관람객 화면 잠금 풀기'로 서버(DB) 잠금이 풀리면, 잠긴 동안 3초마다 서버를 확인해 화면도 푼다
  *     (12/15 QA: 전에는 서버만 풀리고 관람객 화면은 계속 잠겨 있었음). 서버에 아직 안 올라간 잠금(synced=false)은 건드리지 않음.
  *
@@ -30,6 +31,9 @@ HS.lock = (function () {
     write_failed: { ko: '작성 실패',             en: 'Writing failed' },
     server:       { ko: 'DB 서버 연결 끊김',      en: 'Server connection lost' },
   };
+  // 자동으로 풀어도 되는 통신 끊김의 detail (대기 중에만 이 문구로 잠근다 → app.js lockNetwork)
+  const AUTO_DETAILS = ['rosbridge 연결 끊김', '시작 후 rosbridge 연결 실패'];
+  const autoReleasable = () => state.locked && state.reason === 'network' && AUTO_DETAILS.includes(state.detail) && !state.hold;
   const reasonText = (code) => REASONS[code] || { ko: code, en: '' };
 
   let state = { locked: false, reason: '', detail: '', since: null, synced: true };
@@ -45,11 +49,14 @@ HS.lock = (function () {
   /** 시작할 때: localStorage와 DB 중 하나라도 잠겨 있으면 잠금 상태로 시작한다. */
   async function init() {
     const local = loadLocal();
-    if (local && local.locked) state = local;
+    if (local && local.locked) state = { ...local };
     try {
       const remote = await HS.api.getLock();
       if (remote.locked) {
-        state = { locked: true, reason: remote.reason, detail: remote.detail, since: remote.since, synced: true };
+        const hold = !!(local && local.hold && local.since === remote.since);
+        state = { locked: true, reason: remote.reason, detail: remote.detail, since: remote.since, synced: true, hold };
+      } else if (state.locked && state.synced) {
+        state = { locked: false, reason: '', detail: '', since: null, synced: true };   // 서버에서 이미 풀린 예전 잠금 (12/16)
       } else if (state.locked) {
         await syncToServer();          // 로컬에만 있던 잠금(서버 꺼져 있을 때 생긴 것)을 DB에 올림
       }
@@ -77,13 +84,17 @@ HS.lock = (function () {
   }
 
   /** 서버가 꺼져 있던 동안 생긴 잠금을 DB 오류 기록에 남긴다. */
-  async function syncToServer() {
-    if (!state.locked || state.synced) return;
-    try {
-      await HS.api.setLock(state.reason, state.detail, state.since);
-      state.synced = true;
-      saveLocal();
-    } catch (_) {}
+  let syncing = null;                        // 보내는 중이면 같이 기다림 (두 번 보내면 해제 뒤에 다시 잠길 수 있음)
+  function syncToServer() {
+    if (!state.locked || state.synced) return Promise.resolve();
+    if (!syncing) {
+      const target = state;
+      syncing = HS.api.setLock(target.reason, target.detail, target.since)
+        .then(() => { target.synced = true; if (state === target) saveLocal(); })
+        .catch(() => {})
+        .finally(() => { syncing = null; });
+    }
+    return syncing;
   }
 
   /**
@@ -92,7 +103,11 @@ HS.lock = (function () {
    * @param {string} detail  추가 설명 (기록용)
    */
   function lock(reason, detail = '') {
-    if (state.locked) return;
+    if (state.locked) {
+      // 통신 끊김으로 잠긴 동안 로봇 쪽 문제가 새로 생기면 자동으로 풀지 않는다 (서버 꺼짐·응답 없음은 껐다 켤 때 같이 생김)
+      if (!['network', 'server', 'robot_silent'].includes(reason) && !state.hold) { state.hold = true; saveLocal(); refreshOverlay(); }
+      return;
+    }
     state = { locked: true, reason, detail, since: HS.ui.nowStr(), synced: false };
     saveLocal();
     console.warn('[lock] 잠금:', reason, detail);
@@ -111,6 +126,20 @@ HS.lock = (function () {
     return true;
   }
 
+  /** 다시 연결된 뒤 app.js가 부름: 자동으로 풀 수 있는 잠금이면 풀고 첫 화면으로. */
+  let releasing = false;
+  async function autoRelease() {
+    if (releasing || !autoReleasable() || HS.app.mode() !== 'user') return;
+    releasing = true;
+    try {
+      await syncToServer();                  // 서버가 꺼져 있던 동안 생긴 잠금도 오류 기록에 남긴 뒤 푼다
+      if (!state.synced || !autoReleasable() || !(await release())) return;
+      console.info('[lock] 다시 연결되어 자동으로 풀림');
+      HS.app.go('home');
+      HS.ui.toast('로봇과 다시 연결됐어요 · Reconnected');
+    } finally { releasing = false; }
+  }
+
   /** 지금 화면 모드에 맞게 잠금 창을 보이거나 숨긴다 (관리자 화면에서는 숨김). */
   function refreshOverlay() {
     const show = state.locked && HS.app.mode() === 'user';
@@ -120,6 +149,7 @@ HS.lock = (function () {
       $('#lockReason').textContent = `사유: ${r.ko}`;
       $('#lockReasonEn').textContent = r.en ? `Reason: ${r.en}` : '';
       $('#lockMsg').textContent = '';
+      $('#lockAuto').hidden = !autoReleasable();
       $('#lockPw').value = '';
       closePin();
     }
@@ -212,7 +242,7 @@ HS.lock = (function () {
   }
 
   return {
-    init, lock, release, refreshOverlay, syncToServer, reasonText,
+    init, lock, release, autoReleasable, autoRelease, refreshOverlay, syncToServer, reasonText,
     onLock: (fn) => listeners.push(fn),
     isLocked: () => state.locked,
     state: () => ({ ...state }),

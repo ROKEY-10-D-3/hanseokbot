@@ -37,6 +37,8 @@ HS.screens.name = (function () {
       if (!v.ok && text) err = `${v.msg} · ${v.msgEn}`;
     }
     $('#nameErr').textContent = err;
+    $('#nameInput').classList.toggle('bad', !!err && kind !== 'english');
+    $('#nameKo').classList.toggle('bad', !!err && kind === 'english');
     $('#nameOk').disabled = !ok;
 
     const showKo = (kind === 'english') ? text : (kind === 'korean' ? text : '');

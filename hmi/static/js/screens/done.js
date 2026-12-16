@@ -21,6 +21,7 @@ HS.screens.done = (function () {
         if (paper?.querySelector('.chg') && HS.writing.recentDone()?.job === job) {
           const svg = paper.cloneNode(true);
           svg.classList.remove('fade');
+          svg.querySelectorAll('.ghost').forEach(g => g.remove());
           svg.querySelectorAll('.current').forEach(cell => cell.classList.remove('current'));
           $('#donePaper').classList.remove('empty');
           $('#donePaper').replaceChildren(svg);

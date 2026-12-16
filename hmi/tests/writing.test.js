@@ -9,11 +9,13 @@ function setup(saved) {
   const events = {}, sent = [], logs = [], screens = [], timers = [];
   let pens = 0;
   const elements = {};
+  let clock = 1000, frame = null;
+  const env = { advance(ms) { clock += ms; const f = frame; frame = null; f && f(); } };
   const groups = [];
   const HS = {
     CONFIG: { WRITE_TIMEOUT_MS: 10000 },
-    ui: { $: key => elements[key] ??= { style: {} },
-      $$: (key, root) => key === '#writePaper .chg' ? groups : root || [], toast() {} },
+    ui: { $: key => elements[key] ??= { style: {}, classList: { toggle() {} } },
+      $$: (key, root) => key === '#writePaper .chg' ? groups : root || [], toast() {}, setPaper() {}, proverbKindLabel: k => k },
     hangul: { countChars: t => t.length },
     lock: { onLock: f => events.lock = f, isLocked: () => false, reasonText: reason => ({ ko: reason }),
       lock: reason => events.lock({ reason }) },
@@ -24,10 +26,12 @@ function setup(saved) {
     api: { startLog: async () => ({ id: 1 }), finishLog: (...args) => logs.push(args),
       penIncrement: async () => ({ count: ++pens }) },
   };
-  vm.runInNewContext(source, { window: { HS }, HS, clearTimeout() {},
+  class FakeDate extends Date { static now() { return saved ? Date.now() : clock; } }
+  vm.runInNewContext(source, { window: { HS }, HS, clearTimeout() {}, console, Date: FakeDate,
+    requestAnimationFrame: f => { frame = f; return 1; }, cancelAnimationFrame: () => { frame = null; },
     setTimeout: (f, ms) => { if (ms === 700) timers.push(f); if (ms === 3000) events.idle = f; return ms; },
     localStorage: { getItem: k => k === 'hanseokbot.job' ? JSON.stringify(saved) : null, setItem() {}, removeItem() {} } });
-  return { HS, events, sent, logs, screens, timers, groups, elements, pens: () => pens };
+  return { HS, events, sent, logs, screens, timers, groups, elements, env, pens: () => pens };
 }
 
 test('새로고침 후 대기 신호만 왔을 때 성공이나 사용 횟수를 추정하지 않음', () => {
@@ -140,4 +144,50 @@ test('초상화 요청은 기록 번호를 유지하고 거절되면 붓펜을 �
   assert.equal(logs[0][1], 'failed');
   assert.equal(pens(), 0);
   assert.equal(HS.writing.busy(), false);
+});
+
+test('긋는 중인 획을 대략의 시간에 맞춰 그리고 완료 신호로 다음 획으로 넘어감', async () => {
+  const { HS, events, groups, env } = setup();
+  const parts = [0, 0], classes = [new Set(), new Set()];
+  const g = parts.map((_, i) => ({ i, classList: { toggle: (c, on) => classes[i][on ? 'add' : 'delete'](c) } }));
+  HS.paper = { render() {}, strokeLength: () => 12, drawPart: (el, f) => { parts[el.i] = f; } };
+  HS.api.textPreview = async () => ({ chars: [[]], timing: { speed: 6, pre_s: 1, post_s: 1 } });
+  HS.screens.writing.enter({ text: '가' });
+  await new Promise(r => setImmediate(r));
+  groups.push(g);
+  await HS.writing.start({ text: '가' });
+  const d = { text: '가', state: 'WRITE', strokes: 2, stroke: 0 };
+  events.detail(d);
+  env.advance(2000);                              // 내리기 1초 + 긋기 2초 중 1초
+  assert.equal(parts[0], 0.5);
+  events.detail({ ...d, paused: true });
+  env.advance(5000);                              // 일시정지 동안 멈춤
+  assert.equal(parts[0], 0.5);
+  events.detail(d);
+  env.advance(9000);                              // 먼저 다 그리면 완료 신호를 기다림
+  assert.equal(parts[0], 1);
+  assert.ok(!classes[0].has('inked'));
+  events.detail({ ...d, stroke: 1 });
+  assert.ok(classes[0].has('inked'));
+  assert.ok(classes[1].has('drawing') && !classes[1].has('inked'));
+  assert.equal(parts[1], 0);
+  events.done(true);
+  assert.ok(classes[1].has('inked') && !classes[1].has('drawing'));
+});
+
+test('그리기 효과가 오류를 내도 진행과 완료 기록은 계속됨', async () => {
+  const { HS, events, groups, logs, elements } = setup();
+  HS.paper = { render() {} };                      // 예전 paper.js: strokeLength·drawPart 없음
+  HS.api.textPreview = async () => ({ chars: [[]], timing: { speed: 6, pre_s: 1, post_s: 1 } });
+  HS.screens.writing.enter({ text: '가' });
+  await new Promise(r => setImmediate(r));
+  const ink = [false, false];
+  groups.push(ink.map((_, i) => ({ classList: { toggle: (c, on) => { if (c === 'inked') ink[i] = on; } } })));
+  await HS.writing.start({ text: '가' });
+  events.detail({ text: '가', state: 'WRITE', strokes: 2, stroke: 0 });
+  events.detail({ text: '가', state: 'WRITE', strokes: 2, stroke: 1 });
+  assert.deepEqual(ink, [true, false]);
+  assert.match(elements['#writeCount'].textContent, /1 \/ 2획/);
+  events.done(true);
+  assert.deepEqual(logs, [[1, 'done', '']]);
 });

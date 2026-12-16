@@ -303,6 +303,14 @@ def test_write_stroke_order(writer):
     assert r.lines[0][0] == 'travel' and r.lines[1] == (0, 0, 1) and r.lines[-1][:2] == (2, 0)
 
 
+def test_write_dot_presses_straight_down(writer):           # 12/16 초상화 얼굴 점: 스플라인 없이 눌렀다 들기
+    D = FakeD([])
+    io = real_io(D, writer)
+    io.write_stroke(((5, 5, 1), [(5, 5, 0)], (5, 5, 1)), lambda: None)
+    assert not any(isinstance(c, tuple) for c in D.calls)      # amovesx 없음
+    assert [p[:3] for p in io.r.lines[1:4]] == [(5, 5, 1), (5, 5, 0), (5, 5, 1)]
+
+
 def test_external_stop_mid_move_is_caught(writer):
     # 2차 QA: 노드 밖에서 move_stop → movel이 예외 없이 일찍 돌아옴 → 다음 획을 쓰러 가면 안 됨
     D = FakeD([2, 0])
@@ -762,6 +770,8 @@ def test_text_preview_strokes_match_plan(writer):          # 12/15: 작성 중 �
     pts = [p for c in pv for st in c for p in st]
     assert all(0 <= p[0] <= 210 and 0 <= p[1] <= 148 for p in pts)
     assert max(p[2] for p in pts) > 0.5
+    t = writer.stroke_timing()                               # 화면이 긋는 중인 획을 그려 나갈 어림 시간
+    assert t['speed'] == writer.SPEED and t['pre_s'] > 0 and t['post_s'] > 0
 
 
 def test_warmup_on_practice_pad(writer, tmp_path, monkeypatch):

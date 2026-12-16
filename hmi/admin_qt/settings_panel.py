@@ -8,9 +8,11 @@
 from __future__ import annotations
 
 import sys
+import time
 from pathlib import Path
 
-from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QMessageBox,
+from PyQt5.QtCore import QEvent, QObject
+from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
                              QPushButton, QVBoxLayout, QWidget)
 
 _TOOLS = Path(__file__).resolve().parents[2] / "ros2_ws" / "tools"
@@ -40,13 +42,25 @@ def _set(d, path, v):
     d[ks[-1]] = v
 
 
+class NoWheel(QObject):
+    """숫자·고르기 칸 위에서 휠을 돌려도 값이 안 바뀌고 화면만 스크롤되게 (12/16: 스크롤하다 진입 거리가 0.5 → 0.1로 바뀐 듯)."""
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == QEvent.Wheel:
+            ev.ignore()                                # 안 받은 것으로 → 바깥 스크롤 영역으로 넘어감
+            return True
+        return False
+
+
+CHANGED = "background:#fff3cd; border:2px solid #d9822b; font-weight:700"   # 저장 전 바뀐 칸
+
+
 class OptionsPanel(QWidget):
     def __init__(self, win=None, options_path=None, ws_path=None):
         super().__init__()
         self.win = win
         self.opt_path = Path(options_path or O.OPTIONS_JSON)
         self.ws_path = Path(ws_path or WS_JSON)
-        self.ask = self._ask                       # 테스트에서 바꿔 끼움
         v = QVBoxLayout(self)
         v.setSpacing(10)
 
@@ -98,12 +112,14 @@ class OptionsPanel(QWidget):
         self.btn_reload.clicked.connect(self.load)
         self.btn_default = QPushButton("글씨 옵션 기본값으로")
         self.btn_default.clicked.connect(self.set_defaults)
-        self.btn_save = QPushButton("저장 (확인 후)")
+        self.btn_save = QPushButton("저장")
         self.btn_save.setProperty("kind", "primary")
         self.btn_save.clicked.connect(self.save)
         row.addWidget(self.btn_reload)
         row.addWidget(self.btn_default)
         row.addStretch(1)
+        self.lb_saved = QLabel("")                  # 저장 결과는 확인 창 없이 버튼 옆에 (12/16)
+        row.addWidget(self.lb_saved)
         row.addWidget(self.btn_save)
         v.addLayout(row)
         self.lb_msg = QLabel("저장하면 <b>다음 글씨부터</b> 적용됩니다(로봇 노드·write_text.py 모두). 단, 붓펜 길이와 '예전 수직 잡기'는 붓펜 잡는 높이가 바뀌어 로봇 노드를 다시 켜야 적용되고, '길들이기 선 긋기'는 write_text.py에만 해당합니다(노드는 늘 그음).")
@@ -111,6 +127,11 @@ class OptionsPanel(QWidget):
         self.lb_msg.setWordWrap(True)
         v.addWidget(self.lb_msg)
         v.addStretch(1)
+        self.no_wheel = NoWheel(self)
+        for w in [*self.inputs.values(), *self.pen_inputs.values()]:
+            w.installEventFilter(self.no_wheel)
+            sig = (w.toggled if isinstance(w, QCheckBox) else w.currentTextChanged if isinstance(w, QComboBox) else w.valueChanged)
+            sig.connect(lambda *_: self.mark_changed())
         self.load()
 
     # ───────── 값 ─────────
@@ -141,7 +162,15 @@ class OptionsPanel(QWidget):
     def pen_values(self) -> dict:
         return {p: round(w.value(), 3) for p, w in self.pen_inputs.items()}
 
-    def load(self):
+    def load(self, *_):
+        self.loading = True                        # 값을 채우는 동안은 색 표시 안 함
+        try:
+            self._load()
+        finally:
+            self.loading = False
+        self.mark_changed()
+
+    def _load(self):
         self.cur = O.load_options(self.opt_path, warn=lambda m: None)
         for k, val in self.cur.items():
             self._put(k, val)
@@ -157,20 +186,25 @@ class OptionsPanel(QWidget):
         self.lb_pen.setText(f"0점 측정 {pz.get('measured', '-')}" + (" · 높이를 다시 재서 0점을 다시 재야 함(stale)" if pz.get("stale") else "")
                             + f" · 붓펜 길이 측정 {(self.ws.get('pen') or {}).get('measured', '-')}")
 
+    def mark_changed(self):
+        """파일 값과 다른 칸을 색으로 (저장 전에 무엇이 바뀌는지 보이게)."""
+        if self.loading:
+            return
+        d_opt, d_pen = self.diff()
+        for changed, inputs in ((d_opt, self.inputs), (d_pen, self.pen_inputs)):
+            for k, w in inputs.items():
+                w.setStyleSheet(CHANGED if k in changed else "")
+        n = len(d_opt) + len(d_pen)
+        self.show_saved(f"바뀐 값 {n}개 · 저장 전" if n else "", "#b45f06")
+
     def set_defaults(self):
         for k, val in O.defaults().items():
             self._put(k, val)
 
     # ───────── 저장 ─────────
-    @staticmethod
-    def _ask(title, text):
-        box = QMessageBox(QMessageBox.Question, title, title)
-        box.setInformativeText(text)
-        yes = box.addButton("저장", QMessageBox.AcceptRole)
-        box.addButton("취소", QMessageBox.RejectRole)
-        box.setDefaultButton(box.buttons()[-1])
-        box.exec_()
-        return box.clickedButton() is yes
+    def show_saved(self, text, color="#2e7d32"):
+        self.lb_saved.setText(text)
+        self.lb_saved.setStyleSheet(f"color:{color}; font-weight:700")
 
     def diff(self):
         new, newp = self.values(), self.pen_values()
@@ -181,15 +215,15 @@ class OptionsPanel(QWidget):
     def save(self):
         d_opt, d_pen = self.diff()
         if not d_opt and not d_pen:
-            self.lb_msg.setText("바뀐 값이 없습니다.")
+            self.show_saved("바뀐 값이 없습니다", "#757575")
             return False
         lines = [f"{O.SCHEMA[k][4]}: {a} → {b}" for k, (a, b) in d_opt.items()]
         lines += [f"{PEN[p][3]}: {a} → {b}" for p, (a, b) in d_pen.items()]
-        if not self.ask("설정을 저장할까요?", "\n".join(lines) + "\n\n이전 파일은 config/history/에 남습니다."):
-            return False
         try:
             if d_opt:
-                O.save_options(self.values(), path=self.opt_path, note="PyQt 관리자")
+                # 바뀐 값만 지금 파일 위에 (창을 연 뒤 파일이 바뀌었어도 예전 값으로 덮지 않게)
+                opts = {**O.load_options(self.opt_path, warn=lambda m: None), **{k: b for k, (_, b) in d_opt.items()}}
+                O.save_options(opts, path=self.opt_path, note="PyQt 관리자")
             if d_pen:
                 ws = W.load(self.ws_path)
                 for p, (_, b) in d_pen.items():
@@ -197,10 +231,12 @@ class OptionsPanel(QWidget):
                 ws.setdefault("pen_zero", {})["edited_by"] = "PyQt 관리자 (손으로 맞춤)"
                 W.save(self.ws_path, ws, self.ws_path.parent / "history")
         except (ValueError, OSError) as e:
+            self.show_saved("저장 실패", "#c62828")
             self.lb_msg.setText(f"저장 실패: {e}")
             return False
         if self.win is not None:
             self.win.add_log("info", "ok", "설정 저장: " + "; ".join(lines)[:200])
-        self.lb_msg.setText("저장했습니다: " + "; ".join(lines)[:200] + " — 다음 글씨부터 적용")
+        self.lb_msg.setText("저장한 값: " + "; ".join(lines)[:200] + " — 다음 글씨부터 적용")
         self.load()
+        self.show_saved(f"✓ 저장되었습니다 {time.strftime('%H:%M:%S')}")
         return True

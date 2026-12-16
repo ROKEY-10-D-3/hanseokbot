@@ -168,6 +168,55 @@ HS.paper = (function () {
     return e;
   };
 
+  /** 획 하나(점마다 폭이 다름)를 선분들로. 폭 0 = 붓이 떠 있는 구간이라 그리지 않음 */
+  function addSegments(g, st) {
+    for (let i = 1; i < st.length; i++) {
+      const w = (st[i - 1][2] + st[i][2]) / 2;
+      if (w <= 0) continue;
+      g.appendChild(el('line', { x1: st[i - 1][0], y1: st[i - 1][1], x2: st[i][0], y2: st[i][1], 'stroke-width': w.toFixed(2) }));
+    }
+  }
+
+  /**
+   * 흐린 밑글씨: 먹 묶음을 복사한다. 투명도는 묶음 전체에 한 번만 (base.css .ghost).
+   */
+  function ghostOf(ink, kind = '') {
+    const g = ink.cloneNode(true);
+    g.setAttribute('class', `ghost ${kind}`.trim());
+    g.querySelectorAll('[class]').forEach((e) => e.removeAttribute('class'));   // 진행 표시(.pst 찾기)에 안 걸리게
+    return g;
+  }
+
+  /** 획 묶음의 길이 [mm] */
+  const strokeLength = (g) => segments(g).total;
+  function segments(g) {
+    if (!g._segs) {
+      let total = 0;
+      const list = [...g.querySelectorAll('line')].map((e) => {
+        const [x1, y1, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map((k) => Number(e.getAttribute(k)));
+        const s = { e, x1, y1, x2, y2, from: total, len: Math.hypot(x2 - x1, y2 - y1) };
+        total += s.len;
+        return s;
+      });
+      g._segs = { list, total };
+    }
+    return g._segs;
+  }
+
+  /** 획을 시작점부터 frac(0~1)만큼만 보인다 (작성 중 화면: 로봇이 긋는 중인 획) */
+  function drawPart(g, frac) {
+    const { list, total } = segments(g);
+    const at = total * Math.max(0, Math.min(1, frac));
+    list.forEach((s) => {
+      const k = frac >= 1 ? 1 : s.len ? Math.min(1, (at - s.from) / s.len) : (at > s.from ? 1 : 0);
+      s.e.style.display = k > 0 ? '' : 'none';
+      if (k > 0) {
+        s.e.setAttribute('x2', s.x1 + (s.x2 - s.x1) * k);
+        s.e.setAttribute('y2', s.y1 + (s.y2 - s.y1) * k);
+      }
+    });
+  }
+
   function render(box, text, opts = {}) {
     const { guides = 'light', fade = false, bad = [] } = opts;
     const L = layout();
@@ -211,15 +260,12 @@ HS.paper = (function () {
         const cg = el('g', { class: 'chg' });
         chr.forEach((st) => {
           const g = el('g', { class: 'pst' });
-          for (let i = 1; i < st.length; i++) {
-            const w = (st[i - 1][2] + st[i][2]) / 2;
-            if (w <= 0) continue;
-            g.appendChild(el('line', { x1: st[i - 1][0], y1: st[i - 1][1], x2: st[i][0], y2: st[i][1], 'stroke-width': w.toFixed(2) }));
-          }
+          addSegments(g, st);
           cg.appendChild(g);
         });
         ink.appendChild(cg);
       });
+      if (fade) svg.appendChild(ghostOf(ink, 'fill'));       // 아직 안 쓴 글자: 옅은 한 가지 색, 외곽선 없음 (12/16)
       svg.appendChild(ink);
       box.appendChild(svg);
       return;
@@ -265,14 +311,11 @@ HS.paper = (function () {
         job.preview.forEach((group) => {
           const g = el('g', { class: 'pst' });
           group.forEach((st) => {
-            for (let i = 1; i < st.length; i++) {
-              const w = (st[i - 1][2] + st[i][2]) / 2;
-              if (w <= 0) continue;
-              g.appendChild(el('line', { x1: st[i - 1][0], y1: st[i - 1][1], x2: st[i][0], y2: st[i][1], 'stroke-width': w.toFixed(2) }));
-            }
+            addSegments(g, st);
           });
           ink.appendChild(g);
         });
+        if (fade) svg.appendChild(ghostOf(ink));
         svg.appendChild(ink);
         box.appendChild(svg);
         return;
@@ -281,6 +324,7 @@ HS.paper = (function () {
         const w = st.reduce((a, p) => a + p[2], 0) / st.length;
         ink.appendChild(el('polyline', { class: 'pst', points: st.map((p) => `${p[0]},${p[1]}`).join(' '), 'stroke-width': w.toFixed(2) }));
       });
+      if (fade) svg.appendChild(ghostOf(ink));              // 이름 글자(.ch)는 글꼴이라 CSS로 흐리게
       job.name.cells.forEach((c) => ink.appendChild(el('text', {
         class: 'ch', x: c.x + c.size / 2, y: c.y + 0.88 * c.size, 'font-size': c.size, 'text-anchor': 'middle',
       }, c.ch)));
@@ -300,5 +344,5 @@ HS.paper = (function () {
     } catch (_) { /* 파일 없음: config.js 값 사용 */ }
   }
 
-  return { layout, arrange, countCells, clean, render, renderPortrait, load };
+  return { layout, arrange, countCells, clean, render, renderPortrait, load, drawPart, strokeLength };
 })();

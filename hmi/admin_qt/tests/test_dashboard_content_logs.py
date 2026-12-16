@@ -206,14 +206,11 @@ def make_dash(api, pen=100):
     return p
 
 
-def test_recording_setting_requires_confirmation():
+def test_recording_setting_toggles_without_popup():
     api = FakeApi()
     p = make_dash(api)
     p.refresh()
-    p.confirm = lambda *_: False
-    p.btn_record.click()
-    assert api.recording
-    p.confirm = lambda *_: True
+    p.confirm = lambda *_: pytest.fail("확인 창을 띄우지 않아야 함")
     p.btn_record.click()
     assert not api.recording and "OFF" in p.btn_record.text()
     p.btn_record.click()

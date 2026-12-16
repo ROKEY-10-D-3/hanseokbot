@@ -229,7 +229,8 @@ class AdminWindow(QMainWindow):
         self.timed_out = set()        # 응답 없음으로 끝낸 명령 id
         self.stop_waiting = None      # 정지 서비스 응답 대기 타이머
         self.confirm_hook = None      # 테스트용: 복구 확인 창 대신 부를 함수 (None이면 확인 창)
-        self.setWindowTitle("한석봇 관리자" + (" [시뮬레이션]" if sim else ""))
+        mode = {"fake": " [가짜 로봇 모드]", "virtual": " [가상 로봇 모드]"}.get(os.environ.get("HANSEOKBOT_MODE", ""), "")
+        self.setWindowTitle("한석봇 관리자" + (" [시뮬레이션]" if sim else mode))
         self.setStyleSheet(STYLE)
         self._build()
 
@@ -498,12 +499,7 @@ class AdminWindow(QMainWindow):
 
     def show_log_row(self, row, _col=0):
         cells = [self.table.item(row, c).text() if self.table.item(row, c) else "" for c in range(4)]
-        box = QMessageBox(self)
-        box.setWindowTitle("명령 기록")
-        box.setText(f"{cells[0]}  {cells[1]}  [{cells[2]}]")
-        box.setInformativeText(cells[3] or "(메모 없음)")
-        box.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        box.exec_()
+        self.statusBar().showMessage(f"{cells[0]}  {cells[1]}  [{cells[2]}]  {cells[3] or '(메모 없음)'}", 30000)   # 창 대신 아래 줄 (12/16)
 
     def open_log_file(self):
         from PyQt5.QtCore import QUrl
@@ -896,11 +892,8 @@ class AdminWindow(QMainWindow):
             self.logs.refresh()
 
     def closeEvent(self, ev):
-        if self.pending and QMessageBox.question(
-                self, "닫을까요?", f"'{config.LABEL.get(self.pending['cmd'])}' 결과를 기다리는 중입니다. 그래도 닫을까요?\n"
-                "(로봇은 동작을 계속합니다. 멈추려면 정지를 누르세요)") != QMessageBox.Yes:
-            ev.ignore()
-            return
+        if self.pending:                              # 묻지 않고 닫음 (12/16). 로봇은 하던 동작을 계속한다
+            self.flog.info(f"'{config.LABEL.get(self.pending['cmd'])}' 결과를 기다리는 중에 창을 닫음")
         if self.calib.running():
             self.calib.proc.kill()
         self.poll.stop()

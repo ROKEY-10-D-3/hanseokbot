@@ -21,7 +21,9 @@ STROKES_PER_CHAR = 3        # 글자 하나를 획 3개로 나눔 (진행률은 
 
 class SimIO:
     def __init__(self, char_sec=1.5, admin_sec=None, warmup_sec=0.5, tick=0.05, pen_in_hand=False,
-                 reconnect_after=2.0, log=print):
+                 reconnect_after=2.0, log=print, stroke_counts=None):
+        """stroke_counts(text) → 공백 뺀 글자별 획 수. 주면 화면 획 미리보기와 획 번호가 맞는다 (없으면 글자마다 3획)."""
+        self.stroke_counts = stroke_counts
         self.char_sec = char_sec
         self.admin_sec = dict(ADMIN_SEC, **(admin_sec or {}))
         self.warmup_sec = warmup_sec
@@ -64,7 +66,16 @@ class SimIO:
 
     def plan(self, text):
         self._maybe_fail('plan')
-        return F.Plan(text, [(c, [(c, k) for k in range(STROKES_PER_CHAR)]) for c in text if c != ' '])
+        chars = [c for c in text if c != ' ']
+        counts = None
+        if self.stroke_counts is not None:
+            try:
+                counts = self.stroke_counts(text)
+            except Exception as e:  # noqa: BLE001 - 글자 데이터가 없어도 가짜 로봇은 돈다
+                self.log(f'[가짜] 글자 획 수를 못 읽음 → 글자마다 {STROKES_PER_CHAR}획: {e}')
+        if not counts or len(counts) != len(chars) or not all(counts):
+            counts = [STROKES_PER_CHAR] * len(chars)
+        return F.Plan(text, [(c, [(c, k, n) for k in range(n)]) for c, n in zip(chars, counts)])
 
     def plan_portrait(self, job):
         """붓 초상화 흉내: 초상화 획마다 1묶음(획 1개), 이름 글자마다 1묶음. 진행률 = 1 … job total."""
@@ -89,7 +100,8 @@ class SimIO:
 
     def write_stroke(self, stroke, check):
         self._maybe_fail('stroke')
-        self._wait(self.char_sec / STROKES_PER_CHAR, check)
+        n = stroke[2] if len(stroke) > 2 else STROKES_PER_CHAR      # 글자당 시간은 획 수와 상관없이 char_sec
+        self._wait(self.char_sec / n, check)
 
     def place(self, check):
         self._maybe_fail('place')

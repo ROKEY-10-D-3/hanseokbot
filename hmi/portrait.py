@@ -220,13 +220,15 @@ def robot_preview(job: dict):
 
 
 def text_preview(text: str):
-    """글씨 작성 중 화면용: 로봇이 쓸 글자별·획별 먹 (robot_io.Writer.text_preview). 못 만들면 None (화면은 글꼴로)."""
+    """글씨 작성 중 화면용: (로봇이 쓸 글자별·획별 먹, 획 시간 어림값)
+    (robot_io.Writer.text_preview·stroke_timing). 못 만들면 (None, None) (화면은 글꼴로)."""
     try:
         with _wlock:
-            return _robot_writer().text_preview(text)
+            w = _robot_writer()
+            return w.text_preview(text), w.stroke_timing()
     except Exception as e:                       # noqa: BLE001
         print(f"[text] 획 미리보기 못 만듦 (글꼴로 그림): {type(e).__name__}: {e}")
-        return None
+        return None, None
 
 
 def convert(data: bytes, name: str, direction: str | None = None) -> dict:

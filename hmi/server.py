@@ -52,8 +52,20 @@ LOG_DIR = Path(os.environ.get("HANSEOKBOT_LOG_DIR") or HERE / "logs")
 
 app = FastAPI(title="한석봇 HMI", docs_url="/api/docs", redoc_url=None)
 
+
+@app.middleware("http")
+async def no_stale_files(request, call_next):
+    """화면 파일은 쓸 때마다 바뀌었는지 확인하게 한다. 없으면 브라우저가 예전 js와 새 js를 섞어 써서
+    작성 화면이 멈췄음 (12/16 실기). 안 바뀌었으면 304라 느려지지 않는다."""
+    res = await call_next(request)
+    res.headers.setdefault("Cache-Control", "no-cache")
+    return res
+
+
 # PyQt 관리자 앱(admin_qt): 웹 관리자 페이지에 들어가면 켜고 나가면 끈다. main()에서 --admin-qt로 모드를 정함
 # (ros: rclpy로 ROS 직접 통신 · sim: 가짜 로봇 · off: 안 켬). 환경변수 HANSEOKBOT_ADMIN_QT로도 지정 가능
+# 실행 모드 real / virtual / fake. bringup_all.launch.py가 넘긴다. 서버만 따로 켜면 비어 있음(화면에 "모드 미지정")
+RUN_MODE = os.environ.get("HANSEOKBOT_MODE", "")
 admin_qt = AdminQtLauncher(mode=os.environ.get("HANSEOKBOT_ADMIN_QT", "ros"), log_dir=LOG_DIR)
 
 
@@ -136,8 +148,8 @@ def _need(value: Optional[str], name: str) -> str:
 # ───────────────────────── 상태 확인 ─────────────────────────
 @app.get("/api/health")
 def health():
-    """화면이 서버가 살아 있는지 주기적으로 확인하는 용도."""
-    return {"ok": True}
+    """화면이 서버가 살아 있는지 주기적으로 확인하는 용도. mode = 실행 모드 (real이 아니면 화면 맨 위에 표시)."""
+    return {"ok": True, "mode": RUN_MODE}
 
 
 # ───────────────────────── 추천 문구 ─────────────────────────
@@ -376,11 +388,12 @@ app.include_router(portrait_api.router)
 @app.get("/api/text-preview")
 def text_preview(text: str):
     """작성 중 화면: 로봇이 쓸 글자별·획별 먹 (로봇 노드와 같은 계획, 12/15 획 단위 표시).
-    {"chars": [[stroke, ...], ...]} stroke = [[x, y, 폭 mm], ...] 종이 mm. 못 만들면 503 (화면은 글꼴로)."""
-    chars = portrait_api.portrait.text_preview(text[:200])
+    {"chars": [[stroke, ...], ...], "timing": {speed, pre_s, post_s}} stroke = [[x, y, 폭 mm], ...] 종이 mm,
+    timing = 획 하나에 걸리는 대략의 시간 (robot_io.Writer.stroke_timing). 못 만들면 503 (화면은 글꼴로)."""
+    chars, timing = portrait_api.portrait.text_preview(text[:200])
     if chars is None:
         raise HTTPException(503, "획 미리보기를 만들 수 없음")
-    return {"chars": chars}
+    return {"chars": chars, "timing": timing}
 
 
 # ───────────────────────── 영→한 번역 (오프라인) ─────────────────────────
