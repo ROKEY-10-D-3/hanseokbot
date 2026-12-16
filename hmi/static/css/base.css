@@ -122,9 +122,6 @@ button { font-family: inherit; font-size: inherit; color: inherit; cursor: point
 /* 흐린 밑글씨는 묶음(.ghost) 전체에 투명도를 한 번만 준다. 선분마다 반투명이면 겹친 이음매가 동그라미로 보임 (12/16) */
 .paper-svg .ghost { opacity: .11; }
 .paper-svg .ghost g, .paper-svg .ghost polyline { fill: none; stroke: var(--ink-deep); stroke-linecap: round; stroke-linejoin: round; }
-/* 글씨: 옅은 불투명 색 하나 (외곽선은 너무 튀어서 뺌, 12/16 사용자) */
-.paper-svg .ghost.fill { opacity: 1; }
-.paper-svg .ghost.fill g { stroke: #e0d8c8; }
 .paper-svg.fade .pst { opacity: 0; transition: opacity .9s ease; }
 .paper-svg.fade .pst.inked, .paper-svg.fade .pst.drawing { opacity: 1; }
 #writePaper .chg .pst { transition: none; }   /* 글씨 획은 writing.js가 시작점부터 그려 나감 */

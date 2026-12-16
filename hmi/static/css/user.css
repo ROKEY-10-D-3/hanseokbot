@@ -76,6 +76,7 @@
 #scr-writing .ink-glow { left: 492px; top: 351px; }
 .writing-stage { position: relative; }
 .write-paper, .done-paper { width: 100%; aspect-ratio: var(--a5); border: 0; outline: 1px solid var(--line); }
+#writePaper .guides { display: none; }   /* 작성 중에는 여백 점선·글자 칸 없이 종이와 글자만 (12/16 사용자) */
 .robot-arm { display: block; margin: 0 auto 20px; pointer-events: none; }
 .robot-arm .arm-fore { animation: dab 1.6s ease-in-out infinite; transform-origin: 560px 30px; }
 @keyframes dab { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-2.5deg); } }

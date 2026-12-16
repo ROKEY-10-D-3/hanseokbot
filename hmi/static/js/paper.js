@@ -180,9 +180,9 @@ HS.paper = (function () {
   /**
    * 흐린 밑글씨: 먹 묶음을 복사한다. 투명도는 묶음 전체에 한 번만 (base.css .ghost).
    */
-  function ghostOf(ink, kind = '') {
+  function ghostOf(ink) {
     const g = ink.cloneNode(true);
-    g.setAttribute('class', `ghost ${kind}`.trim());
+    g.setAttribute('class', 'ghost');
     g.querySelectorAll('[class]').forEach((e) => e.removeAttribute('class'));   // 진행 표시(.pst 찾기)에 안 걸리게
     return g;
   }
@@ -265,7 +265,7 @@ HS.paper = (function () {
         });
         ink.appendChild(cg);
       });
-      if (fade) svg.appendChild(ghostOf(ink, 'fill'));       // 아직 안 쓴 글자: 옅은 한 가지 색, 외곽선 없음 (12/16)
+      if (fade) svg.appendChild(ghostOf(ink));              // 아직 안 쓴 글자: 초상화와 같은 옅은 밑글씨 (외곽선 없음, 12/16)
       svg.appendChild(ink);
       box.appendChild(svg);
       return;
