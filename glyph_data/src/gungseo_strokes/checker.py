@@ -66,12 +66,18 @@ def _sweep_class(p):
     return 'other', a
 
 
-def sweep_order_errors(S):
+# R2·X1 예외 {(글자, 획 번호): 허용 하한 각도°}. 폰트 모양 때문에 바르게 그은 가로획이 −30°보다 가파른 곳만 (EVALUATION.md §1).
+# 벤 3획 = ㅂ 가운데 가로, 조선궁서체에서 약 −33°. 왼→오른이 맞음을 표준 획순과 그림으로 확인 (2026-12-16 사용자 결정).
+SLANTED_BAR = {('벤', 3): -40.0}
+
+
+def sweep_order_errors(S, slanted=()):
     """X1: a stroke going ↗ (no Hangul stroke does; reversed 삐침).
+    slanted: 0-based indices of checked bars exempt from X1 (SLANTED_BAR).
     X2: a ↘ stroke (파임) drawn before a ↙ stroke (삐침) it touches (one starts within 45 fu of the other's path)."""
     C = [_sweep_class(p) for p in S]; e = []
     for i, (k, _) in enumerate(C):
-        if k == 'up': e.append(f'X1 {i+1}획 ↗ 거꾸로 삐침')
+        if k == 'up' and i not in slanted: e.append(f'X1 {i+1}획 ↗ 거꾸로 삐침')
     for i, (ki, ai) in enumerate(C):
         if ki != 'pa': continue
         for j, (kj, aj) in enumerate(C):
@@ -205,7 +211,7 @@ def check_glyph(c, g, ref_n, warnings):
     if n > ref_n: err.append(f'R1 획 수 {n}>{ref_n}')
     elif n < ref_n: err.append(f'R1 획 수 {n}<{ref_n}')
 
-    closed = []
+    closed, slanted = [], set()
     for i, q in enumerate(Q):
         is_closed = len(q) > 2 and np.linalg.norm(q[-1] - q[0]) < 0.25 * max(L[i], 1)
         closed.append(is_closed)
@@ -214,7 +220,9 @@ def check_glyph(c, g, ref_n, warnings):
         # R2 direction of open strokes
         if not is_closed:
             a = ang(q[-1] - q[0])
-            if not (-30 <= a <= 170):
+            if SLANTED_BAR.get((c, i + 1), -30) <= a < -30:
+                slanted.add(i); info.append(f'R2·X1 예외 {i+1}획 기운 가로({a:.0f}°)')
+            elif not (-30 <= a <= 170):
                 err.append(f'R2 {i+1}획 거꾸로({a:.0f}°)')
             # R2b reversed piece: 100 fu window going up, or going left horizontally at the stroke start or
             # right after a straight downward run (stem turning back into a horizontal). A leftward tail that
@@ -332,7 +340,7 @@ def check_glyph(c, g, ref_n, warnings):
         err.append(f'X3 {k+1}획이 {m+1}획 모음 기둥을 가로지름')
     for k, _ in (hook_reversals(S)[:1] if set(ini + (fin or '')) & BAR_JAMO else []):
         err.append(f'X4 {k+1}획 가로획을 오른→왼으로 긋고 꺾어 내림')
-    err.extend(sweep_order_errors(S))
+    err.extend(sweep_order_errors(S, slanted))
     if warnings:
         info.append('R10 Tegaki 경고: ' + ';'.join(map(str, warnings))[:80])
     status = '오류' if err else ('검토' if rev else '통과')
