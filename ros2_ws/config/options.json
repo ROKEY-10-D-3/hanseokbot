@@ -1,8 +1,8 @@
 {
  "note": "글씨 기본 옵션. PyQt 관리자 보정·설정 탭 또는 직접 편집. 명령줄 옵션이 이 값보다 우선. 범위는 ros2_ws/tools/options_lib.py SCHEMA",
- "version": 4,
- "updated": "2026-12-15T21:36:51",
- "changed_by": "12/15 실기 '고양이 호랑': 0.3이면 ㅇ 약 1.2 mm로 곧은 획(약 1.45)보다 가늚 → 0.2",
+ "version": 6,
+ "updated": "2026-12-16T10:22:11",
+ "changed_by": "12/16 진입·이탈 거리 0.1 → 0.5 되돌림 (PyQt에서 의도치 않게 바뀐 값)",
  "write_text": {
   "speed": 6.0,
   "acc": 100.0,

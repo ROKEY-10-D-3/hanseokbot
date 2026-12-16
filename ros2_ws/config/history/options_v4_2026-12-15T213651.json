@@ -1,0 +1,25 @@
+{
+ "note": "글씨 기본 옵션. PyQt 관리자 보정·설정 탭 또는 직접 편집. 명령줄 옵션이 이 값보다 우선. 범위는 ros2_ws/tools/options_lib.py SCHEMA",
+ "version": 4,
+ "updated": "2026-12-15T21:36:51",
+ "changed_by": "12/15 실기 '고양이 호랑': 0.3이면 ㅇ 약 1.2 mm로 곧은 획(약 1.45)보다 가늚 → 0.2",
+ "write_text": {
+  "speed": 6.0,
+  "acc": 100.0,
+  "depth_min": 0.0,
+  "depth_max": null,
+  "lead_mm": 0.5,
+  "lift_mm": 3.0,
+  "start_slope": 0.5,
+  "end": "needle",
+  "needle_mm": 8.0,
+  "end_hold": 0.8,
+  "resample": 1.5,
+  "ring_slope": 1.0,
+  "curve_k": 0.2,
+  "cell_mm": null,
+  "warmup": true,
+  "warmup_depth": 1.0,
+  "vertical": false
+ }
+}

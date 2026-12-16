@@ -1,6 +1,6 @@
 {
- "version": 25,
- "updated": "2026-12-15T15:57:10",
+ "version": 26,
+ "updated": "2026-12-16T10:10:46",
  "workspace": {
   "origin": [
    463.64,
@@ -182,14 +182,15 @@
   }
  },
  "pen_zero": {
-  "offset_mm": -0.15,
+  "offset_mm": 0.0,
   "max_depth_mm": 2.2,
   "max_press_mm": 1.6,
   "measured": "2026-12-15 16:57",
   "tcp_at_measure": "GripperDA_v1",
   "pen_length_mm": 39.56,
   "grip": "tilt",
-  "note": "12/15 16:57 사용자 실기 조절 −0.6 → −0.15 (예전: 15:58 0점 0.0 + hover 0.6 → −0.6)"
+  "note": "12/15 16:57 사용자 실기 조절 −0.6 → −0.15 (예전: 15:58 0점 0.0 + hover 0.6 → −0.6)",
+  "edited_by": "PyQt 관리자 (손으로 맞춤)"
  },
  "remeasure": {
   "pen": "붓펜 교체·잡는 위치 변경 → pen 다음 zero",
