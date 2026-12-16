@@ -1,6 +1,7 @@
 """robot_io 시험 (로봇 없이): 경로 계산이 write_text와 같은지, 획 폴링이 정지·보호정지를 잡는지, 감시 판정.
 실제 DSR 호출·서비스 이름·힘 판정은 실기 확인 필요."""
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -628,7 +629,7 @@ def test_write_stroke_guard_only_on_strokes(writer):         # 길들이기 선�
     io.force_guard = (1.2, 0.1)
     seen = []
     orig = io._spline
-    io._spline = lambda pts, check, guard=None: (seen.append(guard), orig(pts, check))[1]
+    io._spline = lambda pts, check, guard=None, speed=None: (seen.append(guard), orig(pts, check))[1]
     st = ((0, 0, 1), [(0, 0, 0), (1, 0, 0)], (2, 0, 1))
     io.write_stroke(st, lambda: None)
     io.write_stroke(st, lambda: None, guard=False)
@@ -801,7 +802,7 @@ def test_smooth_air_between_strokes(writer, monkeypatch, case):
     io = real_io(d, writer)
     d.DR_LINE, d.DR_BASE = 1, 0
     io.r.air_segments = Robot.air_segments.__get__(io.r)
-    io.r.AIR_ARRIVE_MM = Robot.AIR_ARRIVE_MM
+    io.r.AIR_ARRIVE_MM, io.r.AIR_MIN_ACROSS_MM = Robot.AIR_ARRIVE_MM, Robot.AIR_MIN_ACROSS_MM
     first = ((0, 0, 1), [(1, 0, 0)], (2, 0, 1))
     second = ((12, 0, 1), [(13, 0, 0)], (14, 0, 1))
     io.write_stroke(first, lambda: None, lift=False)
@@ -845,3 +846,140 @@ def test_stop_between_spline_chunks_blocks_final_point(writer):
     with pytest.raises(F.StopRequested):
         io._spline([(i, 0, 0) for i in range(101)], check)
     assert not io.r.lines and d.calls == [('amovesx', 100)]
+
+
+def test_portrait_speed_only_for_drawing(writer):         # 12/16: 그림 획만 따로, 이름 글자는 글씨 속도
+    R = sys.modules[type(writer).__module__]
+    w = R.Writer(writer.cfg, writer.ws, glyphs=writer.glyphs, opts={'speed': 6.0, 'portrait_speed': 12.0})
+    job = portrait_job(w, [[[80, 60, 1.0], [95, 60, 1.0]], [[80, 70, 1.0], [95, 70, 1.0]]])
+    groups = w.plan_portrait(job).chars
+    assert {p.speed for _, sts in groups[:2] for p in sts} == {12.0}
+    assert {p.speed for _, sts in groups[2:] for p in sts} <= {None} and len(groups) > 2
+    assert R.Writer(writer.cfg, writer.ws, glyphs=writer.glyphs, opts={'speed': 7.0}).PORTRAIT_SPEED == 7.0     # 비우면 글씨와 같음
+
+
+def _air_io(writer, monkeypatch, motion):
+    from types import SimpleNamespace
+    from dsr_robot import Robot
+    monkeypatch.setitem(sys.modules, 'DR_common2', SimpleNamespace(posb=lambda kind, p, radius: (p, radius)))
+    d = FakeD(motion)
+    io = real_io(d, writer)
+    d.DR_LINE, d.DR_BASE = 1, 0
+    io.r.air_segments = Robot.air_segments.__get__(io.r)
+    io.r.AIR_ARRIVE_MM, io.r.AIR_MIN_ACROSS_MM = Robot.AIR_ARRIVE_MM, Robot.AIR_MIN_ACROSS_MM
+    return d, io
+
+
+def test_air_blend_radius_fits_short_hops(writer, monkeypatch):
+    # 12/16 실기 '응우엔' 8획: 옆 거리 3.99 mm에 반지름 2.0 → 알람 1205로 거부. 반지름 < 이웃 직선의 절반이어야 함
+    _, io = _air_io(writer, monkeypatch, [])
+    for across in (2.0, 3.0, 3.99, 4.0, 4.5, 30.0):
+        segs, _ = io.r.air_segments((0, 0, 1), (across, 0, 1), 5.0)
+        assert 0 < max(r for _, r in segs) < min(across, 5.0) / 2
+    assert io.r.air_segments((0, 0, 1), (30.0, 0, 1), 5.0)[0][0][1] == 2.0      # 넉넉하면 그대로 2 mm
+
+
+def test_air_refused_move_is_noticed_quickly(writer, monkeypatch):
+    d, io = _air_io(writer, monkeypatch, [])                  # check_motion이 계속 0 = 출발 안 함
+    io.NO_START_S = 0.1
+    io.r.pos = (0.0, 0.0, 1.0)
+    d.amoveb = lambda segs, **kw: 0                            # 거부했는데 성공을 돌려줌
+    t0 = time.monotonic()
+    with pytest.raises(F.RobotFault) as e:
+        io._smooth_transfer((0, 0, 1), (20, 0, 1), lambda: None)
+    assert '출발하지 않음' in e.value.msg and not e.value.can_move and time.monotonic() - t0 < 1.0
+
+
+def test_air_next_stroke_very_near_uses_plain_moves(writer, monkeypatch):
+    d, io = _air_io(writer, monkeypatch, [2, 0] * 6)
+    d.amoveb = lambda *a, **kw: pytest.fail('가까운 획은 둥근 이동을 쓰지 않음')
+    io.r.pos = (2.0, 0.0, 1.0)
+    io.write_stroke(((3, 0, 1), [(4, 0, 0)], (5, 0, 1)), lambda: None, previous=((0, 0, 1), [(1, 0, 0)], (2, 0, 1)))
+    assert io.r.lines[0][:3] == (2, 0, 1 + writer.safe)        # 먼저 위로
+
+
+def _pw(writer, **opts):
+    return R.Writer(writer.cfg, writer.ws, glyphs=writer.glyphs, opts=opts)
+
+
+def test_portrait_air_options_default_off(writer):         # 12/16: 켜지 않으면 예전 이동 그대로
+    job = portrait_job(writer)
+    assert all(p.air is None for _, sts in writer.plan_portrait(job).chars for p in sts)
+    w = _pw(writer, portrait_smooth_air=True)
+    assert {p.air for _, sts in w.plan_portrait(job).chars for p in sts} == {(writer.safe, 30.0, 100.0)}
+    w = _pw(writer, portrait_smooth_air=True, portrait_air_up_mm=3.0, portrait_air_speed=40.0, portrait_air_acc=200.0)
+    assert {p.air for _, sts in w.plan_portrait(job).chars for p in sts} == {(3.0, 40.0, 200.0)}
+    assert all(p.air is None for _, sts in w.plan('봇').chars for p in sts if hasattr(p, 'air'))
+
+
+def test_smooth_for_text_and_portrait_are_separate(writer):
+    d = FakeD([])
+    io = real_io(d, _pw(writer, portrait_smooth_air=True))
+    assert not io.smooth_for('text') and not io.smooth_for('portrait')        # 래퍼에 함수가 없음 → 예전 방식
+    d.amoveb = d.amovel = lambda *a, **kw: 0
+    assert not io.smooth_for('text') and io.smooth_for('portrait')
+    io.writer, io.smooth_air = writer, True
+    assert io.smooth_for('text') and not io.smooth_for('portrait')
+
+
+def test_portrait_side_acc_slows_only_bends(writer):
+    import math
+    arc = lambda r: [(r * math.cos(a), r * math.sin(a), 0.0) for a in [i * 1.05 / r for i in range(12)]]
+    assert R.bend_radius(arc(3.0)) == pytest.approx(3.0) and R.bend_radius([(0, 0), (5, 0), (9, 0)]) == math.inf
+    w = _pw(writer, speed=6.0, portrait_speed=20.0, portrait_side_acc=100.0)
+    assert w.portrait_speed([(0, 0), (5, 0), (9, 0)]) == 20.0                   # 곧으면 그대로
+    assert w.portrait_speed(arc(1.0)) == pytest.approx(10.0)                    # √(100 × 1)
+    assert w.portrait_speed(arc(0.2)) >= 6.0                                    # 글씨 속도보다 느려지지 않음
+    assert _pw(writer, portrait_speed=20.0).portrait_speed(arc(1.0)) == 20.0    # 기본 꺼짐
+
+
+def test_portrait_smooth_transfer_uses_its_air(writer, monkeypatch):
+    d, io = _air_io(writer, monkeypatch, [2, 0] * 4)
+    io.r.pos, sent = (2.0, 0.0, 1.0), []
+
+    def air(segs, **kw):
+        sent.append((segs, kw))
+        io.r.pos = (12, 0, 1)
+        return 0
+    d.amoveb = air
+    st = R.SpeedPath(((12, 0, 1), [(13, 0, 0)], (14, 0, 1)))
+    st.air = (3.0, 40.0, 200.0)
+    io.write_stroke(st, lambda: None, previous=((0, 0, 1), [(1, 0, 0)], (2, 0, 1)), lift=False)
+    segs, kw = sent[0]
+    assert (kw['vel'], kw['acc']) == (40.0, 200.0) and segs[0][0][2] == 4.0 and segs[0][1] < 1.5
+
+
+def test_portrait_near_hop_is_straight_and_checked(writer, monkeypatch):
+    d, io = _air_io(writer, monkeypatch, [2, 0] * 8)
+    d.amoveb = lambda *a, **kw: pytest.fail('가까운 획은 둥근 이동을 쓰지 않음')
+    sent = []
+
+    def amovel(p, **kw):
+        sent.append((p[:3], kw['vel'], kw['acc']))
+        io.r.pos = p[:3]
+        return 0
+    d.amovel, io.r.speeds = amovel, {'fine_l': (30, 60)}
+    st = R.SpeedPath(((3, 0, 1), [(4, 0, 0)], (5, 0, 1)))
+    st.air = (3.0, 40.0, 200.0)
+    prev = ((0, 0, 1), [(1, 0, 0)], (2, 0, 1))
+    io.r.pos = prev[2]
+    io.write_stroke(st, lambda: None, previous=prev, lift=False)
+    assert sent == [((2, 0, 4.0), 40.0, 200.0), ((3, 0, 4.0), 40.0, 200.0), ((3, 0, 1), 40.0, 200.0)]
+    io.r.pos, d.motion = prev[2], [2, 0] * 8
+    d.amovel = lambda p, **kw: 0                            # 안 움직였는데 성공이라고 답함
+    with pytest.raises(F.RobotFault) as e:
+        io.write_stroke(st, lambda: None, previous=prev, lift=False)
+    assert not e.value.can_move
+
+
+def test_portrait_low_air_stops_before_paper(writer, monkeypatch):     # 낮게 들면 이탈 한계도 드는 높이까지만
+    d, io = _air_io(writer, monkeypatch, [2, 2, 2, 0])
+    io.r.pos = (2.0, 0.0, 1.0)
+
+    def air(segs, **kw):
+        io.r.pos = (7, 0, -2.5)                             # 경로에서 3.5 mm 아래
+        return 0
+    d.amoveb = air
+    with pytest.raises(F.RobotFault) as e:
+        io._smooth_transfer((2, 0, 1), (12, 0, 1), lambda: None, (2.5, 30.0, 100.0))
+    assert '벗어나' in e.value.msg and not e.value.can_move

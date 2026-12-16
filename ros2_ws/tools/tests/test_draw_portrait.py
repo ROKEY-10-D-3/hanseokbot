@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 
+import math
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -99,3 +100,12 @@ def test_dot_is_pressed_not_drawn():                     # 12/16: 얼굴 점 = �
     lut = [{'depth_mm': 0.0, 'width_mm': 0.5}, {'depth_mm': 2.2, 'width_mm': 2.0}]
     (g,), = D.ink_preview(steps, w, lut, w['pen_zero']['offset_mm'])
     assert len(g) == 2 and g[0] == g[1] and g[0][2] > 0.5
+
+
+def test_portrait_points_close_but_long_stroke_not_split():      # 12/16: 점 간격 1.05 mm, 긴 획은 중간에 들지 않게
+    short = [[20 + 3 * math.cos(a / 8), 20 + 3 * math.sin(a / 8), 1.0] for a in range(26)]    # 반지름 3 mm 호 약 9.4 mm
+    long_ = [[x, 40, 1.0] for x in range(20, 121)]                                            # 100 mm
+    w = ws()
+    sts, owner = D.portrait_strokes(w, job([short, long_], []), lambda v: 0.5)
+    assert owner == [0, 1] and len(sts[0]) >= 8 and len(sts[1]) <= D.MAX_PTS
+    assert min(math.dist(a[:2], b[:2]) for s in sts for a, b in zip(s, s[1:])) >= 1.0

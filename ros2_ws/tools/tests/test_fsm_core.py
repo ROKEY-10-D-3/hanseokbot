@@ -20,6 +20,11 @@ class FakeIO:
         self.stroke_hook = stroke_hook
         self.reconnect = True
 
+    smooth_air = False
+
+    def smooth_for(self, kind):
+        return kind == 'text' and self.smooth_air
+
     def _f(self, name):
         self.calls.append(name)
         q = self.faults.get(name)
@@ -508,6 +513,17 @@ def test_smooth_air_only_links_strokes_in_same_text_job():
         fsm.run_once(0)
     assert calls == [('봇1', None, False), ('봇2', '봇1', True)] * 2
     assert r.of('done') == [True, True]
+
+
+def test_smooth_portrait_links_all_strokes():              # 12/16: 초상화는 자기 옵션으로 (이름 글자까지 이음)
+    fsm, io, r = make()
+    io.smooth_for = lambda kind: kind == 'portrait'
+    calls = []
+    io.write_stroke = lambda stroke, check, previous, lift: calls.append((previous, stroke, lift))
+    fsm.submit_portrait(pjob(total=5))
+    fsm.run_once(0)
+    assert calls[0][0] is None and all(b[0] == a[1] for a, b in zip(calls, calls[1:]))
+    assert [c[2] for c in calls] == [False] * (len(calls) - 1) + [True] and r.of('done') == [True]
 
 
 def test_smooth_air_stop_before_next_stroke():

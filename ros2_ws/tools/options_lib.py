@@ -39,7 +39,23 @@ SCHEMA = {
     'warmup':       ('bool', None, None, False, '길들이기 선 긋기', '쓰기 전 쓰기 영역 안에 짧은 선'),
     'warmup_depth': ('float', 0.3, 2.2, 1.6, '길들이기 선 깊이 [mm]', ''),
     'vertical':     ('bool', None, None, False, '예전 수직 잡기', '끄면 기울여 깊게 잡기(기본)'),
+    # 붓 초상화 그림 획에만 (12/16, 이름 글자는 위 글씨 값). write_text에는 없는 옵션
+    'portrait_speed':  ('float_or_none', 1.0, 30.0, None, '그림 획 속도 [mm/s]', '비우면 글씨 획 속도와 같음'),
+    'portrait_min_mm': ('float', 0.52, 1.0, 0.58, '그림에서 가장 가는 획 굵기 [mm]',
+                        '붓펜 측정표에서 0.52 = 깊이 0(닿기 직전). 작을수록 가늘지만 끊길 수 있음'),
+    'portrait_limit_s': ('float_or_none', 60.0, 900.0, None, '초상화 한 장 목표 시간 [s]',
+                         '이름까지. 넘으면 옷 → 잔머리 순으로 획을 뺌(눈·코·입은 남김). 비우면 다 그림. 어림 계산'),
+    # 아래는 그림 작업 전체(이름 글자까지)의 획 사이 이동. 글씨 작업은 노드 파라미터 smooth_air가 따로 정함
+    'portrait_smooth_air': ('bool', None, None, False, '그림 획 사이 부드러운 이동', '멈추지 않고 한 번에 다음 획으로 (실기 확인 전). 아래 세 값은 켰을 때만'),
+    'portrait_air_speed':  ('float', 10.0, 60.0, 30.0, '그림 획 사이 이동 속도 [mm/s]', '글씨 실기 확인은 30까지'),
+    'portrait_air_acc':    ('float', 50.0, 300.0, 100.0, '그림 획 사이 이동 가속도 [mm/s²]', ''),
+    # 하한 2.5: 이탈·진입점이 첫 먹 높이 위 0.5 mm라 붓 끝은 종이 위 3.0 mm = 눌렸던 붓이 펴지는 최대 깊이 2.2 mm + 여유 0.8.
+    # 평면 오차(RMS 0.014 mm)는 작지만 종이 교체판이 뜨는 양은 잰 적이 없어(12/16 사용자) 이보다 낮추지 않는다
+    'portrait_air_up_mm':  ('float_or_none', 2.5, 10.0, None, '그림 획 사이 드는 높이 [mm]', '비우면 robot.yaml safe_height. 판이 뜨면 낮추지 말 것'),
+    'portrait_side_acc':   ('float_or_none', 30.0, 400.0, None, '그림 곡선 옆 가속 한계 [mm/s²]',
+                            '비우면 끔. 많이 휜 획만 느리게: 속도 = √(한계 × 곡률 반지름), 글씨 획 속도보다 느려지지는 않음'),
 }
+PORTRAIT_ONLY = tuple(k for k in SCHEMA if k.startswith('portrait_'))
 
 
 def defaults() -> dict:

@@ -240,7 +240,10 @@ class Robot:
     def air_segments(self, start, end, up_mm, radius=2.0):
         from DR_common2 import posb
         D = self.D
-        r = max(0.0, min(float(radius), up_mm / 2.0))
+        # 모서리 반지름은 이웃한 두 직선의 절반보다 작아야 한다. 12/16 실기: 옆 거리 3.99 mm에 반지름 2.0 →
+        # 컨트롤러가 거부(알람 1205, Blend Radius EXCEEDS LIMIT-DIST)했는데 amoveb는 성공을 돌려줌 → 여유를 두고 45%
+        across = math.hypot(end[0] - start[0], end[1] - start[1])
+        r = max(0.0, min(float(radius), 0.45 * up_mm, 0.45 * across))
         top0 = (start[0], start[1], start[2] + up_mm)
         top1 = (end[0], end[1], end[2] + up_mm)
         segs = [posb(D.DR_LINE, self._posx(*top0, *self.ori), radius=r),
@@ -248,6 +251,7 @@ class Robot:
                 posb(D.DR_LINE, self._posx(*end, *self.ori), radius=0.0)]
         return segs, (start, top0, top1, end)
 
+    AIR_MIN_ACROSS_MM = 2.0                            # 옆 거리가 이보다 짧으면 둥근 이동 대신 예전 방식 (위 → 옆 → 아래)
     AIR_ARRIVE_MM = 0.5                                # 공중 이동 뒤 끝점과 이만큼 넘게 다르면 이상
 
     def air(self, start, end, up_mm, vel, acc, radius=2.0):

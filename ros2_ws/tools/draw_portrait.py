@@ -9,7 +9,7 @@ Job: hmi/portrait.py convert() 결과 (화면 미리보기와 같은 파일, /ha
   portrait.strokes = [[[x, y, width_mm], ...], ...] in drawing order, name.cells = [{ch, x, y, size}] (cell top-left).
 Portrait strokes: width mm → depth through the brush LUT (robot.yaml writing.lut, same table as write_text) with
   mm_per_unit = 1 (the job already holds real mm), start-slope entry like write_text's default (--start-slope 0.5,
-  --land-mm 0.5). Points are resampled (--resample, default 2.0 mm) and a stroke is cut into pieces of at most
+  --land-mm 0.5). Points are resampled (--resample, default 1.05 mm) and a stroke is cut into pieces of at most
   MAX_PTS points (write_text warns above 100: movesx stops midway and leaves an ink dot).
   A stroke whose points all coincide is a dot (점): straight down to the depth for its width, straight up, no drawing.
 Name: write_text.plan_text with the job's cells (per-character size), then the same treatment write_text uses by
@@ -33,6 +33,7 @@ import workspace_lib as W  # noqa: E402
 import write_text as T  # noqa: E402
 
 CONFIG = HERE.parent / 'config'
+RESAMPLE_MM = 1.05     # 그림 획 점 간격 (12/16: 2.0 → 1.05, 눈·코처럼 짧은 획이 직선으로 펴짐). 1 mm보다 좁으면 movesx 등속 거부 (write_text MIN_SEG_MM)
 MAX_PTS = 90           # points per movesx (write_text warns above 100)
 EPS = 1e-6
 
@@ -61,7 +62,7 @@ def split_long(st, n=MAX_PTS):
     return [st[i:i + n] for i in range(0, len(st) - 1, n - 1)]
 
 
-def portrait_strokes(ws, job, press, resample=2.0):
+def portrait_strokes(ws, job, press, resample=RESAMPLE_MM):
     """Portrait strokes in the base frame: [(x, y, z, press), ...] per stroke, plus the job stroke index of each."""
     flat = {**ws, 'pen_zero': None}
     ph = ws['workspace']['size_mm'][1]
@@ -77,7 +78,11 @@ def portrait_strokes(ws, job, press, resample=2.0):
         if all(math.dist(p[:2], pts[0][:2]) < EPS for p in pts):
             pts = pts[:1]                                           # 점 (12/16): 긋지 않고 그 자리에서 눌렀다 들기
         elif resample > 0:
-            pts = T.resample(pts, resample)
+            length = sum(math.dist(p[:2], q[:2]) for p, q in zip(pts, pts[1:]))
+            step = resample                                         # 긴 획은 점이 MAX_PTS를 넘지 않게 간격을 넓힘 (중간에 들지 않게),
+            if resample >= T.MIN_SEG_MM:                            # 단 2 mm보다 넓히지는 않음 (더 길면 예전처럼 나눔)
+                step = max(resample, min(2.0, length / (MAX_PTS - 2)))
+            pts = T.resample(pts, step)
         for piece in split_long(pts):
             out.append(piece)
             owner.append(k)
@@ -98,7 +103,7 @@ def name_strokes(ws, job, glyphs, press, resample=1.5):
     return out, owner
 
 
-def plan(job, ws, cfg, glyphs=None, depth_min=0.0, depth_max=None, resample=2.0, start_slope=0.5, end_hold=0.8,
+def plan(job, ws, cfg, glyphs=None, depth_min=0.0, depth_max=None, resample=RESAMPLE_MM, start_slope=0.5, end_hold=0.8,
          end='needle', needle_mm=8.0):
     """→ list of steps (stroke, progress_after or None, end_up). progress_after = n to publish after the stroke."""
     check_job(job, ws)
@@ -182,12 +187,15 @@ def ink_preview(steps, ws, lut, offset):
 
 
 def run(robot, steps, ws, speed=6.0, acc=100.0, approach_speed=10.0, approach_acc=30.0, lead=0.5, land=0.5,
-        safe=5.0, on_progress=None, should_stop=None):
+        safe=5.0, on_progress=None, should_stop=None, text_speed=None, n_draw=None):
     """Execute planned steps like write_text (travel → down to entry → spline through the stroke → up).
     should_stop(): return True to abandon the remaining strokes (stop button / error). Returns True if all ran."""
     flat = {**ws, 'pen_zero': None}
     ink_z = lambda x, y: W.pen_z(flat, x, y, ws['pen_zero']['offset_mm'])
+    drawn = 0
     for st, done_n, up_end in steps:
+        v = text_speed if text_speed and n_draw is not None and drawn >= n_draw else speed      # 이름 글자는 글씨 속도
+        drawn = done_n or drawn
         if should_stop and should_stop():
             return False
         entry, pts, exit_ = T.stroke_path(st, lead, land, ink_z=ink_z, exit_lead=0.0 if up_end else None)
@@ -196,7 +204,7 @@ def run(robot, steps, ws, speed=6.0, acc=100.0, approach_speed=10.0, approach_ac
         if len(pts) == 1:                                       # 점: 수직으로 눌렀다 듦
             robot.line(*pts[0], vel=approach_speed, acc=approach_acc)
         else:
-            robot.spline(pts + [exit_], vel=speed, acc=acc, const_vel=True)
+            robot.spline(pts + [exit_], vel=v, acc=acc, const_vel=True)
         robot.line(exit_[0], exit_[1], exit_[2] + safe, vel=approach_speed, acc=approach_acc)
         if done_n is not None and on_progress:
             on_progress(done_n)
@@ -208,10 +216,10 @@ def main():
     ap.add_argument('job', help='초상화 작업 JSON (hmi/portraits/…json)')
     ap.add_argument('--plan', action='store_true', help='로봇을 움직이지 않고 계획만 출력')
     ap.add_argument('--hover-mm', type=float, default=0.0, help='모든 점을 이만큼 위로 (허공 시험)')
-    ap.add_argument('--speed', type=float, default=6.0, help='획 속도 [mm/s] (write_text 기본 6)')
+    ap.add_argument('--speed', type=float, help='그림 획 속도 [mm/s] (기본 config/options.json portrait_speed, 비었으면 speed)')
     ap.add_argument('--depth-min', type=float, default=0.0)
     ap.add_argument('--depth-max', type=float, help='가장 굵은 선 깊이 [mm, 0점 기준] (기본 zero.max_depth_mm)')
-    ap.add_argument('--resample', type=float, default=2.0, help='초상화 획 점 간격 [mm] (기본 2.0)')
+    ap.add_argument('--resample', type=float, default=RESAMPLE_MM, help='초상화 획 점 간격 [mm] (기본 %(default)s)')
     a = ap.parse_args()
     cfg = yaml.safe_load((CONFIG / 'robot.yaml').read_text())
     ws = W.load(CONFIG / 'workspace.json')
@@ -236,7 +244,10 @@ def main():
     r = Robot(cfg['robot'], 'hanseokbot_portrait', tcps=cfg.get('tcps'))
     try:
         r.home()
-        ok = run(r, steps, ws, speed=a.speed, safe=cfg['robot']['safe_height'],
+        import options_lib
+        o = options_lib.load_options()
+        ok = run(r, steps, ws, speed=a.speed or o['portrait_speed'] or o['speed'], text_speed=o['speed'],
+                 n_draw=len(job['portrait']['strokes']), safe=cfg['robot']['safe_height'],
                  on_progress=lambda n: print(f'  진행 {n}/{job["total"]}'))
         r.home()
         print('완료' if ok else '중단')

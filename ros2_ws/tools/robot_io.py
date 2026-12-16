@@ -56,6 +56,23 @@ def load_opts(log=print):
     return O.load_options(warn=log)
 
 
+class SpeedPath(tuple):
+    """(진입, 점들, 이탈) + 이 획만의 속도 [mm/s], 이 획으로 오는 공중 이동 (드는 높이, 속도, 가속) (붓 초상화, 12/16)"""
+    speed = None
+    air = None
+
+
+def bend_radius(pts):
+    """획이 휜 정도: 이웃한 세 점을 지나는 원의 반지름 [mm] 가운데 작은 쪽 10% 값. 점이 3개 미만이거나 곧으면 inf.
+    점 하나의 흔들림에 전체가 느려지지 않게 최솟값 대신 10%를 쓴다 (짧은 획에서는 최솟값과 거의 같음)."""
+    out = []
+    for a, b, c in zip(pts, pts[1:], pts[2:]):
+        area2 = abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+        prod = math.dist(a[:2], b[:2]) * math.dist(b[:2], c[:2]) * math.dist(a[:2], c[:2])
+        out.append(prod / (2 * area2) if area2 > 1e-9 else math.inf)
+    return sorted(out)[len(out) // 10] if out else math.inf
+
+
 class Writer:
     """write_text.py main()의 기본 경로 계산을 글자 단위로 나눠서 한다 (진행률을 글자마다 보내려고).
     값은 write_text CLI 기본값과 같다: 붓펜 기울여 잡기(robot.yaml tilt_grip, 12/15 #25), 속도 6 mm/s, 가속 100,
@@ -86,6 +103,9 @@ class Writer:
         o = {**O.defaults(), **(opts or {})}
         self.opts = o
         self.SPEED, self.ACC = float(o['speed']), float(o['acc'])
+        self.PORTRAIT_SPEED = float(o['portrait_speed'] or self.SPEED)     # 그림 획만, 이름 글자는 SPEED (12/16)
+        self.SIDE_ACC = o['portrait_side_acc']             # 그림 곡선 옆 가속 한계 [mm/s²], None = 끔
+        self.PORTRAIT_SMOOTH = bool(o['portrait_smooth_air'])
         self.LEAD, self.RESAMPLE = float(o['lead_mm']), float(o['resample'])
         self.SLOPE, self.END_HOLD = float(o['start_slope']), float(o['end_hold'])
         self.END, self.NEEDLE = str(o['end']), float(o['needle_mm'])
@@ -126,6 +146,8 @@ class Writer:
         flat = {**ws, 'pen_zero': None}
         self.ink_z = lambda x, y: W.pen_z(flat, x, y, self.offset)     # 붓 끝이 첫 먹 높이일 때 TCP z
         self.safe = cfg['robot']['safe_height']
+        up = o['portrait_air_up_mm']
+        self.PORTRAIT_AIR = (float(self.safe if up is None else up), float(o['portrait_air_speed']), float(o['portrait_air_acc']))
         self._warm = []
         self.warm_note = ''
 
@@ -188,6 +210,16 @@ class Writer:
         self._warm = [self._path(s) for s in (warm or [])]
         return F.Plan(text, chars)
 
+    def portrait_speed(self, pts):
+        """그림 획 하나의 속도: 그림 속도, 옆 가속 한계가 있으면 √(한계 × 휜 반지름)까지 줄임.
+        같은 곡선을 실기로 써 온 글씨 속도보다 느리게는 안 함."""
+        v = self.PORTRAIT_SPEED
+        if self.SIDE_ACC:
+            r = bend_radius(pts)
+            if math.isfinite(r):
+                v = min(v, max(math.sqrt(self.SIDE_ACC * r), self.SPEED))
+        return v
+
     def plan_portrait(self, job) -> F.Plan:
         """붓 초상화 (12/15 #27): draw_portrait.plan()을 기울여 잡은 붓펜 길이(self.ws)로 부르고, 진행률 묶음으로 나눈다.
         묶음 = draw_portrait가 진행률을 보내는 지점까지의 획들 (초상화 획 하나 = 조각 여러 개일 수 있음, 이름 글자 하나).
@@ -201,8 +233,14 @@ class Writer:
         if not steps:
             raise F.Reject('초상화에 그릴 획이 없음')
         groups, marks, cur, raw = [], [], [], []
+        n_draw = len(job['portrait']['strokes'])
         for st, done_n, up_end in steps:
-            cur.append(self._path(st, up_end))
+            path = SpeedPath(self._path(st, up_end))
+            if (marks[-1] if marks else 0) < n_draw:           # 아직 그림 (이름 글자는 글씨 속도)
+                path.speed = self.portrait_speed(path[1])
+            if self.PORTRAIT_SMOOTH:
+                path.air = self.PORTRAIT_AIR                   # 공중 이동은 이름 글자까지 같은 값
+            cur.append(path)
             raw.append(st)
             if done_n is not None:
                 groups.append((f'#{done_n}', cur))
@@ -451,11 +489,14 @@ class RealIO:
             raise self.robot_state_fault() or F.RobotFault('E9', f'{what}: {name} 실패 (ret={ret})')
         self._monitor_path((start, target), check, what, lim, speed)
 
+    NO_START_S = 1.5         # 이동 명령 뒤 이 시간 안에 출발하지 않으면 거부된 것으로 봄
+
     def _monitor_path(self, path, check, what, lim, speed, require_busy=False):
         r, D = self.r, self.r.D
         edges = list(zip(path, path[1:]))
         timeout = 3 * sum(math.dist(a, b) for a, b in edges) / max(speed, 1.0) + 10
         t0, busy = time.monotonic(), False
+        end = path[-1]
         while True:
             c0 = time.monotonic()
             check()                                        # 일시정지면 여기서 기다림 → 그 시간은 시간 초과에서 뺌
@@ -477,6 +518,11 @@ class RealIO:
                 busy = True
             elif busy or (not require_busy and time.monotonic() - t0 > 0.5):
                 break
+            elif math.dist(p, end) <= r.AIR_ARRIVE_MM:      # 짧은 이동: 움직이는 순간을 못 봤지만 이미 도착
+                break
+            elif time.monotonic() - t0 > self.NO_START_S:  # 컨트롤러가 거부해도 성공을 돌려줌 (12/16 알람 1205)
+                self.stop_motion()
+                raise F.RobotFault('E9', f'{what}: 로봇이 출발하지 않음 (명령 거부, 두산 알람 확인)', can_move=False)
             if time.monotonic() - t0 > timeout:
                 self.stop_motion()
                 raise F.RobotFault('E9', f'{what}: {timeout:.0f} s 안에 안 끝남 (정지함)', can_move=False)
@@ -641,18 +687,43 @@ class RealIO:
         for s in self.writer.warmup_path():
             self.write_stroke(s, check, guard=False)           # 길들이기 선은 E5 감시 안 함 (write_text_tilt와 같음)
 
-    def _smooth_transfer(self, start, entry, check):
+    def smooth_for(self, kind):
+        """이 작업에서 획 사이를 부드럽게 이을지 (FSM이 물음). 글씨 = 노드 파라미터 smooth_air, 초상화 = options.json
+        portrait_smooth_air. 서로 영향 없음. 초상화 옵션은 작업마다 읽으므로 래퍼 함수가 없으면 여기서 예전 방식으로."""
+        if kind == 'text':
+            return self.smooth_air
+        if not (self.writer and self.writer.PORTRAIT_SMOOTH):
+            return False
+        if all(callable(getattr(self.r.D, name, None)) for name in ('amoveb', 'amovel', 'check_motion')):
+            return True
+        self.log('경고: 래퍼에 amoveb/amovel/check_motion이 없음 → 초상화 획 사이는 예전 방식으로 이동')
+        return False
+
+    def _near_transfer(self, start, entry, check, air):
+        """초상화에서 다음 획이 AIR_MIN_ACROSS_MM보다 가까울 때: 위 → 옆 → 아래 직선 세 번 (매번 멈춤).
+        둥글릴 자리가 없는 짧은 이동이라 moveb(알람 1205)를 쓰지 않고 속도·높이만 부드러운 이동과 같게 한다.
+        검사는 예전보다 엄격: 세 번 모두 직선 이탈 감시, 도착 0.5 mm."""
+        up, vel, acc = air
+        for what, p in (('획 끝 들기', (*start[:2], start[2] + up)), ('공중 이동', (*entry[:2], entry[2] + up)), ('내리기', entry)):
+            check()
+            self._watched('line', p, check, what, vel=vel, acc=acc)
+            self._arrived(p, what, self.r.AIR_ARRIVE_MM)
+        check()
+
+    def _smooth_transfer(self, start, entry, check, air=None):
         r = self.r
+        up, vel, acc = air or (self.writer.safe, 30.0, 100.0)
         try:
             self._arrived(start, '공중 이동 시작', r.AIR_ARRIVE_MM)
-            segments, path = r.air_segments(start, entry, self.writer.safe)
+            segments, path = r.air_segments(start, entry, up)
             check()
             # 두산 Humble 공개 래퍼 기준. 실습 PC 설치본의 시그니처·반환값 확인 필요.
-            ret = r.D.amoveb(segments, vel=30.0, acc=100.0, ref=r.D.DR_BASE)
+            ret = r.D.amoveb(segments, vel=vel, acc=acc, ref=r.D.DR_BASE)
             if ret != 0:
                 raise RuntimeError(f'amoveb 실패 (ret={ret})')
             # 두 끝점이 가까워도 이동 시작과 종료를 모두 확인한다.
-            self._monitor_path(path, check, '공중 이동', self.OFF_LINE_MM, 30.0, require_busy=True)
+            # 낮게 들면 이탈 한계도 같이 줄여, 종이에 닿을 만큼 벗어나기 전에 멈춤
+            self._monitor_path(path, check, '공중 이동', min(self.OFF_LINE_MM, up), vel, require_busy=True)
             self._arrived(entry, '공중 이동', r.AIR_ARRIVE_MM)
             check()
         except Exception as e:
@@ -668,7 +739,7 @@ class RealIO:
             raise F.RobotFault('E9', f'공중 이동 실패: {e}', can_move=False) from e
 
     def write_stroke(self, stroke, check, guard=True, *, previous=None, lift=True):
-        """글씨 연속 이동은 이전 획 이탈점에서 진입하고 마지막 획에서만 수직으로 든다."""
+        """연속 이동(smooth_for)은 이전 획 이탈점에서 진입하고 마지막 획에서만 수직으로 든다."""
         entry, pts, exit_ = stroke
         r, w = self.r, self.writer
         av, aa = w.APPROACH
@@ -679,9 +750,18 @@ class RealIO:
         above = (entry[0], entry[1], entry[2] + w.safe)
         up = (exit_[0], exit_[1], exit_[2] + w.safe)
         try:
-            if previous is not None:
-                self._smooth_transfer(previous[2], entry, check)
+            air = getattr(stroke, 'air', None)
+            near = previous is not None and math.dist(previous[2][:2], entry[:2]) < r.AIR_MIN_ACROSS_MM
+            if previous is not None and not near:
+                self._smooth_transfer(previous[2], entry, check, air)
+            elif near and air:
+                self._near_transfer(previous[2], entry, check, air)
             else:
+                if near:                                   # 다음 획이 바로 옆: 둥글릴 자리가 없어 위 → 옆 → 아래
+                    p0 = previous[2]
+                    self._watched('line', (p0[0], p0[1], p0[2] + w.safe), check, '획 끝 들기', vel=av, acc=aa)
+                    self._arrived((p0[0], p0[1], p0[2] + w.safe), '획 끝 들기')
+                    check()
                 self._watched('travel', above, check, '공중 이동')
                 self._arrived(above, '공중 이동')
                 check()
@@ -702,7 +782,7 @@ class RealIO:
         if len(pts) == 1 and entry[:2] == pts[0][:2] == exit_[:2]:      # 수직으로만 = 점
             self._dot(pts[0], exit_, check, fg)
         else:
-            self._spline(pts + [exit_], check, fg)
+            self._spline(pts + [exit_], check, fg, speed=getattr(stroke, 'speed', None))
         self._arrived(exit_, '획 끝')
         check()
         if not lift:
@@ -736,19 +816,20 @@ class RealIO:
         except Exception as e:  # noqa: BLE001
             raise self.robot_state_fault() or _fault(e)
 
-    def _spline(self, pts, check, guard=None):
+    def _spline(self, pts, check, guard=None, speed=None):
         """Robot._movesx_logged와 같은 폴링에 check()와 로봇 상태 확인을 더함 (인계 4절 첫 위험)."""
         D, r, w = self.r.D, self.r, self.writer
+        vel = speed or w.SPEED
         for i in range(0, len(pts), 100):
             part = pts[i:i + 100]
             chunk = [r._posx(x, y, z, *r.ori) for x, y, z in part]
             check()  # 첫 구간과 100점 경계 모두 전송 직전에 확인
             if len(chunk) == 1:
-                r.line(*part[0], vel=w.SPEED, acc=w.ACC)
+                r.line(*part[0], vel=vel, acc=w.ACC)
                 continue
             plen = sum(math.dist(a, b) for a, b in zip(part, part[1:]))
-            timeout = 3 * plen / w.SPEED + 10
-            ret = D.amovesx(chunk, vel=w.SPEED, acc=w.ACC, ref=D.DR_BASE, vel_opt=D.DR_MVS_VEL_CONST)
+            timeout = 3 * plen / vel + 10
+            ret = D.amovesx(chunk, vel=vel, acc=w.ACC, ref=D.DR_BASE, vel_opt=D.DR_MVS_VEL_CONST)
             if ret is not None and ret < 0:
                 raise self.robot_state_fault() or F.RobotFault('E9', f'amovesx 실패 (ret={ret})')
             t0, busy = time.monotonic(), False

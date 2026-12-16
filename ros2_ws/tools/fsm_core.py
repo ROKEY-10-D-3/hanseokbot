@@ -579,7 +579,8 @@ class HanseokFSM:
         for ci, (_, strokes) in enumerate(plan.chars):
             k += len(strokes)
             ends[k] = plan.mark(ci)     # 이 획까지 끝나면 보낼 진행률 (글씨: ci+1 글자)
-        smooth = plan.kind == 'text' and getattr(self.io, 'smooth_air', False)
+        smooth_for = getattr(self.io, 'smooth_for', None)            # 글씨·초상화를 따로 켬 (RealIO.smooth_for)
+        smooth = bool(smooth_for and smooth_for(plan.kind))
         previous = None   # 작업 시작·재개 시 위에서 접근
         i = rec.done_strokes
         while i < len(flat):

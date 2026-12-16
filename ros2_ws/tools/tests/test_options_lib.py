@@ -21,6 +21,8 @@ def test_defaults_match_write_text_argparse():
     ap = _write_text_parser()
     d = {a.dest: a.default for a in ap._actions}
     for k, v in O.defaults().items():
+        if k in O.PORTRAIT_ONLY:
+            continue
         assert k in d, k
         assert d[k] == v, (k, d[k], v)
 
