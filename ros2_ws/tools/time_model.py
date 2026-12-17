@@ -13,6 +13,7 @@
 마지막 홈 이동·펜 집기·길들이기 선은 넣지 않는다. 글씨 품질은 이 계산으로 알 수 없다.
 """
 import argparse
+import itertools
 import json
 import math
 import sys
@@ -27,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 STROKE_EXTRA_S = 0.05
 FIXED_OLD_S = 0.75       # 예전 이동 한 번의 고정 시간 [s]: 어림, 실기 '고양이 호랑' 획 사이 20번 54.9 s에 맞춤
 FIXED_SMOOTH_S = 0.30    # 부드러운 이동: 어림, 같은 글 37.6 s(속도 15)에 맞춤
+JOIN_POINT_S = 0.02      # 멈춤 없이 잇기: 출발 전에 로봇이 점 하나당 계산하는 시간 (가상, join_path.ARC_STEP_MM)
 START_S = 5.0            # 쓰기 시작 → 첫 획 (홈에서 종이 위로 등): 어림, 노드 실기 6건의 차이 3.9~5.9 s가 글 길이와 무관해 넣음
 ACROSS = (60.0, 120.0)   # 예전 옆 이동(movejx 30 °/s)의 손끝 속도·가속 어림 [mm/s, mm/s²]
 NEAR_MM = 2.5            # 옆 거리가 이보다 짧으면 부드러운 이동도 예전 방식으로 감 (dsr_robot.AIR_MIN_ACROSS_MM)
@@ -116,6 +118,19 @@ def estimate(strokes, s):
             'total': draw + gaps + ends}
 
 
+def joined_seconds(strokes, up, vel, ink):
+    """멈춤 없이 잇는 첫 묶음 (robot_io.write_joined) → (획 수, 초). 획 앞 제동 거리부터 획 끝까지 획 속도, 나머지는 공중 속도."""
+    import join_path as J
+    v = ink(strokes[0])
+    path = J.join(list(itertools.takewhile(lambda k: ink(k) == v, strokes)), up, tol=J.DRAW_TOL_MM)
+    if path is None:
+        return 0, 0.0
+    fast = max(vel, v)
+    ahead = J.brake_mm(fast, v)
+    free = sum(max(0.0, b[0] - a[1] - 1.0 - ahead) for a, b in zip(path.strokes, path.strokes[1:]))
+    return len(path.strokes), path.dist[-1] / v - free * (1 / v - 1 / fast) + JOIN_POINT_S * len(path.points) + FIXED_SMOOTH_S
+
+
 def portrait_seconds(strokes, w, first=True):
     """노드가 그릴 초상화 획 [(진입, 점들, 이탈) + .speed] → 예상 시간 [s]. 설정은 robot_io.Writer w에서 (options.json portrait_*).
     first: 시작 이동·첫 내려오기·마지막 들기도 넣음."""
@@ -127,8 +142,17 @@ def portrait_seconds(strokes, w, first=True):
         if s.smooth and x < NEAR_MM:                      # robot_io._near_transfer: 같은 속도·높이로 위 → 옆 → 아래
             return 2 * move(up, vel, acc) + move(x, vel, acc) + FIXED_OLD_S
         return between(a, b, s)
-    t = sum(move(length(k), getattr(k, 'speed', None) or w.SPEED, w.ACC) + STROKE_EXTRA_S for k in strokes)
-    t += sum(gap(a, b) for a, b in zip(strokes, strokes[1:]))
+    ink = lambda k: getattr(k, 'speed', None) or w.SPEED
+    draw = lambda k: move(length(k), ink(k), w.ACC) + STROKE_EXTRA_S
+    t = 0.0
+    if getattr(w, 'PORTRAIT_JOIN', False):
+        i = 0
+        while i < len(strokes):
+            n, sec = joined_seconds(strokes[i:], up, vel, ink)
+            t += (sec if n else draw(strokes[i])) + (gap(strokes[i - 1], strokes[i]) if i else 0.0)
+            i += n or 1
+    else:
+        t = sum(map(draw, strokes)) + sum(gap(a, b) for a, b in zip(strokes, strokes[1:]))
     return t + (START_S + 2 * move(w.safe, *w.APPROACH) + FIXED_OLD_S if first and strokes else 0.0)
 
 

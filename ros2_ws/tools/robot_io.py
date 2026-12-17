@@ -22,6 +22,7 @@ FSM_DESIGN 6절·인계 문서 4절 위험을 여기서 고친다.
 """
 from __future__ import annotations
 
+import itertools
 import json
 import math
 import threading
@@ -149,6 +150,7 @@ class Writer:
         self.safe = cfg['robot']['safe_height']
         up = o['portrait_air_up_mm']
         self.PORTRAIT_AIR = (float(self.safe if up is None else up), float(o['portrait_air_speed']), float(o['portrait_air_acc']))
+        self.PORTRAIT_JOIN = bool(o['portrait_join'])      # 그림 획 멈춤 없이 잇기 (속도·높이는 PORTRAIT_AIR)
         self.JOIN = bool(o['text_join'])                   # 글씨 획 멈춤 없이 잇기 (12/16, join_path.py)
         self.JOIN_SPEED, self.JOIN_UP = float(o['text_join_speed']), float(o['text_join_up_mm'])
         self._warm = []
@@ -241,7 +243,7 @@ class Writer:
             path = SpeedPath(self._path(st, up_end))
             if (marks[-1] if marks else 0) < n_draw:           # 아직 그림 (이름 글자는 글씨 속도)
                 path.speed = self.portrait_speed(path[1])
-            if self.PORTRAIT_SMOOTH:
+            if self.PORTRAIT_SMOOTH or self.PORTRAIT_JOIN:
                 path.air = self.PORTRAIT_AIR                   # 공중 이동은 이름 글자까지 같은 값
             cur.append(path)
             raw.append(st)
@@ -451,9 +453,9 @@ class RealIO:
             return F.RobotFault(code, f'로봇 상태 {s} {STATE_STOPPED[s]}', can_move=False)
         return None
 
+    SETTLE_S = 0.5                                    # 멈췄다는 답 뒤에도 마지막 0.5 mm쯤은 아직 가는 중일 수 있음 (12/16 실기 E9 헛경보 2번)
     ARRIVE_MM = 2.0                                   # 이동이 끝났다고 돌아왔을 때 목표와 이만큼 넘게 다르면 이상
 
-    SETTLE_S = 0.5                                    # 멈췄다는 답 뒤에도 마지막 0.5 mm쯤은 아직 가는 중일 수 있음 (12/16 실기 E9 헛경보 2번)
     def _arrived(self, target, what, tolerance=None):
         """이동 함수가 돌아온 뒤 실제로 목표에 있는지 본다 (PR #20 2차 QA).
         - 노드 밖(펜던트·다른 프로그램)에서 move_stop하면 movel·movejx가 예외 없이 일찍 돌아온다 → 다음 획을 쓰러 감
@@ -795,8 +797,8 @@ class RealIO:
     JOIN_ACC = 150.0                                  # 가상 확인 값
 
     def join_for(self, kind):
-        """이 작업에서 획을 멈춤 없이 이어 쓸지 (FSM이 물음). 글씨만."""
-        if kind != 'text' or not (self.writer and self.writer.JOIN):
+        """이 작업에서 획을 멈춤 없이 이어 쓸지 (FSM이 물음). 글씨 text_join, 초상화 portrait_join."""
+        if not (self.writer and (self.writer.JOIN if kind == 'text' else self.writer.PORTRAIT_JOIN)):
             return False
         need = ('change_operation_speed', 'check_motion', 'amovesx', 'amoveb')
         if all(callable(getattr(self.r.D, n, None)) for n in need):
@@ -824,7 +826,11 @@ class RealIO:
         → (쓴 획 수, 다음 묶음의 previous). 0이면 이을 수 없음: 부른 쪽이 write_stroke로 쓴다.
         예외면 로봇을 세우고 속도 비율을 되돌린 뒤 올린다. 그때까지 끝난 획은 done()으로 이미 알림."""
         r, w = self.r, self.writer
-        path = J.join(strokes, w.JOIN_UP)
+        ink = getattr(strokes[0], 'speed', None) or w.SPEED                  # 초상화 획은 저마다 속도·이동 값을 들고 있음
+        air = getattr(strokes[0], 'air', None)
+        height, travel = air[:2] if air else (w.JOIN_UP, w.JOIN_SPEED)
+        same = list(itertools.takewhile(lambda s: (getattr(s, 'speed', None) or w.SPEED) == ink, strokes))
+        path = J.join(same, height, tol=J.DRAW_TOL_MM if air else 0.0)                    # 속도 비율이 묶음에 하나라 획 속도가 같은 것끼리만
         if path is None:
             return 0, previous
         check()
@@ -833,10 +839,10 @@ class RealIO:
             self.log('- 팔 자세 확인을 위해 먼저 홈')
             self.home(check)
         first, last = path.points[0], path.points[-1]
-        self._approach(previous, first, check, None)
+        self._approach(previous, first, check, air)
         guard = self._force_base()                     # 묶음마다 한 번 (멈추지 않으므로 획마다 못 잼)
-        fast = max(w.JOIN_SPEED, w.SPEED)
-        low = max(1, int(100 * w.SPEED / fast))
+        fast = max(travel, ink)
+        low = max(1, int(100 * ink / fast))
         try:
             self._speed_ratio(low)                     # 느리게 출발 (첫 획이 바로 앞)
             check()
@@ -910,7 +916,7 @@ class RealIO:
                 if J.slow(path, s, v, slow_v):
                     self._speed_ratio(low)
                     braked = n                         # 이 획을 다 쓸 때까지 다시 올리지 않음 (오락가락하면 덜 늦춰짐)
-            elif n != braked and not J.slow(path, s, slow_v + (fast - slow_v) * 0.2, slow_v):    # 조금도 못 빨라질 틈이면 그대로
+            elif n != braked and not J.slow(path, s, slow_v + (fast - slow_v) * 0.6, slow_v):    # 곧 다시 늦춰야 할 짧은 틈이면 그대로 (붓 닿기 전 떨림)
                 self._speed_ratio(100)
                 sped = now
             if guard is not None:

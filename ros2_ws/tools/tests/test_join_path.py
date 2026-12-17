@@ -30,6 +30,29 @@ def test_path_spacing_limit_and_spans():
     assert all(q[2] > 0 for q, d in zip(p.points, p.dist) if not any(a <= d <= b for a, b in p.strokes))
 
 
+def test_close_strokes_do_not_turn_straight_back():
+    """12/16 가상: 다음 획이 바로 옆이면 위로 갔다 그대로 내려와 알람 3213 → 묶음 전체가 4 mm/s."""
+    for gap in (0.0, 0.3, 1.0, 2.0, 4.0):
+        p = J.join([stroke(0), stroke(13.5 + gap, 0.0), stroke(0, 9)], 5.0)
+        assert len(p.strokes) == 3 and J.sharpest(p.points) > 25, gap
+        assert min(math.dist(a, b) for a, b in zip(p.points, p.points[1:])) >= J.MIN_STEP_MM - 1e-9
+    back = ((0, 0, .5), [(1.5 * k, 0, 0) for k in range(6)] + [(1.5 * k, 0, 0) for k in range(4, -1, -1)], (0, 0, .5))
+    assert J.join([back, stroke(20)], 5.0) is None                  # 스스로 되돌아가는 획
+
+
+def test_sparse_keeps_the_line_and_its_depth():
+    import numpy as np
+    line = [(1.05 * k, 0.0, -1.0) for k in range(60)]
+    bend = [(60 + 5 * math.sin(a), 5 - 5 * math.cos(a), -1 - .3 * a) for a in np.arange(.21, 4, .21)]
+    pts = line[:58] + bend
+    out = J.sparse(pts, 0.05)
+    assert out[0] == pts[0] and out[-1] == pts[-1] and len(out) < 0.6 * len(pts) and set(out) <= set(pts)
+    t = np.array(J.lengths(pts)); q = [pts.index(p) for p in out]
+    assert np.linalg.norm(J._spline_mid(np.array(out), t[q], t) - np.array(pts), axis=1).max() <= 0.051
+    assert max(b - a for a, b in zip(t[q], t[q][1:])) <= J.SPARSE_GAP_MM
+    assert J.sparse(pts, 0) == pts                                  # 글씨는 그대로
+
+
 def test_path_splits_and_refuses():
     assert len(J.join([stroke(0, 5 * k, 25) for k in range(6)], 4.0).strokes) < 6
     assert J.join([stroke(0)], 4.0) is None
@@ -108,7 +131,7 @@ class Bot:
 
 
 class W:
-    SPEED, JOIN_SPEED, JOIN_UP, JOIN, safe, APPROACH = 10.0, 30.0, 4.0, True, 5.0, (10, 30)
+    SPEED, JOIN_SPEED, JOIN_UP, JOIN, PORTRAIT_JOIN, safe, APPROACH = 10.0, 30.0, 4.0, True, False, 5.0, (10, 30)
     def ink_z(self, x, y): return 0.0
 
 
@@ -231,8 +254,25 @@ def test_comm_lost_then_reconnect_stops_first(io):
 
 def test_join_only_for_text_and_when_on(io):
     assert io.join_for('text') and not io.join_for('portrait')
-    io.writer.JOIN = False
-    assert not io.join_for('text')
+    io.writer.JOIN, io.writer.PORTRAIT_JOIN = False, True                # 그림은 portrait_join이 따로
+    assert not io.join_for('text') and io.join_for('portrait')
+
+
+def _drawn(s, speed, air=(5.0, 30.0, 100.0)):
+    p = R.SpeedPath(s)
+    p.speed, p.air = speed, air
+    return p
+
+
+def test_portrait_uses_its_own_speed_and_splits_where_speed_changes(io):
+    s = [_drawn(k, 16.0) for k in FOUR[:3]] + [_drawn(FOUR[3], 8.0)]
+    done = []
+    n, prev = io.write_joined(s, ok, lambda: done.append(1))
+    D = io.sim
+    assert n == len(done) == 3 and D.target == 100 and D.calls[-1] != ('lift',)      # 남은 획이 있어 안 듦
+    assert 15 < max(v for p, v in D.log if p[2] < 0.05) <= 16.8
+    assert max(p[2] for p, _ in D.log) > 4.8                                          # 그림 쪽 드는 높이
+    assert io.write_joined(s[3:], ok, ok, previous=prev)[0] == 0                      # 혼자 남은 획은 하나씩
 
 
 def test_write_text_uses_the_same_joined_code(io, monkeypatch):

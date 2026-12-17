@@ -50,6 +50,7 @@ python3 ros2_ws/tools/hanseokbot_node.py                               # 가짜 
 python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 로봇
 ```
 - 글씨 획 멈춤 없이 잇기(12/16)는 기본 꺼짐. `config/options.json` `text_join`(PyQt 설정 탭 「글씨 획 멈춤 없이 잇기」)을 켜면 다음 글씨부터. 켜면 아래 smooth_air보다 우선한다. `write_text.py --text-join`으로 실기 1회 끝까지 썼고, **사이트(노드)에서는 가상만 확인**. 자세히: `docs/2026-12-16/TROUBLESHOOTING.md` ⑥
+- 초상화 획 멈춤 없이 잇기(12/16)는 `config/options.json` `portrait_join`(PyQt 설정 탭 「그림 획 멈춤 없이 잇기」). `portrait_smooth_air`보다 우선하고, 끄면 부드러운 이동으로 돌아간다. 가상만 확인, 실기 확인 전. 자세히: `docs/2026-12-16/TROUBLESHOOTING.md` ⑨
 - 글씨 획 사이 부드러운 이동은 기본 꺼짐. PyQt 설정 탭 「글씨 획 사이 부드러운 이동」(`config/options.json` `smooth_air`)으로 켜고 끄며 다음 글씨부터 적용된다(`write_text.py`도 따름). 실행 명령에 `smooth_air:=true`를 주면 설정과 상관없이 늘 켠다. 초상화는 「그림 획 사이 부드러운 이동」이 따로 있다. 첫 접근·마지막 들기·길들이기는 기존 방식이다. 실습 PC의 두산 래퍼에서 `amoveb`와 `check_motion` 동작 및 이동 중 정지·끝점 도착을 가상으로 확인한 뒤 실기 시험한다.
 - 죽으면: 드라이버 → 전체 종료 / rosbridge·server.py·키오스크 → 2초 뒤 다시 / 로봇 노드 → **다시 띄우지 않음**(스스로 다시 움직이지 않는 규칙). Ctrl+C 한 번으로 전부 끔.
 - 쓰기 값은 `write_text.py` CLI 기본값과 같다(`robot_io.Writer`). 쓰기가 끝나면 홈 → 완료 알림 → 붓펜을 거치대에 꽂음(12/15부터 쓸 때마다 뽑고 꽂기, 노드 파라미터라 끄려면 `--ros-args -p place_after_job:=false`, 그러면 예전처럼 쥔 채 홈 대기). 꽂기가 두 번 실패하면 완료는 그대로, 로봇은 ERROR(E7, 화면 잠금).
