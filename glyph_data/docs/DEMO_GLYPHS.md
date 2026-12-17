@@ -1,7 +1,7 @@
 # 시연 글자 상태
 
-자동 생성 문서 — 고치지 말고 `python3 scripts/demo_status.py`로 다시 만든다. 갱신: 2026-12-16
-채택안: `smooth_v16 (smooth_v15 획순 그대로, 위치·폭을 폰트에 맞추고 획 경계 바로잡음, 772자)` (레퍼런스 `data/references/hanseokbot-best-ext.strokes.json`, 커밋 71b73ce). 시연 목록: `data/demo/demo_words.txt` (Notion "UI 초기 디자인"), 육안 확인: `data/demo/confirmed.txt`.
+자동 생성 문서 — 고치지 말고 `python3 scripts/demo_status.py`로 다시 만든다. 갱신: 2026-12-17
+채택안: `smooth_v17 (smooth_v16 + ㄹ 받침 8자의 모음 기둥을 ㄹ 위에서 끊음, 772자)` (레퍼런스 `data/references/hanseokbot-best-ext.strokes.json`, 커밋 98aed33). 시연 목록: `data/demo/demo_words.txt` (Notion "UI 초기 디자인"), 육안 확인: `data/demo/confirmed.txt`.
 
 정식 사용 조건: 자동 검사 오류 0 + 육안 확인 (docs/EVALUATION.md §5). 자동 통과도 육안 확인 전에는 미확정.
 
