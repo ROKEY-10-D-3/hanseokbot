@@ -1,6 +1,6 @@
 {
- "version": 29,
- "updated": "2026-12-17T10:16:23",
+ "version": 30,
+ "updated": "2026-12-17T11:24:54",
  "workspace": {
   "origin": [
    463.64,
@@ -181,10 +181,10 @@
   }
  },
  "pen_zero": {
-  "offset_mm": 0.0,
+  "offset_mm": 0.1,
   "max_depth_mm": 2.2,
-  "max_press_mm": 2.2,
-  "measured": "2026-12-17 10:16",
+  "max_press_mm": 2.3,
+  "measured": "2026-12-17 11:24",
   "tcp_at_measure": "GripperDA_v1",
   "pen_length_mm": 39.56,
   "grip": "tilt"
