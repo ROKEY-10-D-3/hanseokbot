@@ -45,11 +45,14 @@ def test_vertical_wraps_by_word_right_to_left():
     assert P.layout('가나다라마바사')['lines'] == ['가나다라', '마바사']          # 긴 어절은 고르게 (6+1 아님)
 
 
-def test_portrait_centered_in_free_width():
-    lay = P.layout('홍길동')
+def test_portrait_centered_on_paper():
+    """12/17: 글을 써도 그림은 종이 가운데. 글이 2열이라 겹치면 글 왼쪽 5 mm에 붙임"""
+    for t in ('', '홍길동'):
+        bx, _, bs = P.layout(t)['box']
+        assert bx + bs / 2 == pytest.approx(P.PAPER_W / 2)
+    lay = P.layout('사랑해 대한민국')
     bx, _, bs = lay['box']
-    free_right = min(c['x'] for c in lay['cells']) - P.NAME_GAP
-    assert bx - P.MARGIN == pytest.approx(free_right - (bx + bs))
+    assert bx + bs + P.NAME_GAP == pytest.approx(min(c['x'] for c in lay['cells']))
 
 
 def test_too_long_is_refused():

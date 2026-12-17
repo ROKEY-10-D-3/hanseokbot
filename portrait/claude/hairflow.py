@@ -102,9 +102,12 @@ def streamlines(dirs: np.ndarray, hair: np.ndarray, rank: np.ndarray, sep: float
         if len(line) < min_len:
             continue
         out.append(line if line[0, 1] <= line[-1, 1] else line[::-1])     # 위(정수리)에서 아래로
-        m = np.full((h, w), 255, np.uint8)
-        cv2.polylines(m, [line.round().astype(np.int32)], False, 0, 1)
-        occupied = np.minimum(occupied, cv2.distanceTransform(m, cv2.DIST_L2, 5))
+        r = int(sep) + 4                                                 # sep보다 먼 곳은 안 쓰므로 선 둘레만 계산
+        a, b = np.maximum(line.min(0).astype(int) - r, 0), line.max(0).astype(int) + r + 1
+        near = occupied[a[1]:b[1], a[0]:b[0]]
+        m = np.full(near.shape, 255, np.uint8)
+        cv2.polylines(m, [line.round().astype(np.int32) - a.astype(np.int32)], False, 0, 1)
+        near[:] = np.minimum(near, cv2.distanceTransform(m, cv2.DIST_L2, 5))
     return out
 
 

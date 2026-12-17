@@ -57,4 +57,4 @@ def test_webcam_photo_keeps_shown_frame_and_mirror(monkeypatch):      # 12/16: ë
     assert asyncio.run(PA.kiosk_photo("t", Req(), shown=True))["state"] == "ready"
     asyncio.run(PA.kiosk_photo("t", Req()))
     PA._process(s, b"x", "phone")
-    assert seen == [{"shown": True, "mirror": True}, {"shown": False, "mirror": True}, {}]
+    assert seen == [{"shown": True, "mirror": True, "scope": "face"}, {"shown": False, "mirror": True, "scope": "face"}, {"scope": "face"}]

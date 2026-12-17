@@ -3,16 +3,19 @@ portrait.py — 사진 한 장 → 붓펜 초상화 획 + 이름 배치 (붓 초
 
 하는 일
   사진(웹캠 촬영 또는 휴대폰 업로드 JPEG/PNG 바이트) → portrait/claude의 선화
-  기본 'ink' = xdog_portrait.py (v22, 12/16 사용자 선택: 선은 모두 사진에서 딴 먹 모양 그대로)
+  기본 'ink' = xdog_v22_10.py (12/17 사용자: v22.9 + 눈동자는 사진에 보이는 영역만큼, 안광은 사진의 실제 밝은 점만)
+  이전 'v22.9' = xdog_v22_9.py (v22.8 + 눈만 큰 사진에서 다시 계산·0.7 mm·안광)
+  이전 'v22.8' = xdog_default.py (v22 + 앞머리·이마선·턱선·머릿결 정리)
+  이전 'v22' = xdog_portrait.py (12/16: 얼굴 선은 모두 사진에서 딴 먹 모양 그대로)
   예전 'hybrid' = Pipeline(video=False) + make_strokes('hybrid') (눈·눈썹·입·턱은 랜드마크, 머리·어깨는 XDoG)
-  되돌리기: HANSEOK_PORTRAIT=hybrid 로 서버를 켠다.
+  되돌리기: HANSEOK_PORTRAIT=v22.9 (또는 v22.8, v22, hybrid) 로 서버를 켠다.
   → A5 종이 mm 좌표 획 + 오른쪽 아래 이름 칸 배치 → '초상화 작업(job)' dict.
   화면 미리보기와 로봇(ros2_ws/tools/draw_portrait.py)이 같은 job을 쓴다 = 미리보기에 보인 획을 그대로 그림.
 
 원본 사진은 저장하지 않는다 (얼굴 사진 = 개인정보). 변환이 끝나면 메모리에서 버린다.
 
 준비 (처음 한 번)
-  pip install opencv-contrib-python mediapipe          (ximgproc 세선화 때문에 contrib)
+  pip install opencv-contrib-python mediapipe          (+ apt python3-scipy, ximgproc 세선화 때문에 contrib)
   portrait/claude/models/ 에 MediaPipe face_landmarker.task, selfie_multiclass_256x256.tflite (hybrid는 selfie_segmenter.tflite)
   없으면 available()이 이유를 돌려주고 화면은 '초상화 준비 안 됨'으로 막는다.
 
@@ -29,7 +32,6 @@ job 형식 (좌표: 종이 왼쪽 위 원점, x 오른쪽·y 아래 [mm], paper_
 from __future__ import annotations
 
 import hashlib
-import math
 import os
 import re
 import sys
@@ -38,8 +40,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PORTRAIT_DIR = ROOT / "portrait" / "claude"
-STYLE = os.environ.get("HANSEOK_PORTRAIT", "ink")     # 선화 방식: ink (기본) / hybrid (12/16 이전)
+STYLE = os.environ.get("HANSEOK_PORTRAIT", "ink")     # 선화 방식: ink (기본 v22.10) / v22.9 / v22.8 / v22 (12/17 이전) / hybrid (12/16 이전)
 MODELS = {"ink": ("face_landmarker.task", "selfie_multiclass_256x256.tflite"),
+          "v22.9": ("face_landmarker.task", "selfie_multiclass_256x256.tflite"),
+          "v22.8": ("face_landmarker.task", "selfie_multiclass_256x256.tflite"),
+          "v22": ("face_landmarker.task", "selfie_multiclass_256x256.tflite"),
           "hybrid": ("face_landmarker.task", "selfie_segmenter.tflite")}
 
 # ───────── 종이 배치 (A5 가로, 여백 = robot.yaml paper → static/layout.json, 2026-12-15부터 25 mm) ─────────
@@ -64,7 +69,7 @@ NAME_LINE = 1.15             # 줄(세로쓰기면 열) 간격 = 칸 × 이 값 
 NAME_SPACE = 0.5             # 줄 안 띄어쓰기 = 반 칸
 NAME_MAX_LINES = 2           # 최대 줄(열) 수 (세로 2열이면 초상화 남은 폭 112 mm ≥ 98 mm, 3열은 89 mm라 안 됨)
 NAME_MAX = 8                 # 최대 글자 수 (공백 제외) = 세로 98 mm에 20 mm 칸 4자 × 2열
-# 이름 방향 (2026-12-15): 'vertical' = 오른쪽 끝에 위→아래 세로쓰기(서예 낙관처럼), 넘치면 왼쪽으로 다음 열, 아래쪽 맞춤 (기본)
+# 이름 방향 (2026-12-15): 'vertical' = 오른쪽 끝에 위→아래 세로쓰기(서예 낙관처럼), 넘치면 왼쪽으로 다음 열(전통 세로쓰기: 오른쪽 열부터 읽음, 12/17 사용자 확인), 아래쪽 맞춤 (기본)
 #                         'horizontal' = 오른쪽 아래 가로쓰기, 넘치면 다음 줄, 오른쪽·아래쪽 맞춤
 NAME_DIR = "vertical"
 # 선 굵기: 선화 px 굵기(1~4 px, 384 px 크롭) × 이 값 = 붓 굵기 mm.
@@ -91,6 +96,10 @@ class PortraitError(Exception):
     """관람객에게 보여 줄 수 있는 변환 실패 (얼굴 없음 등). 메시지는 한글 · 영어."""
 
 
+class Busy(Exception):
+    """변환기가 다른 사진을 바꾸는 중 (미리보기는 다음 장에)."""
+
+
 _lock = threading.Lock()     # MediaPipe 그래프는 스레드 안전이 아님 → 한 번에 한 장
 _mods = None
 _pipe = None                 # 켜 둔 변환기: 사진마다 새로 만들면 모델 3개를 닫는 데만 1초 넘게 걸림 (12/15 측정)
@@ -104,7 +113,7 @@ def _load():
         return _mods
     try:
         if STYLE not in MODELS:
-            raise RuntimeError(f"HANSEOK_PORTRAIT는 ink / hybrid: {STYLE}")
+            raise RuntimeError(f"HANSEOK_PORTRAIT는 ink / v22.9 / v22.8 / v22 / hybrid: {STYLE}")
         missing = [m for m in MODELS[STYLE]
                    if not (PORTRAIT_DIR / "models" / m).exists()]
         if missing:
@@ -117,6 +126,15 @@ def _load():
         from vectorize import RobotModel, Stroke, stats
         _mods = dict(cv2=cv2, np=np, RobotModel=RobotModel, Stroke=Stroke, stats=stats)
         if STYLE == "ink":
+            import xdog_v22_10
+            _mods["ink"] = xdog_v22_10
+        elif STYLE == "v22.9":
+            import xdog_v22_9
+            _mods["ink"] = xdog_v22_9
+        elif STYLE == "v22.8":
+            import xdog_default
+            _mods["ink"] = xdog_default
+        elif STYLE == "v22":
             import xdog_portrait
             _mods["ink"] = xdog_portrait
         else:
@@ -156,10 +174,10 @@ def _wrap(text: str, per_line: int) -> list[str]:
 
 
 def layout(name: str, direction: str | None = None) -> dict:
-    """글 칸과 초상화 칸(정사각) 배치 → {"dir", "lines", "box": [x, y, side], "cells": [{ch, x, y, size}]}
+    """글 칸과 초상화 칸(정사각) 배치 → {"dir", "lines", "box": [x, y, side], "pad": 칸 안쪽 여유, "paper": [가로, 세로], "cells": [{ch, x, y, size}]}
     (종이 왼쪽 위 원점 mm, 칸 = 글자 왼쪽 위). 글 칸은 NAME_CELL(20 mm) 고정, 넘치면 줄(열)을 바꾼다(최대 2줄).
     세로: 첫 열이 쓰기 영역 오른쪽 끝, 다음 열은 왼쪽으로(줄 간격 1.15칸). 열은 위를 맞추고 글 덩어리 아래끝 = 쓰기 영역 아래.
-          초상화 칸 = 쓰기 영역 세로(98 mm), 글 덩어리 왼쪽 5 mm까지 남은 폭 가운데.
+          초상화 칸 = 쓰기 영역 세로(98 mm), 종이 가운데(글과 5 mm 안에서 겹치면 글 왼쪽에 붙임).
     가로: 줄마다 오른쪽 맞춤, 덩어리 아래끝 = 쓰기 영역 아래. 초상화는 왼쪽 여백에 붙이고 글 덩어리 위·왼쪽과 겹치면 거절."""
     direction = direction or NAME_DIR
     text = " ".join(name.split())
@@ -194,7 +212,7 @@ def layout(name: str, direction: str | None = None) -> dict:
         free = left - NAME_GAP - MARGIN
         if free < side - 1e-6:
             raise PortraitError("글이 너무 길어요 · Text is too long")
-        x0 = MARGIN + (free - side) / 2
+        x0 = min((PAPER_W - side) / 2, MARGIN + free - side)       # 종이 가운데 (12/17 사용자). 글이 2열이라 겹치면 글 왼쪽에 붙임
     else:
         x0 = MARGIN
         y_top = bottom - INK_BOTTOM * size - (len(lines) - 1) * line
@@ -207,7 +225,7 @@ def layout(name: str, direction: str | None = None) -> dict:
                 if c != " ":
                     cells.append({"ch": c, "x": round(x, 2), "y": round(y, 2), "size": size})
                 x += adv(c)
-    return {"dir": direction, "lines": lines, "box": [round(x0, 2), MARGIN, side], "cells": cells}
+    return {"paper": [PAPER_W, PAPER_H], "pad": INK_PAD, "dir": direction, "lines": lines, "box": [round(x0, 2), MARGIN, side], "cells": cells}
 
 
 def name_cells(name: str, direction: str | None = None) -> list[dict]:
@@ -228,6 +246,7 @@ def _robot_writer():
     cfg, ws = RIO.load_setup()
     _writer = RIO.Writer(cfg, ws, glyphs=_writer.glyphs if _writer is not None else None,
                          opts=RIO.load_opts(lambda m: None))
+    _writer.advance_pad = False                              # 화면용 계산은 연습지 줄을 쓰지 않음
     return _writer
 
 
@@ -279,54 +298,75 @@ def _draw_limit(limit_s, speed, lay, name):
     return max(20.0, limit_s - rest), max(.3, (whole - rest) / 5 - 10 / speed), speed
 
 
+# 그리는 범위 (xdog_portrait.REACH) + 캐릭터·그림(얼굴 인식 없음). 화면 단추(static/js/screens/portrait.js)와 같은 이름
+SCOPES = ("face", "shoulder", "collar", "picture")
+NO_LINE = "선을 찾지 못했어요. 검은 선이 또렷한 그림으로 해 주세요 · No lines found, try a picture with clear dark lines"
 NO_FACE = "얼굴을 찾지 못했어요. 정면을 보고 다시 찍어 주세요 · No face found, please try again"
 
 
 _seen = {}                   # 최근 미리보기 몇 장의 계산 결과 {사진 해시: 먹 마스크·머릿결}. 메모리에만, 사진은 안 둠. 찍으면 비움
 SEEN_MAX = 4
+LIVE_PX = 720                # 미리보기 그림 한 변 [px]
 
 
-def _key(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+def _key(data: bytes, scope: str = "face") -> str:
+    return scope + hashlib.sha256(data).hexdigest()
 
 
-def _ink_strokes(m, img, min_w, shown=False, limit=None):
-    """v22 먹 그대로: → ([Stroke: 칸 안 mm 좌표·mm 굵기], 1.0). 자른 사진이 정사각이 아니면 칸 가운데에."""
+def _ink_strokes(m, img, min_w, shown=False, limit=None, scope="face"):
+    """먹 그대로 (v22 계열): → ([Stroke: 칸 안 mm 좌표·mm 굵기], 1.0). 자른 사진이 정사각이 아니면 칸 가운데에."""
     np = m["np"]
     side = PORTRAIT_SIDE - 2 * INK_PAD
     with _lock:
         try:
-            crop, _, strokes, _, mm = m["ink"].convert(img, side, (min_w, MAX_W_MM), shown, limit=limit)
+            crop, _, strokes, _, mm = m["ink"].convert(img, side, (min_w, MAX_W_MM), shown, limit=limit, scope=scope)
         except ValueError:
-            raise PortraitError(NO_FACE) from None
+            raise PortraitError(NO_LINE if scope == "picture" else NO_FACE) from None
     off = (side - np.array(crop.shape[1::-1]) * mm) / 2
     return [m["Stroke"](q * mm + off, w * mm, kind) for q, w, kind in strokes], 1.0
 
 
-def live(data: bytes) -> bytes | None:
-    """카메라 미리보기 한 장: JPEG → 찍었을 때와 같은 방식의 먹 그림 JPEG. 얼굴이 없거나 변환기가 바쁘면 None. 저장하지 않는다."""
+def live(data: bytes, scope: str = "face") -> bytes | None:
+    """카메라 미리보기 한 장: JPEG → 먹 그림을 얹은 초상화 칸 전체(정사각) JPEG. 얼굴이 없으면 None, 변환기가 바쁘면 Busy. 저장하지 않는다.
+    로봇 획은 찍은 뒤에 만든다: 장마다 획까지 만들면 약 3초라 느림 (12/17 사용자)."""
     m = _load()
     if m is None or "ink" not in m:
         return None
     cv2, np = m["cv2"], m["np"]
-    img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
-    if img is None or not _lock.acquire(blocking=False):      # 사진 변환이 먼저
+    img = _decode(cv2, np, data)
+    if img is None:
         return None
+    if not _lock.acquire(blocking=False):                     # 사진 변환이 먼저
+        raise Busy
     try:
-        out = m["ink"].live(img)
+        out = m["ink"].live(img, scope)
     finally:
         _lock.release()
     if out is None:
         return None
-    pic, seen = out
-    _seen[_key(data)] = seen                                  # 이 장면에서 '찍기'를 누르면 다시 계산하지 않음 (12/16)
+    pic, _seen[_key(data, scope)] = out             # 이 장면에서 '찍기'를 누르면 다시 계산하지 않음 (12/16)
     for k in list(_seen)[:-SEEN_MAX]:
         _seen.pop(k, None)
-    return cv2.imencode(".jpg", pic, [cv2.IMWRITE_JPEG_QUALITY, 88])[1].tobytes()
+    k = LIVE_PX / PORTRAIT_SIDE                                       # 칸 = 정사각, 그림은 긴 변을 여유(INK_PAD) 안에 맞춰 가운데 (_ink_strokes와 같은 배치)
+    n = (PORTRAIT_SIDE - 2 * INK_PAD) * k / max(pic.shape[:2])
+    pic = cv2.resize(pic, None, fx=n, fy=n, interpolation=cv2.INTER_CUBIC)
+    box = np.full((LIVE_PX, LIVE_PX, 3), pic.reshape(-1, 3).max(0), np.uint8)
+    y, x = (LIVE_PX - pic.shape[0]) // 2, (LIVE_PX - pic.shape[1]) // 2
+    box[y:y + pic.shape[0], x:x + pic.shape[1]] = pic
+    return cv2.imencode(".jpg", box, [cv2.IMWRITE_JPEG_QUALITY, 90])[1].tobytes()
 
 
-def _hybrid_strokes(m, img, min_w, shown=False, limit=None):
-    """12/16 이전 방식 → (선화 px 획, mm/px)."""
+def _mm(np, m, kept, mm_px, ox, oy, min_w):
+    """획 → job 획 [[x, y, 폭 mm], ...] (ox, oy = 그림이 놓일 자리)"""
+    lo = min(min_w, getattr(m.get("ink"), "EYE_MM", min_w))       # 눈 획만 더 가늘게 (v22.9)
+    return [[[round(ox + float(x) * mm_px, 2), round(oy + float(y) * mm_px, 2), round(float(np.clip(w, lo, MAX_W_MM)), 2)]
+             for (x, y), w in zip(st.pts, st.width)] for st in kept]
+
+
+def _hybrid_strokes(m, img, min_w, shown=False, limit=None, scope="face"):
+    """12/16 이전 방식 → (선화 px 획, mm/px). 범위는 고정(얼굴만)이고 캐릭터·그림은 못 그린다."""
+    if scope == "picture":
+        raise PortraitError(NO_FACE)
     params = m["Params"]()
     with _lock:
         global _pipe
@@ -352,14 +392,30 @@ def _hybrid_strokes(m, img, min_w, shown=False, limit=None):
     return kept, mm_px
 
 
-def convert(data: bytes, name: str, direction: str | None = None, shown: bool = False, mirror: bool = False) -> dict:
+def _decode(cv2, np, data):
+    """사진 바이트 → BGR. EXIF 회전 반영(OpenCV 기본). 투명한 png·webp는 흰 종이 위에 놓은 것으로 (투명한 곳이 검게 읽혀 테두리가 생기지 않게, 12/17)"""
+    buf = np.frombuffer(data, np.uint8)
+    img = cv2.imdecode(buf, cv2.IMREAD_COLOR)
+    if img is not None and data[:4] in (b"\x89PNG", b"RIFF"):
+        a = cv2.imdecode(buf, cv2.IMREAD_UNCHANGED)
+        if a is not None and a.ndim == 3 and a.shape[2] == 4 and a.shape[:2] == img.shape[:2]:
+            if a.dtype == np.uint16:
+                a = a / 257.
+            k = a[..., 3:4].astype(np.float32) / 255
+            img = np.uint8(a[..., :3] * k + 255 * (1 - k))
+    return img
+
+
+def convert(data: bytes, name: str, direction: str | None = None, shown: bool = False, mirror: bool = False,
+            scope: str = "face") -> dict:
     """사진 바이트 → job dict. 얼굴이 없거나 사진을 못 읽으면 PortraitError.
-    shown: 카메라 미리보기에 떠 있던 그 사진 → 화면에 보인 선 그대로 획으로. mirror: 거울처럼 좌우를 뒤집음 (웹캠 화면과 같게)."""
+    shown: 카메라 미리보기에 떠 있던 그 사진 → 화면에 보인 선 그대로 획으로. mirror: 거울처럼 좌우를 뒤집음 (웹캠 화면과 같게).
+    scope: 그리는 범위 SCOPES (얼굴만 / 어깨까지 / 옷깃까지 / 캐릭터·그림 = 얼굴 인식 없이 어두운 선 그대로)."""
     m = _load()
     if m is None:
         raise RuntimeError(f"초상화 변환을 쓸 수 없음: {_err}")
     cv2, np = m["cv2"], m["np"]
-    img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)   # EXIF 회전 반영 (OpenCV 기본)
+    img = _decode(cv2, np, data)
     if img is None:
         raise PortraitError("사진을 읽지 못했어요 · Could not read the photo")
     h, w = img.shape[:2]
@@ -367,30 +423,32 @@ def convert(data: bytes, name: str, direction: str | None = None, shown: bool = 
         s = MAX_SIDE_PX / max(h, w)
         img = cv2.resize(img, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA)
     lay = layout(name, direction)
-    cells = lay["cells"]
     min_w, speed, limit_s = _draw_opts()
     if shown:
-        shown = _seen.get(_key(data)) or True                # 없으면(서버 재시작 등) 같은 방식으로 다시 뽑음
+        shown = _seen.get(_key(data, scope)) or True                # 없으면(서버 재시작 등) 같은 방식으로 다시 뽑음
         _seen.clear()
-    kept, mm_px = (_ink_strokes if STYLE == "ink" else _hybrid_strokes)(m, img, min_w, shown, _draw_limit(limit_s, speed, lay, name) if limit_s else None)
+    kept, mm_px = (_hybrid_strokes if STYLE == "hybrid" else _ink_strokes)(m, img, min_w, shown, _draw_limit(limit_s, speed, lay, name) if limit_s else None, scope)
     if mirror:
         side = PORTRAIT_SIDE - 2 * INK_PAD
         for st in kept:
             st.pts = np.asarray(st.pts, float) * (-1, 1) + (side / mm_px, 0)
     x0, y0 = lay["box"][0], lay["box"][1]
     ox, oy = x0 + INK_PAD, y0 + INK_PAD
-    out = [[[round(ox + float(x) * mm_px, 2), round(oy + float(y) * mm_px, 2), round(float(np.clip(w, min_w, MAX_W_MM)), 2)]
-            for (x, y), w in zip(st.pts, st.width)] for st in kept]
+    out = _mm(np, m, kept, mm_px, ox, oy, min_w)
     if not out:
         raise PortraitError("선을 찾지 못했어요. 밝은 곳에서 다시 찍어 주세요 · No lines found, please retry")
-    s = m["stats"](kept, m["RobotModel"](mm_per_px=mm_px, draw_mm_s=speed))
+    return _job(out, lay, name, m["stats"](kept, m["RobotModel"](mm_per_px=mm_px, draw_mm_s=speed)))
+
+
+def _job(strokes: list, lay: dict, name: str, stats: dict) -> dict:
+    """종이 mm 획 + 글 배치 → job dict (예상 시간·실제 먹 미리보기 포함)."""
     job = {
         "version": 1,
         "paper": {"w": PAPER_W, "h": PAPER_H, "margin": MARGIN},
-        "portrait": {"box": [x0, y0, PORTRAIT_SIDE], "strokes": out},
-        "name": {"text": " ".join(name.split()), "dir": lay["dir"], "cells": cells},
-        "total": len(out) + len(cells),
-        "stats": {**s, "strokes": len(out)},
+        "portrait": {"box": [*lay["box"][:2], PORTRAIT_SIDE], "strokes": strokes},
+        "name": {"text": " ".join(name.split()), "dir": lay["dir"], "cells": lay["cells"]},
+        "total": len(strokes) + len(lay["cells"]),
+        "stats": {**stats, "strokes": len(strokes)},
     }
     t = _robot_seconds(job)
     if t:
@@ -399,3 +457,11 @@ def convert(data: bytes, name: str, direction: str | None = None, shown: bool = 
     if pv is not None and len(pv) == job["total"]:   # 묶음 = 진행률 순서 (초상화 획 → 이름 글자)
         job["preview"] = pv
     return job
+
+
+def rename(job: dict, name: str) -> dict:
+    """같은 그림에 글만 바꾼 job: 글 길이에 따라 초상화 칸이 옆으로 옮겨지므로 획도 그만큼 옮긴다 (사진은 이미 없음)."""
+    lay = layout(name)
+    dx, dy = lay["box"][0] - job["portrait"]["box"][0], lay["box"][1] - job["portrait"]["box"][1]
+    strokes = [[[round(x + dx, 2), round(y + dy, 2), w] for x, y, w in st] for st in job["portrait"]["strokes"]]
+    return _job(strokes, lay, name, job["stats"])
