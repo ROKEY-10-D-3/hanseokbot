@@ -1,14 +1,14 @@
 /*
- * screens/portrait.js — ③-2 붓 초상화: 이름 → 사진 → 미리보기 → 그리기
+ * screens/portrait.js — ③-2 붓 초상화: 글·사진(한 페이지) → 확인 → 그리기
  *
- * 1) 글: 이름이나 짧은 글 (한글 그대로, 영어 이름은 한글로 바꿔 수정 가능). 띄어쓰기 빼고 PORTRAIT.NAME_MAX(8)글자.
- *    그림 오른쪽 끝에 세로쓰기(칸 20 mm, 4자·어절마다 왼쪽으로 열 바꿈, 최대 2열), 아래쪽 맞춤 (배치는 서버 portrait.layout() 하나: /api/portrait/layout).
- *    '이름 없이 그림만': 빈 이름으로 세션을 만들고 그림을 종이 가운데에 둔다.
- * 2) 사진: 두 길 모두 같은 서버 세션(portrait_api.py)에 붙는다.
- *    - 웹캠(기본): 누르면 미리보기에 떠 있던 그 장면을 바로 POST, 보인 선 그대로 획이 됨 (사진은 서버가 변환 뒤 버림)
- *    - 휴대폰(보조): QR → 휴대폰 페이지에서 사진 올림 → 이 화면이 1초마다 세션 상태를 확인
- * 3) 미리보기: 로봇이 그릴 획 그대로(paper.js renderPortrait) + 예상 시간. 다시 찍기 / 이대로 그리기
- * 4) 이대로 그리기 → HS.writing.start({mode:'portrait', text:이름, portrait:job}) (작성 중·완성 화면은 글씨와 같음)
+ * 1) 글·사진 (12/17: 이름 페이지와 사진 페이지를 합침)
+ *    - 글: 이름이나 짧은 글. 안 쓰면 그림만 종이 가운데. 영어는 한글로 바꿔 수정 가능. 띄어쓰기 빼고 PORTRAIT.NAME_MAX(8)글자.
+ *      자리는 서버 portrait.layout() 하나 (/api/portrait/layout): 그림 오른쪽 끝에 세로쓰기.
+ *    - 그리는 범위(얼굴만·어깨까지·옷깃까지)와 캐릭터·그림(얼굴 인식 없이 어두운 선 그대로, 거울상 아님)
+ *    - 오른쪽 종이: 카메라 그림을 고른 범위로 초상화 칸에, 글을 글 칸에 = 그려질 자리·크기 그대로 (brushlive.js). 첫 그림 전에는 로딩
+ *    - 사진은 웹캠(누르면 떠 있던 그 장면) 또는 휴대폰 QR. 둘 다 같은 서버 세션(portrait_api.py)에 붙고, 글·범위를 바꾸면 세션도 바꾼다
+ * 2) 확인: 로봇이 그릴 획 그대로(paper.js renderPortrait) + 예상 시간. 다시 찍기 / 이대로 그리기
+ * 3) 이대로 그리기 → HS.writing.start({mode:'portrait', text:이름, portrait:job}) (작성 중·완성 화면은 글씨와 같음)
  */
 window.HS = window.HS || {};
 HS.screens = HS.screens || {};
@@ -18,16 +18,19 @@ HS.screens.portrait = (function () {
   const H = HS.hangul;
   const P = () => HS.CONFIG.PORTRAIT;
   let kind = 'empty';
-  let live = null;          // 실시간 붓 그림 미리보기 (brushlive.js)
-  let step = 'name';
-  let session = null;        // {token, url, qr_svg}
+  let goodName = '';         // 지금 쓸 수 있는 글 ('' = 그림만). 잘못됐거나 번역 중이면 null
+  let live = null;           // 실시간 미리보기 (brushlive.js)
+  let step = 'photo';
+  let inside = false;        // 이 화면에 있는지 (서버 답을 기다리는 사이 나갔을 수 있음)
+  let session = null;        // {token, name, url, qr_svg}
   let job = null;            // 변환 결과
   let stream = null;         // 웹캠
   let pollTimer = null;
   let shooting = false;
+  let scope = 'face';        // 그리는 범위 (portrait.py SCOPES). 손님마다 처음 값으로
   let ready = { ok: true, reason: '' };   // 서버 변환 준비 상태 (/api/portrait/status)
 
-  /* ── 1) 이름 ── */
+  /* ── 글 ── */
   function nameText() {
     const raw = kind === 'english' ? $('#ptNameKo').value : $('#ptName').value;
     return raw.trim().replace(/\s+/g, ' ');
@@ -37,42 +40,61 @@ HS.screens.portrait = (function () {
 
   function renderName() {
     const text = nameText();
-    let err = '';
-    let ok = false;
     const n = H.countChars(text);
+    let err = '';
     $('#ptNameCount').textContent = n ? `${n} / ${P().NAME_MAX}` : '';
     $('#ptNameCount').classList.toggle('over', n > P().NAME_MAX);
     if (kind === 'mixed') err = '한글과 영어를 섞어 쓸 수 없어요 · Please use only English or only Korean';
     else if (kind === 'invalid') err = '영어 또는 한글만 입력해 주세요 · Letters only (English or Korean)';
-    else if (kind !== 'empty' && text) {
+    else if (text) {
       const v = H.validate(text, HS.data.exceptions, HS.data.available);
       if (!v.ok) err = `${v.msg} · ${v.msgEn}`;
       else if (n > P().NAME_MAX) err = `${P().NAME_MAX}글자까지 쓸 수 있어요 · Up to ${P().NAME_MAX} letters`;
-      else ok = true;
     }
-    if (!ready.ok) { ok = false; err = '지금은 붓 초상화를 쓸 수 없어요 (관리자에게 알려 주세요) · Not available now'; }
+    goodName = err || (kind === 'english' && (!text || translating)) ? null : text;
+    if (!ready.ok) err = '지금은 붓 초상화를 쓸 수 없어요 (관리자에게 알려 주세요) · Not available now';
     $('#ptNameErr').textContent = err;
-    $('#ptNameOk').disabled = !ok;
-    $('#ptNoName').disabled = !ready.ok;
-    // 미리보기: 서버 배치(초상화 칸 + 글 칸)를 받아 그림 (입력이 멈춘 뒤 0.2초)
+    renderShoot();
     clearTimeout(layoutTimer);
-    if (!(text && ok)) { HS.paper.renderPortrait($('#ptPaper'), null); return; }
-    const seq = ++layoutSeq;
-    layoutTimer = setTimeout(async () => {
+    if (goodName === null) return;                                 // 고칠 때까지 종이는 앞 모습 그대로
+    const seq = ++layoutSeq, want = goodName;
+    layoutTimer = setTimeout(async () => {                         // 입력이 멈춘 뒤 0.2초
       try {
-        const lay = await HS.api.portraitLayout(text);
-        if (seq === layoutSeq && step === 'name') HS.paper.renderPortrait($('#ptPaper'), previewOf(text, lay));
+        const lay = await HS.api.portraitLayout(want);
+        if (seq !== layoutSeq || step !== 'photo' || !inside) return;
+        renderPaper(want, lay);
+        await syncName();
       } catch (e) {
-        if (seq !== layoutSeq) return;
+        if (seq !== layoutSeq || e.status === 409) return;         // 409 = 사진을 바꾸는 중: 끝나면 handleState가 다시 보냄
+        goodName = null;
         $('#ptNameErr').textContent = e.message;
-        $('#ptNameOk').disabled = true;
+        renderShoot();
       }
     }, 200);
   }
 
-  /** 사진 전 미리보기: 빈 초상화 칸(점선) + 글 */
-  function previewOf(text, lay) {
-    return { portrait: { strokes: [], box: lay.box }, name: { text, cells: lay.cells } };
+  /** 종이: 빈 초상화 칸(점선) + 글. 실시간 그림은 초상화 칸 전체(서버가 칸 그대로 그려 보냄), 로딩 표시는 칸 안(여유 pad)에 맞춘다 */
+  function renderPaper(text, lay) {
+    HS.paper.renderPortrait($('#ptPaper'), { portrait: { strokes: [], box: lay.box }, name: { text, cells: lay.cells } });
+    const [pw, ph] = lay.paper, [bx, by, side] = lay.box;
+    [['#ptLive', 0], ['#ptLoad', lay.pad]].forEach(([id, pad]) => Object.assign($(id).style, {
+      left: `${(bx + pad) / pw * 100}%`, top: `${(by + pad) / ph * 100}%`, width: `${(side - 2 * pad) / pw * 100}%`, height: `${(side - 2 * pad) / ph * 100}%`,
+    }));
+  }
+
+  /** 세션의 글을 화면과 같게. 순서대로 하나씩 보내고, 이미 그림이 있으면 새 배치의 그림(job)이 담긴 상태를 돌려준다 */
+  let nameQueue = Promise.resolve();
+  function syncName() {
+    const run = async () => {
+      const s = session, want = goodName;
+      if (!s || want === null || s.name === want) return null;
+      const d = await HS.api.portraitName(s.token, want);
+      s.name = want;
+      return d;
+    };
+    const p = nameQueue.then(run);
+    nameQueue = p.catch(() => {});
+    return p;
   }
 
   /** 영어 판정: 이름 화면과 달리 짧은 글도 받으므로 흔한 문장부호(, . ! ? ' -)는 허용 */
@@ -90,7 +112,7 @@ HS.screens.portrait = (function () {
    *  - 번역기를 못 쓰면 예전처럼 소리대로 바꾸고 직접 고치라고 안내
    */
   const TR_DELAY_MS = 350;
-  let trTimer = null, trSeq = 0;
+  let trTimer = null, trSeq = 0, translating = false;
   async function toKoreanText(text) {
     const T = HS.translate;
     const ws = T.words(text);
@@ -107,6 +129,8 @@ HS.screens.portrait = (function () {
     clearTimeout(trTimer);
     const en = $('#ptName').value.trim();
     if (kind !== 'english' || !en) return;
+    translating = true;
+    trSeq++;                                              // 앞 번역이 늦게 와도 버림
     $('#ptTrMsg').textContent = '번역 중… · Translating…';
     trTimer = setTimeout(async () => {
       const seq = ++trSeq;
@@ -120,6 +144,7 @@ HS.screens.portrait = (function () {
         $('#ptNameKo').value = H.englishToHangul(en.replace(/[^A-Za-z ]/g, ' '));
         $('#ptTrMsg').textContent = '번역기를 쓸 수 없어 소리대로 바꿨어요. 직접 고쳐 주세요 · Translator offline, please edit';
       }
+      translating = false;
       renderName();
     }, TR_DELAY_MS);
   }
@@ -128,34 +153,49 @@ HS.screens.portrait = (function () {
     kind = detectKind($('#ptName').value);
     $('#ptConvBox').hidden = kind !== 'english';
     if (kind === 'english') scheduleTranslate();
-    else { clearTimeout(trTimer); trSeq++; $('#ptTrMsg').textContent = ''; }
+    else { clearTimeout(trTimer); trSeq++; translating = false; $('#ptTrMsg').textContent = ''; }
     renderName();
   }
 
-  /** only = 이름 없이 그림만 (그림은 종이 가운데) */
-  async function confirmName(only = false) {
-    if ($(only ? '#ptNoName' : '#ptNameOk').disabled) return;
-    $('#ptNameOk').disabled = $('#ptNoName').disabled = true;
-    try {
-      await closeSession();
-      session = await HS.api.portraitStart(only ? '' : nameText());
-    } catch (e) {
-      renderName();
-      $('#ptNameErr').textContent = e.message;
-      return;
-    }
-    show('photo');
+  /* ── 범위 ── */
+  function renderScope() {
+    const pic = scope === 'picture';
+    $$('#ptScope button').forEach((b) => {
+      b.classList.toggle('on', b.dataset.scope === scope);
+      b.setAttribute('aria-pressed', b.dataset.scope === scope);
+    });
+    $('#ptLive').classList.toggle('pt-flat', pic);
+    $('#ptShootHint').textContent = pic
+      ? '캐릭터 그림을 카메라 앞에 들어 주세요. 검은 선이 또렷할수록 좋아요 · Hold up a picture with clear dark lines'
+      : '화면 위 카메라를 보고 정면으로 앉아 주세요 · Look at the camera above the screen';
   }
 
-  /* ── 2) 사진 ── */
-  function showPhoto() {
-    const svg = session.qr_svg || qrSvg(session.url);      // 서버 SVG(python qrcode)가 없으면 브라우저에서 그림 (vendor/qrcode.js)
+  async function pickScope(v) {
+    if (v === scope || shooting || !session || !$('#ptBusy').hidden) return;      // 사진을 바꾸는 중이면 그대로
+    const old = scope;
+    const use = (s) => { scope = s; renderScope(); if (live) live.setScope(s); };
+    use(v);
+    msg('');
+    try { await HS.api.portraitScope(session.token, v); } catch (e) {               // 휴대폰으로 올 사진용
+      if (scope === v) use(old);
+      msg(`범위를 바꾸지 못했어요 · ${e.message}`, true);
+    }
+  }
+
+  /* ── 사진 ── */
+  /** 새 세션. QR 주소는 늘 같아서 휴대폰 페이지를 열어 둔 채 계속 보낼 수 있다 (12/17) */
+  async function newSession() {
+    await closeSession();
+    const s = await HS.api.portraitStart(goodName || '', scope);
+    if (!inside) { HS.api.portraitClose(s.token).catch(() => {}); return false; }
+    session = s;
+    const svg = s.qr_svg || qrSvg(s.url);                  // 서버 SVG(python qrcode)가 없으면 브라우저에서 그림 (vendor/qrcode.js)
     $('#ptQr').innerHTML = svg || '';
     $('#ptQr').hidden = !svg;
-    $('#ptUrl').textContent = session.url;
-    msg('');
-    startCamera();
-    startPoll();
+    $('#ptUrl').textContent = s.url;
+    renderPaper(s.name, s.layout);
+    renderShoot();
+    return true;
   }
 
   /** 주소 → QR SVG 문자열 (vendor/qrcode.js). 라이브러리가 없으면 '' (화면은 주소 글자만) */
@@ -173,33 +213,49 @@ HS.screens.portrait = (function () {
   }
 
   function msg(t, err) { const m = $('#ptPhotoMsg'); m.textContent = t; m.classList.toggle('err', !!err); }
+  function busy(on) { $('#ptBusy').hidden = !on; }
+  function renderShoot() { $('#ptShoot').disabled = !(stream && session && ready.ok && goodName !== null && !shooting); }
+
+  /** 종이 위 안내: 첫 그림 전 로딩 / 얼굴·그림이 안 보임 / 카메라 없음. st = 'ok'면 숨김 */
+  function renderLoad(st) {
+    const pic = scope === 'picture';
+    $('#ptLoad').hidden = st === 'ok';
+    $('#ptLoad').classList.toggle('wait', st !== 'loading');
+    $('#ptLoadMsg').innerHTML = {
+      loading: '미리보기를 준비하고 있어요<br>Getting the preview ready',
+      none: pic ? '그림을 카메라에 비춰 주세요<br>Show a picture to the camera' : '얼굴을 카메라에 비춰 주세요<br>Show your face to the camera',
+      nocam: '휴대폰으로 사진을 보내 주세요<br>Please send a photo from your phone',
+    }[st] || '';
+  }
 
   async function startCamera() {
     stopCamera();
     const v = $('#ptVideo');
+    renderLoad('loading');
+    const fail = (t) => { renderLoad('nocam'); renderShoot(); msg(t); };
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      $('#ptShoot').disabled = true;
-      msg('이 PC에서 카메라를 쓸 수 없어요. 휴대폰 QR로 보내 주세요 · No camera, please use the QR code');
+      fail('이 PC에서 카메라를 쓸 수 없어요. 휴대폰 QR로 보내 주세요 · No camera, please use the QR code');
       return;
     }
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false });
-      if (step !== 'photo') { stopCamera(); return; }
+      const got = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false });
+      if (step !== 'photo' || !inside || stream) { got.getTracks().forEach((t) => t.stop()); return; }
+      stream = got;
       v.srcObject = stream;
-      v.hidden = false;                                   // 원본 영상은 안 보이게(.pt-src) 두고 붓 그림으로 바꿔 보여 줌
+      v.hidden = false;
       $('#ptLive').hidden = false;
-      live = HS.brushLive.start(v, $('#ptLive'));
-      $('#ptShoot').disabled = false;
+      live = HS.brushLive.start(v, $('#ptLive'), scope, renderLoad);
+      renderShoot();
     } catch (e) {
       console.warn('[portrait] 카메라 열기 실패', e);
-      $('#ptShoot').disabled = true;
-      msg('카메라를 열지 못했어요. 휴대폰 QR로 보내 주세요 · Camera unavailable, please use the QR code');
+      if (step === 'photo' && inside) fail('카메라를 열지 못했어요. 휴대폰 QR로 보내 주세요 · Camera unavailable, please use the QR code');
     }
   }
 
   function stopCamera() {
     if (live) { live.stop(); live = null; }
     $('#ptLive').hidden = true;
+    $('#ptLoad').hidden = true;
     if (stream) stream.getTracks().forEach((t) => t.stop());
     stream = null;
     const v = $('#ptVideo');
@@ -207,13 +263,11 @@ HS.screens.portrait = (function () {
     v.hidden = true;
   }
 
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-  /** 누른 순간 화면에 떠 있던 그림 그대로 (카운트다운 없음, 12/16). 서버 그림이 아직 없었으면 지금 영상을 찍어 보냄 */
+  /** 누른 순간 종이에 떠 있던 그림 그대로 (카운트다운 없음, 12/16). 떠 있는 그림이 없으면 지금 영상을 찍어 보냄 */
   async function shoot() {
-    if (shooting || !stream || !session) return;
+    if ($('#ptShoot').disabled || shooting) return;
     shooting = true;
-    $('#ptShoot').disabled = true;
+    renderShoot();
     const cam = live;
     let blob = cam ? cam.freeze() : null;
     const shown = !!blob;
@@ -226,40 +280,51 @@ HS.screens.portrait = (function () {
         blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.92));
       }
       busy(true);
-      handleState(await HS.api.portraitPhoto(session.token, blob, shown));
+      await syncName();
+      await handleState(await HS.api.portraitPhoto(session.token, blob, shown, scope));
     } catch (e) {
       msg(`사진을 보내지 못했어요 · Upload failed (${e.message})`, true);
     } finally {
       busy(false);
       shooting = false;
-      if (step === 'photo') { if (cam) cam.resume(); $('#ptShoot').disabled = !stream; }
+      if (step === 'photo' && cam) cam.resume();
+      renderShoot();
     }
   }
 
-  function busy(on) { $('#ptBusy').hidden = !on; }
-
   function startPoll() {
     stopPoll();
+    let asking = false;
     pollTimer = setInterval(async () => {
-      if (!session || step !== 'photo' || shooting) return;
-      try { handleState(await HS.api.portraitGet(session.token)); } catch (e) {
-        if (e.status === 404) { msg('시간이 지났어요. 이름부터 다시 해 주세요 · Session expired', true); stopPoll(); }
-      }
+      if (!session || step !== 'photo' || shooting || asking) return;
+      asking = true;
+      const s = session;
+      try {
+        const d = await HS.api.portraitGet(s.token);
+        if (s === session && !shooting) await handleState(d);
+      } catch (e) {
+        if (e.status === 404 && s === session && inside) await newSession().catch(() => {});      // 10분이 지남 → 세션만 새로 (QR은 그대로)
+      } finally { asking = false; }
     }, P().POLL_MS);
   }
   function stopPoll() { clearInterval(pollTimer); pollTimer = null; }
 
   /** 서버 세션 상태 → 화면 (웹캠·휴대폰 공통) */
-  function handleState(d) {
-    if (step !== 'photo') return;
-    if (d.state === 'processing') { busy(true); msg('휴대폰 사진을 받았어요. 바꾸는 중… · Converting your photo…'); return; }
-    busy(false);
+  async function handleState(d) {
+    if (step !== 'photo' || !inside) return;
+    if (d.state === 'processing') { busy(true); msg('휴대폰 사진을 받았어요. 바꾸는 중… · Converting your photo…'); HS.app.resetIdle(); return; }
+    if (!shooting) busy(false);
     if (d.state === 'error') { msg(d.error || '변환하지 못했어요', true); return; }
-    if (d.state === 'ready' && d.job) { job = d.job; show('preview'); }
+    if (d.state !== 'ready' || !d.job) return;
+    if (goodName === null) { msg('사진을 받았어요. 글을 고치면 이어서 보여 드려요 · Photo received, please fix the text', true); return; }
+    const renamed = await syncName();                      // 휴대폰 사진이 오는 사이 글을 바꿨으면 새 배치로
+    if (step !== 'photo' || !inside) return;
+    job = (renamed && renamed.job) || d.job;
+    show('preview');
     HS.app.resetIdle();
   }
 
-  /* ── 3) 미리보기 ── */
+  /* ── 확인 ── */
   function showPreview() {
     stopCamera();
     stopPoll();
@@ -268,7 +333,6 @@ HS.screens.portrait = (function () {
     const min = s.est_time_s ? Math.max(1, Math.round(s.est_time_s / 60)) : null;
     $('#ptStats').textContent = `획 ${s.strokes ?? job.portrait.strokes.length}개` + (job.name.cells.length ? ` + 글 ${job.name.cells.length}글자` : '')
       + (min ? ` · 약 ${min}분 (추정) · about ${min} min` : '');
-    $('#ptBelow').textContent = '';
   }
 
   function draw() {
@@ -281,7 +345,7 @@ HS.screens.portrait = (function () {
   /* ── 단계 전환 ── */
   function show(s) {
     step = s;
-    const order = ['name', 'photo', 'preview'];
+    const order = ['photo', 'preview'];
     $$('#scr-portrait .pt-steps li').forEach((li) => {
       const i = order.indexOf(li.dataset.step), k = order.indexOf(s);
       li.classList.toggle('on', i === k);
@@ -289,24 +353,27 @@ HS.screens.portrait = (function () {
     });
     $$('#scr-portrait .pt-pane').forEach((p) => { p.hidden = p.dataset.pane !== s; });
     busy(false);
-    if (s === 'name') { stopCamera(); stopPoll(); job = null; renderName(); setTimeout(() => $('#ptName').focus(), 80); }
-    if (s === 'photo') { job = null; HS.paper.renderPortrait($('#ptPaper'), previewOf(session.name, session.layout)); showPhoto(); }
-    if (s === 'preview') showPreview();
     $('#ptBelow').textContent = s === 'photo' ? '사진은 저장하지 않아요. 그리기를 누르면 그림 선과 이름만 PC에 남아요 · Your photo is not stored; only the drawn lines and name are kept' : '';
+    if (s === 'preview') showPreview();
+  }
+
+  /** 글·사진 페이지를 연다 (처음, 다시 찍기). 글·범위는 그대로 둔다 */
+  async function openPhoto() {
+    job = null;
+    msg('');
+    show('photo');
+    renderScope();
+    renderShoot();
+    if (!ready.ok) return;
+    startCamera();
+    try { if (!(await newSession())) return; } catch (e) { msg(e.message, true); return; }
+    startPoll();
   }
 
   async function closeSession() {
     const s = session;
     session = null;
     if (s) { try { await HS.api.portraitClose(s.token); } catch (_) {} }
-  }
-
-  async function retake() {
-    // 같은 이름으로 새 세션 (QR도 새로): 휴대폰에서 예전 페이지로 다시 올려도 섞이지 않게
-    const name = session ? session.name : nameText();     // '' = 그림만
-    await closeSession();
-    try { session = await HS.api.portraitStart(name); } catch (e) { show('name'); $('#ptNameErr').textContent = e.message; return; }
-    show('photo');
   }
 
   async function checkReady() {
@@ -320,29 +387,24 @@ HS.screens.portrait = (function () {
       if (!P().ENABLED) { card.hidden = true; } else { card.parentElement.classList.add('four'); }
       $('#ptName').addEventListener('input', onNameInput);
       $('#ptNameKo').addEventListener('input', renderName);
-      $('#ptNameOk').addEventListener('click', () => confirmName());
-      $('#ptNoName').addEventListener('click', () => confirmName(true));
       $('#ptShoot').addEventListener('click', shoot);
-      $('#ptBackName').addEventListener('click', () => { closeSession(); show('name'); });
-      $('#ptRetake').addEventListener('click', retake);
+      $$('#ptScope button').forEach((b) => b.addEventListener('click', () => pickScope(b.dataset.scope)));
+      $('#ptRetake').addEventListener('click', openPhoto);
       $('#ptDraw').addEventListener('click', draw);
     },
     async enter() {
+      inside = true;
       $('#ptName').value = '';
       $('#ptNameKo').value = '';
-      $('#ptTrMsg').textContent = '';
-      kind = 'empty';
+      scope = 'face';
       session = null;
-      show('name');
+      HS.paper.renderPortrait($('#ptPaper'), null);
+      onNameInput();
       await checkReady();
+      if (!inside) return;
       renderName();
+      await openPhoto();
     },
-    leave() { stopCamera(); stopPoll(); shooting = false; if (step !== 'preview' || !HS.writing.busy()) closeSession(); },
-    onEnter() {
-      if (step === 'name') confirmName();
-      else if (step === 'photo') shoot();
-      else if (step === 'preview') draw();
-    },
-    onEsc() { HS.app.go('home'); },
+    leave() { inside = false; stopCamera(); stopPoll(); shooting = false; if (step !== 'preview' || !HS.writing.busy()) closeSession(); },
   };
 })();

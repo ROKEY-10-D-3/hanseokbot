@@ -8,3 +8,5 @@ fonts/*
 *.OTF
 __pycache__/
 models/
+# 휴대폰 업로드 주소의 고정 키 (portrait_api.py)
+.upload_key

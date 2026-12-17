@@ -3,17 +3,21 @@ portrait_api.py — 붓 초상화 메뉴의 서버 쪽 (사진 받기 → 획 �
 
 사진은 두 가지 길로 들어온다. 둘 다 같은 '초상화 세션'(이름 + 토큰)에 붙는다.
   ① 키오스크 웹캠 (기본):  화면이 getUserMedia로 찍어 JPEG를  POST /api/portrait/sessions/{token}/photo  (localhost 서버)
-  ② 휴대폰 QR (보조):       QR → http://<이 PC의 LAN IP>:8001/p/{token}  → 휴대폰 페이지에서 사진 골라 POST /p/{token}
-     이 업로드용 서버(upload_app)는 LAN에 열리지만 경로가 두 개뿐이고, 화면이 만든 토큰(추측 불가, 10분 유효)이 있어야 한다.
+  ② 휴대폰 QR (보조):       QR → http://<이 PC의 LAN IP>:8001/p/{고정 키}  → 휴대폰 페이지에서 사진 골라 POST /p/{고정 키}
+     주소는 늘 같다: 휴대폰 페이지를 한 번 열어 두면 계속 보낼 수 있다 (12/17, 전에는 세션마다 새 주소). 사진은 지금 키오스크에 열린 세션으로 간다.
+     이 업로드용 서버(upload_app)는 LAN에 열리지만 경로가 두 개뿐이고, 추측할 수 없는 키가 있어야 하며, 키오스크가 사진을 기다릴 때만 받는다.
+     키는 hmi/.upload_key (커밋 안 함). 주소를 새로 만들려면 이 파일을 지우고 서버를 다시 켠다.
      DB·관리자 API는 여전히 127.0.0.1(본 서버)에만 있다.
 
 화면(localhost)이 쓰는 API
   GET    /api/portrait/status                         변환 준비 여부 {ok, reason, upload_url_base}
   GET    /api/portrait/layout?name=홍길동              이름 칸·초상화 칸 배치 (사진 전 미리보기)
-  POST   /api/portrait/sessions        {name}         세션 만들기 → {token, url, qr_svg, expires_s}
+  POST   /api/portrait/sessions        {name, scope?} 세션 만들기 → {token, url, qr_svg, expires_s}
   GET    /api/portrait/sessions/{token}               상태 {state: waiting|processing|ready|error, job?, error?, source?}
-  POST   /api/portrait/sessions/{token}/photo         (본문 = 사진 바이트) 웹캠 사진 → 바로 변환해 상태 반환 (?shown=1: 미리보기에 떠 있던 장면)
-  POST   /api/portrait/live                           (본문 = 카메라 한 장) 미리보기용 먹 그림 JPEG, 없으면 204 (저장 안 함)
+  POST   /api/portrait/sessions/{token}/photo         (본문 = 사진 바이트) 웹캠 사진 → 바로 변환해 상태 반환 (?shown=1: 미리보기에 떠 있던 장면, ?scope=: 범위)
+  PUT    /api/portrait/sessions/{token}/name   {name}   글 바꾸기 (그림이 이미 있으면 배치만 다시)
+  PUT    /api/portrait/sessions/{token}/scope  {scope}  그리는 범위: face 얼굴만 | shoulder 어깨까지 | collar 옷깃까지 | picture 캐릭터·그림(얼굴 인식 없음)
+  POST   /api/portrait/live?scope=                    (본문 = 카메라 한 장) 먹 그림을 얹은 초상화 칸 JPEG, 얼굴 없으면 204, 바쁘면 409 (저장 안 함)
   POST   /api/portrait/sessions/{token}/draw          '이대로 그리기' → 이때만 작업 파일(hmi/portraits/…json) 저장
   DELETE /api/portrait/sessions/{token}               세션 닫기 (다시 찍기·처음으로)
 
@@ -38,10 +42,13 @@ import portrait
 
 HERE = Path(__file__).resolve().parent
 JOB_DIR = Path(os.environ.get("HANSEOKBOT_PORTRAIT_DIR") or HERE / "portraits")
-SESSION_TTL_S = 10 * 60          # QR·세션 유효 시간
+SESSION_TTL_S = 10 * 60          # 세션 유효 시간 (지나면 화면이 새로 만듦. QR 주소는 그대로)
 MAX_PHOTO_BYTES = 15 * 1024 * 1024
 MAX_SESSIONS = 20
 UPLOAD_PORT = int(os.environ.get("HANSEOKBOT_UPLOAD_PORT") or 8001)
+
+UPLOAD_KEY_FILE = Path(os.environ.get("HANSEOKBOT_UPLOAD_KEY_FILE") or HERE / ".upload_key")
+_upload_key: str | None = None
 
 router = APIRouter()
 _sessions: dict[str, dict] = {}
@@ -50,6 +57,32 @@ _slock = threading.Lock()
 
 class SessionIn(BaseModel):
     name: str
+    scope: str = "face"
+
+
+class ScopeIn(BaseModel):
+    scope: str
+
+
+class NameIn(BaseModel):
+    name: str
+
+
+def _name(v: str) -> str:
+    name = " ".join((v or "").split())
+    if name and not portrait.HANGUL_NAME_RE.fullmatch(name):           # 빈 이름 = 글씨 없이 그림만 (종이 가운데)
+        raise HTTPException(400, "이름은 완성된 한글과 띄어쓰기만 쓸 수 있습니다")
+    try:
+        portrait.name_cells(name)
+    except portrait.PortraitError as e:
+        raise HTTPException(400, str(e))
+    return name
+
+
+def _scope(v: str) -> str:
+    if v not in portrait.SCOPES:
+        raise HTTPException(400, "그리는 범위가 맞지 않습니다")
+    return v
 
 
 _SKIP_IFACE = ("lo", "docker", "br-", "veth", "virbr", "tun", "tap", "wg", "zt", "tailscale", "cni", "flannel", "vmnet", "vbox")
@@ -101,8 +134,27 @@ def lan_host() -> str:
         s.close()
 
 
-def upload_url(token: str) -> str:
-    return f"http://{lan_host()}:{UPLOAD_PORT}/p/{token}"
+def upload_key() -> str:
+    """휴대폰 주소의 고정 키. 파일에 있으면 그것, 없으면 만들어 저장 (못 쓰면 서버를 끌 때까지만 같음)."""
+    global _upload_key
+    with _slock:
+        if _upload_key is None:
+            try:
+                _upload_key = UPLOAD_KEY_FILE.read_text().strip()
+            except OSError:
+                _upload_key = ""
+            if len(_upload_key) < 12:
+                _upload_key = secrets.token_urlsafe(9)
+                try:
+                    UPLOAD_KEY_FILE.touch(mode=0o600)
+                    UPLOAD_KEY_FILE.write_text(_upload_key)
+                except OSError as e:
+                    print(f"⚠ 휴대폰 주소 키를 저장하지 못함 (서버를 다시 켜면 QR이 바뀜): {e}")
+        return _upload_key
+
+
+def upload_url() -> str:
+    return f"http://{lan_host()}:{UPLOAD_PORT}/p/{upload_key()}"
 
 
 def qr_svg(text: str) -> str | None:
@@ -134,7 +186,7 @@ def _get(token: str) -> dict:
 
 
 def _public(s: dict) -> dict:
-    out = {"state": s["state"], "name": s["name"], "source": s.get("source"),
+    out = {"state": s["state"], "name": s["name"], "scope": s.get("scope", "face"), "source": s.get("source"),
            "expires_s": max(0, int(SESSION_TTL_S - (time.time() - s["created"])))}
     if s["state"] == "ready":
         out["job"] = s["job"]
@@ -143,7 +195,7 @@ def _public(s: dict) -> dict:
     return out
 
 
-def _process(s: dict, data: bytes, source: str, **opts) -> dict:
+def _process(s: dict, data: bytes, source: str, scope: str | None = None, **opts) -> dict:
     """사진 → 획 변환 (요청 스레드에서, 약 1초). 실패는 세션 상태 error로 남긴다(화면이 안내)."""
     if not data:
         raise HTTPException(400, "사진이 비어 있습니다")
@@ -151,7 +203,7 @@ def _process(s: dict, data: bytes, source: str, **opts) -> dict:
         raise HTTPException(413, "사진이 너무 큽니다 (15 MB 이하)")
     s.update(state="processing", source=source, error=None, job=None)
     try:
-        job = portrait.convert(data, s["name"], **opts)
+        job = portrait.convert(data, s["name"], scope=scope or s.get("scope", "face"), **opts)
     except portrait.PortraitError as e:
         s.update(state="error", error=str(e))
         return _public(s)
@@ -202,32 +254,31 @@ def portrait_layout(name: str = ""):
 
 
 @router.post("/api/portrait/live")
-async def live_preview(request: Request):
-    """카메라 미리보기: 찍었을 때와 같은 방식의 먹 그림. 얼굴이 없거나 바쁘면 204 (화면은 브라우저 XDoG로). 사진은 남기지 않는다."""
+async def live_preview(request: Request, scope: str = "face"):
+    """카메라 미리보기: 먹 그림을 얹은 초상화 칸. 찍으면 이 그림을 로봇 획으로 바꾼다. 얼굴이 없으면 204, 변환기가 바쁘면 409. 사진은 남기지 않는다."""
+    _scope(scope)
     data = await request.body()
     if not data or len(data) > 2_000_000:
         raise HTTPException(400, "미리보기 사진 크기가 맞지 않습니다")
     from starlette.concurrency import run_in_threadpool
-    out = await run_in_threadpool(portrait.live, data)
+    try:
+        out = await run_in_threadpool(portrait.live, data, scope)
+    except portrait.Busy:
+        raise HTTPException(409, "변환 중") from None
     return Response(out, media_type="image/jpeg", headers={"Cache-Control": "no-store"}) if out else Response(status_code=204)
 
 
 @router.post("/api/portrait/sessions")
 def create_session(b: SessionIn):
-    name = " ".join((b.name or "").split())
-    if name and not portrait.HANGUL_NAME_RE.fullmatch(name):           # 빈 이름 = 글씨 없이 그림만 (종이 가운데)
-        raise HTTPException(400, "이름은 완성된 한글과 띄어쓰기만 쓸 수 있습니다")
-    try:
-        portrait.name_cells(name)
-    except portrait.PortraitError as e:
-        raise HTTPException(400, str(e))
+    scope = _scope(b.scope)
+    name = _name(b.name)
     token = secrets.token_urlsafe(9)
-    s = {"token": token, "name": name, "created": time.time(), "state": "waiting", "job": None, "error": None}
+    s = {"token": token, "name": name, "scope": scope, "created": time.time(), "state": "waiting", "job": None, "error": None}
     with _slock:
         _prune()
         _sessions[token] = s
-    url = upload_url(token)
-    return {"token": token, "name": name, "layout": portrait.layout(name), "url": url, "qr_svg": qr_svg(url),
+    url = upload_url()
+    return {"token": token, "name": name, "scope": scope, "layout": portrait.layout(name), "url": url, "qr_svg": qr_svg(url),
             "expires_s": SESSION_TTL_S}
 
 
@@ -236,13 +287,43 @@ def get_session(token: str):
     return _public(_get(token))
 
 
-@router.post("/api/portrait/sessions/{token}/photo")
-async def kiosk_photo(token: str, request: Request, shown: bool = False):
-    """웹캠 사진. shown=1 = 미리보기에 떠 있던 그 장면 (보인 선 그대로). 화면이 거울상이라 그림도 거울상으로 (12/16)."""
+@router.put("/api/portrait/sessions/{token}/name")
+def set_name(token: str, b: NameIn):
+    """글을 바꿈 (글·사진을 한 페이지에서, 12/17). 그림이 이미 있으면 글 배치만 다시 하고 획을 옮긴다."""
     s = _get(token)
+    name = _name(b.name)
+    if s["state"] == "processing":
+        raise HTTPException(409, "사진을 바꾸는 중입니다")
+    if s["state"] == "ready" and name != s["name"]:
+        job = portrait.rename(s["job"], name)
+        job["token"] = s["token"]
+        s["job"] = job
+    s["name"] = name
+    return _public(s)
+
+
+@router.put("/api/portrait/sessions/{token}/scope")
+def set_scope(token: str, b: ScopeIn):
+    """사진 단계에서 그리는 범위를 바꿈 (휴대폰으로 올 사진에도 적용)."""
+    s = _get(token)
+    scope = _scope(b.scope)
+    if s["state"] == "processing":                  # 고른 것과 다른 범위의 그림이 나오지 않게
+        raise HTTPException(409, "사진을 바꾸는 중입니다")
+    s["scope"] = scope
+    if s["state"] == "error":                       # 앞 범위에서 난 오류 안내를 화면이 되살리지 않게
+        s.update(state="waiting", error=None)
+    return {"ok": True, "scope": s["scope"]}
+
+
+@router.post("/api/portrait/sessions/{token}/photo")
+async def kiosk_photo(token: str, request: Request, shown: bool = False, scope: str | None = None):
+    """웹캠 사진. shown=1 = 미리보기에 떠 있던 그 장면 (보인 선 그대로). 화면이 거울상이라 그림도 거울상으로 (12/16).
+    캐릭터·그림(scope=picture)은 화면도 그림도 원래 방향. scope를 주면 세션의 범위를 바꾼다."""
+    s = _get(token)
+    scope = s["scope"] = _scope(scope if scope is not None else s.get("scope", "face"))
     data = await request.body()
     from starlette.concurrency import run_in_threadpool
-    return await run_in_threadpool(lambda: _process(s, data, "webcam", shown=shown, mirror=True))
+    return await run_in_threadpool(lambda: _process(s, data, "webcam", scope, shown=shown, mirror=scope != "picture"))
 
 
 @router.post("/api/portrait/sessions/{token}/draw")
@@ -280,13 +361,13 @@ MOBILE_PAGE = """<!doctype html>
 </style></head><body>
 <h1>붓 초상화 사진 올리기</h1>
 <div class="en">Upload one photo for your brush portrait</div>
-<div style="margin-top:14px">글 · Text: <b id="nm">__NAME__</b></div>
 <img id="pv" alt="">
 <label class="btn" for="cam">📷 사진 찍기 · Take a photo</label>
 <input id="cam" type="file" accept="image/*" capture="user" hidden>
 <label class="btn sub" for="pick">🖼 앨범에서 고르기 · Choose from album</label>
 <input id="pick" type="file" accept="image/*" hidden>
-<div id="msg">얼굴이 정면으로 크게 나온 사진 한 장을 골라 주세요<br><span class="en">A clear, front-facing photo works best</span></div>
+<div id="msg">얼굴이 정면으로 크게 나온 사진, 또는 선이 또렷한 캐릭터 그림을 골라 주세요<br>
+<span class="en">A clear front-facing photo, or a picture with clear lines. Keep this page open to send more</span></div>
 <div class="note">사진은 저장하지 않아요. 그리기를 누르면 그림 선과 이름만 PC에 남아요 · The photo is not stored; only the drawn lines and name are kept</div>
 <script>
 const msg = document.getElementById('msg');
@@ -297,7 +378,8 @@ async function shrink(file) {             // 긴 변 1280 px JPEG로 (회전 정
     const s = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas');
     c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);   // 투명한 곳은 흰 종이 (JPEG는 검게 바꿈)
+    g.drawImage(bmp, 0, 0, c.width, c.height);
     return await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
   } catch (_) { return file; }             // 브라우저가 못 줄이면 원본 그대로
 }
@@ -314,27 +396,53 @@ async function send(file) {
     else say((d.error || '변환하지 못했어요') + '<br>다른 사진으로 다시 해 주세요', true);
   } catch (e) { say('연결이 끊겼어요. 키오스크와 같은 와이파이인지 확인해 주세요 · Network error', true); }
 }
-document.getElementById('cam').onchange = (e) => send(e.target.files[0]);
-document.getElementById('pick').onchange = (e) => send(e.target.files[0]);
+let sending = false;
+for (const id of ['cam', 'pick']) document.getElementById(id).onchange = async (e) => {
+  const f = e.target.files[0];
+  e.target.value = '';                     // 같은 사진을 다시 골라도 보내지게
+  if (sending) return;
+  sending = true;
+  try { await send(f); } finally { sending = false; }
+};
 </script></body></html>"""
 
 
-@upload_app.get("/p/{token}", response_class=HTMLResponse)
-def mobile_page(token: str):
-    try:
-        s = _get(token)
-    except HTTPException:
-        return HTMLResponse("<meta name=viewport content='width=device-width'><p style='padding:24px;font-size:18px'>"
-                            "QR 코드 시간이 지났어요. 키오스크에서 다시 시작해 주세요.<br>This QR code has expired.</p>", 404)
-    from html import escape
-    return MOBILE_PAGE.replace("__NAME__", escape(s["name"]))
+def _phone_session(key: str) -> dict | None:
+    """고정 주소가 맞으면 지금 키오스크에 열린 세션(가장 나중 것). 붓 초상화 화면이 닫혀 있으면 None, 주소가 틀리면 404."""
+    if not secrets.compare_digest(key.encode(), upload_key().encode()):
+        raise HTTPException(404, "주소가 맞지 않습니다. 키오스크의 QR을 다시 찍어 주세요")
+    with _slock:
+        _prune()
+        return max(_sessions.values(), key=lambda s: s["created"], default=None)
 
 
-@upload_app.post("/p/{token}")
-async def mobile_photo(token: str, request: Request):
-    s = _get(token)
+def _phone_ready(key: str) -> dict:
+    """사진을 받을 수 있는 세션. 아니면 409 (다음 손님 그림이 중간에 바뀌지 않게)."""
+    s = _phone_session(key)
+    if s is None:
+        raise HTTPException(409, "키오스크에서 붓 초상화 화면을 먼저 열어 주세요")
     if s["state"] == "processing":
         raise HTTPException(409, "변환 중입니다. 잠시 후 다시 보내 주세요")
+    if s["state"] == "ready":
+        raise HTTPException(409, "앞 사진을 확인하는 중입니다. 키오스크에서 '다시 찍기'를 누른 뒤 보내 주세요")
+    return s
+
+
+@upload_app.get("/p/{key}", response_class=HTMLResponse)
+def mobile_page(key: str):
+    try:
+        _phone_session(key)
+    except HTTPException:
+        return HTMLResponse("<meta name=viewport content='width=device-width'><p style='padding:24px;font-size:18px'>"
+                            "주소가 바뀌었어요. 키오스크의 QR을 다시 찍어 주세요.<br>Please scan the QR code again.</p>", 404)
+    return HTMLResponse(MOBILE_PAGE, headers={"Cache-Control": "no-store"})
+
+
+@upload_app.post("/p/{key}")
+async def mobile_photo(key: str, request: Request):
+    _phone_ready(key)
     data = await request.body()
+    s = _phone_ready(key)                       # 받는 사이 손님·상태가 바뀌었을 수 있음
     from starlette.concurrency import run_in_threadpool
-    return await run_in_threadpool(_process, s, data, "phone")
+    d = await run_in_threadpool(_process, s, data, "phone")
+    return {"state": d["state"], "error": d.get("error")}       # 이름·획은 휴대폰에 보내지 않음

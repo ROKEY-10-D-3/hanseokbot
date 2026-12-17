@@ -78,3 +78,42 @@ test('서버에서 이미 풀린 예전 잠금은 시작할 때 보이지 않음
   assert.equal(offline.HS.lock.isLocked(), true);
   assert.deepEqual(offline.saved, ['robot_error']);
 });
+
+test('로봇 오류 번호로 잠금 사유를 고름', () => {
+  const { HS } = setup();
+  assert.deepEqual(['E16 비상정지', 'E17 관리자 정지', 'E19 제어권', 'E9 x', '', undefined].map(HS.lock.robotReason),
+    ['estop', 'admin_stop', 'pendant_control', 'robot_error', 'robot_error', 'robot_error']);
+});
+
+test('잠금 창에 상황별 사유와 할 일을 보임', async () => {
+  const { HS, els } = setup();
+  await HS.lock.init();
+  HS.lock.lock('robot_error', 'E2 거치대에 붓펜 없음 (닫은 폭 2.7 mm, 붓펜 범위 6.5~13)');
+  assert.equal(els['#lockReason'].textContent, '사유: 거치대에 붓펜이 없음');
+  assert.match(els['#lockTodo'].textContent, /붓펜을 꽂은 뒤 → 홈 이동/);
+  assert.match(els['#lockLog'].textContent, /now · E2 거치대에/);
+  const e = HS.lock.explain;
+  assert.match(e('robot_error', 'E4 로봇 상태 3 SAFE_OFF (서보 꺼짐)').why, /서보가 꺼짐/);
+  assert.match(e('robot_error', 'E4 로봇 상태 5 SAFE_STOP (보호정지)').why, /보호정지/);
+  assert.match(e('network', '동작 중 rosbridge 연결 끊김').todo, /^붓이 종이에/);
+  assert.equal(e('robot_error', 'E99 모르는 오류').why, e('robot_error', '').why);
+  for (const r of ['pen_drop', 'network', 'timeout', 'result_unknown', 'robot_error', 'estop', 'admin_stop', 'pendant_control', 'robot_silent', 'write_failed', 'server'])
+    assert.ok(e(r).why && e(r).en && e(r).todo, r);
+});
+
+test('잠긴 뒤 새로 생긴 문제도 사유에 이어서 보임', async () => {
+  const { HS, els } = setup();
+  await HS.lock.init();
+  HS.lock.lock('network', '동작 중 rosbridge 연결 끊김');
+  HS.lock.lock('estop', 'E16 로봇 상태 6 EMERGENCY_STOP (비상정지)');
+  assert.match(els['#lockReason'].textContent, /끊김 \/ 이어서 비상정지 버튼이 눌림/);
+  assert.match(els['#lockTodo'].textContent, /비상정지 버튼을 직접 푼 뒤/);
+});
+
+test('로봇이 거절한 이유를 관람객 말로 바꿈', () => {
+  const { HS } = setup();
+  assert.match(HS.lock.rejectText('칸 초과 20/18'), /너무 길어요/);
+  assert.match(HS.lock.rejectText("글자 데이터 없음 ['꿹']"), /쓸 수 없는 글자/);
+  assert.match(HS.lock.rejectText('error 상태'), /준비되지 않았어요/);
+  assert.match(HS.lock.rejectText('모름'), /다른 문구로/);
+});

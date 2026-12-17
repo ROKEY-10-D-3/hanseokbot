@@ -17,19 +17,20 @@ function setup(saved) {
     ui: { $: key => elements[key] ??= { style: {}, classList: { toggle() {} } },
       $$: (key, root) => key === '#writePaper .chg' ? groups : root || [], toast() {}, setPaper() {}, proverbKindLabel: k => k },
     hangul: { countChars: t => t.length },
-    lock: { onLock: f => events.lock = f, isLocked: () => false, reasonText: reason => ({ ko: reason }),
-      lock: reason => events.lock({ reason }) },
+    lock: { rejectText: why => why, onLock: f => events.lock = f, isLocked: () => false, reasonText: reason => ({ ko: reason }),
+      robotReason: e => e.startsWith('E16') ? 'estop' : 'robot_error',
+      lock: (reason, detail) => { if (HS.locked) return; HS.locked = reason; events.lock({ reason, detail }); } },
     ros: { on: (k, f) => events[k] = f, state: () => 'connected',
-      robotStatus: () => 'idle', sendWriteText: t => sent.push(t) },
+      robotStatus: () => 'idle', lastDetail: () => HS.detail, sendWriteText: t => sent.push(t) },
     app: { mode: () => 'user', current: () => 'writing', updatePenIndicator() {},
       go: (name, job) => screens.push([name, job.text]) },
     api: { startLog: async () => ({ id: 1 }), finishLog: (...args) => logs.push(args),
       penIncrement: async () => ({ count: ++pens }) },
   };
   class FakeDate extends Date { static now() { return saved ? Date.now() : clock; } }
-  vm.runInNewContext(source, { window: { HS }, HS, clearTimeout() {}, console, Date: FakeDate,
+  vm.runInNewContext(source, { window: { HS }, HS, clearTimeout() {}, setInterval: f => { env.clockTick = f; return 1; }, clearInterval() {}, console, Date: FakeDate,
     requestAnimationFrame: f => { frame = f; return 1; }, cancelAnimationFrame: () => { frame = null; },
-    setTimeout: (f, ms) => { if (ms === 700) timers.push(f); if (ms === 3000) events.idle = f; return ms; },
+    setTimeout: (f, ms) => { if (ms === 700) timers.push(f); if (ms === 3000) events.idle = f; if (ms === 1500) events.noReason = f; return ms; },
     localStorage: { getItem: k => k === 'hanseokbot.job' ? JSON.stringify(saved) : null, setItem() {}, removeItem() {} } });
   return { HS, events, sent, logs, screens, timers, groups, elements, env, pens: () => pens };
 }
@@ -190,4 +191,70 @@ test('그리기 효과가 오류를 내도 진행과 완료 기록은 계속됨'
   assert.match(elements['#writeCount'].textContent, /1 \/ 2획/);
   events.done(true);
   assert.deepEqual(logs, [[1, 'done', '']]);
+});
+
+test('쓰는 중 비상정지: 이유가 남고 붓펜은 한 번만 셈 (두 신호의 순서와 상관없이)', async () => {
+  for (const statusFirst of [true, false]) {
+    const { HS, events, logs, pens } = setup();
+    await HS.writing.start({ text: '가' });
+    HS.detail = { status: 'error', error: 'E16 비상정지' };
+    if (statusFirst) HS.lock.lock('estop', 'E16 비상정지');     // app.js가 /robot_status = error에서 하는 일
+    events.done(false);
+    assert.equal(HS.locked, 'estop');
+    assert.equal(pens(), 1);
+    assert.equal(logs.length, 1);
+    assert.equal(logs[0][1], 'failed');
+    if (statusFirst) assert.match(logs[0][2], /E16/);
+  }
+});
+
+test('이유를 모르는 실패는 작성 실패', async () => {
+  const { HS, events } = setup();
+  await HS.writing.start({ text: '가' });
+  events.done(false);
+  assert.equal(HS.locked, undefined);             // 이유를 잠깐 기다림
+  events.noReason();
+  assert.equal(HS.locked, 'write_failed');
+});
+
+test('실패 신호가 이유보다 먼저 와도 실제 사유로 잠그고 기록함 (12/17 실기)', async () => {
+  for (const by of ['detail', 'status']) {
+    const { HS, events, logs, pens } = setup();
+    await HS.writing.start({ text: '가' });
+    events.done(false);
+    HS.detail = { status: 'error', error: 'E16 비상정지' };
+    if (by === 'detail') events.detail(HS.detail);
+    else HS.lock.lock('estop', 'E16 비상정지');
+    events.noReason();                            // 늦은 타이머는 아무 일도 안 함
+    assert.equal(HS.locked, 'estop');
+    assert.equal(pens(), 1);
+    assert.equal(logs.length, 1);
+    assert.match(logs[0][2], /E16/);
+    assert.equal(HS.writing.busy(), false);
+  }
+});
+
+test('타이머: 걸린 시간은 일시정지를 빼고, 남은 시간은 실제 빠르기로 어림하고, 완성 화면에 걸린 시간을 넘김', async () => {
+  const { HS, events, elements, env } = setup();
+  const job = { text: '가나다' };
+  HS.api.textPreview = async () => null;
+  await HS.writing.start(job);
+  HS.screens.writing.enter(job);
+  assert.equal(elements['#writeClock'].textContent, '0:00');
+  assert.match(elements['#writeLeft'].textContent, /계산 중/);
+  const d = { text: '가나다', state: 'WRITE', strokes: 24 };
+  events.detail({ ...d, stroke: 0 });
+  env.advance(20000);                             // 붓 집기는 빠르기 계산에 안 들어감
+  for (let i = 1; i <= 4; i++) { env.advance(5000); events.detail({ ...d, stroke: i }); }
+  env.clockTick();
+  assert.equal(elements['#writeClock'].textContent, '0:40');
+  assert.match(elements['#writeLeft'].textContent, /약 1:40/);      // 20획 × 5초
+  events.detail({ ...d, stroke: 4, paused: true });
+  env.advance(60000);
+  env.clockTick();
+  assert.equal(elements['#writeClock'].textContent, '0:40');
+  events.detail({ ...d, stroke: 4 });
+  env.advance(1000);
+  events.done(true);
+  assert.equal(HS.writing.mmss(job.tookMs), '0:41');
 });
