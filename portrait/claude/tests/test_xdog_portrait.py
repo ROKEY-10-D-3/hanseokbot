@@ -45,3 +45,54 @@ def test_fit_time_drops_clothes_before_face():
     cloth = [line((50, 600 + 30 * i), (900, 610 + 30 * i)) for i in range(12)]
     out = X.fit_time(face + cloth, 25, .07, W, 5)
     assert sum(s[0][0, 1] < 500 for s in out) == 8 and len(out) < 20
+
+
+def test_best_order_keeps_strokes_and_shortens_air():
+    """순서·방향만 바꾸고 획은 그대로, 공중 이동은 가까운 순서보다 길지 않다."""
+    import numpy as np
+    import xdog_portrait as X
+    r = np.random.RandomState(0)
+    st = [(np.cumsum(np.vstack([r.rand(2) * 900, r.randn(8, 2) * 12]), 0), np.full(9, 5.), 'line' if i % 3 else 'hair') for i in range(40)]
+    air = lambda s: sum(np.linalg.norm(b[0][0] - a[0][-1]) for a, b in zip(s, s[1:]))
+    out = X.best_order(st, 1, 2, 20)
+    key = lambda s: sorted(tuple(sorted([tuple(q[0]), tuple(q[-1])])) for q, _, _ in s)
+    assert key(out) == key(st)
+    assert air(out) <= air(X.order(st)) + 1e-6
+
+
+def test_bridge_joins_only_outline_gap():
+    """머리 둘레에서 끊긴 두 획은 한 획으로, 안쪽 획은 그대로."""
+    import numpy as np
+    import cv2
+    import xdog_portrait as X
+    w = np.zeros((800, 800), np.float32); cv2.circle(w, (400, 400), 300, 1.5, -1)
+    arc = lambda a, b, r: np.c_[400 + r * np.cos(np.linspace(a, b, 40)), 400 + r * np.sin(np.linspace(a, b, 40))]
+    st = [(arc(a, b, r), np.full(40, 6.), 'line') for a, b, r in ((0, 1, 300), (1.1, 2, 300), (0, 1, 120), (1.1, 2, 120))]
+    m = np.zeros((800, 800), bool)
+    assert len(X.bridge(st, m, w, 400, 50)) == 3
+    assert len(X.bridge(st, m, w, 400, 10)) == 4
+
+
+def test_one_outline_is_a_single_stroke_and_keeps_inside():
+    """끊긴 바깥 먹은 테두리 한 획이 되고, 안쪽 획은 그대로. 테두리 먹이 거의 없으면 아무것도 안 바꾼다."""
+    import numpy as np
+    import cv2
+    import xdog_portrait as X
+    w = np.full((800, 800), .4, np.float32); cv2.circle(w, (400, 400), 250, 1.5, -1); cv2.rectangle(w, (250, 600), (550, 799), .5, -1)
+    arc = lambda a, b, r: np.c_[400 + r * np.cos(np.linspace(a, b, 60)), 400 + r * np.sin(np.linspace(a, b, 60))]
+    ink = lambda a, b, r: (arc(a, b, r), np.full(60, 6.), 'line')
+    eye = ink(0, 1, 60)
+    out = X.one_outline([ink(-3.1, -1.8, 252), ink(-1.4, -.1, 252), eye], w, 400)
+    assert len(out) == 2 and out[1][0] is eye[0]
+    assert np.linalg.norm(np.diff(out[0][0], axis=0), axis=1).sum() > 1100
+    few = [ink(-1.6, -1.4, 252), eye]
+    assert X.one_outline(few, w, 400) is few
+
+
+def test_outline_is_drawn_first():
+    import numpy as np
+    import xdog_portrait as X
+    line = lambda x, n, t='line': (np.c_[np.linspace(x, x + n, 20), np.full(20, x * .5)], np.full(20, 5.), t)
+    st = [line(10, 50), line(200, 60, 'hair'), line(90, 400), line(300, 30), line(5, 900, 'hair')]
+    out = X.outline_first(st, 1, 2, 20)
+    assert len(out) == 5 and abs(np.ptp(out[0][0][:, 0]) - 400) < 1e-6 and out[0][2] == 'line'

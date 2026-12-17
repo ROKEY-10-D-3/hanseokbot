@@ -17,6 +17,7 @@ from photoline import _smooth, along, paths, tangent              # noqa: E402
 from vectorize import simplify                                    # noqa: E402
 
 W = 1440                     # 긴 변 계산 크기 [px]
+OUTLINE_MM = 6.              # 머리·얼굴 윤곽은 이만큼 벌어진 틈까지 이어 한 획으로 [mm]
 LIVE_W = 640                 # 미리보기 계산 크기 [px]
 W_MM = (.58, 2.0)            # 획 굵기 [mm]. 붓펜 측정표에서 0.52 = 깊이 0(닿기 직전) → 깊이 약 0.1 mm인 0.58부터
 BOX = 98.0                   # 초상화 칸 [mm] (hmi/portrait.py와 같은 정사각 칸)
@@ -229,6 +230,38 @@ def under_eye(m, lm, u, keep=.5, width=2.6):
     return m
 
 
+LOWER = [146, 91, 181, 84, 17, 314, 405, 321, 375]             # 아랫입술 바깥 경계 (입꼬리 빼고)
+
+
+def lower_lip(m, lm, g, u, keep=.7, part=.42):
+    """아랫입술 아래 경계는 밝고 흐려 먹이 안 잡히거나 점 같은 토막만 남는다 → 가운데에 짧은 한 줄만.
+    입꼬리까지 잇지 않는다(part = 입술 경계 중 그리는 비율, 12/16 사용자 선택). 이미 선이 있거나 벌린 입이면 그대로."""
+    a = lm[LOWER]
+    t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(a, axis=0), axis=1))]
+    q = np.linspace(.5 - part / 2, .5 + part / 2, 60) * t[-1]
+    c = np.polyfit(q, np.c_[np.interp(q, t, a[:, 0]), np.interp(q, t, a[:, 1])], 3)
+    p = np.stack([np.polyval(c[:, i], q) for i in (0, 1)], 1)
+    n = np.gradient(p, axis=0); n = np.c_[-n[:, 1], n[:, 0]]; n /= np.linalg.norm(n, axis=1)[:, None] + 1e-9
+    n *= np.sign((lm[17] - lm[14]) @ n[len(n) // 2]) or 1                  # 턱 쪽
+    thick = (lm[17] - lm[14]) @ n[len(n) // 2]
+    if thick < 6 * u or np.linalg.norm(lm[14] - lm[13]) > .25 * np.linalg.norm(lm[308] - lm[78]):     # 너무 얇으면 입 선과 붙음, 벌린 입은 그대로
+        return m
+    b = blur(g, 2 * u)
+    at = lambda d: tuple(np.rint(p + n * d).astype(int).T[::-1].clip(0, np.array(m.shape)[:, None] - 1))
+    d = min(np.arange(-2, 4) * u, key=lambda d: b[at(d)].mean() + .004 * abs(d) / u)         # 경계 둘레에서 어두운 자리
+    z = np.zeros(m.shape, np.uint8)
+    cv2.polylines(z, [np.rint(p + n * (d + 2 * u)).astype(np.int32)], False, 1, max(3, round(min(22 * u, 1.2 * thick))))
+    _, lb = cv2.connectedComponents(((z > 0) & m).astype(np.uint8))
+    hit = [np.any([lb[at(d + e * u)] == i for e in range(-6, 11)], 0).mean() for i in range(1, lb.max() + 1)]
+    if max(hit, default=0) >= keep:                                        # 이미 한 줄로 이어져 있음
+        return m
+    line = np.rint(p + n * d).astype(np.int32)
+    out = m & ~(z > 0)                                                     # 겹치는 토막은 지우고
+    z[:] = 0
+    cv2.polylines(z, [line], False, 1, max(2, round(4 * u)))
+    return out | (z > 0)
+
+
 def ink_map(im, conf, hat, fw, Z):
     u = fw / 400                                                  # 얼굴 폭 400 px 기준 배율
     person = biggest((blur(1 - conf[0], 3) > .5) | (hat > .5))
@@ -263,6 +296,7 @@ def ink_map(im, conf, hat, fw, Z):
     m |= cv2.dilate(thin, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (max(3, round(6 * u)),) * 2)) > 0
     if lm is not None:
         m = under_eye(m, lm, u)
+        m = lower_lip(m, lm, g, u)
         m = jaw(m, lm, g, skin, *[cv2.resize(t, g.shape[::-1]) for t in (tx, ty)], u)
     return m, person, hair, g
 
@@ -372,6 +406,120 @@ def join(st, gap, bend=60):
     return out
 
 
+def one_outline(st, weight, fw, near=16):
+    """맨 바깥 테두리(어깨 → 목 → 얼굴 → 머리 → 반대쪽 어깨)를 한 획으로 (12/16 사용자 선택).
+    사람 분할 경계를 따라가되, 사진에서 딴 먹이 near [얼굴 폭/400] 안에 있으면 그 먹의 자리·굵기를 그대로 쓰고 빈 곳만 이어 채운다.
+    테두리에 쓴 먹은 원래 획에서 빼고, 안쪽으로 갈라지는 나머지는 따로 남긴다."""
+    u = fw / 400
+    body = biggest(blur((weight > .45).astype(np.float32), 4 * u) > .5).astype(np.uint8)
+    h, w = body.shape
+    cs = cv2.findContours(body, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]
+    if not cs:
+        return st
+    c = max(cs, key=len)[:, 0].astype(float)
+    e = 8 * u
+    ok = (c[:, 0] > e) & (c[:, 0] < w - 1 - e) & (c[:, 1] > e) & (c[:, 1] < h - 1 - e)
+    if ok.all():
+        c = np.roll(c, -int(c[:, 1].argmax()), 0)
+    else:
+        k = int(np.flatnonzero(~ok)[-1]) if ok[0] else 0                   # 사진 가장자리에서 시작하게 돌림
+        c, ok = np.roll(c, -k, 0), np.roll(ok, -k)
+    runs = np.flatnonzero(np.diff(np.r_[False, ok, False])).reshape(-1, 2)
+    a, b = max(runs, key=lambda t: t[1] - t[0])
+    c = _smooth(c[a:b], 5 * u)
+    t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]
+    g = np.arange(0, t[-1], 2 * u)
+    if len(g) < 50:
+        return st
+    c = np.stack([np.interp(g, t, c[:, i]) for i in (0, 1)], 1)
+    n = np.gradient(c, axis=0); n = np.c_[-n[:, 1], n[:, 0]]; n /= np.linalg.norm(n, axis=1)[:, None] + 1e-9
+    off, wid, got = np.zeros(len(g)), np.zeros(len(g)), np.zeros(len(g))    # 테두리 자리마다: 먹까지 거리, 굵기, 그 먹 획의 길이
+    out, inner = [], []
+    for q, v, tag in st:
+        if tag != 'line':
+            out.append((q, v, tag)); continue
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))]
+        f = np.linspace(0, s[-1], max(2, int(s[-1] / u)))
+        p, pv = np.stack([np.interp(f, s, q[:, i]) for i in (0, 1)], 1), np.interp(f, s, v)
+        d = np.linalg.norm(p[:, None] - c[None], axis=-1); j = d.argmin(1); d = d[np.arange(len(p)), j]
+        way = np.abs((np.gradient(p, axis=0) * np.c_[n[j, 1], -n[j, 0]]).sum(1)) / (np.linalg.norm(np.gradient(p, axis=0), axis=1) + 1e-9)
+        on = (d < near * u) & (way > .75)                                   # 가깝고 나란할 때만 테두리
+        on = np.convolve(np.pad(on.astype(float), 6, mode='edge'), np.ones(13) / 13, 'valid') > .5
+        for a, b in np.flatnonzero(np.diff(np.r_[False, on, False])).reshape(-1, 2):
+            if b - a < 14:
+                on[a:b] = False; continue
+            side = ((p[a:b] - c[j[a:b]]) * n[j[a:b]]).sum(1)
+            for x, y, z in zip(j[a:b], side, pv[a:b]):
+                if b - a > got[x]:
+                    off[x], wid[x], got[x] = y, z, b - a
+        if not on.any():
+            out.append((q, v, tag)); continue
+        for a, b in np.flatnonzero(np.diff(np.r_[False, ~on, False])).reshape(-1, 2):
+            if b - a > 16:
+                inner.append((p[a:b:4], pv[a:b:4], tag))
+    k = got > 0
+    if k.mean() < .3:                                                       # 테두리 먹이 너무 적으면(분할이 틀렸을 수 있음) 그대로
+        return st
+    i = np.arange(len(g))
+    off, wid = np.interp(i, i[k], off[k]), np.interp(i, i[k], wid[k])
+    z = lambda a, r: np.convolve(np.pad(a, r, mode='edge'), np.ones(2 * r + 1) / (2 * r + 1), 'valid')
+    line = c + n * z(off, 4)[:, None]
+    return [(line[::2], z(wid, 4)[::2], 'line')] + out + inner
+
+
+def bridge(st, m, weight, fw, gap, bend=40):
+    """머리·얼굴 바깥 윤곽에서 끊긴 획끼리 이어 한 번에 긋는다 (12/16: 붓을 드는 횟수가 곧 시간). 눈·코·입·옷·머릿결은 그대로.
+    gap [px] 안에서 방향이 자연스럽게 이어지고(bend도 이하), 틈 사이에 다른 먹이 없을 때만. 틈이 짧고 곧은 짝부터."""
+    u = fw / 400
+    k = disk(3 * u)
+    edge = np.zeros(m.shape, np.uint8)
+    for a in (1, 10):                                                      # 중요도 지도의 경계 = 머리 둘레, 얼굴 둘레
+        z = (weight > a).astype(np.uint8)
+        edge |= cv2.morphologyEx(z, cv2.MORPH_GRADIENT, k)
+    near = cv2.distanceTransform(1 - edge, cv2.DIST_L2, 5) < 22 * u
+    h, w = m.shape
+    inside = lambda p: near[np.clip(p[:, 1].astype(int), 0, h - 1), np.clip(p[:, 0].astype(int), 0, w - 1)].mean()
+    line = [s for s in st if s[2] == 'line']
+    ok = [np.linalg.norm(np.diff(q, axis=0), axis=1).sum() > 12 * u and inside(q) > .6 for q, _, _ in line]
+    flip = lambda s: (s[0][::-1], s[1][::-1], s[2])
+
+    def curve(p, q):
+        """두 끝의 방향을 살린 부드러운 다리 (Hermite)"""
+        def way(c):                                                        # 끝 12u의 방향
+            j = np.searchsorted(np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1)), 12 * u) + 1
+            d = c[0] - c[min(j, len(c) - 1)]
+            return d / (np.linalg.norm(d) + 1e-9)
+        a, b = p[-1], q[0]
+        L = np.linalg.norm(b - a); t = np.linspace(0, 1, max(3, int(L / (5 * u)) + 2))[:, None]
+        da, db = way(p[::-1]) * L, -way(q) * L
+        return (2*t**3 - 3*t**2 + 1) * a + (t**3 - 2*t**2 + t) * da + (-2*t**3 + 3*t**2) * b + (t**3 - t**2) * db
+
+    while True:
+        best = None
+        for i in range(len(line)):
+            for j in range(i + 1, len(line)):
+                if not (ok[i] and ok[j]):
+                    continue
+                for a in (line[i], flip(line[i])):
+                    for b in (line[j], flip(line[j])):
+                        d = np.linalg.norm(a[0][-1] - b[0][0])
+                        if d > gap or (best and d >= best[0]):
+                            continue
+                        if turn(a[0], b[0], 12 * u) > bend:
+                            continue
+                        c = curve(a[0], b[0])
+                        g = c[(np.linalg.norm(c - c[0], axis=1) > 7 * u) & (np.linalg.norm(c - c[-1], axis=1) > 7 * u)]
+                        if inside(c) < .9 or (len(g) and m[g[:, 1].astype(int).clip(0, h - 1), g[:, 0].astype(int).clip(0, w - 1)].any()):
+                            continue
+                        best = d, i, j, a, b, c
+        if best is None:
+            return line + [s for s in st if s[2] != 'line']
+        _, i, j, a, b, c = best
+        v = np.linspace(a[1][-1], b[1][0], len(c))[1:-1]
+        line[i] = np.vstack([a[0], c[1:-1], b[0]]), np.r_[a[1], v, b[1]], 'line'
+        del line[j], ok[j]
+
+
 def fit_time(st, limit, mm, weight, gap, pen_s=1.2, speed=20.):
     """획마다 pen_s(들고 옮기기 [s]) + 길이/speed [mm/s]로 어림해 limit [s] 안에 들 때까지 덜 중요한 획부터 뺀다: 옷·목 → 머릿결 → 얼굴. 얼굴 안은 거의 안 뺌. → 순서 정하고 이은 획."""
     def worth(s):
@@ -383,7 +531,7 @@ def fit_time(st, limit, mm, weight, gap, pen_s=1.2, speed=20.):
         out = join(order(rest), gap)
         t = sum(pen_s + np.linalg.norm(np.diff(q, axis=0), axis=1).sum() * mm / speed for q, _, _ in out)
         if t <= limit or len(rest) < 10:
-            return out
+            return join(outline_first(rest, gap, 2.5 / mm, 20 / mm), gap)
         rest = rest[max(1, int((t - limit) / 4)):]
 
 
@@ -400,6 +548,66 @@ def order(st):
                 q, w = q[::-1], w[::-1]
             out.append((q, w, t)); pos = q[-1]
     return out
+
+
+def best_order(st, gap, near, lift):
+    """전체 획의 순서와 긋는 방향을 함께 최적화 (12/16). 붓을 들고 옮기는 길이 + 드는 횟수가 가장 적게: 가까운 순서(order)에서 시작해
+    2-opt(구간 뒤집기)와 or-opt(1~3획 옮기기)를 더 줄지 않을 때까지. 획 모양은 안 바꾼다.
+    gap: 붓을 안 들고 이을 수 있는 틈 [px] (join과 같은 조건), near: 이보다 짧은 옆 이동은 느린 방식이라 덜 유리 [px], lift: 붓 한 번 드는 값 [px]."""
+    st = order(st); n = len(st)
+    if n < 3:
+        return st
+    ends = np.array([[q[0], q[-1]] for q, _, _ in st])                     # [획, 시작 0·끝 1]
+    D = np.linalg.norm(ends[:, :, None, None] - ends[None, None], axis=-1)  # D[i, 나가는 끝, j, 들어가는 끝]
+    C = D + lift + np.where(D < near, .5 * lift, 0)
+    for i, a, j, b in zip(*np.nonzero(D <= gap)):
+        if i != j and st[i][2] == st[j][2]:
+            p, q = st[i][0] if a else st[i][0][::-1], st[j][0][::-1] if b else st[j][0]
+            if turn(p, q, gap) <= 60:
+                C[i, a, j, b] = D[i, a, j, b]
+    C = C.tolist()
+    go = lambda x, y: C[x[0]][1 - x[1]][y[0]][y[1]] if x and y else 0.      # x·y = (획, 들어가는 끝)
+    rev = lambda seg: [(i, 1 - e) for i, e in seg[::-1]]
+    tour = [(i, 0) for i in range(n)]
+    for _ in range(60):
+        moved = False
+        for a in range(n):                                                 # 2-opt
+            for b in range(a, n):
+                l, f = tour[a - 1] if a else None, tour[b + 1] if b + 1 < n else None
+                x, y = tour[a], tour[b]
+                if go(l, (y[0], 1 - y[1])) + go((x[0], 1 - x[1]), f) < go(l, x) + go(y, f) - 1e-6:
+                    tour[a:b + 1] = rev(tour[a:b + 1]); moved = True
+        for k in (1, 2, 3):                                                # or-opt
+            a = 0
+            while a + k <= n:
+                seg, rest = tour[a:a + k], tour[:a] + tour[a + k:]
+                l, f = tour[a - 1] if a else None, tour[a + k] if a + k < n else None
+                save = go(l, seg[0]) + go(seg[-1], f) - go(l, f)
+                best = (1e-6, None)
+                for c in range(len(rest) + 1):
+                    u, v = rest[c - 1] if c else None, rest[c] if c < len(rest) else None
+                    for t in (seg, rev(seg)):
+                        g = save - (go(u, t[0]) + go(t[-1], v) - go(u, v))
+                        if g > best[0]:
+                            best = g, rest[:c] + t + rest[c:]
+                if best[1]:
+                    tour = best[1]; moved = True
+                a += 1
+        if not moved:
+            break
+    return [(st[i][0][::-1], st[i][1][::-1], st[i][2]) if e else st[i] for i, e in tour]
+
+
+def outline_first(st, gap, near, lift):
+    """가장 긴 선(바깥 테두리)을 맨 먼저, 나머지는 best_order로 (12/16 사용자 선택: 시간은 같고 첫 획에서 얼굴 모양·닿는지가 보임)."""
+    size = [np.linalg.norm(np.diff(q, axis=0), axis=1).sum() if t == 'line' else 0 for q, _, t in st]
+    if len(st) < 3 or not max(size):
+        return best_order(st, gap, near, lift)
+    k = int(np.argmax(size)); o = st[k]
+    rest = best_order(st[:k] + st[k + 1:], gap, near, lift)
+    flip = lambda a: (a[0][::-1], a[1][::-1], a[2])
+    return min(([a] + b for a in (o, flip(o)) for b in (rest, [flip(x) for x in rest[::-1]])),
+               key=lambda b: np.linalg.norm(b[0][0][-1] - b[1][0][0]))
 
 
 def paint(st, shape, k=2):
@@ -436,7 +644,7 @@ def draw(im, size, fast=False):
         ok[i] = np.hypot(*cs[i, 2:4]) > .8 * np.median(need[a][lb[a] == i])
     face = biggest(blur(conf[3], 3) > .5).astype(np.uint8)        # 획의 중요도: 얼굴(눈·코·입·안경) 20, 머리 1.5, 옷·목 .5
     hull = cv2.fillConvexPoly(np.zeros_like(face), cv2.convexHull(cv2.findNonZero(face)), 1)
-    weight = np.where(hull > 0, 20, np.where((d > 0) | (hat > .5), 1.5, .5)).astype(np.float32)
+    weight = np.where(hull > 0, 20, np.where((d > 0) | (hat > .5), 1.5, np.where(person, .5, .4))).astype(np.float32)
     return im, ok[lb], hair_strokes(g, hair, fw, Z), fw, at, weight
 
 
@@ -446,10 +654,12 @@ def paint_ink(m, hair, Z):
     return np.uint8(paint(hair, m.shape) * (1 - a) + INK * a)
 
 
-def convert(im, box=BOX, widths=W_MM, shown=False, join_mm=1., limit=None):
+def convert(im, box=BOX, widths=W_MM, shown=False, join_mm=1., limit=None, outline_mm=OUTLINE_MM, one=True):
     """→ (자른 사진, 먹 마스크, 그리는 순서의 획 [(점 px, 폭 px, 종류)], 머릿결, 배율 mm/px). 얼굴이 없으면 ValueError.
     shown: live()가 보여 준 그 사진 → 화면에 보인 먹 모양 그대로 획을 만든다 (크기만 W로 키움).
     live()가 돌려준 계산 결과(seen)를 주면 선을 다시 뽑지 않고, True면 같은 방식으로 다시 뽑는다.
+    one: 맨 바깥 테두리를 한 획으로 (one_outline).
+    outline_mm: 머리·얼굴 바깥 윤곽만 이 틈까지 이음 (bridge, 0 = 안 이음).
     join_mm: 이만큼 가까운 획은 붓을 들지 않고 이음 (0 = 안 이음). limit: (그림 시간 목표 [s], 획 하나 들고 옮기기 [s], 긋는 속도 [mm/s]), 넘으면 덜 중요한 획을 뺌 (없으면 다 그림)."""
     if shown:
         m, hair, fw, (y0, y1, x0, x1), weight = shown if isinstance(shown, tuple) else draw(im, LIVE_W, fast=True)[1:]
@@ -464,10 +674,16 @@ def convert(im, box=BOX, widths=W_MM, shown=False, join_mm=1., limit=None):
     lo, hi = (v / mm for v in widths)
     hair = [(q, np.clip(w, lo, hi), t) for q, w, t in hair]
     st = ink_strokes(m, fw / 400, lo, hi) + hair
+    weight = cv2.resize(weight, m.shape[::-1], interpolation=cv2.INTER_NEAREST)
+    if one:
+        st = one_outline(st, weight, fw)
+    if outline_mm:
+        st = bridge(st, m, weight, fw, outline_mm / mm)
     if limit:
-        st = fit_time(st, limit[0], mm, cv2.resize(weight, m.shape[::-1], interpolation=cv2.INTER_NEAREST), join_mm / mm, *limit[1:])
+        st = fit_time(st, limit[0], mm, weight, join_mm / mm, *limit[1:])
     else:
-        st = join(order(st), join_mm / mm) if join_mm else order(st)
+        st = outline_first(st, join_mm / mm, 2.5 / mm, 20 / mm)                 # 2.5 mm 안쪽 이동은 로봇이 예전 방식(위·옆·아래)으로 감
+        st = join(st, join_mm / mm) if join_mm else st
     return im, m, st, hair, mm
 
 
