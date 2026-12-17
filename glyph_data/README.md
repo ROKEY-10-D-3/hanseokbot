@@ -128,7 +128,7 @@ python3 scripts/plot_glyphs.py outputs/my_run/check.png 각갈수 mine=outputs/m
 이전 채택안은 smooth_v15(`outputs/smooth_v15/`, 8e61d6b)입니다. 650자 실험 당시 채택안(gungseo-sujung-fix2)은 같은 명령에서 레퍼런스만 `gungseo-sujung-fix2.strokes.json`으로, 덮기 단계 없이 재현합니다.
 
 ## 개발·커밋 규칙
-저장소 공통 규칙은 [루트 README](../README.md#개발-규칙)를 따릅니다. 이 폴더에서 추가로 지킬 것:
+저장소 공통 규칙은 [docs/CONTRIBUTING.md](../docs/CONTRIBUTING.md)를 따릅니다. 이 폴더에서 추가로 지킬 것:
 - 레퍼런스·파라미터·후처리를 바꾸면 후보와 비교 대상의 공통 글자를 `evaluate.py --iou`로 다시 채점하고 `score_all.py`로 이전 후보와 비교합니다.
 - 자동 검사는 근사입니다. 시연 글자는 통과 판정이어도 그림으로 확인합니다.
 - 사람이 고친 글자는 출력에 수동 표시를 남기고, 자동 처리 성능으로 보고하지 않습니다.
