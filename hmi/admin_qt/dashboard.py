@@ -168,7 +168,7 @@ class DashboardPanel(QWidget):
         cards = QHBoxLayout()
         cards.setSpacing(10)
         self.card_pen = StatCard("붓펜 사용", "–", "")
-        self.card_orders = StatCard("오늘 주문 (고객 수)", "–", "")
+        self.card_orders = StatCard("오늘 주문 (관람객 수)", "–", "")
         self.card_chars = StatCard("오늘 쓴 글자", "–", "완료된 주문의 글자 수 (띄어쓰기 제외)")
         self.card_errors = StatCard("오늘 오류", "–", "")
         self.card_rate = StatCard("오늘 성공률", "–", "")

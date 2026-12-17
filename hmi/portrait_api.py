@@ -287,7 +287,7 @@ MOBILE_PAGE = """<!doctype html>
 <label class="btn sub" for="pick">🖼 앨범에서 고르기 · Choose from album</label>
 <input id="pick" type="file" accept="image/*" hidden>
 <div id="msg">얼굴이 정면으로 크게 나온 사진 한 장을 골라 주세요<br><span class="en">A clear, front-facing photo works best</span></div>
-<div class="note">사진은 그림으로 바꾼 뒤 저장하지 않습니다 · The photo is not stored after conversion</div>
+<div class="note">사진은 저장하지 않아요. 그리기를 누르면 그림 선과 이름만 PC에 남아요 · The photo is not stored; only the drawn lines and name are kept</div>
 <script>
 const msg = document.getElementById('msg');
 const say = (t, err) => { msg.innerHTML = t; msg.className = err ? 'err' : ''; };

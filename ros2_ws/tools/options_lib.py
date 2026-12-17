@@ -21,7 +21,7 @@ OPTIONS_JSON = CONFIG / 'options.json'
 
 # 이름: (종류, 최소, 최대, 기본값, 화면 이름, 설명) — 기본값은 write_text.py argparse 기본값과 같아야 함 (tests)
 SCHEMA = {
-    'speed':        ('float', 1.0, 30.0, 6.0, '획 속도 [mm/s]', '느릴수록 고움 (12/13 채택 6)'),
+    'speed':        ('float', 1.0, 30.0, 6.0, '획 속도 [mm/s]', '느릴수록 고움. 지금 값은 options.json'),
     'acc':          ('float', 20.0, 400.0, 100.0, '획 가속도 [mm/s²]', ''),
     'depth_min':    ('float', 0.0, 2.2, 0.0, '가장 가는 획 깊이 [mm, 0점 기준]', '0 = 먹이 처음 묻는 곳'),
     'depth_max':    ('float_or_none', 0.3, 2.2, None, '가장 굵은 획 깊이 [mm, 0점 기준]', '비우면 측정 한계(zero.max_depth_mm)'),
@@ -36,14 +36,14 @@ SCHEMA = {
     'ring_slope':   ('float', 0.0, 2.0, 1.0, '닫힌 획(ㅇ) 시작 경사 [mm/mm]', '0 = 시작 깊이 경사와 같게'),
     'curve_k':      ('float', 0.0, 0.6, 0.0, '곡선 누름 줄이기 K', 'ㅇ처럼 계속 도는 곳 깊이 × (1 − K). 0 = 끔 (12/15 실기 0.3: ㅇ 2.0 → 1.5 mm)'),
     'cell_mm':      ('float_or_none', 15.0, 40.0, None, '글자 칸 크기 [mm]', '비우면 robot.yaml writing.cell_mm'),
-    'warmup':       ('bool', None, None, False, '길들이기 선 긋기', '쓰기 전 쓰기 영역 안에 짧은 선'),
+    'warmup':       ('bool', None, None, False, '길들이기 선 긋기', '쓰기 전 연습지(robot.yaml warmup_pad)에 짧은 선'),
     'warmup_depth': ('float', 0.3, 2.2, 1.6, '길들이기 선 깊이 [mm]', ''),
     'vertical':     ('bool', None, None, False, '예전 수직 잡기', '끄면 기울여 깊게 잡기(기본)'),
     'smooth_air':   ('bool', None, None, False, '글씨 획 사이 부드러운 이동',
                      '위 → 옆 → 아래를 멈추지 않고 한 번에. 다음 글씨부터 적용. 아래 「멈춤 없이 잇기」를 켜면 그쪽이 우선'),
     # 글씨 작업만 (12/16). 로봇 노드와 write_text --text-join
     'text_join':       ('bool', None, None, False, '글씨 획 멈춤 없이 잇기',
-                        '여러 획을 둥근 공중 길로 이어 한 번에 씀. 종이 위는 획 속도, 공중은 아래 속도 (실기 확인 전)'),
+                        '여러 획을 둥근 공중 길로 이어 한 번에 씀. 종이 위는 획 속도, 공중은 아래 속도 (획 속도 6으로 실기 1회)'),
     'text_join_speed': ('float', 10.0, 40.0, 30.0, '이어 쓸 때 공중 속도 [mm/s]', '가상에서 45는 미리 줄이느라 더 느렸음'),
     'text_join_up_mm': ('float', 3.0, 10.0, 4.0, '이어 쓸 때 드는 높이 [mm]', '판이 뜨면 높일 것'),
     # 붓 초상화 그림 획에만 (12/16, 이름 글자는 위 글씨 값). write_text에는 없는 옵션
@@ -53,7 +53,7 @@ SCHEMA = {
     'portrait_limit_s': ('float_or_none', 60.0, 900.0, None, '초상화 한 장 목표 시간 [s]',
                          '이름까지. 넘으면 옷 → 잔머리 순으로 획을 뺌(눈·코·입은 남김). 비우면 다 그림. 어림 계산'),
     # 아래는 그림 작업 전체(이름 글자까지)의 획 사이 이동. 글씨 작업은 위 smooth_air가 따로 정함
-    'portrait_smooth_air': ('bool', None, None, False, '그림 획 사이 부드러운 이동', '멈추지 않고 한 번에 다음 획으로 (실기 확인 전). 아래 세 값은 켰을 때만'),
+    'portrait_smooth_air': ('bool', None, None, False, '그림 획 사이 부드러운 이동', '멈추지 않고 한 번에 다음 획으로 (12/16 실기 92획). 아래 세 값은 켰을 때만'),
     'portrait_join':       ('bool', None, None, False, '그림 획 멈춤 없이 잇기',
                             '여러 획을 둥근 공중 길로 이어 한 번에 그림. 아래 이동 속도·높이를 씀. 켜면 부드러운 이동보다 우선 (실기 확인 전)'),
     'portrait_air_speed':  ('float', 10.0, 60.0, 30.0, '그림 획 사이 이동 속도 [mm/s]', '글씨 실기 확인은 30까지'),

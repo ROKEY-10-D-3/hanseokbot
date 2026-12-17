@@ -2,7 +2,7 @@
 
 획 사이를 둥근 공중 길로 이어 amovesx 한 번으로 보내고, 쓰는 동안 로봇 전체 속도 비율을 바꿔
 종이 위는 느리게·공중은 빠르게 움직인다 (robot_io.RealIO.write_joined). 여기는 계산만 하고 로봇을 부르지 않는다.
-가상 로봇 확인: docs/2026-12-16/TROUBLESHOOTING.md ⑥. 실기 확인 전.
+가상 로봇 확인: docs/2026-12-16/TROUBLESHOOTING.md ⑥. 글씨는 실기 1회(획 속도 6), 초상화는 실기 확인 전.
 """
 from __future__ import annotations
 

@@ -330,7 +330,7 @@ class ContentPanel(QWidget):
         self.phrases = CrudTable(self, PHRASE_SPEC)
         self.stars = CrudTable(self, STAR_SPEC)
         self.exceptions = CrudTable(self, EXC_SPEC)
-        hint = QLabel("로봇이 쓸 수 없는 글자를 한 글자씩 넣습니다. 손님이 이 글자를 넣으면 화면에서 막습니다.")
+        hint = QLabel("로봇이 쓸 수 없는 글자를 한 글자씩 넣습니다. 관람객이 이 글자를 넣으면 화면에서 막습니다.")
         hint.setStyleSheet(f"color: {MUTED}; font-size: 12px;")
         hint.setWordWrap(True)
         self.exceptions.layout().insertWidget(0, hint)

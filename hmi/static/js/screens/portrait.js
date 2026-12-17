@@ -292,7 +292,7 @@ HS.screens.portrait = (function () {
     if (s === 'name') { stopCamera(); stopPoll(); job = null; renderName(); setTimeout(() => $('#ptName').focus(), 80); }
     if (s === 'photo') { job = null; HS.paper.renderPortrait($('#ptPaper'), previewOf(session.name, session.layout)); showPhoto(); }
     if (s === 'preview') showPreview();
-    $('#ptBelow').textContent = s === 'photo' ? '사진은 그림으로 바꾼 뒤 저장하지 않아요 · Your photo is not stored' : '';
+    $('#ptBelow').textContent = s === 'photo' ? '사진은 저장하지 않아요. 그리기를 누르면 그림 선과 이름만 PC에 남아요 · Your photo is not stored; only the drawn lines and name are kept' : '';
   }
 
   async function closeSession() {
