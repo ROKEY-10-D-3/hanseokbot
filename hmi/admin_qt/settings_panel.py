@@ -52,6 +52,7 @@ class NoWheel(QObject):
         return False
 
 
+FORCE = "force_limit"                                                        # 과도한 누름 한계: 경고 문구와 함께 따로 보임
 CHANGED = "background:#fff3cd; border:2px solid #d9822b; font-weight:700"   # 저장 전 바뀐 칸
 
 
@@ -69,7 +70,8 @@ class OptionsPanel(QWidget):
         g = QGridLayout(box)
         g.setHorizontalSpacing(14)
         self.inputs = {}
-        for i, (k, (kind, lo, hi, dflt, label, note)) in enumerate(O.SCHEMA.items()):
+        rows = [k for k in O.SCHEMA if k != FORCE]           # 힘 한계는 경고와 함께 아래 따로
+        for k, (kind, lo, hi, dflt, label, note) in O.SCHEMA.items():
             lab = QLabel(label)
             lab.setToolTip(note)
             if kind == "bool":
@@ -85,11 +87,24 @@ class OptionsPanel(QWidget):
                 if kind == "float_or_none":
                     w.setSpecialValueText("기본(비움)")     # 최솟값 아래 한 칸 = 비움(None)
             w.setToolTip(note)
-            r, c = divmod(i, 2)
+            self.inputs[k] = w
+            if k == FORCE:
+                force_row = (lab, w)
+                continue
+            r, c = divmod(rows.index(k), 2)
             g.addWidget(lab, r, c * 2)
             g.addWidget(w, r, c * 2 + 1)
-            self.inputs[k] = w
         v.addWidget(box)
+
+        fbox = QGroupBox("안전 — 붓을 너무 세게 누르면 멈춤")
+        fh = QHBoxLayout(fbox)
+        fh.setSpacing(14)
+        for w in force_row:
+            fh.addWidget(w)
+        self.lb_force = QLabel("")
+        self.lb_force.setWordWrap(True)
+        fh.addWidget(self.lb_force, 1)
+        v.addWidget(fbox)
 
         pbox = QGroupBox("붓펜 오프셋 (config/workspace.json — 보통은 calibrate.py가 잼, 여기선 조금 맞출 때만)")
         pg = QGridLayout(pbox)
@@ -123,7 +138,7 @@ class OptionsPanel(QWidget):
         row.addWidget(self.lb_saved)
         row.addWidget(self.btn_save)
         v.addLayout(row)
-        self.lb_msg = QLabel("저장하면 <b>다음 글씨부터</b> 적용됩니다(로봇 노드·write_text.py 모두). 단, 붓펜 길이와 '예전 수직 잡기'는 붓펜 잡는 높이가 바뀌어 로봇 노드를 다시 켜야 적용되고, '길들이기 선 긋기'는 write_text.py에만 해당합니다(노드는 늘 그음).")
+        self.lb_msg = QLabel("저장하면 <b>다음 글씨부터</b> 적용됩니다(로봇 노드·write_text.py 모두). 단, 붓펜 길이와 '예전 수직 잡기'는 붓펜 잡는 높이가 바뀌어 로봇 노드를 다시 켜야 적용됩니다.")
         self.lb_msg.setProperty("class", "k")
         self.lb_msg.setWordWrap(True)
         v.addWidget(self.lb_msg)
@@ -133,7 +148,21 @@ class OptionsPanel(QWidget):
             w.installEventFilter(self.no_wheel)
             sig = (w.toggled if isinstance(w, QCheckBox) else w.currentTextChanged if isinstance(w, QComboBox) else w.valueChanged)
             sig.connect(lambda *_: self.mark_changed())
+        self.inputs[FORCE].valueChanged.connect(lambda *_: self.show_force())
         self.load()
+        self.show_force()
+
+    def show_force(self):
+        v, base = self.inputs[FORCE].value(), O.SCHEMA[FORCE][3]
+        if v > base + 1e-6:
+            text, css = (f"⚠ 시험으로 정한 값({base:g} N)보다 높습니다. 붓을 세게 눌러도 늦게 멈추거나 멈추지 않아 "
+                         "붓끝이 벌어지고 종이가 상할 수 있습니다. 쓰는 동안 사람이 지켜보세요."), "color:#b3261e; font-weight:700"
+        elif v < base - 1e-6:
+            text, css = f"시험으로 정한 값({base:g} N)보다 낮습니다. 정상으로 쓰다가도 멈출 수 있습니다.", "color:#b45f06; font-weight:700"
+        else:
+            text, css = f"시험으로 정한 값입니다({base:g} N). 높이면 붓끝이 상할 수 있습니다.", "color:#616161"
+        self.lb_force.setText(text)
+        self.lb_force.setStyleSheet(css)
 
     # ───────── 값 ─────────
     def _put(self, k, val):

@@ -109,6 +109,8 @@ class Writer:
         self.SPEED, self.ACC = float(o['speed']), float(o['acc'])
         self.PORTRAIT_SPEED = float(o['portrait_speed'] or self.SPEED)     # 그림 획만, 이름 글자는 SPEED (12/16)
         self.SIDE_ACC = o['portrait_side_acc']             # 그림 곡선 옆 가속 한계 [mm/s²], None = 끔
+        self.FORCE_LIMIT = float(o['force_limit'])         # 과도한 누름 한계 [N] (E5)
+        self.LINE_DEPTH = float(o['portrait_depth_min'])   # 그림 선만의 최소 깊이 [mm]
         self.PORTRAIT_SMOOTH = bool(o['portrait_smooth_air'])
         self.LEAD, self.RESAMPLE = float(o['lead_mm']), float(o['resample'])
         self.SLOPE, self.END_HOLD = float(o['start_slope']), float(o['end_hold'])
@@ -234,7 +236,7 @@ class Writer:
         import draw_portrait as DP
         try:
             steps = DP.plan(job, self.ws, self.cfg, glyphs=self.glyphs, start_slope=self.SLOPE, end_hold=self.END_HOLD,
-                            end=self.END, needle_mm=self.NEEDLE)
+                            end=self.END, needle_mm=self.NEEDLE, line_depth_min=self.LINE_DEPTH)
         except (ValueError, KeyError, TypeError) as e:
             raise F.Reject(f'초상화 계획 실패: {e}')
         if not steps:
@@ -286,7 +288,7 @@ class Writer:
         """plan_portrait와 같은 계획으로 종이에 남을 먹 (draw_portrait.ink_preview). 화면 미리보기가 실제와 같게 (12/15)."""
         import draw_portrait as DP
         steps = DP.plan(job, self.ws, self.cfg, glyphs=self.glyphs, start_slope=self.SLOPE, end_hold=self.END_HOLD,
-                        end=self.END, needle_mm=self.NEEDLE)
+                        end=self.END, needle_mm=self.NEEDLE, line_depth_min=self.LINE_DEPTH)
         if not self.lut_rows:
             raise ValueError('붓펜 측정표(writing.lut) 없음')
         return DP.ink_preview(steps, self.ws, self.lut_rows, self.offset, curve=True)
@@ -366,7 +368,7 @@ def _place_fault(e, state_fault=None):
 
 class RealIO:
     smooth_air = False
-    force_guard = None                              # (limit N, hold s): connect가 robot.yaml force_guard로 채움 (E5)
+    force_guard = None                              # (limit N, hold s): options.json force_limit + robot.yaml force_guard.hold_s, 작업마다 다시 읽음 (E5)
     pen_range = (6.5, 13.0)                         # 쥔 붓펜 폭 범위: connect가 robot.yaml gripper.pen_gap_mm로 채움
 
     def __init__(self, log=print, watcher=None, no_pen_gap_mm=4.0):
@@ -389,10 +391,11 @@ class RealIO:
             self.pad = float((self.cfg.get('gripper') or {}).get('pad_mm', 5))
             self.pen_range = tuple((self.cfg.get('gripper') or {}).get('pen_gap_mm', (6.5, 13.0)))   # 쥔 붓펜 폭 (pen_state, #31)
             fg = self.cfg.get('force_guard') or {}
-            self.force_guard = (float(fg.get('limit_n', 1.2)), float(fg.get('hold_s', 0.1)))     # E5 (write_text_tilt와 같은 값)
+            hold = float(fg.get('hold_s', 0.1))
             if self.watcher:
                 self.watcher.pen_range = self.pen_range
             self.writer = Writer(self.cfg, self.ws, opts=load_opts(self.log))
+            self.force_guard = (self.writer.FORCE_LIMIT, hold)     # E5 (write_text_tilt와 같은 값)
             self._log_opts(self.writer)
             if self.writer.JOIN:
                 self._ratio = None                             # 지난 노드가 이어 쓰다 죽었으면 낮은 비율이 남음 → 첫 이동 전에 100%로
@@ -811,6 +814,8 @@ class RealIO:
         if new.opts != old.opts or new.offset != old.offset or new.ws != old.ws:
             self._log_opts(new)
         self.writer = new
+        if self.force_guard:
+            self.force_guard = (new.FORCE_LIMIT, self.force_guard[1])     # 과도한 누름 한계도 다음 작업부터
         return new
 
     def plan(self, text):

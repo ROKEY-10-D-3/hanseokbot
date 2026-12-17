@@ -861,9 +861,9 @@ def main():
     ap.add_argument('--log-force', action='store_true',
                     help='E5 1단계: 획마다 힘(get_tool_force Fz)도 기록 → write_tilt_<시각>_force.csv, 획 시작 전 공중에 멈춰 기준값. '
                          '분석: python3 ros2_ws/tools/force_log.py <파일>')
-    ap.add_argument('--force-limit', type=float, default=None, metavar='N',
+    ap.add_argument('--force-limit', type=float, default=1.2, metavar='N',
                     help='E5 과도한 누름 문턱: 쓰는 중 ΔFz(획 시작 전 공중 기준, + = 누름)가 N을 넘으면 멈춤 '
-                         '(기본 robot.yaml force_guard.limit_n = 2.5)')
+                         '(기본 config/options.json force_limit)')
     ap.add_argument('--force-hold', type=float, default=None, metavar='S',
                     help='E5: 문턱을 S초 넘게 계속 넘어야 멈춤 (기본 robot.yaml force_guard.hold_s = 0.1)')
     ap.add_argument('--no-force-guard', dest='force_guard', action='store_false',
@@ -1097,7 +1097,6 @@ def main():
             ink_z = lambda x, y: ink0(x, y) + h
         print(f'전체를 {h:g} mm 위로 올려 씀 (--hover-mm)' + (' — 붓이 종이에 닿지 않음 (허공 시험)' if h >= 3.0 else ''))
     fg = cfg.get('force_guard') or {}
-    a.force_limit = float(fg.get('limit_n', 2.5)) if a.force_limit is None else a.force_limit
     a.force_hold = float(fg.get('hold_s', 0.1)) if a.force_hold is None else a.force_hold
     if a.force_guard:
         if not 0.5 <= a.force_limit <= 20.0 or not 0.0 <= a.force_hold <= 1.0:

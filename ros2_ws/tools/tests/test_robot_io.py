@@ -1137,3 +1137,25 @@ def test_smooth_transfer_no_reply_is_e3(writer, monkeypatch):
     with pytest.raises(F.RobotFault) as e:
         io._smooth_transfer((0, 0, 1), (20, 0, 1), lambda: None)
     assert e.value.code == 'E3' and not e.value.can_move
+
+
+def test_force_limit_follows_options_per_job(writer, monkeypatch):
+    """12/17: 과도한 누름 한계는 options.json(관리자 창 설정)에서 작업마다 다시 읽는다. 누르는 시간은 그대로"""
+    io = real_io(FakeD([]), writer)
+    io.force_guard = (1.2, 0.1)
+    monkeypatch.setattr(R, 'load_setup', lambda: (writer.cfg, writer.ws))
+    monkeypatch.setattr(R, 'load_opts', lambda log=print: {**writer.opts, 'force_limit': 2.0})
+    io.reload_writer()
+    assert io.force_guard == (2.0, 0.1)
+
+
+def test_line_depth_min_only_deepens_thin_picture_lines(writer):
+    """12/17: 그림 가는 선 최소 깊이 → 가는 선만 깊게. 굵은 선·이름·획 수는 그대로"""
+    x, y = 60.0, 60.0
+    job = portrait_job(writer, [[[x, y, .3], [x + 10, y, .3], [x + 20, y, .3]], [[x, y + 10, 1.5], [x + 10, y + 10, 1.5], [x + 20, y + 10, 1.5]]])
+
+    def deepest(v):
+        w = R.Writer(writer.cfg, writer.ws, glyphs=writer.glyphs, opts={**writer.opts, 'portrait_depth_min': v})
+        return [max(w.ink_z(p[0], p[1]) - p[2] for p in s[1]) for _, g in w.plan_portrait(job).chars for s in g]
+    a, b = deepest(0.0), deepest(0.2)
+    assert len(a) == len(b) and abs(a[0]) < 1e-6 and abs(b[0] - 0.2) < 1e-6 and a[1:] == pytest.approx(b[1:])

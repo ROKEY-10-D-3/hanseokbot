@@ -254,3 +254,20 @@ def test_close_while_calibrating_stops_robot(setup, monkeypatch):
     assert wait(3, lambda: w.calib.proc is not None and w.calib.running())
     w.close()
     assert got == [1]
+
+
+def test_force_limit_warns_next_to_the_box(setup, tmp_path):
+    """과도한 누름 한계 (12/17): 시험값보다 높이면 옆에 경고, 범위 1.0~2.5, 저장하면 options.json에 들어감"""
+    from admin_qt.settings_panel import FORCE, O, OptionsPanel
+    f = tmp_path / "options.json"
+    O.save_options(O.defaults(), path=f, history=False)
+    p = OptionsPanel(options_path=f, ws_path=tmp_path / "none.json")
+    w = p.inputs[FORCE]
+    assert w.value() == 1.2 and "⚠" not in p.lb_force.text()
+    w.setValue(2.0)
+    assert "⚠" in p.lb_force.text()
+    assert p.save() and O.load_options(f)[FORCE] == 2.0
+    w.setValue(9)
+    assert w.value() == 2.5
+    w.setValue(0)
+    assert w.value() == 1.0

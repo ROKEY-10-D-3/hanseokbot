@@ -82,14 +82,25 @@ MAX_SIDE_PX = 1280           # 입력 사진 긴 변 (휴대폰 원본 12 MP →
 HANGUL_NAME_RE = re.compile(r"[가-힣 ]+")   # 이름: 완성형 한글과 띄어쓰기만 (server.py HANGUL_RE와 같은 규칙)
 
 
-def _draw_opts() -> tuple[float, float, float | None]:
-    """그림 전용 옵션 (가장 가는 획 mm, 그림 획 속도 mm/s, 한 장 목표 시간 s): ros2_ws/config/options.json portrait_min_mm·portrait_speed·portrait_limit_s (관리자 앱에서 고침)."""
+THIN_MM = .3                 # 「붓보다 가는 선도 그리기」를 켰을 때 남기는 가장 가는 폭 [mm]. 더 낮추면 2 mm 안 되는 토막만 늘어남 (12/17 사진 3장)
+
+
+def _draw_opts() -> tuple[float, float, float | None, bool]:
+    """그림 전용 옵션 (가장 가는 획 mm, 그림 획 속도 mm/s, 한 장 목표 시간 s, 붓보다 가는 선도 그릴지): ros2_ws/config/options.json portrait_min_mm·portrait_speed·portrait_limit_s·portrait_thin (관리자 앱에서 고침)."""
     tools = str(ROOT / "ros2_ws" / "tools")
     if tools not in sys.path:
         sys.path.insert(0, tools)
     import options_lib
     o = options_lib.load_options()
-    return o["portrait_min_mm"], o["portrait_speed"] or o["speed"], o["portrait_limit_s"]
+    thin = o["portrait_thin"]
+    return THIN_MM if thin else o["portrait_min_mm"], o["portrait_speed"] or o["speed"], o["portrait_limit_s"], thin
+
+
+def _set_outline(ink):
+    """맨 바깥선을 한 번에 두껍게 그릴지(options.json portrait_outline)를 변환기에 알려 준다. 미리보기·변환이 같은 값을 씀."""
+    _draw_opts()                                                 # options_lib 경로
+    import options_lib
+    getattr(ink, "X", ink).ONE_OUTLINE = options_lib.load_options(warn=lambda m: None)["portrait_outline"]
 
 
 class PortraitError(Exception):
@@ -318,6 +329,7 @@ def _ink_strokes(m, img, min_w, shown=False, limit=None, scope="face"):
     np = m["np"]
     side = PORTRAIT_SIDE - 2 * INK_PAD
     with _lock:
+        _set_outline(m["ink"])
         try:
             crop, _, strokes, _, mm = m["ink"].convert(img, side, (min_w, MAX_W_MM), shown, limit=limit, scope=scope)
         except ValueError:
@@ -339,6 +351,7 @@ def live(data: bytes, scope: str = "face") -> bytes | None:
     if not _lock.acquire(blocking=False):                     # 사진 변환이 먼저
         raise Busy
     try:
+        _set_outline(m["ink"])
         out = m["ink"].live(img, scope)
     finally:
         _lock.release()
@@ -423,7 +436,7 @@ def convert(data: bytes, name: str, direction: str | None = None, shown: bool = 
         s = MAX_SIDE_PX / max(h, w)
         img = cv2.resize(img, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA)
     lay = layout(name, direction)
-    min_w, speed, limit_s = _draw_opts()
+    min_w, speed, limit_s, thin = _draw_opts()
     if shown:
         shown = _seen.get(_key(data, scope)) or True                # 없으면(서버 재시작 등) 같은 방식으로 다시 뽑음
         _seen.clear()
@@ -437,11 +450,12 @@ def convert(data: bytes, name: str, direction: str | None = None, shown: bool = 
     out = _mm(np, m, kept, mm_px, ox, oy, min_w)
     if not out:
         raise PortraitError("선을 찾지 못했어요. 밝은 곳에서 다시 찍어 주세요 · No lines found, please retry")
-    return _job(out, lay, name, m["stats"](kept, m["RobotModel"](mm_per_px=mm_px, draw_mm_s=speed)))
+    return _job(out, lay, name, m["stats"](kept, m["RobotModel"](mm_per_px=mm_px, draw_mm_s=speed)), thin)
 
 
-def _job(strokes: list, lay: dict, name: str, stats: dict) -> dict:
-    """종이 mm 획 + 글 배치 → job dict (예상 시간·실제 먹 미리보기 포함)."""
+def _job(strokes: list, lay: dict, name: str, stats: dict, thin: bool = False) -> dict:
+    """종이 mm 획 + 글 배치 → job dict (예상 시간·실제 먹 미리보기 포함).
+    thin: 붓보다 가는 선은 측정표로 폭이 안 나와 화면에서 사라지므로, 그림 획은 폭을 그대로 보여 준다 (12/17)."""
     job = {
         "version": 1,
         "paper": {"w": PAPER_W, "h": PAPER_H, "margin": MARGIN},
@@ -455,6 +469,10 @@ def _job(strokes: list, lay: dict, name: str, stats: dict) -> dict:
         job["stats"]["est_time_s"] = round(t, 1)             # 노드 경로·설정으로 계산 (이름 포함). 못 하면 위의 거친 어림
     pv = robot_preview(job)
     if pv is not None and len(pv) == job["total"]:   # 묶음 = 진행률 순서 (초상화 획 → 이름 글자)
+        if thin:
+            from draw_portrait import _smooth
+            pv[:len(strokes)] = [[_smooth(st)] for st in strokes]
+            job["thin"] = True
         job["preview"] = pv
     return job
 
@@ -464,4 +482,4 @@ def rename(job: dict, name: str) -> dict:
     lay = layout(name)
     dx, dy = lay["box"][0] - job["portrait"]["box"][0], lay["box"][1] - job["portrait"]["box"][1]
     strokes = [[[round(x + dx, 2), round(y + dy, 2), w] for x, y, w in st] for st in job["portrait"]["strokes"]]
-    return _job(strokes, lay, name, job["stats"])
+    return _job(strokes, lay, name, job["stats"], job.get("thin", False))

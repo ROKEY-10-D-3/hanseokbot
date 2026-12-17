@@ -20,7 +20,8 @@ W = 1440                     # 긴 변 계산 크기 [px]
 OUTLINE_MM = 6.              # 머리·얼굴 윤곽은 이만큼 벌어진 틈까지 이어 한 획으로 [mm]
 LIVE_W = 640                 # 미리보기 계산 크기 [px]
 W_MM = (.58, 2.0)            # 획 굵기 [mm]. 붓펜 측정표에서 0.52 = 깊이 0(닿기 직전) → 깊이 약 0.1 mm인 0.58부터
-FACE_OUTLINE_W = (1., 0.)   # 얼굴의 맨 바깥 테두리 획: 굵기 × 이 값, 적어도 이만큼 [mm] (12/17 사용자: 획으로 바꾸기 전 미리보기처럼 → 굵게 하지 않음)
+ONE_OUTLINE = True           # 얼굴 맨 바깥 테두리를 한 번에 두껍게 (12/17 사용자). 미리보기에도 같이 그려 둘이 같음. 화면 설정 portrait_outline이 정함
+FACE_OUTLINE_W = (1.4, 1.2)  # 얼굴의 맨 바깥 테두리 획: 굵기 × 이 값, 적어도 이만큼 [mm] (12/17 사용자: 최외곽선은 조금 두껍게, 그림 공통)
 OUTLINE_W = (1.4, 1.2)       # 맨 바깥 테두리 획: 굵기 × 이 값, 적어도 이만큼 [mm] (12/17 사용자: 조금 두껍게. 캐릭터·그림에만)
 FILL_MM = 8.                 # 캐릭터·그림에서 이보다 넓은 검은 면은 테두리만 [mm]
 BOX = 98.0                   # 초상화 칸 [mm] (hmi/portrait.py와 같은 정사각 칸)
@@ -771,14 +772,16 @@ def paint_ink(m, hair, Z):
     return np.uint8(paint(hair, m.shape) * (1 - a) + INK * a)
 
 
-def convert(im, box=BOX, widths=W_MM, shown=False, join_mm=1., limit=None, outline_mm=OUTLINE_MM, one=True, scope='face'):
+def convert(im, box=BOX, widths=W_MM, shown=False, join_mm=1., limit=None, outline_mm=None, one=None, scope='face'):
     """→ (자른 사진, 먹 마스크, 그리는 순서의 획 [(점 px, 폭 px, 종류)], 머릿결, 배율 mm/px). 얼굴이 없으면 ValueError.
     shown: live()가 보여 준 그 사진 → 화면에 보인 먹 모양 그대로 획을 만든다 (크기만 W로 키움).
     live()가 돌려준 계산 결과(seen)를 주면 선을 다시 뽑지 않고, True면 같은 방식으로 다시 뽑는다.
     scope: 그리는 범위 (REACH) 또는 PICTURE (캐릭터·그림, 얼굴 인식 없음).
-    one: 맨 바깥 테두리를 한 획으로 (one_outline).
-    outline_mm: 머리·얼굴 바깥 윤곽만 이 틈까지 이음 (bridge, 0 = 안 이음).
+    one: 맨 바깥 테두리를 한 획으로 잇고 두껍게 (one_outline, FACE_OUTLINE_W). None = ONE_OUTLINE.
+    outline_mm: 머리·얼굴 바깥 윤곽만 이 틈까지 이음 (bridge, 0 = 안 이음). None = 안 이음 (미리보기에 없는 선이 생김).
     join_mm: 이만큼 가까운 획은 붓을 들지 않고 이음 (0 = 안 이음). limit: (그림 시간 목표 [s], 획 하나 들고 옮기기 [s], 긋는 속도 [mm/s]), 넘으면 덜 중요한 획을 뺌 (없으면 다 그림)."""
+    one = ONE_OUTLINE if one is None else one
+    outline_mm = outline_mm or 0
     if scope == PICTURE:
         one, outline_mm = False, 0                                # 윤곽 이음은 얼굴 전용. 웹캠(shown)이면 얼굴처럼 화면에 보인 먹 그대로 (12/17: 다시 따서 미리보기와 달라지던 것)
     if shown:
@@ -807,6 +810,18 @@ def convert(im, box=BOX, widths=W_MM, shown=False, join_mm=1., limit=None, outli
     return im, m, st, hair, mm
 
 
+def show_outline(pic, seen):
+    """미리보기 그림에 맨 바깥 테두리 한 획을 convert와 같은 방식·굵기로 얹는다 (한 장에 약 0.2~0.5초)."""
+    m, _, fw, _, weight = seen
+    mm = BOX / max(m.shape)
+    lo, hi = (v / mm for v in W_MM)
+    weight = cv2.resize(weight, m.shape[::-1], interpolation=cv2.INTER_NEAREST)
+    st, n = one_outline(ink_strokes(m, fw / 400, lo, hi), weight, fw)
+    if n:
+        a = blur(paint(thick_outline(st[:n], n, lo, hi, 1 / mm), m.shape).mean(2) < 140, .6)[..., None]
+        pic[:] = np.rint(pic * (1 - a) + INK * a)
+
+
 _RECENT = []      # 캐릭터·그림 미리보기의 최근 먹 그림 [(시각, 마스크)]
 
 
@@ -826,7 +841,10 @@ def live(im, scope='face'):
             seen = (vote, *seen[1:])
         else:
             _RECENT.append((now, m))
-    return paint_ink(seen[0], seen[1], LIVE_W / 960), seen
+    pic = paint_ink(seen[0], seen[1], LIVE_W / 960)
+    if ONE_OUTLINE and scope != PICTURE:
+        show_outline(pic, seen)
+    return pic, seen
 
 
 def save(out, st, shape):

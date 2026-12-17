@@ -134,3 +134,17 @@ def test_picture_scope_needs_no_face():
     with pytest.raises(ValueError):
         X.convert(np.full((300, 300, 3), 200, np.uint8), scope=X.PICTURE)
     assert X.live(np.full((300, 300, 3), 200, np.uint8), X.PICTURE) is None
+
+
+def test_preview_shows_the_same_outline(monkeypatch):
+    """미리보기에도 convert와 같은 두꺼운 테두리 한 획이 얹힌다 (12/17: 둘이 달라 보이지 않게)."""
+    import numpy as np
+    import cv2
+    import xdog_portrait as X
+    w = np.full((640, 640), .4, np.float32); cv2.circle(w, (320, 320), 200, 1.5, -1)
+    m = np.zeros((640, 640), np.uint8); cv2.ellipse(m, (320, 320), (200, 200), 0, 0, 250, 1, 3)
+    pic = X.paint_ink(m > 0, [], 1.)
+    dark = lambda a: (a.mean(2) < 140).sum()
+    before = dark(pic)
+    X.show_outline(pic, (m > 0, [], 320., None, w))
+    assert dark(pic) > 2 * before and pic[320 - 141, 320 + 141].mean() < 140       # 끊겼던 오른쪽 위도 이어짐

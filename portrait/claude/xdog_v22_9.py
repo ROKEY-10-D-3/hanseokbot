@@ -18,6 +18,7 @@ X = M.X
 EYE_MM = .70        # 눈 획의 가장 가는 굵기 [mm] (측정표에서 깊이 약 0.3 mm. 0.58은 0.1 mm라 끊길 수 있음)
 LIGHT_MM = .6       # 안광으로 비울 지름 [mm]
 LIGHT_UP = .18      # 눈동자보다 이만큼 밝아야 안광 (사진 밝기 0~1)
+EYES_AGAIN = False  # 찍은 뒤 눈 둘레 선을 사진에서 다시 크게 뽑을지. 끔 = 미리보기에 보인 선 그대로 (12/17 사용자)
 OPEN = .16          # 뜬 높이/폭이 이보다 작으면 감은 눈: 새로 계산하지 않음
 PAD = .03           # 눈 자리 여유 [얼굴 폭]
 EYES = [[33, 246, 161, 160, 159, 158, 157, 173, 133, 155, 154, 153, 145, 144, 163, 7],
@@ -97,6 +98,8 @@ def big_eyes(im, seen, box):
     lm = X.locate(c)
     if lm is None:
         return None
+    if not EYES_AGAIN:                                            # 자리만 알려 주고(눈 획은 더 가늘게) 먹은 미리보기 것
+        return zone(lm, c.shape[:2]), None, []
     Z = X.W / 960
     # 눈 둘레만 잘라 계산 (밝기 범위는 사진 전체 값). 12/17: 전체를 계산하느라 찍은 뒤가 느렸음
     conf = X.segment(c); g = cv2.cvtColor(c, cv2.COLOR_BGR2GRAY)
@@ -134,7 +137,7 @@ def convert(im, box=X.BOX, widths=X.W_MM, shown=False, scope='face', **kw):
         if eyes is None or eyes[0].shape != m.shape:
             return _ink_strokes(m, u, lo, hi)
         z, big, got['holes'] = eyes
-        m = got['ink'] = np.where(z, big, m)
+        m = got['ink'] = m if big is None else np.where(z, big, m)
         thin = min(lo, EYE_MM * X.W / box)
 
         def share(q):

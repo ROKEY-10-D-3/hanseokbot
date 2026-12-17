@@ -104,22 +104,24 @@ def name_strokes(ws, job, glyphs, press, resample=1.5):
 
 
 def plan(job, ws, cfg, glyphs=None, depth_min=0.0, depth_max=None, resample=RESAMPLE_MM, start_slope=0.5, end_hold=0.8,
-         end='needle', needle_mm=8.0):
-    """→ list of steps (stroke, progress_after or None, end_up). progress_after = n to publish after the stroke."""
+         end='needle', needle_mm=8.0, line_depth_min=None):
+    """→ list of steps (stroke, progress_after or None, end_up). progress_after = n to publish after the stroke.
+    line_depth_min: 그림 선만의 최소 깊이 [mm] (12/17, options.json portrait_depth_min). None = depth_min. 이름 글자는 depth_min."""
     check_job(job, ws)
     pz = ws['pen_zero']
     dlim = pz.get('max_depth_mm', cfg['zero']['max_depth_mm'])
     dmax = dlim if depth_max is None else depth_max
     if not 0 <= depth_min <= dmax <= dlim + 1e-9:
         raise ValueError(f'깊이 {depth_min}~{dmax} mm가 올바르지 않음 (0점 기준, 한계 {dlim} mm)')
+    line_min = min(dmax, depth_min if line_depth_min is None else max(depth_min, line_depth_min))
     lut_path = (cfg.get('writing') or {}).get('lut')
     lp = Path(lut_path) if lut_path and Path(lut_path).is_absolute() else T.ROOT / (lut_path or '')
     if lut_path and lut_path != 'none' and lp.exists():
         lut = json.loads(lp.read_text())['h']
-        press_mm = T.lut_press(lut, pz['offset_mm'], depth_min, dmax, mm_per_unit=1.0)
+        press_mm = T.lut_press(lut, pz['offset_mm'], line_min, dmax, mm_per_unit=1.0)
         press_name = T.lut_press(lut, pz['offset_mm'], depth_min, dmax)
     else:                                                       # no LUT: depth linear in width (0.5 → 2.0 mm)
-        pmin, pmax = pz['offset_mm'] + depth_min, pz['offset_mm'] + dmax
+        pmin, pmax = pz['offset_mm'] + line_min, pz['offset_mm'] + dmax
         press_mm = lambda w: T.press_of(w - 0.5, pmin, pmax, 1.5)
         press_name = None
     p_strokes, p_owner = portrait_strokes(ws, job, press_mm, resample)
