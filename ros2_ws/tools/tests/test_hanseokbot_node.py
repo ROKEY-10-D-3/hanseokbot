@@ -280,7 +280,7 @@ def test_status_beat_warns_once_when_stuck_in_init():       # 12/15 실기: 첫 
         now[0] = float(t)
         b()
     hits = [w for w in warns if 'INIT' in w]
-    assert len(hits) == 1 and '노드만 다시 켜세요' in hits[0]
+    assert len(hits) == 1 and '다시 연결' in hits[0]
 
 
 # ------------------------------------------------ 그리퍼 폭 감시 경고 (8차 실기 12/15: pymodbus 없음 → 폭 토픽 없음, 노드는 조용했음)

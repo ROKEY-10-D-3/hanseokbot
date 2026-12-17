@@ -6,23 +6,27 @@
   (스크립트 없이: source 다 한 셸에서 ros2 launch ros2_ws/launch/bringup_all.launch.py mode:=fake)
 
 띄우는 것과 순서 (7-1)
-  1 두산 드라이버 + RG2   mode real·virtual만. 죽으면 전체 종료 (로봇과 끊긴 채 나머지만 돌면 위험)
+  1 두산 드라이버 + RG2   mode real·virtual만. driver_guard.py가 맡음: 남은 드라이버 검사 → 켜기 → 로봇 노드 뒤에 끄기.
+                          죽으면 전체 종료 (로봇과 끊긴 채 나머지만 돌면 위험)
   2 rosbridge + rosapi    각각 죽으면 2초 뒤 다시 (화면이 알아서 다시 연결). rosapi는 화면의 노드·정지 서비스 표시
   3 HMI 서버 server.py    죽으면 2초 뒤 다시 (DB는 그대로)
-  4 로봇 노드             real·virtual: hanseokbot_node robot:=real (드라이버가 뜰 시간 node_delay초 뒤)
+  4 로봇 노드             real·virtual: hanseokbot_node robot:=real (driver_probe.py가 드라이버 응답을 확인한 뒤)
                           fake: hanseokbot_node robot:=sim (fake_robot:=true면 예전 fake_robot.py)
                           죽어도 다시 띄우지 않음: 스스로 다시 움직이지 않는다는 규칙 (FSM_DESIGN 4절 2)
   5 브라우저 키오스크     mode real 기본 켬, fake·virtual은 kiosk:=true일 때만. 서버가 응답한 뒤 띄움, 죽으면 다시
 
-Ctrl+C 한 번이면 전부 끈다 (launch가 SIGINT를 자식에 전달 → 노드는 하던 동작을 정지하고 끝냄).
+Ctrl+C 한 번이면 전부 끈다: 노드가 하던 동작을 정지하고 끝냄 → 그다음 드라이버 → 남은 것이 없는지 확인.
+창을 닫아 버렸거나 남은 것이 있으면 scripts/stop_hanseokbot.sh.
 [확인 필요: ROS PC] 이 파일 전체 (이 저장소 작업 환경에는 ROS가 없어 문법·구조만 확인함).
 """
 import shutil
+import os
 from pathlib import Path
 
 from launch import LaunchDescription
 from launch.actions import (DeclareLaunchArgument, EmitEvent, ExecuteProcess, LogInfo, OpaqueFunction,
-                            SetEnvironmentVariable, TimerAction)
+                            RegisterEventHandler, SetEnvironmentVariable)
+from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -37,7 +41,7 @@ HOSTS = {'real': '192.168.1.100', 'virtual': '127.0.0.1'}   # 인계 문서 5-1
 def _setup(context):
     a = {k: LaunchConfiguration(k).perform(context) for k in
          ('mode', 'host', 'port', 'model', 'rosbridge_port', 'kiosk', 'browser', 'fake_robot', 'char_sec', 'smooth_air',
-          'node_delay')}
+          'driver_timeout')}
     mode = a['mode']
     if mode not in ('real', 'virtual', 'fake'):
         raise RuntimeError(f"mode는 real / virtual / fake (받은 값 {mode!r})")
@@ -46,10 +50,14 @@ def _setup(context):
     # 1 두산 드라이버 (real·virtual)
     if mode in ('real', 'virtual'):
         host = a['host'] or HOSTS[mode]
+        # 제어권 기능을 넣은 드라이버(scripts/build_driver_patch.sh)가 있으면 드라이버에만 겹쳐 쓴다. 없으면 원래 드라이버
+        patched = Path(os.environ.get('DRIVER_WS') or Path.home() / 'ws_cobot_pjt' / 'hanseok_driver_ws') / 'install' / 'local_setup.bash'
+        overlay = ['bash', '-c', f'source "{patched}" && exec "$@"', 'driver'] if patched.exists() else []
         out.append(ExecuteProcess(
-            cmd=['ros2', 'launch', 'm0609_rg2_bringup', 'bringup.launch.py', f'mode:={mode}', f'host:={host}',
+            cmd=['python3', str(TOOLS / 'driver_guard.py'), '--', *overlay, 'ros2', 'launch', 'm0609_rg2_bringup', 'bringup.launch.py', f'mode:={mode}', f'host:={host}',
                  f"port:={a['port']}", f"model:={a['model']}"],
             name='dsr_driver', output='screen',
+            sigterm_timeout='30', sigkill_timeout='10',    # 로봇 노드가 끝난 뒤 드라이버를 끄고 확인할 시간 (driver_guard)
             on_exit=[LogInfo(msg='두산 드라이버가 꺼짐 → 전체 종료'), EmitEvent(event=Shutdown(reason='driver exited'))]))
 
     # 2 rosbridge + rosapi: 실행 파일을 직접 띄운다. 예전처럼 rosbridge_websocket_launch.xml을 ExecuteProcess로
@@ -77,11 +85,20 @@ def _setup(context):
         node = ExecuteProcess(
             cmd=['python3', str(TOOLS / 'hanseokbot_node.py'), '--ros-args', '-p', f'robot:={robot}',
                  '-p', f"char_sec:={a['char_sec']}", '-p', f"smooth_air:={a['smooth_air']}"],
-            name='hanseokbot_node', output='screen', respawn=False, sigterm_timeout='5')
+            name='hanseokbot_node', output='screen', respawn=False, sigterm_timeout='15')
     if mode == 'fake':
         out.append(node)
     else:
-        out.append(TimerAction(period=float(a['node_delay']), actions=[node]))   # 드라이버 서비스가 뜰 시간
+        # 시간이 아니라 확인으로 순서를 정한다 (12/16): 드라이버가 실제로 대답하고 '대기'일 때 로봇 노드를 켠다
+        ready = ExecuteProcess(cmd=['python3', str(TOOLS / 'driver_probe.py'), '--timeout', a['driver_timeout']],
+                               name='driver_ready', output='screen')
+
+        def after_ready(event, context):
+            if event.returncode == 0:
+                return [node]
+            return [LogInfo(msg='두산 드라이버가 준비되지 않아 로봇 노드를 켜지 않음 → 전체 종료. 로봇 전원·비상정지·펜던트 상태를 확인하세요'),
+                    EmitEvent(event=Shutdown(reason='driver not ready'))]
+        out += [RegisterEventHandler(OnProcessExit(target_action=ready, on_exit=after_ready)), ready]
 
     # 5 키오스크: 기본은 mode real이면 켬, fake·virtual이면 끔 (12/15 사용자 결정). kiosk:=false / true로 바꿈
     kiosk = a['kiosk'] or ('true' if mode == 'real' else 'false')
@@ -113,7 +130,7 @@ def generate_launch_description():
         DeclareLaunchArgument('fake_robot', default_value='false', description='mode fake에서 예전 fake_robot.py'),
         DeclareLaunchArgument('smooth_air', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('char_sec', default_value='1.5', description='mode fake: 글자당 초'),
-        DeclareLaunchArgument('node_delay', default_value='8.0', description='드라이버 뒤 노드 시작까지 초'),
+        DeclareLaunchArgument('driver_timeout', default_value='90', description='드라이버가 대답할 때까지 기다리는 최대 초'),
     ]
     return LaunchDescription(args + [
         SetEnvironmentVariable('ROS_DOMAIN_ID', LaunchConfiguration('domain')),

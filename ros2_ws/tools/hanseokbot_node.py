@@ -5,16 +5,12 @@
 
   받는 일꾼 (rclpy 실행기 스레드)  write_text·admin_cmd 구독 → FSM 큐에 넣기만, 1초마다 상태·낙하 발행
   일하는 일꾼 (FSM 스레드)          fsm_core.HanseokFSM.run_forever — 로봇 동작은 이 스레드에서만
-  지켜보는 일꾼 (감시 스레드)       --robot sim: 터미널 명령으로 이상 상황 흉내 / real: 드라이버 상태 토픽 (robot_io.py)
+  지켜보는 일꾼 (감시 스레드)       real: 드라이버 상태 토픽 (robot_io.py)
 
 실행 (ROS 2 Jazzy, ROS_DOMAIN_ID 맞추기. 화면 쪽은 rosbridge + hmi/server.py)
   python3 ros2_ws/tools/hanseokbot_node.py                         # 가짜 로봇 동작 (기본, 드라이버 필요 없음)
   python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p char_sec:=0.5
   python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real   # 실제 로봇 (sod + 브링업 필요, robot_io.py)
-
-sim 터미널 명령 (입력 후 Enter, fake_robot과 같은 뜻)
-  p 붓펜 낙하(E6) / e 로봇 오류(E4 보호정지 흉내) / c 다음 획 통신 끊김(E3) / n 다음 펜 집기 '펜 없음'(E2)
-  g 다음 펜 집기 '파지 실패'(E1, 한 번 다시 함) / r 다음 주문 거절(write_rejected) / s 상태 출력 / q 종료
 
 종료: Ctrl+C 한 번. 하던 동작이 있으면 정지(move_stop)를 부르고, 쓰는 중이었으면 write_done(false).
   [확인 필요] 실제 로봇에서 Ctrl+C 뒤 정지 서비스 호출이 되는지 (rclpy 신호 처리를 끄고 init해서 되도록 했음).
@@ -29,8 +25,14 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import event_log  # noqa: E402
 import fsm_core as F  # noqa: E402
 import hmi_topics as T  # noqa: E402
+
+
+ADMIN_KO = {'home': '홈 이동', 'lift': '위로 올리기', 'pen_pick': '펜 들기', 'pen_place': '펜 꽂기', 'grip_open': '그리퍼 열기',
+            'grip_close': '그리퍼 닫기', 'reconnect': '로봇 다시 연결',
+            'authority_take': '제어권 가져오기', 'authority_give': '펜던트에 넘기기', 'stop': '정지'}
 
 
 # ---------------------------------------------------------------- ROS와 무관한 연결부 (pytest로 확인)
@@ -90,7 +92,7 @@ class Bridge:
 
 
 def sim_command(fsm: F.HanseokFSM, io, key: str, log=print):
-    """sim 터미널 명령 → 감시 깃발 / 다음 동작 실패 흉내. 처리했으면 True."""
+    """시험용 (키보드 명령은 12/17에 뺌): 글자 하나 → 감시 깃발 / 다음 동작 실패 흉내. 처리했으면 True."""
     if key == 'p':
         fsm.raise_fault(F.RobotFault('E6', '붓펜 낙하 (흉내)'))
     elif key == 'e':
@@ -103,6 +105,9 @@ def sim_command(fsm: F.HanseokFSM, io, key: str, log=print):
         io.fail_next('pick', F.GraspFailed())
     elif key == 'r':
         io.fail_next('plan', F.Reject('거절 흉내'))
+    elif key == 'x':
+        io.estop = not io.estop
+        log(f'비상정지 흉내: {"누름" if io.estop else "풂"}')
     elif key == 's':
         log(f'상태 {fsm.state.value}, 펜 {fsm.pen_at.value}, 오류 {fsm.error_msg or "-"}')
     else:
@@ -145,8 +150,8 @@ class StatusBeat:
         self.last = now
         if not self.init_warned and getattr(self.fsm, 'state', None) == F.State.INIT and now - self.t0 > T.INIT_WARN_S:
             self.init_warned = True          # 12/15 실기: 드라이버 첫 요청 응답을 잃으면 INIT에서 멈춤 (화면은 응답 없음 잠금)
-            self.warn(f'{now - self.t0:.0f}초째 INIT(드라이버 연결 중): 드라이버가 떠 있는지 보고, 그대로면 노드만 다시 켜세요 '
-                      '(DSR 첫 호출 응답이 없음)')
+            self.warn(f'{now - self.t0:.0f}초째 INIT(드라이버 연결 중): 드라이버가 답하지 않으면 '
+                      '잠시 뒤 오류로 바뀜 → 관리자 "로봇 다시 연결"')
         try:
             self.fsm.heartbeat()
             self.count += 1
@@ -235,7 +240,23 @@ def main(argv=None):
     else:
         raise SystemExit(f'robot 파라미터는 sim / real (받은 값 {robot!r})')
 
-    fsm = F.HanseokFSM(io, out, cfg)
+    # 사건 기록 (관리자 '기록 > 사건'): 관리자 창이 꺼져 있어도 무슨 일·원인·할 일이 남게 노드가 쓴다 (12/16)
+    ev = event_log.EventLog(warn=node.get_logger().warning)
+    mode = {'real': '로봇', 'sim': '가짜 로봇'}[robot]
+    ev.add('system', 'info', f'로봇 노드 시작 ({mode})')
+    out.error = ev.error
+    publish_result = out.admin_result
+
+    def admin_result(cid, cmd, ok, msg):
+        if cmd in ADMIN_KO and not (cmd == 'stop' and cid is None):     # 노드를 끌 때 스스로 부르는 정지는 뺌
+            ev.admin(ADMIN_KO[cmd], ok, msg)
+        publish_result(cid, cmd, ok, msg)
+    out.admin_result = admin_result
+    fsm = F.HanseokFSM(io, out, cfg, on_record=ev.record)
+    if robot == 'real':
+        from dsr_msgs2.msg import RobotError
+        node.create_subscription(RobotError, f'{T.DSR_NS}/error', lambda m: ev.alarm(
+            m.level, m.code, ' / '.join(x for x in (m.msg1, m.msg2, m.msg3) if x)), 10)
     if watch is not None:
         watch.attach(fsm)
 
@@ -245,22 +266,21 @@ def main(argv=None):
     # ⚠ 1초 상태 발행: 화면은 5초 안 오면 잠근다 (config.js ROBOT_STATUS_STALE_MS). 지우거나 주기를 늘리지 말 것
     node.create_timer(T.STATUS_PERIOD_S, StatusBeat(fsm, warn=node.get_logger().warning))
 
+    stop_now = lambda: None  # noqa: E731
+    if robot == 'real':                       # 끌 때 쓰는 정지: FSM이 긴 이동·꽂기 안에 있어도 바로 나가게 따로 부른다 (12/17)
+        from dsr_msgs2.srv import MoveStop
+        stop_cli = node.create_client(MoveStop, T.SRV_STOP)
+
+        def stop_now():
+            if stop_cli.service_is_ready():
+                stop_cli.call_async(MoveStop.Request(stop_mode=1))      # DR_QSTOP (화면 정지 버튼과 같은 값)
+
     stop = threading.Event()
     worker = threading.Thread(target=fsm.run_forever, args=(stop,), name='fsm', daemon=True)
     worker.start()
     log(f'hanseokbot_node 시작 (robot={robot}): {T.name("write_text")}, {T.name("admin_cmd")} 기다림')
 
-    if robot == 'sim' and sys.stdin.isatty():
-        def keys():
-            print('sim 명령: p(낙하) e(보호정지) c(통신 끊김) n(펜 없음) g(파지 실패) r(거절) s(상태) q(종료) + Enter')
-            for line in sys.stdin:
-                k = line.strip().lower()
-                if k == 'q':
-                    stop.set()
-                    return
-                if k and not sim_command(fsm, io, k, log):
-                    print('명령: p e c n g r s q')
-        threading.Thread(target=keys, daemon=True).start()
+    # 터미널 키 명령은 없앰 (12/17 사용자: 키보드 조작 없음). sim 고장 흉내는 sim_command()로 시험에서만
 
     ex = SingleThreadedExecutor()
     ex.add_node(node)
@@ -271,9 +291,11 @@ def main(argv=None):
         log('Ctrl+C: 하던 동작이 있으면 정지하고 끝냄')
     finally:
         fsm.submit_admin(None, 'stop')                    # 하던 일이 있으면 E17 → stop_motion, 쓰는 중이면 write_done(false)
-        for _ in range(30):                               # 정지 결과를 발행할 시간 (최대 3초)
+        for i in range(80):                               # 동작이 멈추고 결과를 발행할 시간 (최대 8초). 꽂기는 여러 단계라 1초마다 다시
             if not fsm._busy_kind:
                 break
+            if i % 10 == 0:
+                stop_now()
             ex.spin_once(timeout_sec=0.1)
         stop.set()
         worker.join(timeout=3.0)

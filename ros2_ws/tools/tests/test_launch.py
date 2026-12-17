@@ -32,14 +32,16 @@ def load(monkeypatch):
     subs = types.ModuleType('launch.substitutions')
     launch.LaunchDescription = Rec
     for n in ('DeclareLaunchArgument', 'EmitEvent', 'ExecuteProcess', 'LogInfo', 'OpaqueFunction',
-              'SetEnvironmentVariable', 'TimerAction'):
+              'SetEnvironmentVariable', 'RegisterEventHandler'):
         setattr(actions, n, type(n, (Rec,), {}))
     events.Shutdown = type('Shutdown', (Rec,), {})
     subs.LaunchConfiguration = Conf
+    handlers = types.ModuleType('launch.event_handlers')
+    handlers.OnProcessExit = type('OnProcessExit', (Rec,), {})
     lros = types.ModuleType('launch_ros')
     lros_actions = types.ModuleType('launch_ros.actions')
     lros_actions.Node = type('Node', (Rec,), {})
-    for k, m in {'launch': launch, 'launch.actions': actions, 'launch.events': events,
+    for k, m in {'launch': launch, 'launch.actions': actions, 'launch.events': events, 'launch.event_handlers': handlers,
                  'launch.substitutions': subs, 'launch_ros': lros, 'launch_ros.actions': lros_actions}.items():
         monkeypatch.setitem(sys.modules, k, m)
     spec = importlib.util.spec_from_file_location('bringup_all', LAUNCH)
@@ -56,8 +58,13 @@ def run(mod, **over):
     out = mod._setup(None)
     procs = []
     for x in out:
-        if type(x).__name__ == 'TimerAction':
-            procs += [(p, x.kw['period']) for p in x.kw['actions']]
+        if type(x).__name__ == 'RegisterEventHandler':          # 드라이버 응답 확인(driver_ready)이 성공해야 노드를 켬
+            h = x.a[0].kw
+            ok = h['on_exit'](types.SimpleNamespace(returncode=0), None)
+            bad = h['on_exit'](types.SimpleNamespace(returncode=1), None)
+            assert not any(type(b).__name__ == 'ExecuteProcess' for b in bad)
+            assert any(type(b).__name__ == 'EmitEvent' for b in bad)       # 준비 실패 → 전체 종료
+            procs += [(p, h['target_action'].kw['name']) for p in ok]
         elif type(x).__name__ in ('ExecuteProcess', 'Node'):
             procs.append((x, 0))
     return {p.kw['name']: (p, d) for p, d in procs}
@@ -86,12 +93,14 @@ def test_fake_mode(monkeypatch):
 
 def test_real_mode_driver_shutdown_and_delay(monkeypatch):
     p = run(load(monkeypatch), mode='real', kiosk='true')
-    assert set(p) == {'dsr_driver', 'rosbridge_websocket', 'rosapi', 'hmi_server', 'hanseokbot_node', 'kiosk'}
+    assert set(p) == {'dsr_driver', 'rosbridge_websocket', 'rosapi', 'hmi_server', 'driver_ready', 'hanseokbot_node', 'kiosk'}
     drv = p['dsr_driver'][0]
     assert 'host:=192.168.1.100' in drv.kw['cmd'] and 'mode:=real' in drv.kw['cmd']
     assert any(type(e).__name__ == 'EmitEvent' for e in drv.kw['on_exit'])
-    node, delay = p['hanseokbot_node']
-    assert 'robot:=real' in node.kw['cmd'] and delay == 8.0 and node.kw['respawn'] is False
+    assert drv.kw['cmd'][1].endswith('driver_guard.py') and Path(drv.kw['cmd'][1]).exists()
+    assert Path(p['driver_ready'][0].kw['cmd'][1]).exists()
+    node, after = p['hanseokbot_node']
+    assert 'robot:=real' in node.kw['cmd'] and after == 'driver_ready' and node.kw['respawn'] is False
 
 
 def test_virtual_host_and_fake_robot(monkeypatch):

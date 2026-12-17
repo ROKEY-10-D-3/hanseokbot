@@ -593,3 +593,105 @@ def test_stop_as_home_finishes_blocks_done_and_place():
     fsm.run_once(0)
     assert r.of('done') == [False] and 'place' not in io.calls
     assert fsm.state == F.State.ERROR and 'stop_motion' in io.calls
+
+
+# ---------------------------------------------------------------- 12/16 쉬는 중 상태 확인 · 다시 연결
+
+def _idle_fsm(tmp=None):
+    import sim_io
+    io = sim_io.SimIO(char_sec=0.01, warmup_sec=0, admin_sec={k: 0.0 for k in sim_io.ADMIN_SEC}, log=lambda m: None)
+    got = {'status': [], 'reject': [], 'admin': []}
+    out = F.Outputs(status=got['status'].append, reject=got['reject'].append,
+                    admin_result=lambda cid, cmd, ok, msg: got['admin'].append((cmd, ok, msg)))
+    f = F.HanseokFSM(io, out, F.Config(idle_check_s=0.0))
+    f.init()
+    return f, io, got
+
+
+def test_estop_while_idle_goes_to_error_and_recovers():
+    f, io, got = _idle_fsm()
+    f.run_once(timeout=0.01)
+    assert f.state == F.State.IDLE
+    io.estop = True
+    f.run_once(timeout=0.01)
+    assert f.state == F.State.ERROR and 'E16' in f.error_msg and got['status'][-1] == 'error'
+    assert 'lift_if_touching' not in io.calls                  # 스스로 움직이지 않음
+    f.submit_text('가')
+    assert got['reject']                                       # 오류 중에는 글을 받지 않음
+    f.submit_admin(1, 'reconnect')
+    f.run_once(timeout=0.01)
+    assert got['admin'][-1][:2] == ('reconnect', False) and f.state == F.State.ERROR
+    io.estop = False
+    f.submit_admin(2, 'reconnect')
+    f.run_once(timeout=0.01)
+    assert got['admin'][-1][:2] == ('reconnect', True) and f.state == F.State.ERROR     # 홈 이동 전까지는 오류 유지
+    f.submit_admin(3, 'home')
+    f.run_once(timeout=0.01)
+    assert f.state == F.State.IDLE and not f.error_msg
+
+
+def test_job_queued_just_before_fault_does_not_run():
+    f, io, got = _idle_fsm()
+    f.submit_text('가')                                        # 받은 직후
+    f._to_error(F.RobotFault('E16', '비상정지', can_move=False), job=False)
+    f.run_once(timeout=0.01)
+    assert 'pick' not in io.calls and 'stroke' not in io.calls and got['reject']
+
+
+def test_reconnect_only_in_error():
+    f, io, got = _idle_fsm()
+    f.submit_admin(1, 'reconnect')
+    assert got['admin'][-1][:2] == ('reconnect', False)
+
+
+def test_authority_give_locks_until_taken_and_homed():
+    """펜던트에 넘기면 쓰기가 막히고, 가져오기만으로는 안 풀리고 홈까지 가야 풀린다 (12/16)"""
+    import sim_io
+    got = []
+    io = sim_io.SimIO(admin_sec={'home': 0}, log=lambda m: None)
+    out = F.Outputs(admin_result=lambda *a: got.append(a))
+    fsm = F.HanseokFSM(io, out, F.Config(idle_check_s=0))
+    fsm.init()
+
+    def do(cmd):
+        fsm.submit_admin(1, cmd)
+        fsm.run_once(timeout=0.01)
+    do('authority_give')
+    fsm.run_once(timeout=0.01)
+    assert fsm.state == F.State.ERROR and fsm.error_msg.startswith('E19')
+    do('authority_take')
+    assert fsm.state == F.State.ERROR and got[-1][2]
+    do('home')
+    fsm.run_once(timeout=0.01)
+    assert fsm.state == F.State.IDLE
+
+
+def test_reason_comes_before_write_failed():
+    """관람객 화면은 첫 사유로 잠근다: 오류 상태가 write_done(false)보다 먼저 나가야 '작성 실패'로 뭉개지지 않음 (12/17)"""
+    fsm, io, r = make(faults={'stroke': [F.RobotFault('E16', '비상정지', can_move=False)]})
+    fsm.submit_text('봇')
+    fsm.run_once(0)
+    assert r.ev.index(('status', 'error')) < r.ev.index(('done', False)) and r.of('done') == [False]
+
+
+def test_write_failed_is_sent_even_if_error_handling_breaks():
+    fsm, io, r = make(faults={'stroke': [F.RobotFault('E16', '비상정지', can_move=False)]})
+
+    def broken(f, at):
+        raise RuntimeError('기록 실패')
+    fsm.out.error = broken
+    fsm.submit_text('봇')
+    try:
+        fsm.run_once(0)
+    except RuntimeError:
+        pass
+    assert r.of('done') == [False]
+
+
+def test_no_motion_while_pendant_may_take_over():
+    """12/17: 펜던트에 넘기는 중에는 움직이는 관리자 명령을 거절 (가져온 뒤에만)"""
+    fsm = make()[0] if isinstance(make(), tuple) else make()
+    fsm.io.authority_fault = lambda: F.RobotFault('E19', '펜던트에 제어권을 넘기는 중', can_move=False)
+    for cmd in ('home', 'lift', 'pen_pick', 'pen_place'):
+        with pytest.raises(F.Reject):
+            fsm._do_admin(cmd)

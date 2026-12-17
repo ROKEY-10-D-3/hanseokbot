@@ -1,0 +1,147 @@
+diff -ruN a/dsr_controller2/CMakeLists.txt b/dsr_controller2/CMakeLists.txt
+--- a/dsr_controller2/CMakeLists.txt	2026-12-16 11:56:04.485205779 +0900
++++ b/dsr_controller2/CMakeLists.txt	2026-12-16 11:56:04.514557017 +0900
+@@ -17,6 +17,7 @@
+   trajectory_msgs
+   control_msgs
+   std_msgs
++  std_srvs
+   dsr_hardware2
+   rclcpp_components
+   ament_index_cpp
+diff -ruN a/dsr_controller2/include/dsr_controller2/dsr_controller2.hpp b/dsr_controller2/include/dsr_controller2/dsr_controller2.hpp
+--- a/dsr_controller2/include/dsr_controller2/dsr_controller2.hpp	2026-12-16 11:56:04.485744024 +0900
++++ b/dsr_controller2/include/dsr_controller2/dsr_controller2.hpp	2026-12-16 11:56:04.515005662 +0900
+@@ -40,6 +40,7 @@
+ #include "rclcpp_lifecycle/node_interfaces/lifecycle_node_interface.hpp"
+ #include "realtime_tools/realtime_buffer.h"
+ #include "std_msgs/msg/string.hpp"
++#include "std_srvs/srv/trigger.hpp"
+ #include "sensor_msgs/msg/joint_state.hpp"
+ 
+ // msg
+@@ -576,6 +577,11 @@
+   
+   rclcpp::Publisher<dsr_msgs2::msg::RobotDisconnection>::SharedPtr disconnect_pub_;
+   rclcpp::Publisher<dsr_msgs2::msg::RobotError>::SharedPtr error_log_pub_;
++  // [HANSEOKBOT] control authority: state topic and take / give services
++  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr authority_pub_;
++  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr srv_take_authority_;
++  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr srv_give_authority_;
++  void publish_authority(const char * state);
+ protected:
+   // Per-instance DRFL pointer (each controller connects to its own robot)
+   DRAFramework::CDRFLEx *Drfl = nullptr;
+diff -ruN a/dsr_controller2/package.xml b/dsr_controller2/package.xml
+--- a/dsr_controller2/package.xml	2026-12-16 11:56:04.486058185 +0900
++++ b/dsr_controller2/package.xml	2026-12-16 11:56:04.514742914 +0900
+@@ -25,6 +25,7 @@
+   <depend>trajectory_msgs</depend>
+   <depend>control_msgs</depend>
+   <depend>std_msgs</depend>
++  <depend>std_srvs</depend>
+   <depend>dsr_hardware2</depend>
+   <depend>dsr_common2</depend>
+   <depend>yaml-cpp</depend> 
+diff -ruN a/dsr_controller2/src/dsr_controller2.cpp b/dsr_controller2/src/dsr_controller2.cpp
+--- a/dsr_controller2/src/dsr_controller2.cpp	2026-12-16 11:56:04.486171079 +0900
++++ b/dsr_controller2/src/dsr_controller2.cpp	2026-12-16 11:57:15.730801059 +0900
+@@ -20,6 +20,7 @@
+  *********************************************************************/
+ 
+ 
++#include <atomic>
+ #include "dsr_controller2/dsr_controller2.hpp"
+ #include "ament_index_cpp/get_package_share_directory.hpp"
+ 
+@@ -54,6 +55,11 @@
+ 
+ 
+ dsr_controller2::RobotController *instance;
++
++// [HANSEOKBOT] control authority. Separate from g_bHasControlAuthority on purpose: that flag drives the automatic
++// safe-stop / servo handling above and its behaviour must not change.
++static std::atomic<bool> g_authority_lost{false};
++static std::atomic<bool> g_allow_pendant{false};
+ CDRFLEx *g_callback_drfl = nullptr;
+ 
+ const char* GetRobotStateString(int nState)
+@@ -310,6 +316,15 @@
+     }
+ }
+ 
++void RobotController::publish_authority(const char * state)
++{
++  if (!authority_pub_) return;
++  std_msgs::msg::String m;
++  m.data = state;
++  authority_pub_->publish(m);
++  RCLCPP_INFO(rclcpp::get_logger("dsr_controller2"), "control authority: %s", state);
++}
++
+ controller_interface::CallbackReturn RobotController::on_activate(const rclcpp_lifecycle::State &)
+ {
+   // Build service prefix from controller node name for left/right distinction
+@@ -2382,6 +2397,30 @@
+ 
+ 
+ 	error_log_pub_ = get_node()->create_publisher<dsr_msgs2::msg::RobotError>("error", 100);
++
++  // [HANSEOKBOT] control authority
++  // "control_authority" (latched): pc | pendant | requesting | denied | handover
++  // dsr_hardware2 only finishes its setup while it holds the authority, so the first state is "pc".
++  authority_pub_ = get_node()->create_publisher<std_msgs::msg::String>("control_authority", rclcpp::QoS(1).reliable().transient_local());
++  g_allow_pendant = false;
++  if (!g_authority_lost) publish_authority("pc"); else publish_authority("pendant");
++  srv_take_authority_ = get_node()->create_service<std_srvs::srv::Trigger>(svc_prefix_ + "system/take_control_authority",
++    [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>, std::shared_ptr<std_srvs::srv::Trigger::Response> res) {
++      g_allow_pendant = false;
++      if (!g_authority_lost) { publish_authority("pc"); res->success = true; res->message = "already held"; return; }
++      publish_authority("requesting");        // before the call: the answer arrives in another thread
++      res->success = Drfl->manage_access_control(MANAGE_ACCESS_CONTROL_REQUEST);
++      res->message = res->success ? "requested" : "request not sent";
++      if (!res->success) publish_authority("pendant");
++    });
++  srv_give_authority_ = get_node()->create_service<std_srvs::srv::Trigger>(svc_prefix_ + "system/give_control_authority",
++    [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>, std::shared_ptr<std_srvs::srv::Trigger::Response> res) {
++      res->success = true;
++      if (g_authority_lost) { res->message = "pendant already holds it"; return; }
++      g_allow_pendant = true;                 // the next request from the pendant is answered YES
++      publish_authority("handover");
++      res->message = "waiting for the pendant to request";
++    });
+   disconnect_pub_ = get_node()->create_publisher<dsr_msgs2::msg::RobotDisconnection>("robot_disconnection", 100);
+ 
+   cb_group_ = get_node()->create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);
+@@ -3116,7 +3155,7 @@
+     switch(eAccCtrl)
+     {
+     case MONITORING_ACCESS_CONTROL_REQUEST:
+-        g_callback_drfl->ManageAccessControl(MANAGE_ACCESS_CONTROL_RESPONSE_NO);
++        g_callback_drfl->ManageAccessControl(g_allow_pendant ? MANAGE_ACCESS_CONTROL_RESPONSE_YES : MANAGE_ACCESS_CONTROL_RESPONSE_NO);
+         //Drfl->TransitControlAuth(MANaGE_ACCESS_CONTROL_RESPONSE_YES);
+         break;
+     case MONITORING_ACCESS_CONTROL_GRANT:
+@@ -3124,16 +3163,21 @@
+         RCLCPP_INFO(rclcpp::get_logger("dsr_controller2"),"    Access control granted ");
+         RCLCPP_INFO(rclcpp::get_logger("dsr_controller2"),"_______________________________________________\n");   
+         g_bHasControlAuthority = TRUE;
++        g_authority_lost = false;
++        if (instance) instance->publish_authority("pc");
+         OnMonitoringStateCB(g_callback_drfl->GetRobotState());
+         break;
+     case MONITORING_ACCESS_CONTROL_DENY:
+         RCLCPP_INFO(rclcpp::get_logger("dsr_controller2"),"_______________________________________________\n");   
+         RCLCPP_INFO(rclcpp::get_logger("dsr_controller2"),"    Access control deny ");
++        if (instance && g_authority_lost) instance->publish_authority("denied");
+         RCLCPP_INFO(rclcpp::get_logger("dsr_controller2"),"_______________________________________________\n");   
+         break;
+     case MONITORING_ACCESS_CONTROL_LOSS:
+         g_bHasControlAuthority = FALSE;
+-        if (g_bTpInitailizingComplted) {
++        g_authority_lost = true;
++        if (instance) instance->publish_authority("pendant");
++        if (g_bTpInitailizingComplted && !g_allow_pendant.exchange(false)) {   // do not grab it back after a handover
+             g_callback_drfl->ManageAccessControl(MANAGE_ACCESS_CONTROL_REQUEST);
+         }
+         break;

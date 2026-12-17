@@ -64,6 +64,32 @@ class SimIO:
     def pen_in_hand(self):
         return self.hand
 
+    estop = False                       # 쉬는 중 비상정지 흉내 (시험용)
+
+    def idle_fault(self):
+        if self.authority != 'pc':
+            return F.RobotFault('E19', 'PC에 제어권이 없음 (흉내)', can_move=False)
+        return F.RobotFault('E16', '비상정지 (흉내)', can_move=False) if self.estop else None
+
+    authority = 'pc'
+
+    def authority_take(self):
+        self._maybe_fail('authority_take')
+        self.authority = 'pc'
+        return '제어권을 가져옴 (흉내)'
+
+    def authority_give(self):
+        self._maybe_fail('authority_give')
+        self.authority = 'pendant'
+        return '펜던트에 넘김 (흉내)'
+
+    def reconnect(self):
+        self._maybe_fail('reconnect')
+        f = self.idle_fault()
+        if f:
+            raise f
+        return '다시 연결됨 (가짜 로봇)'
+
     def plan(self, text):
         self._maybe_fail('plan')
         chars = [c for c in text if c != ' ']
