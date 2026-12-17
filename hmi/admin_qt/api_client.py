@@ -14,16 +14,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from labels import MODE_KO, REASON_KO, RESULT_KO  # noqa: F401  (대시보드·기록·복구 탭이 여기서 가져다 씀)
+
 DEFAULT_BASE = "http://127.0.0.1:8000"
-
-# 서버 값 → 화면 글자 (대시보드·기록 탭 공용)
-MODE_KO = {"name": "이름", "word": "원하는 글자", "star": "K-스타", "portrait": "붓 초상화"}
-RESULT_KO = {"writing": "작성 중", "done": "완료", "failed": "실패", "timeout": "시간 초과"}
-REASON_KO = {"pen_drop": "붓펜 낙하", "network": "로봇 통신 끊김", "timeout": "작성 시간 초과",
-             "robot_error": "로봇 오류", "robot_silent": "로봇 응답 없음", "write_failed": "작성 실패",
-             "result_unknown": "결과 미확인",
-             "server": "DB 서버 끊김"}
-
 
 class ApiError(Exception):
     """서버 호출 실패 (메시지는 한국어, 화면에 그대로 보여도 됨)"""
@@ -150,6 +143,10 @@ class ApiClient:
     # ───────── 잠금 ─────────
     def lock(self) -> dict:
         return self._json("GET", "/api/lock")
+
+    def hold_orders(self, on: bool) -> dict:
+        """작업면 보정 중 관람객 주문 막기"""
+        return self._json("POST", "/api/admin-qt/hold", query={"on": "true" if on else "false"})
 
     def release_lock(self) -> dict:
         return self._json("POST", "/api/lock/release")

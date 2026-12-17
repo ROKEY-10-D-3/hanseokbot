@@ -62,6 +62,7 @@ class OptionsPanel(QWidget):
         self.opt_path = Path(options_path or O.OPTIONS_JSON)
         self.ws_path = Path(ws_path or WS_JSON)
         v = QVBoxLayout(self)
+        v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(10)
 
         box = QGroupBox("글씨 옵션 (config/options.json — write_text 기본값, 명령줄 옵션이 우선)")

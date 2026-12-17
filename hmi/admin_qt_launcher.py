@@ -1,13 +1,13 @@
-"""admin_qt_launcher.py — 웹 관리자 페이지에 들어가면 PyQt 관리자 앱(admin_qt)을 켜고, 나가면 끈다.
+"""admin_qt_launcher.py — 웹에서 관리자 비밀번호를 넣으면 PyQt 관리자 앱(admin_qt)을 켜고, 첫 화면으로 돌아가면 끈다.
 
 server.py가 이 클래스 하나를 들고 있고, 웹 화면(app.js)이 REST로 부른다.
-  POST /api/admin-qt/start   관리자 페이지에 들어감 → 앱이 꺼져 있으면 켬
-  POST /api/admin-qt/ping    관리자 페이지에 있는 동안 5초마다 → '아직 보고 있음'
-  POST /api/admin-qt/stop    '사용자 모드 복귀' 또는 탭 닫힘(sendBeacon) → 앱을 끔
+  POST /api/admin-qt/start   비밀번호 통과 → 앱이 꺼져 있으면 켬
+  POST /api/admin-qt/ping    앱이 켜진 동안 5초마다 → '웹이 살아 있음'
+  POST /api/admin-qt/stop    첫 화면으로 돌아감 → 앱을 끔
   GET  /api/admin-qt         상태 {mode, running, pid, msg}
 
-브라우저 탭이 죽거나 PC가 잠들어 stop이 안 와도, ping이 timeout_s(기본 15초) 동안 없으면 감시 스레드가 끈다.
-서버가 꺼질 때도 끈다(atexit). 사람이 PyQt 창을 직접 닫으면 그대로 둔다(다음에 관리자 페이지에 들어올 때 다시 켬).
+브라우저 탭을 닫거나 탭이 죽거나 PC가 잠들어 stop이 안 와도, ping이 timeout_s(기본 15초) 동안 없으면 감시 스레드가 끈다.
+서버가 꺼질 때도 끈다(atexit). 사람이 PyQt 창을 직접 닫으면 그대로 둔다(웹은 저절로 첫 화면으로 돌아감).
 
 mode
   ros  (기본) python3 -m admin_qt --managed       → rclpy로 ROS와 직접 통신. server.py를 ROS·ws_dsr를 source한 터미널에서 띄울 것
@@ -36,6 +36,8 @@ class AdminQtLauncher:
         self._cmd = cmd                    # 테스트용: 실행할 명령을 직접 지정
         self.proc = None
         self.last_ping = 0.0
+        self._killed = False               # stop()이 강제로 끝냄 = 창이 로봇을 세우지 못하고 꺼졌을 수 있음
+        self._hold = False                 # 작업면 보정 중: 보정은 로봇 노드를 거치지 않고 움직이므로 그동안 관람객 주문을 막는다
         self.msg = ""
         self._lock = threading.Lock()
         self._watch = None
@@ -48,6 +50,18 @@ class AdminQtLauncher:
     def status(self):
         with self._lock:
             return self._status_nolock()
+
+    def set_hold(self, on):
+        with self._lock:
+            self._hold = bool(on) and self.running()
+            return self._status_nolock()
+
+    def held(self):
+        """정상으로 꺼지면 저절로 풀림. 보정 중에 비정상으로 꺼졌으면 로봇이 아직 움직일 수 있어 창을 다시 열 때까지 계속 막는다 (12/17)"""
+        return self._hold and (self.running() or self.crashed())
+
+    def crashed(self):
+        return self._killed or (self.proc is not None and self.proc.poll() not in (None, 0))
 
     def _log_path(self):
         return self.log_dir / "admin_qt_proc.log" if self.log_dir else None
@@ -69,7 +83,7 @@ class AdminQtLauncher:
 
     # ───────── 켜기·끄기 ─────────
     def start(self):
-        """관리자 페이지에 들어감. 이미 켜져 있으면 ping만."""
+        """비밀번호 통과. 이미 켜져 있으면 ping만."""
         with self._lock:
             self.last_ping = time.monotonic()
             if self.mode == "off":
@@ -93,6 +107,7 @@ class AdminQtLauncher:
                     env.setdefault("HANSEOKBOT_LOG_DIR", str(self.log_dir))
                 self.proc = subprocess.Popen(self.command(), cwd=HERE, stdout=out, stderr=subprocess.STDOUT,
                                              stdin=subprocess.DEVNULL, start_new_session=True, env=env)
+                self._hold = self._killed = False
                 self.msg = ""
             except OSError as e:
                 self.proc = None
@@ -109,7 +124,7 @@ class AdminQtLauncher:
             return self._status_nolock()
 
     def stop(self):
-        """관리자 페이지에서 나감 (또는 ping 끊김·서버 종료)."""
+        """첫 화면으로 돌아감 (또는 ping 끊김·서버 종료)."""
         with self._lock:
             p, self.proc = self.proc, None
         if p is None or p.poll() is not None:
@@ -118,6 +133,7 @@ class AdminQtLauncher:
         try:
             p.wait(timeout=3)
         except subprocess.TimeoutExpired:
+            self._killed = True
             p.kill()
             p.wait(timeout=3)
 
@@ -125,7 +141,7 @@ class AdminQtLauncher:
         if self.proc is not None and self.proc.poll() is not None and not self.msg:
             self.msg = f"앱이 종료됨 (코드 {self.proc.returncode}). {self._last_log_line()}".strip()
         return {"mode": self.mode, "running": self.running(),
-                "pid": self.proc.pid if self.running() else None, "msg": self.msg}
+                "pid": self.proc.pid if self.running() else None, "msg": self.msg, "hold": self.held()}
 
     # ───────── 감시: ping이 끊기면 끔 ─────────
     def _ensure_watch(self):
@@ -138,5 +154,5 @@ class AdminQtLauncher:
         while True:
             time.sleep(min(1.0, self.timeout_s / 3))
             if self.running() and time.monotonic() - self.last_ping > self.timeout_s:
-                self.msg = f"관리자 페이지에서 {self.timeout_s:g}초 동안 신호가 없어 앱을 끔"
+                self.msg = f"웹 화면에서 {self.timeout_s:g}초 동안 신호가 없어 앱을 끔"
                 self.stop()

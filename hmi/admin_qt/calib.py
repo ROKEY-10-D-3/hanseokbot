@@ -9,7 +9,7 @@
     '저장'을 누를 때만 실제 파일에 반영(이전 파일은 config/history/에). 정지·실패·취소면 실제 파일은 처음 그대로.
   - 관람객 작업 중(writing)·관리자 동작 중(busy)·앞 명령 대기 중·시뮬레이션 모드에서는 버튼을 끈다.
   - workspace가 한 번도 측정되지 않았으면(기준점·5점) 버튼을 끄고 터미널 안내 (사람 손으로 잡는 단계라서).
-  - 보정이 도는 동안 창의 다른 조작 버튼은 꺼진다. 정지(Esc)는 보정 프로세스를 바로 끝내고(SIGKILL: 끝날 때
+  - 보정이 도는 동안 창의 다른 조작 버튼은 꺼진다. 정지는 보정 프로세스를 바로 끝내고(SIGKILL: 끝날 때
     홈으로 가는 정리 동작도 하지 않게) 드라이버 정지 서비스를 부른다.
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from PyQt5.QtCore import QProcess, QProcessEnvironment
+from PyQt5.QtCore import QProcess, QProcessEnvironment, QTimer
 from PyQt5.QtWidgets import (QGroupBox, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton,
                              QVBoxLayout)
 
@@ -130,8 +130,11 @@ class CalibPanel(QGroupBox):
         self.refresh()
 
     # ───────── 상태 ─────────
+    HOLD_WAIT_MS = 1500     # 주문을 막은 뒤 시작까지: 막기 직전에 들어간 주문이 '쓰는 중'으로 보일 시간
+    starting = False
+
     def running(self):
-        return self.proc is not None and self.proc.state() != QProcess.NotRunning
+        return self.starting or self.proc is not None and self.proc.state() != QProcess.NotRunning
 
     def load_status(self):
         """workspace.json에서 핵심 값만 요약 (로봇 안 움직임)"""
@@ -175,7 +178,7 @@ class CalibPanel(QGroupBox):
         for b in self.btns.values():
             b.setEnabled(not self.running() and why is None)
         self.btn_next.setEnabled(self.running() and self.waiting)
-        self.lb_why.setText(("보정 중 — 다른 조작 버튼은 꺼집니다. 멈추려면 정지(Esc)" if self.running() else why) or "")
+        self.lb_why.setText(("보정 중 — 다른 조작 버튼은 꺼집니다. 멈추려면 정지" if self.running() else why) or "")
 
     # ───────── 실행 ─────────
     def ask(self, title, text, ok, cancel):
@@ -194,6 +197,35 @@ class CalibPanel(QGroupBox):
         title, text, ok = JOBS[key]["confirm"]
         if not self.ask(title, text, ok, "취소") or self.blocked():
             return
+        # 보정은 로봇 노드를 거치지 않아 노드가 '대기'로 보인다 → 먼저 관람객 주문을 막고, 그사이 들어간 주문이 없는지 다시 본다
+        if not self.hold(True):
+            why = "관람객 주문을 막지 못했습니다 → 관람객 화면의 관리자 버튼으로 연 창에서 하세요"
+            self.win.add_log("calib", "fail", f"{JOBS[key]['label']} 시작 안 함 — {why}")
+            self.lb_why.setText(why)
+            return
+        self.starting, self.job = True, key
+        self.win.refresh()
+        QTimer.singleShot(self.HOLD_WAIT_MS, lambda: self.launch(key))
+
+    def hold(self, on):
+        """관람객 주문 막기·풀기. → 원하는 대로 됐나 (서버가 꺼져 있으면 웹도 주문을 못 보내므로 된 것으로 본다)"""
+        try:
+            return bool((self.win.api.hold_orders(on) or {}).get("hold")) == on
+        except Exception as e:  # noqa: BLE001
+            self.win.flog.info("관람객 주문 막기(%s) 못 보냄: %s", on, e)
+            return "서버가 꺼져 있음" in str(e)
+
+    def launch(self, key):
+        if not self.starting:                     # 기다리는 사이 정지
+            return
+        self.starting = False
+        why = self.blocked()
+        if why:
+            self.job = None
+            self.hold(False)
+            self.win.add_log("calib", "fail", f"{JOBS[key]['label']} 시작 안 함 — {why}")
+            self.win.refresh()
+            return
         self.tmpdir = Path(tempfile.mkdtemp(prefix="hanseokbot_calib_"))
         shutil.copy(WS_JSON, self.tmpdir / "workspace.json")
         self.job, self.waiting, self.buf = key, False, ""
@@ -208,7 +240,8 @@ class CalibPanel(QGroupBox):
         p.readyReadStandardOutput.connect(self.on_output)
         p.finished.connect(self.on_finished)
         self.proc = p
-        p.start(self.python, ["-u", str(CALIB), *JOBS[key]["args"], "--file", str(self.tmpdir / "workspace.json")])
+        # 창이 비정상으로 죽으면 보정도 같이 끝나게 (안 그러면 보정이 혼자 남아 로봇을 움직인다, 12/17)
+        p.start("setpriv", ["--pdeathsig", "KILL", self.python, "-u", str(CALIB), *JOBS[key]["args"], "--file", str(self.tmpdir / "workspace.json")])
         self.win.add_log("calib", "sent", f"{JOBS[key]['label']} 시작")
         self.win.refresh()
 
@@ -231,11 +264,16 @@ class CalibPanel(QGroupBox):
 
     def abort(self):
         """정지 버튼: 보정 프로세스를 바로 끝냄 (드라이버 정지 서비스는 창이 따로 부름). 실제 보정 파일은 그대로."""
-        if self.running():
+        if self.starting:
+            self.starting, self.job = False, None
+            self.hold(False)
+            self.win.add_log("calib", "fail", "정지로 보정 시작 안 함")
+        elif self.running():
             self.proc.kill()
             self.win.add_log("calib", "fail", "정지로 보정 중단 — 보정값은 바뀌지 않음")
 
     def on_finished(self, code, _status):
+        self.hold(False)
         key, tmp = self.job, (self.tmpdir / "workspace.json") if self.tmpdir else None
         self.waiting = False
         try:

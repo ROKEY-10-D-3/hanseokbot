@@ -42,6 +42,7 @@ from pydantic import BaseModel
 import db
 import portrait_api
 from admin_qt_launcher import AdminQtLauncher
+from labels import MODE_KO, REASON_KO, RESULT_KO
 import translator
 
 HERE = Path(__file__).resolve().parent
@@ -62,7 +63,7 @@ async def no_stale_files(request, call_next):
     return res
 
 
-# PyQt 관리자 앱(admin_qt): 웹 관리자 페이지에 들어가면 켜고 나가면 끈다. main()에서 --admin-qt로 모드를 정함
+# PyQt 관리자 앱(admin_qt): 웹에서 관리자 비밀번호를 넣으면 켜고 첫 화면으로 돌아가면 끈다. main()에서 --admin-qt로 모드를 정함
 # (ros: rclpy로 ROS 직접 통신 · sim: 가짜 로봇 · off: 안 켬). 환경변수 HANSEOKBOT_ADMIN_QT로도 지정 가능
 # 실행 모드 real / virtual / fake. bringup_all.launch.py가 넘긴다. 서버만 따로 켜면 비어 있음(화면에 "모드 미지정")
 RUN_MODE = os.environ.get("HANSEOKBOT_MODE", "")
@@ -275,9 +276,16 @@ def set_recording(setting: RecordingSetting):
     return {"enabled": db.recording_enabled()}
 
 
+def _refuse_if_held():
+    if admin_qt.held():
+        raise HTTPException(409, "보정 중에 관리자 창이 꺼졌습니다. 관리자 창을 다시 열고 로봇을 확인하세요" if admin_qt.crashed()
+                            else "작업면 보정 중이라 지금은 쓸 수 없습니다")
+
+
 @app.post("/api/write-session")
 def start_write_session(l: WriteLogIn):
     """전송 직전 한 번만 저장 여부 결정. 연습도 같은 입력 검사를 거친다."""
+    _refuse_if_held()
     if db.recording_enabled():
         return post_log(l)
     if _need(l.mode, "mode") not in WRITE_MODES:
@@ -289,6 +297,7 @@ def start_write_session(l: WriteLogIn):
 @app.post("/api/logs")
 def post_log(l: WriteLogIn):
     """작성 요청을 보낼 때 기록을 만든다(결과는 writing). 돌려준 id로 나중에 결과를 적는다."""
+    _refuse_if_held()
     mode = _need(l.mode, "mode")
     if mode not in WRITE_MODES:
         raise HTTPException(400, "mode는 name / word / star / portrait 중 하나여야 합니다")
@@ -312,19 +321,25 @@ def admin_qt_status():
 
 @app.post("/api/admin-qt/start")
 def admin_qt_start():
-    """웹 관리자 페이지에 들어감 → PyQt 앱이 꺼져 있으면 켠다 (켜져 있으면 그대로)."""
+    """관리자 비밀번호 통과 → PyQt 앱이 꺼져 있으면 켠다 (켜져 있으면 그대로)."""
     return admin_qt.start()
 
 
 @app.post("/api/admin-qt/ping")
 def admin_qt_ping():
-    """관리자 페이지에 있는 동안 5초마다. 15초 동안 안 오면(탭이 죽음 등) 서버가 앱을 끈다."""
+    """관리자 창이 켜진 동안 웹이 5초마다. 15초 동안 안 오면(탭이 죽음 등) 서버가 앱을 끈다."""
     return admin_qt.ping()
+
+
+@app.post("/api/admin-qt/hold")
+def admin_qt_hold(on: bool):
+    """관리자 창이 작업면 보정을 시작(true)·끝(false). 켜진 동안 새 작성 기록(= 새 주문)을 409로 거절한다."""
+    return admin_qt.set_hold(on)
 
 
 @app.post("/api/admin-qt/stop")
 def admin_qt_stop():
-    """'사용자 모드 복귀' 또는 탭 닫기(sendBeacon) → 앱을 끈다."""
+    """첫 화면으로 돌아감 → 앱을 끈다."""
     admin_qt.stop()
     return admin_qt.status()
 
@@ -332,24 +347,18 @@ def admin_qt_stop():
 @app.get("/api/logs.csv")
 def logs_csv():
     """작성 기록과 오류 기록을 한 CSV 파일로 내려준다. 엑셀에서 한글이 깨지지 않게 BOM을 붙인다."""
-    mode_ko = {"name": "이름", "word": "글자", "star": "K-스타", "portrait": "붓 초상화"}
-    result_ko = {"writing": "작성 중", "done": "완료", "failed": "실패", "timeout": "타임아웃"}
-    reason_ko = {"pen_drop": "붓펜 낙하", "network": "로봇 통신 끊김", "timeout": "작성 시간 초과",
-                 "robot_error": "로봇 오류", "robot_silent": "로봇 응답 없음", "write_failed": "작성 실패",
-                 "result_unknown": "결과 미확인",
-                 "server": "DB 서버 끊김"}
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["[작성 기록]"])
     w.writerow(["번호", "시간", "모드", "글자", "결과", "상세", "종료 시각"])
     for r in db.list_write_logs(100000):
-        w.writerow([r["id"], r["created_at"], mode_ko.get(r["mode"], r["mode"]), r["text"],
-                    result_ko.get(r["result"], r["result"]), r["detail"], r["ended_at"] or ""])
+        w.writerow([r["id"], r["created_at"], MODE_KO.get(r["mode"], r["mode"]), r["text"],
+                    RESULT_KO.get(r["result"], r["result"]), r["detail"], r["ended_at"] or ""])
     w.writerow([])
     w.writerow(["[오류 기록]"])
     w.writerow(["번호", "발생 시각", "사유", "상세", "해제 시각"])
     for r in db.list_error_logs(100000):
-        w.writerow([r["id"], r["started_at"], reason_ko.get(r["reason"], r["reason"]), r["detail"], r["ended_at"] or "잠금 중"])
+        w.writerow([r["id"], r["started_at"], REASON_KO.get(r["reason"], r["reason"]), r["detail"], r["ended_at"] or "잠금 중"])
     return Response(
         content="﻿" + buf.getvalue(),
         media_type="text/csv; charset=utf-8",
@@ -377,7 +386,7 @@ def post_lock(l: LockIn):
 
 @app.post("/api/lock/release")
 def release_lock():
-    """관리자가 '사용자 모드 복귀'를 누를 때 잠금을 풀고 해제 시각을 기록한다."""
+    """관리자 창을 닫고 첫 화면으로 돌아올 때 잠금을 풀고 해제 시각을 기록한다."""
     return db.release_lock()
 
 
@@ -421,6 +430,19 @@ def translate(t: TranslateIn):
 # 폰트: hmi/fonts/ChosunGs.TTF (저장소에 없음, 직접 넣기). 없어도 서버는 뜨고 대체 글꼴로 보인다.
 FONTS_DIR.mkdir(exist_ok=True)
 app.mount("/fonts", StaticFiles(directory=FONTS_DIR), name="fonts")
+
+
+# 운영 PC에서만 쓰는 설정 덮어쓰기(관리자 비밀번호 등). 저장소에는 올리지 않는다(.gitignore).
+# 파일이 없으면 빈 스크립트를 돌려줘 브라우저에 404가 남지 않게 한다. 예시: static/js/config.local.example.js
+CONFIG_LOCAL = STATIC_DIR / "js" / "config.local.js"
+
+
+@app.get("/js/config.local.js", include_in_schema=False)
+def config_local():
+    body = CONFIG_LOCAL.read_text(encoding="utf-8") if CONFIG_LOCAL.is_file() else "/* config.local.js 없음: config.js 기본값 사용 */\n"
+    return Response(body, media_type="application/javascript", headers={"Cache-Control": "no-store"})
+
+
 # 나머지 경로는 static/ 폴더 (index.html이 첫 화면). API 경로보다 뒤에 둬야 한다.
 app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
 
@@ -431,11 +453,11 @@ def main():
                         help="기본 127.0.0.1 (이 노트북에서만 접속). API에 인증이 없으므로 0.0.0.0 등으로 외부에 열지 말 것")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--upload-port", type=int, default=portrait_api.UPLOAD_PORT,
-                        help="붓 초상화 휴대폰 업로드 서버 포트 (LAN에 열림, 경로 /p/<토큰> 두 개만). 기본 8001")
+                        help="붓 초상화 휴대폰 업로드 서버 포트 (LAN에 열림, 경로 /p/<키> 두 개만). 기본 8001")
     parser.add_argument("--no-upload", action="store_true",
                         help="휴대폰 업로드 서버를 켜지 않음 (QR 대신 웹캠만)")
     parser.add_argument("--admin-qt", choices=["ros", "sim", "off"], default=admin_qt.mode,
-                        help="관리자 페이지에서 켤 PyQt 앱. ros(기본, ROS·ws_dsr를 source한 터미널에서 서버를 띄울 것) / "
+                        help="관리자 비밀번호를 넣으면 켤 PyQt 앱. ros(기본, ROS·ws_dsr를 source한 터미널에서 서버를 띄울 것) / "
                              "sim(ROS 없이 가짜 로봇) / off(안 켬)")
     parser.add_argument("--admin-qt-python", default=None,
                         help="PyQt 앱을 띄울 파이썬 (기본: 서버와 같은 파이썬). ROS가 시스템 python3에만 있으면 /usr/bin/python3")
@@ -449,23 +471,34 @@ def main():
     if not (FONTS_DIR / "ChosunGs.TTF").exists() and not (FONTS_DIR / "ChosunGs.ttf").exists():
         print("⚠ hmi/fonts/ChosunGs.TTF 가 없습니다. 조선궁서체 대신 대체 글꼴로 보입니다. (fonts/README.md 참고)")
     print(f"한석봇 HMI → http://localhost:{args.port}  (종료: Ctrl+C)")
-    print(f"PyQt 관리자 앱: {args.admin_qt} (관리자 페이지에 들어가면 켜지고 나가면 꺼짐)")
+    print(f"PyQt 관리자 앱: {args.admin_qt} (관리자 비밀번호를 넣으면 켜지고 첫 화면으로 돌아가면 꺼짐)")
 
     ok, reason = portrait_api.portrait.available()
     print("붓 초상화: " + ("준비됨" if ok else f"쓸 수 없음 — {reason}"))
 
     import asyncio
     import uvicorn
-    servers = [uvicorn.Server(uvicorn.Config(app, host=args.host, port=args.port, log_level="warning"))]
+    servers = [uvicorn.Server(uvicorn.Config(app, host=args.host, port=args.port, log_level="warning",
+                                             timeout_graceful_shutdown=2))]
     if not args.no_upload:
-        # 휴대폰이 접속해야 하므로 0.0.0.0. 업로드 앱에는 /p/<토큰> GET·POST만 있다 (DB·관리자 API 없음)
+        # 휴대폰이 접속해야 하므로 0.0.0.0. 업로드 앱에는 /p/<키> GET·POST만 있다 (DB·관리자 API 없음)
         servers.append(uvicorn.Server(uvicorn.Config(portrait_api.upload_app, host="0.0.0.0",
-                                                     port=args.upload_port, log_level="warning")))
-        print(f"휴대폰 사진 올리기 → http://{portrait_api.lan_host()}:{args.upload_port}/p/<토큰> (QR로 안내, 같은 와이파이)")
+                                                     port=args.upload_port, log_level="warning",
+                                             timeout_graceful_shutdown=2)))
+        print(f"휴대폰 사진 올리기 → http://{portrait_api.lan_host()}:{args.upload_port}/p/<키> (QR로 안내, 같은 와이파이)")
 
     async def serve():
-        await asyncio.gather(*(s.serve() for s in servers))
-    asyncio.run(serve())
+        # 종료 신호(Ctrl+C)는 나중에 켠 서버 하나만 받는다 → 하나가 끝나면 나머지도 끝낸다
+        # (12/16: 화면 서버가 계속 남아 launch가 15초 뒤 강제 종료했음. 그러면 PyQt 관리자 창을 정리할 틈이 없음)
+        tasks = [asyncio.create_task(s.serve()) for s in servers]
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for s in servers:
+            s.should_exit = True
+        await asyncio.gather(*tasks)
+    try:
+        asyncio.run(serve())
+    except KeyboardInterrupt:          # uvicorn이 다 끝낸 뒤 같은 신호를 다시 올린다
+        pass
 
 
 if __name__ == "__main__":

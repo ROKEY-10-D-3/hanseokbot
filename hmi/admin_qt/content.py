@@ -15,7 +15,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QDialogButto
 
 from .api_client import ApiClient, ApiError
 from .charts import MUTED, RED, TEAL
-from .dashboard import ask_confirm
+from .dashboard import ask_confirm, page_head
 
 STAR_TAB_KO = {"idol": "아이돌", "character": "캐릭터", "drama": "드라마"}
 PHRASE_KINDS = ["속담", "사자성어"]
@@ -324,8 +324,6 @@ class ContentPanel(QWidget):
         super().__init__(parent)
         self.api = api
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(4, 4, 4, 4)
-        lay.setSpacing(6)
         self.tabs = QTabWidget()
         self.phrases = CrudTable(self, PHRASE_SPEC)
         self.stars = CrudTable(self, STAR_SPEC)
@@ -340,8 +338,7 @@ class ContentPanel(QWidget):
         lay.addWidget(self.tabs, 1)
         self.status = QLabel("")
         self.status.setObjectName("status")
-        self.status.setWordWrap(True)
-        lay.addWidget(self.status)
+        lay.insertWidget(0, page_head("콘텐츠", self.status))
 
     def tables(self) -> list[CrudTable]:
         return [self.phrases, self.stars, self.exceptions]

@@ -68,6 +68,9 @@ def setup(tmp_path, monkeypatch):
     monkeypatch.delenv("FAKE_FAIL", raising=False)
     w = appmod.AdminWindow(SimLink(speed=20), sim=False)   # 보정은 sim이면 막히므로 화면만 ros처럼
     w.calib.python = sys.executable
+    w.holds = []
+    monkeypatch.setattr(w.api, "hold_orders", lambda on: w.holds.append(on) or {"hold": on})      # 켜져 있는 진짜 서버에 보내지 않게
+    w.calib.HOLD_WAIT_MS = 50
     wait(0.1)
     yield w, ws2 / "config" / "workspace.json"
     if w.calib.running():
@@ -87,6 +90,7 @@ def test_heights_saved_after_confirm(setup):
     answers(w.calib, True, True)                     # 시작 → 저장
     w.calib.start("heights")
     assert wait(10, lambda: w.calib.job is None)
+    assert w.holds == [True, False]                  # 보정하는 동안만 관람객 주문을 막음
     assert real.read_text() != before
     assert json.loads(real.read_text())["workspace"]["points"]["C"]["xyz"][2] == pytest.approx(30.95)
     assert list((real.parent / "history").glob("workspace_v7_*.json"))   # 이전 값 보관
@@ -203,3 +207,50 @@ def test_options_save_without_popup():
     got = json.loads((d / "options.json").read_text())["write_text"]
     assert got["speed"] == 7.0 and abs(got["lead_mm"] - (old + 0.2)) < 1e-6
     shutil.rmtree(d)
+
+
+def test_not_started_when_order_slips_in(setup):
+    """주문을 막기 직전에 들어간 주문으로 로봇이 쓰기 시작했으면 보정을 시작하지 않는다 (12/17)"""
+    w, _ = setup
+    answers(w.calib, True)
+    w.calib.start("heights")
+    assert w.calib.running() and w.calib.proc is None
+    w.busy_robot = lambda: True
+    assert wait(3, lambda: not w.calib.running())
+    assert w.calib.proc is None and w.holds == [True, False]
+
+
+def test_stop_before_start(setup):
+    w, _ = setup
+    answers(w.calib, True)
+    w.calib.start("heights")
+    w.calib.abort()
+    wait(0.2)
+    assert w.calib.proc is None and not w.calib.running() and w.holds == [True, False]
+
+
+def test_not_started_when_orders_not_held(setup, monkeypatch):
+    """주문을 못 막으면(터미널에서 켠 창 등) 보정을 시작하지 않는다. 서버가 꺼진 때만 예외 (12/17)"""
+    w, _ = setup
+
+    def fail(msg):
+        raise RuntimeError(msg)
+    for f, ok in ((lambda on: {"hold": False}, False), (lambda on: fail("서버 응답 없음 (시간 초과)"), False),
+                  (lambda on: fail("서버가 꺼져 있음 (연결 거부)"), True)):
+        monkeypatch.setattr(w.api, "hold_orders", f)
+        answers(w.calib, True)
+        w.calib.start("heights")
+        assert w.calib.running() is ok
+        w.calib.abort()
+
+
+def test_close_while_calibrating_stops_robot(setup, monkeypatch):
+    w, _ = setup
+    got = []
+    monkeypatch.setenv("FAKE_SLOW", "1")
+    monkeypatch.setattr(w.link, "call_stop", lambda: got.append(1))
+    answers(w.calib, True)
+    w.calib.start("heights")
+    assert wait(3, lambda: w.calib.proc is not None and w.calib.running())
+    w.close()
+    assert got == [1]
