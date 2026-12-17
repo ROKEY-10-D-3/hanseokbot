@@ -251,7 +251,9 @@ class Robot:
                 posb(D.DR_LINE, self._posx(*end, *self.ori), radius=0.0)]
         return segs, (start, top0, top1, end)
 
-    AIR_MIN_ACROSS_MM = 2.0                            # 옆 거리가 이보다 짧으면 둥근 이동 대신 예전 방식 (위 → 옆 → 아래)
+    # 12/16 실기 알람 1205: 제어기는 반지름이 1 mm보다 커야 받는다(CheckUnavailableBlendRad, 옆 2.03 mm → 0.912 mm 거부).
+    # 반지름 = 옆 거리의 45%라 2.5 mm면 1.125 mm
+    AIR_MIN_ACROSS_MM = 2.5                            # 옆 거리가 이보다 짧으면 둥근 이동 대신 예전 방식 (위 → 옆 → 아래)
     AIR_ARRIVE_MM = 0.5                                # 공중 이동 뒤 끝점과 이만큼 넘게 다르면 이상
 
     def air(self, start, end, up_mm, vel, acc, radius=2.0):

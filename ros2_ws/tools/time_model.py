@@ -29,7 +29,7 @@ FIXED_OLD_S = 0.75       # 예전 이동 한 번의 고정 시간 [s]: 어림, �
 FIXED_SMOOTH_S = 0.30    # 부드러운 이동: 어림, 같은 글 37.6 s(속도 15)에 맞춤
 START_S = 5.0            # 쓰기 시작 → 첫 획 (홈에서 종이 위로 등): 어림, 노드 실기 6건의 차이 3.9~5.9 s가 글 길이와 무관해 넣음
 ACROSS = (60.0, 120.0)   # 예전 옆 이동(movejx 30 °/s)의 손끝 속도·가속 어림 [mm/s, mm/s²]
-NEAR_MM = 2.0            # 옆 거리가 이보다 짧으면 부드러운 이동도 예전 방식으로 감 (dsr_robot.AIR_MIN_ACROSS_MM)
+NEAR_MM = 2.5            # 옆 거리가 이보다 짧으면 부드러운 이동도 예전 방식으로 감 (dsr_robot.AIR_MIN_ACROSS_MM)
 
 
 @dataclass

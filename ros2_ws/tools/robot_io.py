@@ -453,15 +453,22 @@ class RealIO:
 
     ARRIVE_MM = 2.0                                   # 이동이 끝났다고 돌아왔을 때 목표와 이만큼 넘게 다르면 이상
 
+    SETTLE_S = 0.5                                    # 멈췄다는 답 뒤에도 마지막 0.5 mm쯤은 아직 가는 중일 수 있음 (12/16 실기 E9 헛경보 2번)
     def _arrived(self, target, what, tolerance=None):
         """이동 함수가 돌아온 뒤 실제로 목표에 있는지 본다 (PR #20 2차 QA).
         - 노드 밖(펜던트·다른 프로그램)에서 move_stop하면 movel·movejx가 예외 없이 일찍 돌아온다 → 다음 획을 쓰러 감
         - 컨트롤러 안전 감시(J1 속도 3210·특이점 3205)로 엉뚱한 곳에서 멈춰도 다음 동작을 보냄
-        목표와 ARRIVE_MM 넘게 다르면 정지하고 can_move=False로 ERROR (자동 들기도 안 함, 관리자가 확인)."""
-        p = self.r.current()
-        d = math.dist(p, target)
-        if d <= (self.ARRIVE_MM if tolerance is None else tolerance):
-            return
+        목표와 ARRIVE_MM 넘게 다르면 정지하고 can_move=False로 ERROR (자동 들기도 안 함, 관리자가 확인).
+        아직 자리를 잡는 중이면 SETTLE_S까지 다시 읽는다. 그동안 새 이동은 보내지 않는다."""
+        t0 = time.monotonic()
+        while True:
+            p = self.r.current()
+            d = math.dist(p, target)
+            if d <= (self.ARRIVE_MM if tolerance is None else tolerance):
+                return
+            if time.monotonic() - t0 > self.SETTLE_S:
+                break
+            time.sleep(0.02)
         try:
             self.stop_motion()
         except Exception:  # noqa: BLE001
