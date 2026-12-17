@@ -127,7 +127,7 @@ footer{font-size:13px;color:var(--sub)}
 <li>12/15 기울여 잡기 붓펜 길이 실측, 붓 0점은 글씨가 흐려 실기로 조절(값은 <code>ros2_ws/config/workspace.json</code> <code>pen_zero.pen_length_mm</code>·<code>pen_zero.offset_mm</code>). 세로획 끝처리 기본은 D1 현침으로 바꿨습니다(12/14 D2는 <code>--end hold</code>).</li>
 <li>로봇 노드 <code>hanseokbot_node</code>로 HMI 요청 → 붓펜 뽑기 → 쓰기 → 꽂기를 잇습니다(가상 완료, <b>실기 테스트 중</b>). 12/15 실기에서 글씨는 잘 썼고, 관리자 잠금과 정지 처리를 수정했습니다. 돌려 꽂기 반복 성공과 정지 처리는 실기 재확인이 필요합니다.</li>
 <li>시작 깊이 경사 0.5 + 6 mm/s로 깊이 오차 +0.03 mm (12/13 실기)</li>
-<li>손끝 위치 로그 비교·사진 채점 도구 (오프라인)</li><li>관람객 웹과 PyQt 관리자 화면을 통합했습니다. 초상화는 12/16 실기에서 92획을 끝까지 그렸습니다(부드러운 이동). 멈춤 없이 잇기는 실기 전입니다.</li>
+<li>손끝 위치 로그 비교·사진 채점 도구 (오프라인)</li><li>관람객 웹과 PyQt 관리자 화면을 통합했습니다. 초상화는 12/16 실기에서 92획, 12/17 실기에서 멈춤 없이 잇기로 세 장(83·85·115획)을 끝까지 그렸습니다. 새 눈동자와 가는 선은 종이 확인 전입니다.</li>
 </ul>
 </div>
 <div>
@@ -143,7 +143,7 @@ footer{font-size:13px;color:var(--sub)}
 <div class="tw" style="margin-top:14px"><table>
 <tr><th>구역</th><th>지금 쓰는 것 (채택)</th><th>최신 후보</th></tr>
 <tr><td>글자 데이터</td><td>smooth_v17 · 772자(<a href="../glyph_data/outputs/smooth_v17/RESULTS.md">결과</a> · <a href="../glyph_data/outputs/smooth_v15/RESULTS.md">글자 범위</a>) · 오류 0 / 검토 0 / 통과 772 (12/16 검사기, 벤 예외) · 표준 획순 일치 653/653 + 새 100/100 · 시연 45자 자동 통과 · 실기는 12/15 일부 글자(v17에서 고친 8자는 실기 전)</td><td>— (남은 것: ㄱ 모서리 떨림은 로봇 경로 쪽)</td></tr>
-<tr><td>로봇 움직임</td><td>등속 요청(속도 <code>ros2_ws/config/options.json</code> <code>write_text.speed</code>) + 시작 깊이 경사 0.5, 세로획 끝 D1 현침(<code>needle_mm</code>), 측정표 깊이(가장 가는 획 <code>depth_min</code>, 최대 2.2 mm. 누름 한계 검사는 지금 없음), 칸 25 mm</td><td>경로 v2 B2~B5 (<a href="2026-12-13/PATH_V2_PLAN.md">계획</a>)</td></tr>
+<tr><td>로봇 움직임</td><td>등속 요청(속도 <code>ros2_ws/config/options.json</code> <code>write_text.speed</code>) + 시작 깊이 경사(<code>start_slope</code>), 세로획 끝 D1 현침(<code>needle_mm</code>), 측정표 깊이(가장 가는 획 <code>depth_min</code>, 최대 2.2 mm. 누름 한계 검사는 지금 없음), 칸 25 mm</td><td>경로 v2 B2~B5 (<a href="2026-12-13/PATH_V2_PLAN.md">계획</a>)</td></tr>
 <tr><td>굵기 측정표</td><td>쓰는 표는 <code>ros2_ws/config/robot.yaml</code> <code>writing.lut</code> (12/15 현재 20 mm/s로 잰 표)</td><td>글씨 속도로 다시 잴지 결정 전</td></tr>
 </table></div>
 <h3 style="margin-top:22px">일정</h3>
@@ -176,7 +176,7 @@ footer{font-size:13px;color:var(--sub)}
 <tr><td>글자 데이터</td><td>smooth_v17 (<code>glyph_data/data/adopted.json</code>)</td><td>채택안. 후보는 <code>--glyphs</code>로</td></tr>
 <tr><td>붓펜 잡기</td><td>기울여 깊게 잡기: 그리퍼 30° (자세 90 150 90), 잡는 손끝 z <code>robot.yaml</code> <code>tilt_grip.grip_z_mm</code>, 손끝 아래 길이는 실측(<code>pen_zero.pen_length_mm</code>). 붓펜은 수직 그대로. 쓸 때마다 뽑고 꽂음(노드 파라미터 <code>place_after_job</code> 기본 켬, 끄려면 <code>--ros-args -p place_after_job:=false</code>)</td><td>위쪽을 수직으로 잡으면 붓펜이 밀림 (12/14 ②④). 12/15 모든 스크립트 기본, 예전 방식 <code>--vertical</code></td></tr>
 <tr><td>획 속도</td><td>등속 요청, 값은 <code>options.json</code> <code>write_text.speed</code>·<code>acc</code></td><td>12/13에는 느린 쪽이 더 고와 6, 12/17에 10으로 올림(사용자 결정, 멈춤 없이 잇기와 함께 쓴 실기 전)</td></tr>
-<tr><td>시작 깊이 경사</td><td>0.5 (진입 = 첫 먹 높이 위 0.5 mm)</td><td>닿는 순간 꽂힘 방지, 깊이 오차 +0.03 mm</td></tr>
+<tr><td>시작 깊이 경사</td><td><code>options.json</code> <code>start_slope</code> (진입 = 첫 먹 높이 위 0.5 mm)</td><td>닿는 순간 꽂힘 방지(12/13, 0.5에서 깊이 오차 +0.03 mm). 12/17에 획 머리가 뾰족해 1.0으로 올림</td></tr>
 <tr><td>굵기 → 깊이</td><td>측정표 <code>writing.lut</code> (20 mm/s로 잰 표), 깊이 0~2.2 mm</td><td>깊으면 붓펜이 기울어짐</td></tr>
 <tr><td>재분할</td><td><code>options.json</code> <code>write_text.resample</code> (구간 1.05 mm 이상)</td><td>1 mm 미만 구간이면 로봇이 등속 거부 (12/13 ⑤)</td></tr>
 <tr><td>칸</td><td>25 mm, 한 줄 6칸 × 3줄 = 18칸</td><td><code>robot.yaml writing.cell_mm</code>. 바꾸면 <code>export_layout.py</code>로 HMI 칸 수도</td></tr>
@@ -220,7 +220,11 @@ footer{font-size:13px;color:var(--sub)}
 <tr><th>시점</th><th>방식</th><th>결과</th><th>상태</th></tr>
 <tr><td>다음</td><td>새 그립으로 역입과 절 검토</td><td>기준선 확인, 모서리 미해결</td><td><a href="2026-12-15/TROUBLESHOOTING.md">검증 계획</a></td></tr>
 <tr class="cur"><td>12/17</td><td><span class="best">★</span> 글씨 획 속도 10 mm/s + 멈춤 없이 잇기</td><td>따로따로만 실기 1회씩(‘강물’ 70.4 → 53.1초, ‘은하수’ 60.4 → 46.8초). 10 mm/s에서 최대 깊이 2.40 mm(한계 2.2)</td><td><b>채택</b> (사용자 결정, 함께 쓴 실기 전)</td></tr>
-<tr class="cur"><td>12/16</td><td>초상화 16 mm/s, 가장 가는 선 0.90 mm, 멈춤 없이 잇기</td><td>92획 실기 270초(부드러운 이동). 잇기는 가상 258.5 → 201.6초</td><td><b>채택</b> (잇기는 실기 전)</td></tr>
+<tr class="cur"><td>12/17</td><td>초상화 획 가늘게 (가장 가는 획 0.9 → 0.58 mm, 얼굴 바깥선 굵게 하기 뺌)</td><td>같은 사진 4장, 획으로 바꾸기 전 먹 그림과 겹침 0.57~0.63 → 0.74~0.76</td><td><b>채택</b> (사용자 요청, 실기 전)</td></tr>
+<tr class="cur"><td>12/17</td><td>초상화 선화 v22.10 (눈동자는 사진에 보이는 영역만큼, 안광은 사진의 실제 밝은 점만)</td><td>v22.9 실기에서 눈이 안 보임(눈동자 계획 깊이 평균 0.16 mm). 앞머리 있는 사진의 미리보기 눈썹 1 → 2개</td><td><b>채택</b> (사용자 요청, 실기 전)</td></tr>
+<tr><td>12/17</td><td>초상화 선화 v22.9 (눈만 큰 사진으로 다시 계산, 눈 획 0.7 mm, 안광)</td><td>사진 10장 합계 획 572 → 595, 길이 9644 → 9708 mm. 찍은 뒤 변환 약 1~3초 느려짐</td><td>v22.10으로 교체</td></tr>
+<tr><td>12/17</td><td>초상화 선화 v22.8 (앞머리·이마선·턱선·머릿결 정리)</td><td>사진 6장 합계 획 401 → 368, 길이 6573 → 5881 mm. 미리보기 한 장 0.43 → 0.93초</td><td>v22.9로 교체</td></tr>
+<tr class="cur"><td>12/16</td><td>초상화 16 mm/s, 가장 가는 선 0.90 mm(12/17에 0.58로 교체), 멈춤 없이 잇기</td><td>92획 실기 270초(부드러운 이동). 잇기는 가상 258.5 → 201.6초, 12/17 실기 115획 4분 24초</td><td><b>채택</b></td></tr>
 <tr class="cur"><td>12/15</td><td>세로획 끝처리 D1 현침 (끝 8 mm에서 깊이를 0까지)</td><td>노드·CLI 비교 시험 같음. 기울여 잡은 뒤 끝 갈고리 없어짐(사용자 실기 확인)</td><td>기본값 (사용자 결정)</td></tr>
 <tr class="cur"><td>12/15</td><td>그리퍼 30° 기울여 깊게 잡기</td><td>펜은 수직, 길이·0점 실측(<code>workspace.json</code> <code>pen_zero</code>)</td><td>기본값</td></tr>
 <tr><td>12/14</td><td>세로획 D2 끝처리 0.8</td><td>기존 그립에서 ‘사’ 기둥 끝 갈고리 개선</td><td>이전 (<code>--end hold</code>)</td></tr>
@@ -234,7 +238,7 @@ footer{font-size:13px;color:var(--sub)}
 <h3 style="margin-top:22px">깊이 ↔ 굵기 측정표</h3>
 <div class="tw"><table>
 <tr><th>시점</th><th>표</th><th>결과</th><th>상태</th></tr>
-<tr><td>다음</td><td>6 mm/s·새 진입으로 다시 그을지</td><td>—</td><td>결정 전</td></tr>
+<tr><td>다음</td><td>지금 획 속도·진입으로 다시 그을지</td><td>—</td><td>결정 전</td></tr>
 <tr class="cur"><td>12/13 오후</td><td><span class="best">★</span> 20 mm/s 표 (둘째·셋째 바퀴, <code>brush_lut/data/2026-12-13_v20</code>)</td><td>굵기 0.52~2.01 mm, 반복 편차 최대 0.10 mm</td><td><b>채택</b></td></tr>
 <tr><td>12/13 오전</td><td>40 mm/s 표</td><td>굵기 0.44~2.14 mm, 반복 편차 0.20 mm, 첫 열이 가늚</td><td>이전</td></tr>
 <tr><td>12/12</td><td>표 없음 (깊이 직선 비례)</td><td>새 붓펜에서 ㅈ·ㅂ이 너무 굵음</td><td>이전</td></tr>
@@ -311,9 +315,9 @@ footer{font-size:13px;color:var(--sub)}
 <tr><td>SRD (시스템 요구)</td><td>—</td><td><span class="st none">저장소 미확인</span></td><td>BRD의 SR-01~07와 FSM의 E번호를 요구사항 ID로 묶어 새로 작성</td><td>미정</td></tr>
 <tr><td>시스템 아키텍처</td><td><a href="ARCHITECTURE.html">ARCHITECTURE.html</a> · Notion "시스템 아키텍처"</td><td><span class="st draft">초안</span></td><td>12/15 HTML 기준으로 외부 원본의 필기 속도(6 mm/s)와 임시 토픽 대조. 통합 노드는 가상 완료·실기 테스트 중</td><td>미정</td></tr>
 <tr><td>기능 다이어그램 / 동작 순서도</td><td>Notion "동작 순서도 (초안)" · <a href="FSM_DESIGN.md">FSM_DESIGN.md</a></td><td><span class="st draft">초안</span></td><td>순서도에 FSM 상태도 반영, 속도 수치 갱신</td><td>미정</td></tr>
-<tr><td>FSM 상태도</td><td><a href="FSM_DESIGN.md">FSM_DESIGN.md</a></td><td><span class="st draft">설계</span></td><td>설계 상태 12개와 실제 전이·복구 대조</td><td>C</td></tr>
+<tr><td>FSM 상태도</td><td><a href="FSM_DESIGN.md">FSM_DESIGN.md</a></td><td><span class="st draft">실기 시험 중</span></td><td>상태 12개와 실제 전이·복구 대조</td><td>C</td></tr>
 <tr><td>예외·오류 처리 목록</td><td>저장소 E1~E17 · Notion R1~R14 + HMI 7종</td><td><span class="st weak">번호 둘</span></td><td>두 번호 체계 대응표 없음. 실기로 확인한 것은 꽂기뿐</td><td>미정</td></tr>
-<tr><td>ROS 2 노드 구조도 · 인터페이스 정의서</td><td>Notion 초안 · <code>hmi/INTEGRATION.md</code></td><td><span class="st draft">확인 필요</span></td><td>토픽 <code>/hanseokbot/</code> 확정, 노드 <code>ros2_ws/tools/hanseokbot_node.py</code> 작성 (12/14, ROS PC·실기 확인 전)</td><td>12/14</td></tr>
+<tr><td>ROS 2 노드 구조도 · 인터페이스 정의서</td><td>Notion 초안 · <code>hmi/INTEGRATION.md</code></td><td><span class="st draft">확인 필요</span></td><td>토픽 <code>/hanseokbot/</code> 확정, 노드 <code>ros2_ws/tools/hanseokbot_node.py</code> 작성, 실기 시험 중</td><td>12/14</td></tr>
 <tr><td>하드웨어 구성 · 네트워크 구성도</td><td>Notion 초안</td><td><span class="st draft">초안</span></td><td>PC 한 대면 네트워크는 생략 가능</td><td>미정</td></tr>
 <tr><td>HMI 화면 구성</td><td>Notion 초안 · <code>hmi/</code></td><td><span class="st draft">초안</span></td><td>관람객 웹과 PyQt 관리자 통합 반영. 실기 캡처·상태 전이 확인 필요</td><td>D</td></tr>
 <tr><td>트러블슈팅</td><td>날짜 폴더 · <a href="TROUBLESHOOTING_INDEX.md">주제 색인</a> · <a href="PRESENTATION_TROUBLESHOOTING.md">발표용</a></td><td><span class="st ok">있음</span></td><td>Notion 발표 후보(#35~#43)와 저장소 핵심 6주제를 맞춰야 함</td><td>B</td></tr>
@@ -387,7 +391,7 @@ footer{font-size:13px;color:var(--sub)}
 <tr><td>글자 데이터 v13 정리 (12/14, v14 = v13 + 웃)</td><td><a href="2026-12-14/V13_SUMMARY.html">2026-12-14/V13_SUMMARY.html</a> · <a href="../glyph_data/outputs/smooth_v14/RESULTS.md">v14 결과</a> · 이전 <a href="2026-12-14/V12_SUMMARY.html">v12 정리</a></td></tr>
 <tr><td>팀 브리핑</td><td><a href="2026-12-15/TEAM_BRIEFING.html">12/15 일정·담당 제안·실기 검증</a> · <a href="2026-12-14/TEAM_BRIEFING.html">12/14 기록</a></td></tr>
 <tr><td>FSM·예외 설계</td><td><a href="FSM_DESIGN.md">FSM_DESIGN.md</a></td></tr>
-<tr><td>트러블슈팅</td><td><a href="TROUBLESHOOTING_INDEX.md">색인</a> · <a href="PRESENTATION_TROUBLESHOOTING.md">발표용</a> · <a href="2026-12-11/TROUBLESHOOTING.md">12/11</a> · <a href="2026-12-12/TROUBLESHOOTING.md">12/12</a> · <a href="2026-12-13/TROUBLESHOOTING.md">12/13</a> · <a href="2026-12-16/TROUBLESHOOTING.md">12/16 동선·시간</a></td></tr>
+<tr><td>트러블슈팅</td><td><a href="TROUBLESHOOTING_INDEX.md">색인</a> · <a href="PRESENTATION_TROUBLESHOOTING.md">발표용</a> · <a href="2026-12-17/TROUBLESHOOTING.md">12/17</a> · <a href="2026-12-11/TROUBLESHOOTING.md">12/11</a> · <a href="2026-12-12/TROUBLESHOOTING.md">12/12</a> · <a href="2026-12-13/TROUBLESHOOTING.md">12/13</a> · <a href="2026-12-16/TROUBLESHOOTING.md">12/16 동선·시간</a></td></tr>
 <tr><td>자료 조사·다음 단계</td><td><a href="2026-12-14/RESEARCH_BRUSH_POSE.md">붓 기울임·속도 리듬·경로 (12/14)</a> · <a href="2026-12-13/RESEARCH.md">역입·끌림 (12/13)</a> · <a href="2026-12-13/PATH_V2_PLAN.md">경로 v2 계획</a></td></tr>
 <tr><td>팀 관리 방법</td><td><a href="TEAM_WORKFLOW.md">TEAM_WORKFLOW.md</a></td></tr>
 <tr><td>로봇 실행·보정</td><td><a href="../ros2_ws/README.md">ros2_ws/README.md</a></td></tr>
