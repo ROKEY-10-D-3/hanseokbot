@@ -215,7 +215,7 @@ async def live_preview(request: Request):
 @router.post("/api/portrait/sessions")
 def create_session(b: SessionIn):
     name = " ".join((b.name or "").split())
-    if not name or not portrait.HANGUL_NAME_RE.fullmatch(name):
+    if name and not portrait.HANGUL_NAME_RE.fullmatch(name):           # 빈 이름 = 글씨 없이 그림만 (종이 가운데)
         raise HTTPException(400, "이름은 완성된 한글과 띄어쓰기만 쓸 수 있습니다")
     try:
         portrait.name_cells(name)

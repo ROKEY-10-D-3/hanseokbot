@@ -140,10 +140,32 @@ HS.lock = (function () {
     } finally { releasing = false; }
   }
 
+  /**
+   * 켜는 중·껐다 켠 직후에는 '끊김' 대신 '준비 중'으로 보인다 (12/16). 막는 것은 똑같고 글만 다르다.
+   * 저절로 풀리는 잠금(autoReleasable)이 STARTING_MS 넘게 안 풀리면 그때 원래 '점검 중 · 통신 끊김'으로 바꾼다.
+   */
+  const STARTING_MS = 90000;
+  let shownAt = null, lookTimer = null;
+  function paintLook() {
+    clearTimeout(lookTimer);
+    if (!state.locked) { shownAt = null; return; }
+    shownAt = shownAt ?? Date.now();
+    const left = shownAt + STARTING_MS - Date.now();
+    const wait = autoReleasable() && left > 0;
+    $('#lockIcon').textContent = wait ? '⏳' : '⚠';
+    $('#lockTitle').textContent = wait ? '로봇을 준비하고 있어요' : '잠시 점검 중입니다';
+    $('#lockSub').textContent = wait ? 'Getting the robot ready · Please wait a moment' : 'Under maintenance · Please call a staff member';
+    $('#lockReason').hidden = $('#lockReasonEn').hidden = wait;
+    $('#lockAuto').textContent = wait ? '준비가 끝나면 저절로 시작돼요 (보통 1분 안) · Starts automatically' : '다시 연결되면 자동으로 닫혀요 · Closes when reconnected';
+    $('#lockCard').classList[wait ? 'add' : 'remove']('starting');
+    if (wait) lookTimer = setTimeout(paintLook, left + 50);
+  }
+
   /** 지금 화면 모드에 맞게 잠금 창을 보이거나 숨긴다 (관리자 화면에서는 숨김). */
   function refreshOverlay() {
     const show = state.locked && HS.app.mode() === 'user';
     const m = $('#lockModal');
+    paintLook();
     if (show) {
       const r = reasonText(state.reason);
       $('#lockReason').textContent = `사유: ${r.ko}`;

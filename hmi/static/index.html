@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+KR:wght@400;500;700&family=Nanum+Myeongjo:wght@700&display=swap" rel="stylesheet">
   <!-- ?v=: 서버가 Cache-Control을 보내기 전(12/16)에 저장된 예전 파일을 버리게 하는 번호 -->
-  <link rel="stylesheet" href="css/base.css?v=1216e">
+  <link rel="stylesheet" href="css/base.css?v=1216h">
   <link rel="stylesheet" href="css/user.css?v=1216g">
   <link rel="stylesheet" href="css/admin.css?v=1216e">
 </head>
@@ -174,7 +174,10 @@
             </div>
             <div id="ptNameErr" class="err"></div>
             <div class="grow"></div>
-            <button id="ptNameOk" class="btn" disabled>다음 · Next</button>
+            <div class="pt-btns">
+              <button id="ptNoName" class="btn btn-sub btn-2l"><span class="b-ko">이름 없이 그림만</span><span class="b-en">Portrait only</span></button>
+              <button id="ptNameOk" class="btn btn-2l" disabled><span class="b-ko">다음</span><span class="b-en">Next</span></button>
+            </div>
           </div>
 
           <!-- 2) 사진: 웹캠(기본) 또는 휴대폰 QR(보조) -->
@@ -326,9 +329,9 @@
   <!-- ═══════════════ 점검 잠금 창 (뒤로가기 없음) ═══════════════ -->
   <div id="lockModal" class="modal dark" hidden>
     <div id="lockCard" class="modal-card lock-card">
-      <div class="lock-icon">⚠</div>
-      <div class="modal-title">잠시 점검 중입니다</div>
-      <div class="sub">Under maintenance · Please call a staff member</div>
+      <div id="lockIcon" class="lock-icon">⚠</div>
+      <div id="lockTitle" class="modal-title">잠시 점검 중입니다</div>
+      <div id="lockSub" class="sub">Under maintenance · Please call a staff member</div>
       <div id="lockReason" class="lock-reason"></div>
       <div id="lockReasonEn" class="sub small"></div>
       <div id="lockAuto" class="sub small" hidden>다시 연결되면 자동으로 닫혀요 · Closes when reconnected</div>
@@ -371,13 +374,13 @@
 <script src="js/hangul_stories.js?v=1216e"></script>
 <script src="js/hangul.js?v=1216e"></script>
 <script src="js/translate.js?v=1216e"></script>
-<script src="js/lock.js?v=1216e"></script>
+<script src="js/lock.js?v=1216h"></script>
 <script src="js/screens/home.js?v=1216e"></script>
 <script src="js/screens/name.js?v=1216e"></script>
 <script src="js/screens/word.js?v=1216e"></script>
 <script src="js/screens/star.js?v=1216e"></script>
-<script src="js/screens/portrait.js?v=1216g"></script>
-<script src="js/screens/writing.js?v=1216e"></script>
+<script src="js/screens/portrait.js?v=1216h"></script>
+<script src="js/screens/writing.js?v=1216h"></script>
 <script src="js/screens/done.js?v=1216e"></script>
 <script src="js/screens/admin.js?v=1216e"></script>
 <script src="js/app.js?v=1216e"></script>

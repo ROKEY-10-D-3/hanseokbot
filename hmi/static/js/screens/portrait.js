@@ -3,6 +3,7 @@
  *
  * 1) 글: 이름이나 짧은 글 (한글 그대로, 영어 이름은 한글로 바꿔 수정 가능). 띄어쓰기 빼고 PORTRAIT.NAME_MAX(8)글자.
  *    그림 오른쪽 끝에 세로쓰기(칸 20 mm, 4자·어절마다 왼쪽으로 열 바꿈, 최대 2열), 아래쪽 맞춤 (배치는 서버 portrait.layout() 하나: /api/portrait/layout).
+ *    '이름 없이 그림만': 빈 이름으로 세션을 만들고 그림을 종이 가운데에 둔다.
  * 2) 사진: 두 길 모두 같은 서버 세션(portrait_api.py)에 붙는다.
  *    - 웹캠(기본): 누르면 미리보기에 떠 있던 그 장면을 바로 POST, 보인 선 그대로 획이 됨 (사진은 서버가 변환 뒤 버림)
  *    - 휴대폰(보조): QR → 휴대폰 페이지에서 사진 올림 → 이 화면이 1초마다 세션 상태를 확인
@@ -52,6 +53,7 @@ HS.screens.portrait = (function () {
     if (!ready.ok) { ok = false; err = '지금은 붓 초상화를 쓸 수 없어요 (관리자에게 알려 주세요) · Not available now'; }
     $('#ptNameErr').textContent = err;
     $('#ptNameOk').disabled = !ok;
+    $('#ptNoName').disabled = !ready.ok;
     // 미리보기: 서버 배치(초상화 칸 + 글 칸)를 받아 그림 (입력이 멈춘 뒤 0.2초)
     clearTimeout(layoutTimer);
     if (!(text && ok)) { HS.paper.renderPortrait($('#ptPaper'), null); return; }
@@ -130,15 +132,16 @@ HS.screens.portrait = (function () {
     renderName();
   }
 
-  async function confirmName() {
-    if ($('#ptNameOk').disabled) return;
-    $('#ptNameOk').disabled = true;
+  /** only = 이름 없이 그림만 (그림은 종이 가운데) */
+  async function confirmName(only = false) {
+    if ($(only ? '#ptNoName' : '#ptNameOk').disabled) return;
+    $('#ptNameOk').disabled = $('#ptNoName').disabled = true;
     try {
       await closeSession();
-      session = await HS.api.portraitStart(nameText());
+      session = await HS.api.portraitStart(only ? '' : nameText());
     } catch (e) {
-      $('#ptNameErr').textContent = e.message;
       renderName();
+      $('#ptNameErr').textContent = e.message;
       return;
     }
     show('photo');
@@ -263,7 +266,7 @@ HS.screens.portrait = (function () {
     HS.paper.renderPortrait($('#ptPaper'), job);
     const s = job.stats || {};
     const min = s.est_time_s ? Math.max(1, Math.round(s.est_time_s / 60)) : null;
-    $('#ptStats').textContent = `획 ${s.strokes ?? job.portrait.strokes.length}개 + 글 ${job.name.cells.length}글자`
+    $('#ptStats').textContent = `획 ${s.strokes ?? job.portrait.strokes.length}개` + (job.name.cells.length ? ` + 글 ${job.name.cells.length}글자` : '')
       + (min ? ` · 약 ${min}분 (추정) · about ${min} min` : '');
     $('#ptBelow').textContent = '';
   }
@@ -300,7 +303,7 @@ HS.screens.portrait = (function () {
 
   async function retake() {
     // 같은 이름으로 새 세션 (QR도 새로): 휴대폰에서 예전 페이지로 다시 올려도 섞이지 않게
-    const name = (session && session.name) || nameText();
+    const name = session ? session.name : nameText();     // '' = 그림만
     await closeSession();
     try { session = await HS.api.portraitStart(name); } catch (e) { show('name'); $('#ptNameErr').textContent = e.message; return; }
     show('photo');
@@ -317,7 +320,8 @@ HS.screens.portrait = (function () {
       if (!P().ENABLED) { card.hidden = true; } else { card.parentElement.classList.add('four'); }
       $('#ptName').addEventListener('input', onNameInput);
       $('#ptNameKo').addEventListener('input', renderName);
-      $('#ptNameOk').addEventListener('click', confirmName);
+      $('#ptNameOk').addEventListener('click', () => confirmName());
+      $('#ptNoName').addEventListener('click', () => confirmName(true));
       $('#ptShoot').addEventListener('click', shoot);
       $('#ptBackName').addEventListener('click', () => { closeSession(); show('name'); });
       $('#ptRetake').addEventListener('click', retake);

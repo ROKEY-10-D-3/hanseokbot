@@ -145,6 +145,7 @@ button { font-family: inherit; font-size: inherit; color: inherit; cursor: point
 .pin-card { border-top: 10px solid var(--teal); padding-top: 84px; }
 .back-btn { position: absolute; left: 24px; top: 24px; border: 2px solid #c9bda9; border-radius: 10px; padding: 8px 16px; font-size: 20px; }
 .lock-card { border-top: 10px solid var(--red); }
+.lock-card.starting { border-top-color: var(--teal); }
 .lock-icon { font-size: 60px; line-height: 1; }
 .lock-reason { color: var(--red); font-weight: 700; font-size: 24px; margin-top: 12px; }
 .shake { animation: shake .35s; }

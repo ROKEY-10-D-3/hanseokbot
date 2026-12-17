@@ -140,7 +140,7 @@ HS.writing = (function () {
     if (!busy) return;
     // 기록을 못 남기면(DB 서버 꺼짐) 보내지 않는다 → 기록·붓펜 횟수 누락 방지
     let id;
-    try { id = (await HS.api.startLog(j.mode, j.text)).id; } catch (_) {
+    try { id = (await HS.api.startLog(j.mode, j.text || '그림만')).id; } catch (_) {
       if (preparing !== request) return;
       preparing = null;
       busy = false;
