@@ -20,8 +20,8 @@ cd ~/hanseokbot && git checkout feat/sbh-dboard && git pull
 sudo apt install python3-fastapi python3-uvicorn python3-websockets
 sudo apt install ros-jazzy-rosbridge-suite            # B 방법만
 
-# (선택) 붓글씨 폰트 — 저작권 때문에 저장소에 없음. 없어도 대체 글꼴로 동작
-cp <어딘가>/ChosunGs.TTF hmi/fonts/
+# (선택) 붓글씨 폰트 — 저장소의 조선궁서체 원본을 복사. 없어도 대체 글꼴로 동작
+cp glyph_data/data/chosun_gs/chosun.ttf hmi/fonts/ChosunGs.TTF
 ```
 - ROS 없는 PC(맥북 등)는 `cd hmi && pip install -r requirements.txt`.
 - apt 버전(pydantic 1.10, websockets 10.4)으로 동작합니다.

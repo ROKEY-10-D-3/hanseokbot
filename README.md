@@ -147,7 +147,7 @@ docs/         팀 제출물 원본: 아키텍처, 순서도, 인터페이스 정
 
 **[진행 상황과 다음 작업](docs/STATUS.md)** · **[프로젝트 허브](docs/index.html)** · **[12월 15일 팀 브리핑](https://rokey-10-d-3.github.io/hanseokbot/docs/2026-12-15/TEAM_BRIEFING.html)**
 
-12월 15일 현재 글자 데이터는 `smooth_v16`(한글 772자)입니다. 로봇 노드(hanseokbot_node)는 가상 완료·**실기 테스트 중**입니다. 12/15 실기에서 글씨는 잘 썼고, 종이 비교로 붓 0점(`ros2_ws/config/workspace.json` `pen_zero.offset_mm`)·세로획 끝처리 **D1(현침)** 을 정했습니다. 관리자 페이지에서 실기 문제가 많아 정리 중입니다. 남은 것: 관리자 페이지 실기 문제 정리, v16 글자와 붓 초상화의 실기 확인, 실기 일시정지·보호정지 확인.
+12월 17일 현재 글자 데이터는 `smooth_v16`(한글 772자)입니다. 로봇 노드(hanseokbot_node)는 가상 완료·**실기 테스트 중**입니다. 12/15 실기에서 글씨는 잘 썼고, 종이 비교로 붓 0점(`ros2_ws/config/workspace.json` `pen_zero.offset_mm`)·세로획 끝처리 **D1(현침)** 을 정했습니다. 관리자 페이지에서 실기 문제가 많아 정리 중입니다. 남은 것: 관리자 페이지 실기 문제 정리, v16 나머지 글자와 초상화 멈춤 없이 잇기의 실기 확인, 실기 일시정지·보호정지 확인.
 
 ## 역할 분담 (2026-12-11 기준, 잠정)
 | 역할 | 담당 | 구역 | 주요 일 |
@@ -220,3 +220,6 @@ scope 예: `glyph`, `checker`, `reference`, `tegaki`, `eval`, `ros2`, `planner`,
 ## 라이선스·자료
 - 조선궁서체(조선일보사): 무료·상업 사용 가능, 무료 재배포 가능(대가 요구·수정 판매 금지, 배포 형태 그대로). 원본 TTF를 `glyph_data/data/chosun_gs/chosun.ttf`에 수정 없이 넣었습니다. 조건과 출처: [LICENSE.md](glyph_data/data/chosun_gs/LICENSE.md). 폰트에서 뽑은 경로 데이터의 공개·상업 사용 가능 여부는 확인 필요.
 - Tegaki: MIT. 이 저장소는 Tegaki 코드를 포함하지 않고 저장소 옆 폴더에서 실행합니다.
+- hangul-writer(표준 획순 대조): MIT, [사본](glyph_data/data/references/hangul-writer.LICENSE). 화면의 roslib·qrcode: [roslib](hmi/static/vendor/roslib.LICENSE.txt), [qrcode](hmi/static/vendor/qrcode.LICENSE.txt).
+- FrequencyWords(글자 고르기에 쓴 단어 빈도): CC BY-SA 4.0, 출처는 [ext_v2 결과](glyph_data/outputs/ext_v2/RESULTS.md).
+- 초상화 모델(MediaPipe 등): [LICENSES.md](portrait/claude/LICENSES.md). 모델 파일은 저장소에 없습니다. 영→한 번역 모델(Argos)의 라이선스는 확인 필요.

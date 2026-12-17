@@ -20,7 +20,7 @@ stateDiagram-v2
     CHECK --> PICK: 경로 OK, 펜이 거치대에 있음
     CHECK --> PREP: 경로 OK, 펜을 이미 쥐고 있음
     PICK --> PREP: 펜 잡음 (그리퍼 폭 OK)
-    PREP --> WRITE: 길들이기 선 OK (켰을 때만, 기본 꺼짐)
+    PREP --> WRITE: 길들이기 선 OK (켰을 때만)
     WRITE --> WRITE: 획 하나 끝 (기록 저장)
     WRITE --> PLACE: 마지막 획 끝 (꽂기 켜짐, 기본)
     WRITE --> DONE: 마지막 획 끝 (꽂기 꺼짐, place_after_job:=false)
@@ -61,7 +61,7 @@ HMI에 보내는 `robot_status`는 계약(`hmi/INTEGRATION.md`)대로 네 값을
 | **IDLE** | 홈 자세. 펜은 보통 거치대(12/15부터 매 작업 꽂기가 기본, `place_after_job:=false`로 끄면 첫 작업 뒤 계속 손). 주문 기다림, 1초마다 상태 보냄 | CHECK / MAINT | — | `idle` |
 | **CHECK** | 주문 검사: 글자 목록·칸 수(25 mm 칸 = 18칸)·빈 문자열·쓰는 중 중복 [설계] · `write_text` 경로 계산(`--plan`과 같은 계산), 종이 여백·최대 깊이 검사 [구현 일부] | PICK | IDLE + 거절 기록 (E10·E12) | `writing` |
 | **PICK** | 펜이 거치대에 있을 때만. 홈 → 거치대 위 → 내려감 → 닫기 → 뚜껑 빼며 올림 → 홈 (`pen_station.py pick`) [구현·실기] · 닫은 뒤 **그리퍼 폭으로 잡았는지 확인** [설계] | PREP | 파지 실패는 1번 다시 → ERROR (E1), 펜 없음은 바로 ERROR (E2) | `writing` |
-| **PREP** | 길들이기 선 (`--warmup`) [구현·실기]. **12/15부터 기본 꺼짐** — `ros2_ws/config/options.json` `write_text.warmup`으로 켬. 높이 확인은 하지 않음(종이 교체 때 MAINT에서만) | WRITE | ERROR | `writing` |
+| **PREP** | 길들이기 선 (`--warmup`) [구현·실기]. 켬·끔은 `ros2_ws/config/options.json` `write_text.warmup`, 위치는 `robot.yaml` `warmup_pad`(왼쪽 연습지). 높이 확인은 하지 않음(종이 교체 때 MAINT에서만) | WRITE | ERROR | `writing` |
 | **WRITE** | 획마다: 들어 올린 채 이동 → 내리기 → 등속 스플라인(`amovesx` + 상태 폴링) → 들기 [구현·실기] · **획이 끝날 때마다 "몇 번째 획까지 썼는지" 파일에 저장** [설계] · 글자 하나 끝날 때 `write_progress` (공백 빼고 1부터, HMI 계약) · 획마다 `/hanseokbot/robot_detail` JSON(획 k/N·쓰는 글자, 관람객 화면이 획 단위로 표시, #48) [구현] | PLACE | PAUSED (E3) / ERROR (E4~E6·E9) | `writing` |
 | **PLACE** | **12/15부터 매 작업**(`place_after_job` 켬, 완료 알림 뒤). 거치대 위 → 빠르게 뚜껑 입구 위까지 → 순응+힘으로 밀기 → 바닥 힘 + 높이 범위면 열기 (`pen_station.py place`) [구현·실기 1회] | DONE | 3 mm 물러나 펜 쥔 채 → 1번 다시 → ERROR (E7) | `writing` |
 | **DONE** | `write_done(true)`, 작업 기록(로그 JSON) 저장. 붓펜 횟수 +1은 HMI가 함 | IDLE | — | `writing`→`idle` |

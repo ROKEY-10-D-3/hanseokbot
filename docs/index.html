@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#151515,#ece9e2);--sub:light-dark(#5b5b5b,#a9a59c);--line:light-dark(#e2e0db,#2c2b29);--panel:light-dark(#f4f3f0,#1c1b1a);--red:light-dark(#c8102e,#ff5a6e);--blue:light-dark(#24407a,#8fb0ff);--ok:light-dark(#1d6b3a,#6fd39a);--warn:light-dark(#8a5a00,#f0c060)}
+:root{color-scheme:light;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#151515,#ece9e2);--sub:light-dark(#5b5b5b,#a9a59c);--line:light-dark(#e2e0db,#2c2b29);--panel:light-dark(#f4f3f0,#1c1b1a);--red:light-dark(#c8102e,#ff5a6e);--blue:light-dark(#24407a,#8fb0ff);--ok:light-dark(#1d6b3a,#6fd39a);--warn:light-dark(#8a5a00,#f0c060)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:64px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
@@ -86,10 +86,10 @@ footer{font-size:13px;color:var(--sub)}
 <div class="kpis">
 <div class="kpi"><b>+0.22 → <em>+0.03</em> mm</b><span>명령보다 더 눌린 깊이 (획 가운데 중앙, 12/13 채택)</span></div>
 <div class="kpi"><b>672 → <em>772</em>자</b><span>지금 쓸 수 있는 글자 (채택 smooth_v16, 12/15) · 일상 단어(드라마·영화 대사)를 통째로 쓸 수 있는 비율 88.2 → 97.6%</span></div>
-<div class="kpi"><b>772 / <em>772</em></b><span>한글 자동 검사 통과 · 오류 0자, v16 실기 확인 전</span></div>
+<div class="kpi"><b>772 / <em>772</em></b><span>한글 자동 검사 통과 · 오류 0자, 실기는 일부 글자만</span></div>
 <div class="kpi"><b><em>0.986799</em></b><span>smooth_v16 형상 IoU · 원본 폰트와 경로를 비교한 오프라인 수치</span></div>
 </div>
-<p class="small" style="margin-top:12px">기준: 2026-12-15. 숫자의 원본은 <a href="PERF_LOG.md">PERF_LOG.md</a>(구역별 마지막 '채택' 줄)입니다. 이 페이지와 다르면 PERF_LOG가 맞습니다.</p>
+<p class="small" style="margin-top:12px">기준: 2026-12-17. 숫자의 원본은 <a href="PERF_LOG.md">PERF_LOG.md</a>(구역별 마지막 '채택' 줄)입니다. 이 페이지와 다르면 PERF_LOG가 맞습니다.</p>
 </div></header>
 
 <section class="band alt" id="why"><div class="wrap">
@@ -118,7 +118,7 @@ footer{font-size:13px;color:var(--sub)}
 </div></section>
 
 <section class="band alt" id="now"><div class="wrap">
-<h2>진행 상황 (12/15)</h2>
+<h2>진행 상황 (12/17)</h2>
 <div class="grid2">
 <div>
 <h3>확인된 범위</h3>
@@ -127,14 +127,14 @@ footer{font-size:13px;color:var(--sub)}
 <li>12/15 기울여 잡기 붓펜 길이 실측, 붓 0점은 글씨가 흐려 실기로 조절(값은 <code>ros2_ws/config/workspace.json</code> <code>pen_zero.pen_length_mm</code>·<code>pen_zero.offset_mm</code>). 세로획 끝처리 기본은 D1 현침으로 바꿨습니다(12/14 D2는 <code>--end hold</code>).</li>
 <li>로봇 노드 <code>hanseokbot_node</code>로 HMI 요청 → 붓펜 뽑기 → 쓰기 → 꽂기를 잇습니다(가상 완료, <b>실기 테스트 중</b>). 12/15 실기에서 글씨는 잘 썼고, 관리자 잠금과 정지 처리를 수정했습니다. 돌려 꽂기 반복 성공과 정지 처리는 실기 재확인이 필요합니다.</li>
 <li>시작 깊이 경사 0.5 + 6 mm/s로 깊이 오차 +0.03 mm (12/13 실기)</li>
-<li>손끝 위치 로그 비교·사진 채점 도구 (오프라인)</li><li>관람객 웹과 PyQt 관리자 화면을 통합했습니다. 초상화는 가상 허공 시험까지 확인했습니다.</li>
+<li>손끝 위치 로그 비교·사진 채점 도구 (오프라인)</li><li>관람객 웹과 PyQt 관리자 화면을 통합했습니다. 초상화는 12/16 실기에서 92획을 끝까지 그렸습니다(부드러운 이동). 멈춤 없이 잇기는 실기 전입니다.</li>
 </ul>
 </div>
 <div>
 <h3>남은 것</h3>
 <ul>
-<li>새 그립의 붓펜 길이·영점과 깊이 초과 원인을 확인한 뒤 <a href="../glyph_data/outputs/smooth_v16/RESULTS.md">smooth_v16</a> 시연 문구를 실물과 대조합니다.</li>
-<li>HMI 요청부터 실제 글씨 완성·실패·복귀까지 확인하고, 초상화의 로봇 수신 연결과 종이 시험은 구분합니다.</li>
+<li>새 그립의 붓펜 길이·붓 0점과 깊이 초과 원인을 확인한 뒤 <a href="../glyph_data/outputs/smooth_v16/RESULTS.md">smooth_v16</a> 시연 문구를 실물과 대조합니다.</li>
+<li>HMI 요청부터 실제 글씨 완성·실패·복귀까지 확인합니다. 초상화는 멈춤 없이 잇기를 실기로 확인합니다.</li>
 <li>BRD 목표는 이름 3자 제작 10회 평균 120초 이내입니다. 18칸은 배치 한도입니다.</li>
 <li>붓끝 갈라짐(삐침 톱니), ㅇ의 6자 모양, 최대 깊이 2.31 &gt; 한계 2.2</li>
 </ul>
@@ -142,8 +142,8 @@ footer{font-size:13px;color:var(--sub)}
 </div>
 <div class="tw" style="margin-top:14px"><table>
 <tr><th>구역</th><th>지금 쓰는 것 (채택)</th><th>최신 후보</th></tr>
-<tr><td>글자 데이터</td><td>smooth_v16 · 772자(<a href="../glyph_data/outputs/smooth_v16/RESULTS.md">결과</a> · <a href="../glyph_data/outputs/smooth_v15/RESULTS.md">글자 범위</a>) · 오류 0 / 검토 0 / 통과 772 (12/16 검사기, 벤 예외) · 표준 획순 일치 653/653 + 새 100/100 · 시연 45자 자동 통과 · 실기 전</td><td>— (남은 것: ㄱ 모서리 떨림은 로봇 경로 쪽)</td></tr>
-<tr><td>로봇 움직임</td><td>등속 요청(속도 <code>ros2_ws/config/options.json</code> <code>write_text.speed</code>) + 시작 깊이 경사 0.5, 세로획 끝 D1 현침(<code>needle_mm</code>), 측정표 깊이 0~2.2 mm(누름 한계 검사는 지금 없음), 칸 25 mm</td><td>경로 v2 B2~B5 (<a href="2026-12-13/PATH_V2_PLAN.md">계획</a>)</td></tr>
+<tr><td>글자 데이터</td><td>smooth_v16 · 772자(<a href="../glyph_data/outputs/smooth_v16/RESULTS.md">결과</a> · <a href="../glyph_data/outputs/smooth_v15/RESULTS.md">글자 범위</a>) · 오류 0 / 검토 0 / 통과 772 (12/16 검사기, 벤 예외) · 표준 획순 일치 653/653 + 새 100/100 · 시연 45자 자동 통과 · 실기는 12/15 일부 글자</td><td>— (남은 것: ㄱ 모서리 떨림은 로봇 경로 쪽)</td></tr>
+<tr><td>로봇 움직임</td><td>등속 요청(속도 <code>ros2_ws/config/options.json</code> <code>write_text.speed</code>) + 시작 깊이 경사 0.5, 세로획 끝 D1 현침(<code>needle_mm</code>), 측정표 깊이(가장 가는 획 <code>depth_min</code>, 최대 2.2 mm. 누름 한계 검사는 지금 없음), 칸 25 mm</td><td>경로 v2 B2~B5 (<a href="2026-12-13/PATH_V2_PLAN.md">계획</a>)</td></tr>
 <tr><td>굵기 측정표</td><td>쓰는 표는 <code>ros2_ws/config/robot.yaml</code> <code>writing.lut</code> (12/15 현재 20 mm/s로 잰 표)</td><td>글씨 속도로 다시 잴지 결정 전</td></tr>
 </table></div>
 <h3 style="margin-top:22px">일정</h3>
@@ -165,17 +165,17 @@ footer{font-size:13px;color:var(--sub)}
 <p>저장소 루트에서 실행합니다. 로봇 브링업은 <code>sodreal</code>(실기)·<code>sodvir</code>(가상). 가상 모드에서는 힘·접촉이 생기지 않으므로 힘 관련 동작은 실기로만 확인합니다.</p>
 <ol class="steps">
 <li><b>붓펜 넣기·빼기</b> — <code>python3 ros2_ws/tools/gripper.py open</code> / <code>close</code><br><span class="small">디지털 출력 → 펜던트 그리퍼 프로그램 (50·5 mm)</span></li>
-<li><b>종이 평면 재기</b> — <code>calibrate.py workspace</code> (붓펜 <b>없이</b> 그리퍼 손끝으로)<br><span class="small">평면 RMS 0.014 mm. 붓펜을 쥔 채 <code>calibrate.py check</code> 금지(펜이 종이를 찌름)</span></li>
+<li><b>종이 평면 재기</b> — <code>calibrate.py workspace</code> (붓펜 <b>없이</b> 그리퍼 손끝으로)<br><span class="small">평면 RMS 12/12 0.014, 12/16 0.053 mm. 붓펜을 쥔 채 <code>calibrate.py check</code> 금지(펜이 종이를 찌름)</span></li>
 <li><b>붓펜 길이·0점 확인</b> — <code>calibrate.py pen --touch</code> / <code>zero</code><br><span class="small">30° 그립 실측(12/15). 현재 값은 <code>ros2_ws/config/workspace.json</code> <code>pen_zero.pen_length_mm</code>·<code>pen_zero.offset_mm</code> (바뀔 수 있어 파일에서 확인). 89.7 mm·−1.1 mm는 예전 수직 그립 기록입니다. 누름 한계 검사는 빠져 있습니다(#33).</span></li>
 <li><b>배치 미리 보기</b> — <code>write_text.py "문장" --plan</code><br><span class="small">로봇 안 움직임. 배치·점 간격·글자별 검사 판정만 출력</span></li>
-<li><b>글씨 쓰기</b> — <code>write_text.py "문장" --warmup</code><br><span class="small">선택한 길들이기 선은 쓰기 영역 안에 표시(기본 1개) → 칸 25 mm, 6칸 × 3줄. 후보 데이터는 <code>--glyphs glyph_data/outputs/&lt;실행&gt;/glyphData_best.json</code></span></li>
+<li><b>글씨 쓰기</b> — <code>write_text.py "문장" --warmup</code><br><span class="small">길들이기 선은 왼쪽 연습지에 1개(<code>robot.yaml</code> <code>warmup_pad</code>) → 칸 25 mm, 6칸 × 3줄. 후보 데이터는 <code>--glyphs glyph_data/outputs/&lt;실행&gt;/glyphData_best.json</code></span></li>
 <li><b>결과 재기 (오프라인)</b> — <code>compare_log.py ros2_ws/logs/write_&lt;시각&gt;.csv</code> · <code>ros2_ws/tools/score_photo.py</code><br><span class="small">명령보다 더 눌린 깊이·하강 속도·xy 이탈 / 사진을 조선궁서체와 겹쳐 IoU</span></li>
 </ol>
 <div class="tw" style="margin-top:14px"><table>
 <tr><th>기본값 (write_text.py)</th><th>값</th><th>왜</th></tr>
 <tr><td>글자 데이터</td><td>smooth_v16 (<code>glyph_data/data/adopted.json</code>)</td><td>채택안. 후보는 <code>--glyphs</code>로</td></tr>
 <tr><td>붓펜 잡기</td><td>기울여 깊게 잡기: 그리퍼 30° (자세 90 150 90), 잡는 손끝 z <code>robot.yaml</code> <code>tilt_grip.grip_z_mm</code>, 손끝 아래 길이는 실측(<code>pen_zero.pen_length_mm</code>). 붓펜은 수직 그대로. 쓸 때마다 뽑고 꽂음(노드 파라미터 <code>place_after_job</code> 기본 켬, 끄려면 <code>--ros-args -p place_after_job:=false</code>)</td><td>위쪽을 수직으로 잡으면 붓펜이 밀림 (12/14 ②④). 12/15 모든 스크립트 기본, 예전 방식 <code>--vertical</code></td></tr>
-<tr><td>획 속도</td><td>등속 요청, 값은 <code>options.json</code> <code>write_text.speed</code>·<code>acc</code></td><td>느린 쪽이 더 고움 (12/13 ⑫, 사용자 결정)</td></tr>
+<tr><td>획 속도</td><td>등속 요청, 값은 <code>options.json</code> <code>write_text.speed</code>·<code>acc</code></td><td>12/13에는 느린 쪽이 더 고와 6, 12/17에 10으로 올림(사용자 결정, 멈춤 없이 잇기와 함께 쓴 실기 전)</td></tr>
 <tr><td>시작 깊이 경사</td><td>0.5 (진입 = 첫 먹 높이 위 0.5 mm)</td><td>닿는 순간 꽂힘 방지, 깊이 오차 +0.03 mm</td></tr>
 <tr><td>굵기 → 깊이</td><td>측정표 <code>writing.lut</code> (20 mm/s로 잰 표), 깊이 0~2.2 mm</td><td>깊으면 붓펜이 기울어짐</td></tr>
 <tr><td>재분할</td><td><code>options.json</code> <code>write_text.resample</code> (구간 1.05 mm 이상)</td><td>1 mm 미만 구간이면 로봇이 등속 거부 (12/13 ⑤)</td></tr>
@@ -192,7 +192,7 @@ footer{font-size:13px;color:var(--sub)}
 <h3>글자 데이터 (672자 → 12/15부터 772자, 검사 오류 글자 수 ↓ / 통과 ↑)</h3>
 <div class="tw"><table>
 <tr><th>버전</th><th>무엇을 바꿨나</th><th>오류 / 통과</th><th>IoU</th><th>상태</th></tr>
-<tr class="cur"><td><span class="best">★</span> smooth_v16</td><td>smooth_v15의 획 개수·순서·방향 그대로, 위치·폭을 폰트에 맞춤(v3 내접원 중심선 + 점 조정) · 획 경계·시작점 바로잡음(급 됩 협 봇 궁 최 등)</td><td><b>0 / 772</b> (12/16 벤 예외)</td><td><b>0.986799</b></td><td><b>채택</b> (12/15, 실기 전) · <a href="../glyph_data/outputs/smooth_v16/RESULTS.md">결과</a></td></tr>
+<tr class="cur"><td><span class="best">★</span> smooth_v16</td><td>smooth_v15의 획 개수·순서·방향 그대로, 위치·폭을 폰트에 맞춤(v3 내접원 중심선 + 점 조정) · 획 경계·시작점 바로잡음(급 됩 협 봇 궁 최 등)</td><td><b>0 / 772</b> (12/16 벤 예외)</td><td><b>0.986799</b></td><td><b>채택</b> (12/15, 실기는 일부 글자) · <a href="../glyph_data/outputs/smooth_v16/RESULTS.md">결과</a></td></tr>
 <tr><td>smooth_v15</td><td>smooth_v14 + 자주 쓰는 글자 100자(일상 단어 빈도 상위, 82자 자동 · 18자 손 편집 · 7자 ㅅ 머리 규칙) → 772자</td><td><b>1 / 771</b></td><td>0.959679 (새 100자 평균 0.958)</td><td>이전 채택 (12/15) · <a href="../glyph_data/outputs/smooth_v15/RESULTS.md">결과</a></td></tr>
 <tr><td>smooth_v14</td><td>smooth_v13 + 웃 받침 ㅅ을 것처럼(혹 = 삐침 머리, 파임은 삐침 중간에서) · 검토 0</td><td><b>1 / 671</b></td><td>0.95990 (형상 기준 0.96008 미달)</td><td>이전 채택 (12/14) · <a href="../glyph_data/outputs/smooth_v14/RESULTS.md">결과</a></td></tr>
 <tr><td>smooth_v13</td><td>smooth_v12 + ㅅ·ㅈ·ㅊ 머리를 삐침 앞으로 20자 · 기둥/받침 ㄱ·겹받침·ㅁ·ㅂ·ㅇ 등 손 편집 28자 (표준 획순 일치 653/653)</td><td><b>1 / 670</b></td><td>0.95990 (형상 기준 0.96008 미달)</td><td>이전 채택 (12/14) · <a href="2026-12-14/V13_SUMMARY.html">정리</a></td></tr>
@@ -218,10 +218,12 @@ footer{font-size:13px;color:var(--sub)}
 <div class="tw"><table>
 <tr><th>시점</th><th>방식</th><th>결과</th><th>상태</th></tr>
 <tr><td>다음</td><td>새 그립으로 역입과 절 검토</td><td>기준선 확인, 모서리 미해결</td><td><a href="2026-12-15/TROUBLESHOOTING.md">검증 계획</a></td></tr>
-<tr class="cur"><td>12/15</td><td>세로획 끝처리 D1 현침 (끝 8 mm에서 깊이를 0까지)</td><td>노드·CLI 비교 시험 같음, 실기 판정 전</td><td>기본값 (사용자 결정)</td></tr>
+<tr class="cur"><td>12/17</td><td><span class="best">★</span> 글씨 획 속도 10 mm/s + 멈춤 없이 잇기</td><td>따로따로만 실기 1회씩(‘강물’ 70.4 → 53.1초, ‘은하수’ 60.4 → 46.8초). 10 mm/s에서 최대 깊이 2.40 mm(한계 2.2)</td><td><b>채택</b> (사용자 결정, 함께 쓴 실기 전)</td></tr>
+<tr class="cur"><td>12/16</td><td>초상화 16 mm/s, 가장 가는 선 0.90 mm, 멈춤 없이 잇기</td><td>92획 실기 270초(부드러운 이동). 잇기는 가상 258.5 → 201.6초</td><td><b>채택</b> (잇기는 실기 전)</td></tr>
+<tr class="cur"><td>12/15</td><td>세로획 끝처리 D1 현침 (끝 8 mm에서 깊이를 0까지)</td><td>노드·CLI 비교 시험 같음. 기울여 잡은 뒤 끝 갈고리 없어짐(사용자 실기 확인)</td><td>기본값 (사용자 결정)</td></tr>
 <tr class="cur"><td>12/15</td><td>그리퍼 30° 기울여 깊게 잡기</td><td>펜은 수직, 길이·0점 실측(<code>workspace.json</code> <code>pen_zero</code>)</td><td>기본값</td></tr>
 <tr><td>12/14</td><td>세로획 D2 끝처리 0.8</td><td>기존 그립에서 ‘사’ 기둥 끝 갈고리 개선</td><td>이전 (<code>--end hold</code>)</td></tr>
-<tr class="cur"><td>12/13 저녁</td><td><span class="best">★</span> 6 mm/s 등속 + 시작 깊이 경사 0.5</td><td>깊이 오차 +0.22 → +0.03 mm, 하강 19 → 5.5 mm/s, 4글자 획 22 → 54 s</td><td><b>채택</b></td></tr>
+<tr><td>12/13 저녁</td><td>6 mm/s 등속 + 시작 깊이 경사 0.5</td><td>깊이 오차 +0.22 → +0.03 mm, 하강 19 → 5.5 mm/s, 4글자 획 22 → 54초</td><td>이전 (속도). 시작 깊이 경사는 유지</td></tr>
 <tr><td>12/13 오후</td><td>비스듬한 진입(<code>--land-mm</code>) · 역입(<code>--reverse-mm</code>)</td><td>바늘 꼬리 / 둥근 공, 깊이 오차 악화</td><td>기각</td></tr>
 <tr><td>12/13 오전</td><td>20 mm/s, 최대 깊이 2.2 mm</td><td>40 mm/s의 떨림·반동 줄임</td><td>이전</td></tr>
 <tr><td>12/13 오전</td><td>재분할 구간 1.05 mm 이상</td><td>9~10 → 중앙 26.5 mm/s (등속 거부 해결)</td><td>유지</td></tr>
@@ -276,13 +278,13 @@ footer{font-size:13px;color:var(--sub)}
 <figure><img src="../brush_lut/data/2026-12-13_v20/lut.png" alt="20 mm/s 측정표" loading="lazy"><figcaption>채택 측정표 (20 mm/s): 깊이 0~2.2 → 굵기 0.52~2.01 mm</figcaption></figure>
 <figure><img src="../glyph_data/outputs/stroke_fix_v1/demo45.png" alt="시연 45자" loading="lazy"><figcaption>시연 글자 45자 획순 확인</figcaption></figure>
 </div>
-<p class="small">실기 사진(종이에 쓴 결과)은 아직 저장소에 없습니다. 발표용으로 고른 사진을 <code>docs/img/</code>에 넣고 여기에 추가합니다.</p>
+<p class="small">실기 사진: <a href="2026-12-16/img/real_gangmul_compare.jpg">‘강물’ 이동 방식 비교</a> · <a href="2026-12-16/img/real_eunhasu_speed.jpg">‘은하수’ 획 속도 비교</a> (12/16).</p>
 </div></section>
 
 
 <section class="band" id="research"><div class="wrap">
 <h2>연구와 다음 단계: 붓 기울임·비틀기·속도 리듬</h2>
-<p>지금은 깊이로만 굵기를 내고, 붓펜은 수직, 속도는 6 mm/s 등속입니다. 서예가처럼 기울이고 돌리고 속도를 바꾸는 연구가 있는지, 우리 장비로 가능한지 조사했습니다(12/14, 실기 확인 전).</p>
+<p>지금은 깊이로만 굵기를 내고, 붓펜은 수직, 속도는 한 획 안에서 일정합니다. 서예가처럼 기울이고 돌리고 속도를 바꾸는 연구가 있는지, 우리 장비로 가능한지 조사했습니다(12/14, 실기 확인 전).</p>
 <div class="grid3">
 <div class="card"><h3>기울임</h3><p class="sub"><b>가능.</b> M0609는 6축이라 손목 자세를 바꿀 수 있음. 먼저 붓끝 TCP 보정, 깊이 × 기울기 × 방향 측정표, 간섭 점검. 근거: CCD-BSM 2023(0~10°), Hsu 2023</p></div>
 <div class="card"><h3>속도 리듬</h3><p class="sub"><b>지금 방식으로는 불가.</b> movesx는 속도 하나. 대안 amovel 연쇄·servol_stream(추종 확인 필요). 근거: CalliSense 2025(교사는 중간 빠르고 양 끝 느림)</p></div>
@@ -374,6 +376,8 @@ footer{font-size:13px;color:var(--sub)}
 <tr><th>무엇</th><th>저장소</th></tr>
 <tr><td>개요·구조·커밋 규칙</td><td><a href="../README.md">README.md</a></td></tr>
 <tr><td>진행 상황·다음 작업</td><td><a href="STATUS.md">STATUS.md</a></td></tr>
+<tr><td><b>기능·기법·성능 총정리</b> (12/17, 초기·중간·최종 비교)</td><td><a href="2026-12-17/FEATURES_PERFORMANCE.html">FEATURES_PERFORMANCE.html</a></td></tr>
+<tr><td><b>발표 플로차트 7장·발표 순서·명칭</b> (12/17)</td><td><a href="2026-12-17/PRESENTATION_FLOW.html">PRESENTATION_FLOW.html</a></td></tr>
 <tr><td>측정값 변화 (숫자 원본)</td><td><a href="PERF_LOG.md">PERF_LOG.md</a></td></tr>
 <tr><td>개발 과정 한눈에 (12/13 기준 기록)</td><td><a href="DEV_OVERVIEW.html">DEV_OVERVIEW.html</a></td></tr>
 <tr><td>시스템 아키텍처·기술 스택·토픽</td><td><a href="ARCHITECTURE.html">ARCHITECTURE.html</a></td></tr>
