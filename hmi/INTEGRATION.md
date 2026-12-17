@@ -29,7 +29,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 | 4 | 붓펜 교체 기준 횟수 X [각주 2] | `static/js/config.js:63` | `null` (미정) | 붓펜 실험 후 |
 | 5 | 종이·글자 칸 [각주 4] | `static/js/config.js:49` `PAPER` | **A5 210×148, 여백 25(12/15 20 → 25), 칸 25 mm → 최대 18칸(띄어쓰기 포함)**. `static/layout.json`(`ros2_ws/tools/export_layout.py`가 robot.yaml로 만듦)이 있으면 그 값 우선. `MAX_CHARS`(:70)는 더 줄일 때만 | 로봇 `robot.yaml` `writing.cell_mm`·`paper`와 같게 |
 | 5-1 | 정지 서비스 | `static/js/config.js:41` `STOP_SERVICE` | `/dsr01/dsr_controller2/motion/move_stop`, `stop_mode: 1` | 로봇 PC에서 `ros2 interface show`로 확인 |
-| 6 | 쓸 수 없는 글자 [각주 1] | `static/available_chars.json`·`static/blocked_chars.json`(생성 파일, `glyph_data/scripts/export_available_chars.py`·`export_blocked_chars.py`) + PyQt `콘텐츠 > 예외 글자`(DB) | 쓸 수 있는 글자·채택안·막은 글자는 두 파일의 `adopted`·`count`·`chars` 참고 (12/15 smooth_v16) | 채택안이 바뀌면 두 스크립트 다시 실행 (README '쓸 수 없는 글자 막기') |
+| 6 | 쓸 수 없는 글자 [각주 1] | `static/available_chars.json`·`static/blocked_chars.json`(생성 파일, `glyph_data/scripts/export_available_chars.py`·`export_blocked_chars.py`) + PyQt `콘텐츠 > 예외 글자`(DB) | 쓸 수 있는 글자·채택안·막은 글자는 두 파일의 `adopted`·`count`·`chars` 참고 (12/17 smooth_v17) | 채택안이 바뀌면 두 스크립트 다시 실행 (README '쓸 수 없는 글자 막기') |
 | 7 | 보내는 글자 형식 확인 | `static/js/screens/writing.js:113` | String에 한글 그대로 | 로봇 노드 담당 |
 | 8 | (선택) 관리자 비밀번호 | `static/js/config.js:60` | `admin` | 운영 전 |
 | 9 | (선택) 작성 타임아웃 | `static/js/config.js` `WRITE_TIMEOUT_MS` | 0 = 끔 (12/15 사용자 결정) | 켜려면 ms로 (예전 5분). 쓸 때마다 집기·꽂기·꽂기 복구 시간까지 넉넉히 |

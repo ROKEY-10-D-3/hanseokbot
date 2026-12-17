@@ -21,7 +21,7 @@ canvas{width:100%;aspect-ratio:1;display:block;border:1px solid var(--line);bord
 .none{color:var(--mut)}
 </style></head><body><main>
 <h1>v16 · v17 글자 비교</h1>
-<p class="sub">v17은 ㄹ 받침 8자의 모음 기둥을 ㄹ 위에서 끊은 후보입니다. 채택 전이고, 종이에 써 보기 전입니다.</p>
+<p class="sub">v17은 ㄹ 받침 8자의 모음 기둥을 ㄹ 위에서 끊은 버전입니다(12/17 채택). 고친 8자는 종이에 써 보기 전입니다.</p>
 <div class="bar">
  <input id="t" type="text" aria-label="볼 글자" value="/*CHANGED*/">
  <button class="main" id="play">쓰는 순서 보기</button>

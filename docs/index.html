@@ -85,9 +85,9 @@ footer{font-size:13px;color:var(--sub)}
 </table></div>
 <div class="kpis">
 <div class="kpi"><b>+0.22 → <em>+0.03</em> mm</b><span>명령보다 더 눌린 깊이 (획 가운데 중앙, 12/13 채택)</span></div>
-<div class="kpi"><b>672 → <em>772</em>자</b><span>지금 쓸 수 있는 글자 (채택 smooth_v16, 12/15) · 일상 단어(드라마·영화 대사)를 통째로 쓸 수 있는 비율 88.2 → 97.6%</span></div>
+<div class="kpi"><b>672 → <em>772</em>자</b><span>지금 쓸 수 있는 글자 (채택 smooth_v17, 12/17) · 일상 단어(드라마·영화 대사)를 통째로 쓸 수 있는 비율 88.2 → 97.6%</span></div>
 <div class="kpi"><b>772 / <em>772</em></b><span>한글 자동 검사 통과 · 오류 0자, 실기는 일부 글자만</span></div>
-<div class="kpi"><b><em>0.986799</em></b><span>smooth_v16 형상 IoU · 원본 폰트와 경로를 비교한 오프라인 수치</span></div>
+<div class="kpi"><b><em>0.986766</em></b><span>smooth_v17 형상 IoU · 원본 폰트와 경로를 비교한 오프라인 수치</span></div>
 </div>
 <p class="small" style="margin-top:12px">기준: 2026-12-17. 숫자의 원본은 <a href="PERF_LOG.md">PERF_LOG.md</a>(구역별 마지막 '채택' 줄)입니다. 이 페이지와 다르면 PERF_LOG가 맞습니다.</p>
 </div></header>
@@ -133,7 +133,7 @@ footer{font-size:13px;color:var(--sub)}
 <div>
 <h3>남은 것</h3>
 <ul>
-<li>새 그립의 붓펜 길이·붓 0점과 깊이 초과 원인을 확인한 뒤 <a href="../glyph_data/outputs/smooth_v16/RESULTS.md">smooth_v16</a> 시연 문구를 실물과 대조합니다.</li>
+<li>새 그립의 붓펜 길이·붓 0점과 깊이 초과 원인을 확인한 뒤 <a href="../glyph_data/outputs/smooth_v17/RESULTS.md">smooth_v17</a> 시연 문구를 실물과 대조합니다.</li>
 <li>HMI 요청부터 실제 글씨 완성·실패·복귀까지 확인합니다. 초상화는 멈춤 없이 잇기를 실기로 확인합니다.</li>
 <li>BRD 목표는 이름 3자 제작 10회 평균 120초 이내입니다. 18칸은 배치 한도입니다.</li>
 <li>붓끝 갈라짐(삐침 톱니), ㅇ의 6자 모양, 최대 깊이 2.31 &gt; 한계 2.2</li>
@@ -142,7 +142,7 @@ footer{font-size:13px;color:var(--sub)}
 </div>
 <div class="tw" style="margin-top:14px"><table>
 <tr><th>구역</th><th>지금 쓰는 것 (채택)</th><th>최신 후보</th></tr>
-<tr><td>글자 데이터</td><td>smooth_v16 · 772자(<a href="../glyph_data/outputs/smooth_v16/RESULTS.md">결과</a> · <a href="../glyph_data/outputs/smooth_v15/RESULTS.md">글자 범위</a>) · 오류 0 / 검토 0 / 통과 772 (12/16 검사기, 벤 예외) · 표준 획순 일치 653/653 + 새 100/100 · 시연 45자 자동 통과 · 실기는 12/15 일부 글자</td><td>— (남은 것: ㄱ 모서리 떨림은 로봇 경로 쪽)</td></tr>
+<tr><td>글자 데이터</td><td>smooth_v17 · 772자(<a href="../glyph_data/outputs/smooth_v17/RESULTS.md">결과</a> · <a href="../glyph_data/outputs/smooth_v15/RESULTS.md">글자 범위</a>) · 오류 0 / 검토 0 / 통과 772 (12/16 검사기, 벤 예외) · 표준 획순 일치 653/653 + 새 100/100 · 시연 45자 자동 통과 · 실기는 12/15 일부 글자(v17에서 고친 8자는 실기 전)</td><td>— (남은 것: ㄱ 모서리 떨림은 로봇 경로 쪽)</td></tr>
 <tr><td>로봇 움직임</td><td>등속 요청(속도 <code>ros2_ws/config/options.json</code> <code>write_text.speed</code>) + 시작 깊이 경사 0.5, 세로획 끝 D1 현침(<code>needle_mm</code>), 측정표 깊이(가장 가는 획 <code>depth_min</code>, 최대 2.2 mm. 누름 한계 검사는 지금 없음), 칸 25 mm</td><td>경로 v2 B2~B5 (<a href="2026-12-13/PATH_V2_PLAN.md">계획</a>)</td></tr>
 <tr><td>굵기 측정표</td><td>쓰는 표는 <code>ros2_ws/config/robot.yaml</code> <code>writing.lut</code> (12/15 현재 20 mm/s로 잰 표)</td><td>글씨 속도로 다시 잴지 결정 전</td></tr>
 </table></div>
@@ -173,7 +173,7 @@ footer{font-size:13px;color:var(--sub)}
 </ol>
 <div class="tw" style="margin-top:14px"><table>
 <tr><th>기본값 (write_text.py)</th><th>값</th><th>왜</th></tr>
-<tr><td>글자 데이터</td><td>smooth_v16 (<code>glyph_data/data/adopted.json</code>)</td><td>채택안. 후보는 <code>--glyphs</code>로</td></tr>
+<tr><td>글자 데이터</td><td>smooth_v17 (<code>glyph_data/data/adopted.json</code>)</td><td>채택안. 후보는 <code>--glyphs</code>로</td></tr>
 <tr><td>붓펜 잡기</td><td>기울여 깊게 잡기: 그리퍼 30° (자세 90 150 90), 잡는 손끝 z <code>robot.yaml</code> <code>tilt_grip.grip_z_mm</code>, 손끝 아래 길이는 실측(<code>pen_zero.pen_length_mm</code>). 붓펜은 수직 그대로. 쓸 때마다 뽑고 꽂음(노드 파라미터 <code>place_after_job</code> 기본 켬, 끄려면 <code>--ros-args -p place_after_job:=false</code>)</td><td>위쪽을 수직으로 잡으면 붓펜이 밀림 (12/14 ②④). 12/15 모든 스크립트 기본, 예전 방식 <code>--vertical</code></td></tr>
 <tr><td>획 속도</td><td>등속 요청, 값은 <code>options.json</code> <code>write_text.speed</code>·<code>acc</code></td><td>12/13에는 느린 쪽이 더 고와 6, 12/17에 10으로 올림(사용자 결정, 멈춤 없이 잇기와 함께 쓴 실기 전)</td></tr>
 <tr><td>시작 깊이 경사</td><td>0.5 (진입 = 첫 먹 높이 위 0.5 mm)</td><td>닿는 순간 꽂힘 방지, 깊이 오차 +0.03 mm</td></tr>
@@ -192,8 +192,8 @@ footer{font-size:13px;color:var(--sub)}
 <h3>글자 데이터 (672자 → 12/15부터 772자, 검사 오류 글자 수 ↓ / 통과 ↑)</h3>
 <div class="tw"><table>
 <tr><th>버전</th><th>무엇을 바꿨나</th><th>오류 / 통과</th><th>IoU</th><th>상태</th></tr>
-<tr><td>smooth_v17</td><td>smooth_v16 + ㄹ 받침 8자(율 윌 월 률 될 달 활 훨)의 모음 기둥이 ㄹ 안까지 내려가던 것을 ㄹ 위에서 끊음, 나머지 764자는 같음</td><td>0 / 772</td><td>0.986766</td><td>후보 (12/17, 실기 전) · <a href="../glyph_data/outputs/smooth_v17/RESULTS.md">결과</a> · <a href="../glyph_data/outputs/smooth_v17/compare_v16_v17.html">비교</a></td></tr>
-<tr class="cur"><td><span class="best">★</span> smooth_v16</td><td>smooth_v15의 획 개수·순서·방향 그대로, 위치·폭을 폰트에 맞춤(v3 내접원 중심선 + 점 조정) · 획 경계·시작점 바로잡음(급 됩 협 봇 궁 최 등)</td><td><b>0 / 772</b> (12/16 벤 예외)</td><td><b>0.986799</b></td><td><b>채택</b> (12/15, 실기는 일부 글자) · <a href="../glyph_data/outputs/smooth_v16/RESULTS.md">결과</a></td></tr>
+<tr class="cur"><td>smooth_v17</td><td>smooth_v16 + ㄹ 받침 8자(율 윌 월 률 될 달 활 훨)의 모음 기둥이 ㄹ 안까지 내려가던 것을 ㄹ 위에서 끊음, 나머지 764자는 같음</td><td>0 / 772</td><td>0.986766</td><td><b>채택</b> (12/17, 고친 8자 실기 전) · <a href="../glyph_data/outputs/smooth_v17/RESULTS.md">결과</a> · <a href="../glyph_data/outputs/smooth_v17/compare_v16_v17.html">비교</a></td></tr>
+<tr><td><span class="best">★</span> smooth_v16</td><td>smooth_v15의 획 개수·순서·방향 그대로, 위치·폭을 폰트에 맞춤(v3 내접원 중심선 + 점 조정) · 획 경계·시작점 바로잡음(급 됩 협 봇 궁 최 등)</td><td><b>0 / 772</b> (12/16 벤 예외)</td><td><b>0.986799</b></td><td>이전 채택 (12/15, 실기는 일부 글자) · <a href="../glyph_data/outputs/smooth_v16/RESULTS.md">결과</a></td></tr>
 <tr><td>smooth_v15</td><td>smooth_v14 + 자주 쓰는 글자 100자(일상 단어 빈도 상위, 82자 자동 · 18자 손 편집 · 7자 ㅅ 머리 규칙) → 772자</td><td><b>1 / 771</b></td><td>0.959679 (새 100자 평균 0.958)</td><td>이전 채택 (12/15) · <a href="../glyph_data/outputs/smooth_v15/RESULTS.md">결과</a></td></tr>
 <tr><td>smooth_v14</td><td>smooth_v13 + 웃 받침 ㅅ을 것처럼(혹 = 삐침 머리, 파임은 삐침 중간에서) · 검토 0</td><td><b>1 / 671</b></td><td>0.95990 (형상 기준 0.96008 미달)</td><td>이전 채택 (12/14) · <a href="../glyph_data/outputs/smooth_v14/RESULTS.md">결과</a></td></tr>
 <tr><td>smooth_v13</td><td>smooth_v12 + ㅅ·ㅈ·ㅊ 머리를 삐침 앞으로 20자 · 기둥/받침 ㄱ·겹받침·ㅁ·ㅂ·ㅇ 등 손 편집 28자 (표준 획순 일치 653/653)</td><td><b>1 / 670</b></td><td>0.95990 (형상 기준 0.96008 미달)</td><td>이전 채택 (12/14) · <a href="2026-12-14/V13_SUMMARY.html">정리</a></td></tr>
