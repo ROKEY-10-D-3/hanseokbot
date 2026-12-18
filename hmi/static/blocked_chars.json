@@ -1,8 +1,8 @@
 {
  "note": "로봇 글자 데이터는 있지만 자동 검사기가 오류로 본 글자(획 수·방향이 틀림). HMI가 \"아직 쓸 수 없는 글자\"로 막는다. review는 사람이 봐야 하는 글자로 막지 않는다. glyph_data/scripts/export_blocked_chars.py가 만든 파일이니 직접 고치지 말 것. 현장에서 손으로 막을 글자는 관리자 문구 관리 > 예외 글자(DB)에.",
- "adopted": "smooth_v17 (smooth_v16 + ㄹ 받침 8자의 모음 기둥을 ㄹ 위에서 끊음, 772자)",
- "source": "glyph_data/outputs/smooth_v17/scores/smooth_v17.csv",
- "source_sha256": "be6ee475a91545bbb480c1bd53404fd4df8df8b1eb4ae1519835345baa8905b3",
+ "adopted": "smooth_v18 (smooth_v17 + ㄹ 받침 61자 기둥 끝 통일 + ㅌ 모양 통일, 772자)",
+ "source": "glyph_data/outputs/smooth_v18/scores/smooth_v18.csv",
+ "source_sha256": "ed21bd41ce4afce38c29ae859141ca3297845b1cf82b3f533b58a88493ff4c67",
  "count": 0,
  "chars": "",
  "reasons": {},

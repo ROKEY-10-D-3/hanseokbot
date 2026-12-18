@@ -1,10 +1,10 @@
 {
   "note": "현재 채택안. 교체할 때 이 파일을 고치고 scripts/demo_status.py로 docs/DEMO_GLYPHS.md를, scripts/export_available_chars.py로 hmi/static/available_chars.json을, scripts/export_blocked_chars.py로 hmi/static/blocked_chars.json을 다시 만든다.",
-  "name": "smooth_v17 (smooth_v16 + ㄹ 받침 8자의 모음 기둥을 ㄹ 위에서 끊음, 772자)",
+  "name": "smooth_v18 (smooth_v17 + ㄹ 받침 61자 기둥 끝 통일 + ㅌ 모양 통일, 772자)",
   "reference": "data/references/hanseokbot-best-ext.strokes.json",
-  "glyphs": "outputs/smooth_v17/glyphData_best_hangul.json",
-  "robot_glyphs": "outputs/smooth_v17/glyphData_best.json",
-  "scores": "outputs/smooth_v17/scores/smooth_v17.csv",
-  "previous": "smooth_v16 (outputs/smooth_v16/glyphData_best.json, 71b73ce)",
-  "commit": "98aed33"
+  "glyphs": "outputs/smooth_v18/glyphData_best_hangul.json",
+  "robot_glyphs": "outputs/smooth_v18/glyphData_best.json",
+  "scores": "outputs/smooth_v18/scores/smooth_v18.csv",
+  "previous": "smooth_v17 (outputs/smooth_v17/glyphData_best.json, 98aed33)",
+  "commit": "06fa644"
 }

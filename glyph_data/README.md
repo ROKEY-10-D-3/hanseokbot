@@ -20,13 +20,13 @@
 | 획 나누기·순서·방향 | 한글 획순 규칙 — 채택 레퍼런스 + 자동 검사 + 시연 글자 육안 확인 |
 | 누름 깊이, 속도 | glyph_data 밖 — LUT는 brush_lut, 등속 실행은 ros2_ws |
 
-현재 채택안은 [smooth_v17](outputs/smooth_v17/RESULTS.md)입니다. 2026-12-16 검사기 기준 한글 772자 모두 자동 검사 통과(오류 0, 검토 0, 벤은 폰트 모양 예외)이며 평균 IoU는 0.986766입니다. 시연 후보 45자는 자동 검사 오류·검토가 없으며 실기 확인은 남아 있습니다. 파일 경로는 [data/adopted.json](data/adopted.json), 수치는 [성능 기록](../docs/PERF_LOG.md)에서 확인합니다.
+현재 채택안은 [smooth_v18](outputs/smooth_v18/RESULTS.md)입니다. 2026-12-16 검사기 기준 한글 772자 모두 자동 검사 통과(오류 0, 검토 0, 벤은 폰트 모양 예외)이며 평균 IoU는 0.986714입니다. 시연 후보 45자는 자동 검사 오류·검토가 없으며 실기 확인은 남아 있습니다. 파일 경로는 [data/adopted.json](data/adopted.json), 수치는 [성능 기록](../docs/PERF_LOG.md)에서 확인합니다.
 이전 획 수정 과정은 [docs/STROKE_FIX_NOTES.md](docs/STROKE_FIX_NOTES.md)에 정리했습니다.
 
 ### 최종으로 쓰는 파일 2개
 | 용도 | 파일 | 내용 |
 |---|---|---|
-| **로봇에 넣는 파일** | [`outputs/smooth_v17/glyphData_best.json`](outputs/smooth_v17/RESULTS.md) | 글자마다 획 목록. 획 순서 = 쓰는 순서, 획 안의 점 `[x, y, 폭]` 순서 = 붓이 지나가는 순서(1000/em, y 아래). 로봇(`ros2_ws/`)이 mm로 바꾸고 폭을 누름 깊이(`brush_lut/`)로 바꿔 씁니다. 한글 772자 + 숫자·자모. 이 파일에 없는 글자는 HMI가 막습니다 |
+| **로봇에 넣는 파일** | [`outputs/smooth_v18/glyphData_best.json`](outputs/smooth_v18/RESULTS.md) | 글자마다 획 목록. 획 순서 = 쓰는 순서, 획 안의 점 `[x, y, 폭]` 순서 = 붓이 지나가는 순서(1000/em, y 아래). 로봇(`ros2_ws/`)이 mm로 바꾸고 폭을 누름 깊이(`brush_lut/`)로 바꿔 씁니다. 한글 772자 + 숫자·자모. 이 파일에 없는 글자는 HMI가 막습니다 |
 | **Tegaki에 넣는 파일** | [`data/references/hanseokbot-best-ext.strokes.json`](data/references/README.md) | 기존 672자의 획 순서·경로만(폭 없음). Tegaki로 획 데이터를 **다시 만들 때만** `--reference-file`로 씁니다. 로봇은 읽지 않습니다 |
 
 로봇은 첫 번째 파일을 읽습니다. 두 번째 파일에는 v15에서 추가한 100자가 포함되지 않습니다. 새 글자의 생성·보정 과정은 [ext_v2 결과](outputs/ext_v2/RESULTS.md)를 참고하세요.
@@ -59,7 +59,8 @@ outputs/                실행 결과 (git에는 .md 문서와 점수 요약만)
   stroke_order_v2/      v1 + X4 ㄷㅌㄹ 가로획 고침 = 이전 채택안(12/12)
   smooth_v6~v14/        획 다듬기·자모 단위 다시 자르기 및 획순 보정 이력
   smooth_v15/           이전 채택안 (한글 772자, v14에 100자 추가)
-  smooth_v17/           현재 채택안 (v16 + ㄹ 받침 8자의 모음 기둥을 ㄹ 위에서 끊음)
+  smooth_v18/           현재 채택안 (v17 + ㄹ 받침 61자 기둥 끝 통일 + ㅌ 모양 통일)
+  smooth_v17/           이전 채택안 (v16 + ㄹ 받침 8자의 모음 기둥을 ㄹ 위에서 끊음)
   smooth_v16/           이전 채택안 (v15 획순 그대로, 위치·폭을 폰트에 맞춤)
   jamo_v1/              자모 단위 통일 조사 (설계: docs/JAMO_UNIFY_DESIGN.md)
 .archive/               원본 ZIP 보관 (git 제외)

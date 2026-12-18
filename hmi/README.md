@@ -130,7 +130,7 @@ hmi/
 
 | 무엇 | 파일 / 위치 | 만드는 법 | 지금 |
 |---|---|---|---|
-| ① 글자 데이터가 **없는** 글자 | `static/available_chars.json` (쓸 수 있는 글자 목록) | `cd glyph_data && python3 scripts/export_available_chars.py` | 파일의 `adopted`·`count` (12/17: smooth_v17, 772자) |
+| ① 글자 데이터가 **없는** 글자 | `static/available_chars.json` (쓸 수 있는 글자 목록) | `cd glyph_data && python3 scripts/export_available_chars.py` | 파일의 `adopted`·`count` (12/18: smooth_v18, 772자) |
 | ② 데이터는 있지만 **자동 검사기 오류**(획 수·방향 틀림) | `static/blocked_chars.json` | `cd glyph_data && python3 scripts/export_blocked_chars.py` (채택안의 검사 결과 CSV에서 `오류`만) | 파일의 `chars` (12/17 smooth_v17: 없음) |
 | ③ 현장에서 관리자가 손으로 막는 글자 | DB (PyQt `콘텐츠 > 예외 글자`) | PyQt 창에서 추가·삭제 | 비어 있음 |
 
