@@ -108,6 +108,44 @@ def run_tool(args):
     return subprocess.run([sys.executable, str(HERE / args[0])] + list(args[1:])).returncode
 
 
+def ensure_holding_pen(cfg, a, read=read_gap, run=run_tool, record=None):
+    """0점·붓펜 점검 전 (12/18): 붓펜을 쥐고 있지 않으면 거치대에서 집는다 (pen_station.py pick, 같은 잡기).
+    → True면 여기서 집은 것 (끝나면 다시 꽂아 로봇 노드가 아는 '거치대'와 맞춘다), False면 처음부터 쥐고 있었음.
+    폭을 못 읽으면 붓펜 상태 기록(pen_state.py)으로. 붓펜이 아닌 폭이면 멈춤."""
+    import pen_state as PST
+    record = record or PST.load
+    vert = ['--vertical'] if getattr(a, 'vertical', False) else []
+    st = grip_state(read(cfg), cfg)
+    if st == 'other':
+        raise SystemExit('그리퍼 폭이 붓펜도 빈 손도 아님 → 시작하지 않음 (눈으로 보고 정리: gripper.py open/close)')
+    if st == 'unknown':
+        rec = record()
+        print(f"그리퍼 폭을 읽지 못함 → 붓펜 상태 기록: {rec['state']} ({rec.get('time') or '-'} {rec.get('by') or ''})".rstrip())
+        if rec['state'] == 'held':
+            return False
+        if rec['state'] != 'empty':
+            raise SystemExit("붓펜이 어디 있는지 모름 → 관리자 창 '펜 들기'(거치대에 있을 때) 뒤 다시")
+    elif st == 'holding':
+        print('그리퍼가 붓펜을 쥐고 있음 → 그대로 시작')
+        return False
+    print('붓펜을 쥐고 있지 않음 → 거치대에서 집습니다: pen_station.py pick' + (' --vertical' if vert else ''))
+    if run(['pen_station.py', 'pick'] + vert) != 0:
+        raise SystemExit('붓펜 집기 실패 → 시작하지 않음 (거치대·붓펜을 보고 관리자 창 홈 이동)')
+    if grip_state(read(cfg), cfg) in ('open', 'closed_empty', 'other'):
+        raise SystemExit('집은 뒤에도 그리퍼에 붓펜이 없음 → 시작하지 않음')
+    return True
+
+
+def put_back_pen(a, picked, run=run_tool):
+    """ensure_holding_pen이 집었으면 다시 꽂는다 (처음 상태로)"""
+    if not picked:
+        return
+    vert = ['--vertical'] if getattr(a, 'vertical', False) else []
+    print('여기서 집은 붓펜을 다시 꽂습니다: pen_station.py place')
+    if run(['pen_station.py', 'place'] + vert) != 0:
+        print("⚠ 꽂기 실패 → 붓펜을 쥔 채일 수 있음. 관리자 창에서 '펜 꽂기' 또는 손으로 꽂은 뒤 홈 이동")
+
+
 def ensure_empty_gripper(cfg, a, read=read_gap, run=run_tool, ask_fn=input, record=None, save=None):
     """Before mapping: make sure the gripper holds nothing and is closed. Holding the pen → place it first (same grip
     as picked: --vertical passed on) → close → start. Open → close. Something else → stop. Width unreadable → the pen
@@ -469,6 +507,7 @@ def cmd_zero(ws, cfg, a):
     tmp = {**wsg, 'pen_zero': None}                    # offsets relative to the touch plane, grip's pen length
     print(f'{lo:+.1f} → {hi:+.1f} mm, {step:g} mm 간격 {len(offs)}줄 (왼쪽 위부터 오른쪽으로, 끝에서 아래 줄로)'
           + (f', {a.col}번째 칸부터' if a.col else ''))
+    picked = False if a.plan or getattr(a, 'skip_grip_check', False) else ensure_holding_pen(cfg, a)
     robot = None if a.plan else connect(cfg, g['ori'])  # same fingertip TCP; pen_z adds the grip's pen length
     drawn = []
     try:
@@ -500,6 +539,7 @@ def cmd_zero(ws, cfg, a):
     finally:
         if robot:
             robot.end()
+        put_back_pen(a, picked)
     if robot is None:
         return False
     if drawn:
@@ -573,6 +613,7 @@ def cmd_pen_check(ws, cfg, a):
     slots = W.zero_slots(w['size_mm'], m, z['pitch_mm'], z['line_mm'], len(offs))
     tmp = {**wsg, 'pen_zero': None}
     print(f'붓펜 교체 점검: 지금 0점 {cur:+.2f} mm. ① 1줄 {lo:+.1f} → {hi:+.1f} mm, {len(offs)}줄 (왼쪽 → 오른쪽)')
+    picked = False if a.plan or getattr(a, 'skip_grip_check', False) else ensure_holding_pen(cfg, a)
     robot = None if a.plan else connect(cfg, g['ori'])
     try:
         if robot:
@@ -632,6 +673,7 @@ def cmd_pen_check(ws, cfg, a):
     finally:
         if robot:
             robot.end()
+        put_back_pen(a, picked)
 
 
 def save_zero(ws, cfg, v, length, grip='vertical'):
