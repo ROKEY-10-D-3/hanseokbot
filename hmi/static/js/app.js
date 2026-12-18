@@ -12,7 +12,7 @@
  */
 window.HS = window.HS || {};
 HS.screens = HS.screens || {};
-HS.data = { phrases: [], stars: [], exceptions: [], available: null, blocked: [] };   // DB에서 받아 둔 목록 (문구 관리 저장 시 새로 받음)
+HS.data = { phrases: [], stars: [], exceptions: [], available: null, blocked: [], banned: [] };   // DB에서 받아 둔 목록 (문구 관리 저장 시 새로 받음)
 // available: 로봇이 쓸 수 있는 글자 Set (static/available_chars.json, glyph_data/scripts/export_available_chars.py가 만듦)
 // blocked:   글자 데이터는 있지만 검사기 오류인 글자 (static/blocked_chars.json, glyph_data/scripts/export_blocked_chars.py가 만듦)
 // exceptions = 관리자가 DB에 넣은 예외 글자 + blocked (입력 검사에서 같은 '아직 쓸 수 없는 글자'로 막음)
@@ -59,6 +59,7 @@ HS.app = (function () {
       HS.data.dbExceptions = ex.map((e) => e.ch);
     } catch (e) { console.warn('[app] 데이터 불러오기 실패', e); }
     await loadAvailable();
+    await loadBanned();
     await loadBlocked();
     // 입력 검사는 HS.data.exceptions 하나만 보므로 관리자 예외(DB)와 검사기 오류 글자(파일)를 합쳐 둔다.
     // 관리자 '문구 관리 > 예외 글자' 표는 DB만 보여 주므로, 파일에서 온 글자는 거기 안 보인다(지울 수도 없음).
@@ -84,6 +85,16 @@ HS.app = (function () {
    * 글자 데이터는 있지만 자동 검사기가 '오류'로 본 글자(획 수·방향이 틀림)를 받는다 → 입력에서 막음.
    * '검토' 글자(파일의 review)는 막지 않는다. 못 받으면 막지 않고 넘어간다(관리자 예외만 적용).
    */
+  async function loadBanned() {      // 금지어 (static/banned_words.json, 서버 저장 검사와 같은 파일)
+    try {
+      const res = await fetch('banned_words.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error(res.status);
+      HS.data.banned = [...(await res.json()).words];
+    } catch (e) {
+      console.warn('[app] banned_words.json을 불러오지 못했습니다. 금지어 검사를 건너뜁니다.', e);
+    }
+  }
+
   async function loadBlocked() {
     try {
       const res = await fetch('blocked_chars.json', { cache: 'no-store' });

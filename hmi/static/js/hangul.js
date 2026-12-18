@@ -91,6 +91,12 @@ HS.hangul = (function () {
         msgEn: `Not available yet: ${blocked.join(' ')}`,
       };
     }
+    // 금지어 (static/banned_words.json, app.js가 HS.data.banned에 둠). 띄어쓰기로 나눈 낱말이 똑같을 때만 → '시발점'은 통과
+    const banned = new Set((HS.data && HS.data.banned) || []);
+    const hit = [...new Set(t.split(' ').filter((w) => w && banned.has(w)))];
+    if (hit.length) {
+      return { ok: false, bad: [], msg: '쓸 수 없는 낱말이 있어요. 다른 말로 바꿔 주세요', msgEn: 'Please use different words' };
+    }
     const max = maxCells();   // 띄어쓰기도 한 칸 (로봇이 그 칸을 비워 둠)
     if (max && [...t].length > max) {
       return { ok: false, bad: [], msg: `띄어쓰기 포함 최대 ${max}칸까지 쓸 수 있어요`, msgEn: `Up to ${max} characters including spaces` };

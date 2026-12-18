@@ -143,6 +143,54 @@ def _hangul(value: Optional[str], name: str) -> str:
     return v
 
 
+def _json_file(name: str) -> dict:
+    try:
+        return json.loads((STATIC_DIR / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def banned_words() -> set:
+    """금지어 (static/banned_words.json, 화면과 같은 파일). 띄어쓰기로 나눈 낱말 단위로만 비교"""
+    return set(_json_file("banned_words.json").get("words") or [])
+
+
+def text_problem(text: str) -> str:
+    """로봇에 보낼 글(추천 문구·K-스타 이름)의 문제를 한 줄로, 없으면 ''. 화면 hangul.js validate와 같은 기준:
+    글자 데이터에 없는 글자 · 막을 글자(관리자 예외 + 검사기 오류) · 최대 칸 수 · 금지어(낱말 단위)"""
+    avail = set(_json_file("available_chars.json").get("chars") or "")
+    blocked = set(_json_file("blocked_chars.json").get("chars") or "") | {r["ch"] for r in db.list_exceptions()}
+    bad = sorted({c for c in text if c != " " and (c in blocked or (avail and c not in avail))})
+    if bad:
+        return "로봇이 아직 쓸 수 없는 글자: " + " ".join(bad)
+    cells = _json_file("layout.json").get("max_cells")
+    if cells and len(text) > cells:
+        return f"띄어쓰기 포함 최대 {cells}칸 (지금 {len(text)}칸)"
+    hit = [w for w in text.split() if w in banned_words()]
+    if hit:
+        return "금지어: " + " ".join(dict.fromkeys(hit))
+    return ""
+
+
+def _writable(value: Optional[str], name: str) -> str:
+    """관리자 저장용: 형식(_hangul) + 로봇이 쓸 수 있는지(text_problem). 아니면 400과 이유"""
+    v = _hangul(value, name)
+    why = text_problem(v)
+    if why:
+        raise HTTPException(400, f"저장하지 않았습니다 — {why}")
+    return v
+
+
+@app.get("/api/content/check")
+def content_check():
+    """저장된 추천 문구·K-스타 이름 중 지금 기준으로 못 쓰는 것 (글자 데이터·예외·금지어가 바뀐 뒤 확인용)"""
+    out = [{"table": "phrases", "id": r["id"], "text": r["text"], "problem": text_problem(r["text"] or "")}
+           for r in db.list_phrases()]
+    out += [{"table": "stars", "id": r["id"], "text": r["name_ko"], "problem": text_problem(r["name_ko"] or "")}
+            for r in db.list_stars()]
+    return [x for x in out if x["problem"]]
+
+
 def _need(value: Optional[str], name: str) -> str:
     """필수 문자열이 비어 있으면 400 오류를 낸다."""
     if value is None or not str(value).strip():
@@ -167,7 +215,7 @@ def get_phrases():
 @app.post("/api/phrases")
 def post_phrase(p: PhraseIn):
     data = _dump(p)
-    data["text"] = _hangul(p.text, "text")
+    data["text"] = _writable(p.text, "text")
     if p.kind is not None and p.kind not in db.PHRASE_KINDS:
         raise HTTPException(400, "kind는 속담 또는 사자성어만 됩니다")
     return {"id": db.add_phrase(data)}
@@ -179,7 +227,7 @@ def put_phrase(row_id: int, p: PhraseIn):
         raise HTTPException(400, "kind는 속담 또는 사자성어만 됩니다")
     data = _dump(p)
     if p.text is not None:
-        data["text"] = _hangul(p.text, "text")
+        data["text"] = _writable(p.text, "text")
     if not db.update_row("phrases", db.PHRASE_FIELDS, row_id, data):
         raise HTTPException(404, "없는 문구입니다")
     return {"ok": True}
@@ -201,7 +249,7 @@ def get_stars():
 @app.post("/api/stars")
 def post_star(s: StarIn):
     data = _dump(s)
-    data["name_ko"] = _hangul(s.name_ko, "name_ko")
+    data["name_ko"] = _writable(s.name_ko, "name_ko")
     if s.tab not in STAR_TABS:
         raise HTTPException(400, "tab은 idol / character / drama 중 하나여야 합니다")
     return {"id": db.add_star(data)}
@@ -213,7 +261,7 @@ def put_star(row_id: int, s: StarIn):
         raise HTTPException(400, "tab은 idol / character / drama 중 하나여야 합니다")
     data = _dump(s)
     if s.name_ko is not None:
-        data["name_ko"] = _hangul(s.name_ko, "name_ko")
+        data["name_ko"] = _writable(s.name_ko, "name_ko")
     if not db.update_row("stars", db.STAR_FIELDS, row_id, data):
         raise HTTPException(404, "없는 이름입니다")
     return {"ok": True}
@@ -457,6 +505,11 @@ gateway = Gateway(backend="off")
 async def _gateway_start():
     import asyncio
     gateway.start(asyncio.get_running_loop())
+    try:                                   # 글자 데이터·금지어가 바뀌어 못 쓰게 된 저장 문구를 켤 때 알림
+        for x in content_check():
+            print(f"[content] {x['table']} #{x['id']} '{x['text']}': {x['problem']}", flush=True)
+    except Exception as e:  # noqa: BLE001  (DB가 없을 때 등)
+        print(f"[content] 검사 못 함: {e}", flush=True)
 
 
 @app.on_event("shutdown")
