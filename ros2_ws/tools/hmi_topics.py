@@ -2,7 +2,7 @@
 
 결정 2026-12-14: 토픽은 /hanseokbot/ 아래 (두산 드라이버 /dsr01과 분리).
 화면 쪽 같은 값: hmi/static/js/config.js TOPICS, hmi/admin_qt/config.py TOPICS(관리자), hmi/tools/fake_robot.py, hmi/tools/mock_rosbridge.py.
-규약 설명: hmi/INTEGRATION.md §2, §2-1.
+규약 설명: hmi/INTEGRATION.md §2, §2-1. 관리자 서비스·Action·RobotStatus(12/18)는 ros_api.py.
 """
 NS = '/hanseokbot'
 

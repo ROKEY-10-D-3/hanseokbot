@@ -99,6 +99,10 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 6-2. 정지는 단추로만(키보드 단축키 없음, 12/17). 정지 서비스가 실패하면 경고 창을 띄웁니다. 명령·결과는 `hmi/logs/admin_qt.log`에 남습니다.
 7. 정지 서비스 이름은 드라이버가 `<이름공간>/dsr_controller2/motion/move_stop`으로 만듭니다(두산 서비스 약 230개가 모두 `/dsr01/dsr_controller2/…` 아래. 가상 드라이버 `m0609_rg2_bringup mode:=virtual`에서 확인, 2026-12-14 QA). 예전 문서의 `/dsr01/motion/move_stop`은 틀린 이름이라 정지가 항상 실패했습니다. 실제 로봇(`mode:=real`)도 같을 것으로 보지만 **실기에서 `ros2 service list | grep move_stop`으로 한 번 확인**하세요.
 
+### 2-1-1. 서비스·Action (12/18, 빌드한 경우만)
+
+관리자 창은 `/hanseokbot/admin` 서비스(`hanseokbot_interfaces/srv/AdminCommand`)가 보이면 그것으로 명령을 보내고, 없으면 위 `admin_cmd` 토픽으로 보낸다. 결과는 같은 꼴(`{"id","cmd","ok","msg"}`)로 화면에 들어온다. 서비스로 온 명령의 결과는 `admin_result` 토픽에 다시 나가지 않는다. 글씨 한 작업을 Action `/hanseokbot/write_job`로도 보낼 수 있다(웹은 토픽 그대로). 자세히: `ros2_ws/README.md` 「통신」.
+
 ### 2-2. 붓 초상화 (`/hanseokbot/draw_portrait`)
 
 | 용도 | 토픽명 | 타입 | 방향 | 내용 |

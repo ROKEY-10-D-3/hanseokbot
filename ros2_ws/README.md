@@ -29,6 +29,7 @@ tools/score_photo.py     사진 ↔ 조선궁서체 채점(오프라인, 로봇�
 tools/fsm_core.py        로봇 노드의 두뇌: 주문 처리 상태 기계 (FSM_DESIGN, 순수 파이썬)
 tools/hanseokbot_node.py 로봇 노드 (화면 토픽 ↔ FSM). robot:=sim 가짜 동작 / robot:=real 실제 로봇
 tools/hmi_topics.py      화면 ↔ 노드 토픽 이름 (/hanseokbot/…, 정지 서비스 이름)
+tools/ros_api.py         관리자 서비스 /hanseokbot/admin · Action /hanseokbot/write_job · RobotStatus 상태 (interfaces 있을 때만)
 tools/sim_io.py          가짜 로봇 동작 (시간만 흐름)
 tools/path_planner.py    경로 계산 Writer (글자 데이터 + 보정값 + 측정표 → 획 3D 경로, 화면 미리보기·획 시간). 로봇 없이 시험
 tools/real_io.py         실제 로봇 동작 RealIO (fsm_core.RobotIO 구현: 집기·쓰기·꽂기, dsr_robot·pen_station 재사용)
@@ -53,6 +54,20 @@ ros2 run hanseokbot hanseokbot_node --ros-args -p robot:=sim
 ros2 launch hanseokbot hanseokbot.launch.py mode:=fake domain:=99
 ```
 symlink 없이 설치했으면 `HANSEOKBOT_ROOT=<저장소 루트>`를 준다. `build/ install/ log/`는 git에서 뺌.
+
+**통신 (12/18, `tools/ros_api.py`)** — 토픽은 그대로 두고 관리자용 정석 통신을 더했다. 빌드·source를 안 했으면 이 셋 없이 토픽만으로 돈다.
+
+| 이름 | 종류 | 쓰는 곳 | 내용 |
+|---|---|---|---|
+| `/hanseokbot/admin` | 서비스 `AdminCommand` | 관리자 창(PyQt, 없으면 `admin_cmd` 토픽) | 짧은 명령 → `ok`·`message`. 기다리는 한도는 명령별(`ADMIN_TIMEOUT_BY_CMD`) |
+| `/hanseokbot/write_job` | Action `WriteJob` | 관리자·시험 도구 (웹은 roslib 1.4.1이라 토픽 유지) | 글씨·초상화 한 작업. 진행은 바뀔 때만, 취소 = 관리자 정지(E17) |
+| `/hanseokbot/status` | 토픽 `RobotStatus` | 누구나 | 바뀔 때만 발행 + 마지막 값 유지(TRANSIENT_LOCAL). 1초 살아 있음은 `robot_status` 그대로 |
+
+실행기는 `MultiThreadedExecutor`(스레드 4개 고정): 서비스·Action 콜백(ReentrantCallbackGroup)이 결과를 기다리는 동안에도 1초 상태 발행이 돈다. 로봇은 여전히 FSM 스레드 하나만 움직인다.
+```bash
+ros2 service call /hanseokbot/admin hanseokbot_interfaces/srv/AdminCommand "{cmd: home}"
+ros2 action send_goal --feedback /hanseokbot/write_job hanseokbot_interfaces/action/WriteJob "{kind: text, text: '가나'}"
+```
 
 ## 로봇 노드 (2026-12-14)
 

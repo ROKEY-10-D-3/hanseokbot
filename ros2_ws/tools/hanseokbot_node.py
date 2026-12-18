@@ -3,7 +3,7 @@
 
 설계: docs/FSM_DESIGN.md 6절 (스레드 셋), HMI 규약: hmi/INTEGRATION.md §2·§2-1, 토픽 이름: hmi_topics.py.
 
-  받는 일꾼 (rclpy 실행기 스레드)  write_text·admin_cmd 구독 → FSM 큐에 넣기만, 1초마다 상태·낙하 발행
+  받는 일꾼 (rclpy 실행기, 스레드 4개)  write_text·admin_cmd 구독, 서비스·Action(ros_api.py) → FSM 큐에 넣기만, 1초마다 상태·낙하 발행
   일하는 일꾼 (FSM 스레드)          fsm_core.HanseokFSM.run_forever — 로봇 동작은 이 스레드에서만
   지켜보는 일꾼 (감시 스레드)       real: 드라이버 상태 토픽 (robot_io.py)
 
@@ -177,7 +177,7 @@ def gripper_watch_warnings(watch, find_spec=None):
 
 def main(argv=None):
     import rclpy
-    from rclpy.executors import SingleThreadedExecutor
+    from rclpy.executors import MultiThreadedExecutor
     from rclpy.node import Node
     from rclpy.signals import SignalHandlerOptions
     from std_msgs.msg import Bool, Int32, String
@@ -252,6 +252,8 @@ def main(argv=None):
             ev.admin(ADMIN_KO[cmd], ok, msg)
         publish_result(cid, cmd, ok, msg)
     out.admin_result = admin_result
+    import ros_api
+    hooks = ros_api.FsmHooks(out)                         # 서비스·Action이 결과를 기다리게 출력에 끼움 (토픽 발행은 그대로)
     fsm = F.HanseokFSM(io, out, cfg, on_record=ev.record)
     if robot == 'real':
         from dsr_msgs2.msg import RobotError
@@ -265,6 +267,8 @@ def main(argv=None):
     node.create_subscription(String, T.name('draw_portrait'), lambda m: Bridge.on_draw_portrait(fsm, m.data), 10)
     # ⚠ 1초 상태 발행: 화면은 5초 안 오면 잠근다 (config.js ROBOT_STATUS_STALE_MS). 지우거나 주기를 늘리지 말 것
     node.create_timer(T.STATUS_PERIOD_S, StatusBeat(fsm, warn=node.get_logger().warning))
+
+    ros_api.make_ros_api(node, fsm, hooks, log=log)      # 서비스 /hanseokbot/admin · Action /hanseokbot/write_job (interfaces 있을 때)
 
     stop_now = lambda: None  # noqa: E731
     if robot == 'real':                       # 끌 때 쓰는 정지: FSM이 긴 이동·꽂기 안에 있어도 바로 나가게 따로 부른다 (12/17)
@@ -282,7 +286,9 @@ def main(argv=None):
 
     # 터미널 키 명령은 없앰 (12/17 사용자: 키보드 조작 없음). sim 고장 흉내는 sim_command()로 시험에서만
 
-    ex = SingleThreadedExecutor()
+    # 멀티스레드 실행기: 서비스·Action 콜백이 결과를 기다리는 동안에도 1초 상태 발행·구독이 돈다.
+    # 로봇을 움직이는 것은 여전히 FSM 스레드 하나. 스레드 수는 고정 (ros_api.EXECUTOR_THREADS)
+    ex = MultiThreadedExecutor(num_threads=ros_api.EXECUTOR_THREADS)
     ex.add_node(node)
     try:
         while rclpy.ok() and not stop.is_set():

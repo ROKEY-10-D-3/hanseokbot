@@ -7,6 +7,7 @@
 
 # 토픽 이름: /hanseokbot/ 아래로 확정 (2026-12-14). 로봇 쪽 같은 값 = ros2_ws/tools/hmi_topics.py
 TOPICS = {
+    "ADMIN_SRV": "/hanseokbot/admin",              # 앱 → 로봇: 서비스 hanseokbot_interfaces/srv/AdminCommand (12/18). 없으면 아래 토픽
     "ADMIN_CMD": "/hanseokbot/admin_cmd",          # 앱 → 로봇: std_msgs/String JSON {"id":1,"cmd":"home"}
     "ADMIN_RESULT": "/hanseokbot/admin_result",    # 로봇 → 앱: std_msgs/String JSON {"id":1,"cmd":"home","ok":true,"msg":"..."}
     "ROBOT_STATUS": "/hanseokbot/robot_status",    # 로봇 → 앱: std_msgs/String idle / writing / busy / error

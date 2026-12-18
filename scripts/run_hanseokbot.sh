@@ -19,6 +19,14 @@ if [ -f "$WS_DSR/install/setup.bash" ]; then
   # shellcheck disable=SC1091
   source "$WS_DSR/install/setup.bash"
 fi
+# 한석봇 메시지 패키지 (서비스 /hanseokbot/admin, Action /hanseokbot/write_job, 12/18). 빌드 안 했으면 토픽만으로 돈다
+HB_INSTALL="$(cd "$(dirname "$0")/.." && pwd)/ros2_ws/install/setup.bash"
+if [ -f "$HB_INSTALL" ]; then
+  # shellcheck disable=SC1090
+  source "$HB_INSTALL"
+else
+  echo "알림: ros2_ws를 colcon build 하지 않음 → 관리자 서비스·Action 없이 토픽만 (cd ros2_ws && colcon build --symlink-install)"
+fi
 # rosbridge가 dsr_msgs2를 알아야 화면 정지 버튼이 된다 (No module named 'dsr_msgs2' 사고, INTEGRATION §2-1)
 if ! python3 -c "import dsr_msgs2" 2>/dev/null; then
   if [ "$MODE" = "fake" ]; then

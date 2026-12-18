@@ -108,6 +108,16 @@ class RosLink(LinkBase):
         except ImportError:
             pass
 
+        # 관리자 명령 서비스 (12/18): 노드가 서비스를 내면 이것으로, 없으면(빌드 안 함·옛 노드) admin_cmd 토픽으로
+        self.AdminCommand, self.admin_client = None, None
+        if T.get("ADMIN_SRV"):
+            try:
+                from hanseokbot_interfaces.srv import AdminCommand
+                self.AdminCommand = AdminCommand
+                self.admin_client = n.create_client(AdminCommand, T["ADMIN_SRV"])
+            except ImportError:
+                n.get_logger().info("hanseokbot_interfaces 없음 → 관리자 명령은 admin_cmd 토픽으로")
+
         # 정지 서비스: dsr_msgs2가 없으면(ws_dsr를 source 안 함) 앱은 켜고 정지만 못 한다고 알린다
         self.MoveStop, self.stop_client, self.stop_err = None, None, ""
         try:
@@ -182,6 +192,17 @@ class RosLink(LinkBase):
         if not self._rclpy.ok():
             return None
         cid = next(_ids)
+        if self.admin_client is not None and self.admin_client.service_is_ready():
+            fut = self.admin_client.call_async(self.AdminCommand.Request(cmd=cmd))
+
+            def on_done(f, cid=cid, cmd=cmd):            # rclpy spin 스레드 → 시그널만 (토픽 결과와 같은 꼴)
+                try:
+                    r = f.result()
+                    self.result.emit({"id": cid, "cmd": cmd, "ok": bool(r.ok), "msg": r.message})
+                except Exception as e:
+                    self.result.emit({"id": cid, "cmd": cmd, "ok": False, "msg": f"서비스 오류: {e!r}"})
+            fut.add_done_callback(on_done)
+            return cid
         self.pub_cmd.publish(self._String(data=json.dumps({"id": cid, "cmd": cmd})))
         return cid
 
