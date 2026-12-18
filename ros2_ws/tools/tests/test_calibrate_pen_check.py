@@ -80,7 +80,7 @@ def test_no_ink_draws_deeper_second_row(monkeypatch, tmp_path):
 
     monkeypatch.setattr(C, 'connect', lambda *a, **k: R())
     monkeypatch.setattr(C, 'ensure_holding_pen', lambda *a, **k: False)
-    answers = iter(['', '1.2', '2.0'])
+    answers = iter(['', '4', '2.0'])                                # 2줄 4번째 = +0.9 +0.3
     monkeypatch.setattr('builtins.input', lambda *_: next(answers))
     ws = C.W.load(str(ws_file))
     a = types.SimpleNamespace(range=None, line_step=None, plan=False, vertical=False, tilt=None, grip_z=None,

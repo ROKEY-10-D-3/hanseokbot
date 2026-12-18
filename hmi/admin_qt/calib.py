@@ -294,7 +294,7 @@ class CalibPanel(QGroupBox):
         self.asking = False
         if not self.running():
             return
-        text, ok = QInputDialog.getText(self, "값 입력", prompt.replace(" 값 입력:", "").strip() + "\n(모르면 비워 두고 확인)")
+        text, ok = QInputDialog.getText(self, "값 입력", prompt.replace(" 값 입력:", "").strip() + "\n(없거나 모르면 비워 두고 확인)")
         val = text.strip() if ok else ""
         try:
             float(val) if val else None

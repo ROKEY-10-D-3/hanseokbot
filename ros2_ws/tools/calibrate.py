@@ -638,25 +638,34 @@ def cmd_pen_check(ws, cfg, a):
             robot.home()
         return drawn
 
+    def pick_line(answer, drawn):
+        """'왼쪽부터 몇 번째 줄' → 그 줄의 0점 (12/18: mm 값을 종이에서 알 수 없어 번호로 받음)"""
+        n = int(float(answer))
+        if not 1 <= n <= len(drawn):
+            raise SystemExit(f'{n}번째 줄은 없음 (1 ~ {len(drawn)})')
+        print(f'{n}번째 줄 = 0점 {drawn[n - 1]:+.1f} mm')
+        return drawn[n - 1]
+
     try:
         drawn = ladder(offs, 0)
         if a.plan:
             return False
         row = 1
-        print(f'{len(drawn)}줄 그음. 종이에서 먹이 처음 묻은 줄을 찾으세요 (왼쪽부터 {drawn[0]:+.1f}, 0.1 mm씩 깊어짐).')
-        print('하나도 안 묻었으면 비워 두세요 → 더 깊게 한 줄 더 긋습니다.')
-        v = input('먹이 처음 묻은 줄의 0점(mm) 값 입력: ').strip()
+        print(f'1줄에 {len(drawn)}개 그음. 왼쪽부터 세어 먹이 처음 묻은 줄의 번호를 넣으세요 '
+              f'(1번 {drawn[0]:+.1f} mm, 0.1 mm씩 깊어짐). 하나도 안 묻었으면 비워 두기 → 2줄에 더 깊게 더 긋습니다.')
+        v = input(f'1줄 먹이 처음 묻은 번호 (1~{len(drawn)}) 값 입력: ').strip()
         if not v and drawn and drawn[-1] < z['end_mm'] - 1e-9:
             lo2 = round(drawn[-1] + 0.1, 1)
             offs2 = W.zero_offsets(lo2, round(min(lo2 + 0.1 * (per_row - 1), z['end_mm']), 1), 0.1)
             print(f'② 더 깊게: 2줄 {offs2[0]:+.1f} → {offs2[-1]:+.1f} mm, {len(offs2)}줄')
             drawn = ladder(offs2, 1)
             row = 2
-            v = input('2줄에서 먹이 처음 묻은 줄의 0점(mm) 값 입력: ').strip()
+            print(f'2줄에 {len(drawn)}개 그음 (1번 {drawn[0]:+.1f} mm). 왼쪽부터 세어 먹이 처음 묻은 번호를 넣으세요.')
+            v = input(f'2줄 먹이 처음 묻은 번호 (1~{len(drawn)}) 값 입력: ').strip()
         if not v:
             print(f"입력 없음 → 0점 그대로. +{z['end_mm']:g} mm까지 안 묻었으면 붓펜 길이(calibrate.py pen --touch)부터 다시 재세요")
             return False
-        zero = float(v)
+        zero = pick_line(v, drawn)
         save_zero(ws, cfg, zero, length, g['mode'])
         # ② 굵기 확인 가로선 (2줄 왼쪽)
         depth = lut_depth(rows, PEN_CHECK_WIDTH_MM)
