@@ -37,6 +37,23 @@ tools/robot_io.py        실제 로봇 동작 (dsr_robot·pen_station·write_tex
 launch/bringup_all.launch.py  드라이버·rosbridge·HMI 서버·노드(·키오스크)를 한 번에 (입구: ../scripts/run_hanseokbot.sh)
 ```
 
+## ROS 2 패키지 (2026-12-18, refactor/ros2-package 브랜치)
+
+`ros2_ws/src/`에 패키지 두 개. 코드 본체는 아직 `tools/`에 있고, 패키지는 `ros2 run`·`ros2 launch` 입구다(예전 `python3 ros2_ws/tools/…` 명령도 그대로 됨).
+
+| 패키지 | 종류 | 내용 |
+|---|---|---|
+| `hanseokbot` | ament_python | 실행 파일 `hanseokbot_node`·`calibrate`·`write_text`·`pen_station`·`gripper`, `launch/hanseokbot.launch.py`(= `launch/bringup_all.launch.py` 포함) |
+| `hanseokbot_interfaces` | ament_cmake | `msg/RobotStatus`, `srv/AdminCommand`, `action/WriteJob` |
+
+```bash
+cd ros2_ws && colcon build --symlink-install     # symlink 설치라야 config/·tools/를 원본 자리에서 찾음
+source install/setup.bash
+ros2 run hanseokbot hanseokbot_node --ros-args -p robot:=sim
+ros2 launch hanseokbot hanseokbot.launch.py mode:=fake domain:=99
+```
+symlink 없이 설치했으면 `HANSEOKBOT_ROOT=<저장소 루트>`를 준다. `build/ install/ log/`는 git에서 뺌.
+
 ## 로봇 노드 (2026-12-14)
 
 설계 `docs/FSM_DESIGN.md`, 화면 규약 `hmi/INTEGRATION.md`. 노드 하나 안에 일꾼 셋: 받는 일꾼(토픽 → 할 일 줄, 1초마다 상태), 일하는 일꾼(FSM, 로봇을 부르는 건 여기만), 지켜보는 일꾼(그리퍼 폭·끊김 토픽 → 깃발).

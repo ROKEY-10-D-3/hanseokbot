@@ -1,0 +1,6 @@
+# 관리자 명령 (펜던트 대신). /hanseokbot/admin_cmd + admin_result 토픽 두 개를 요청·응답 하나로.
+# cmd: stop pause resume home pen_pick pen_place grip_open grip_close recover reconnect authority_take authority_give ...
+string cmd
+---
+bool ok
+string message

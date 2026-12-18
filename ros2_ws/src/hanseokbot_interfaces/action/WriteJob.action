@@ -1,0 +1,16 @@
+# 글씨·초상화 작업 하나. 요청 → 진행(feedback) → 결과, 도중 취소 = 관리자 정지와 같음.
+# 웹 화면은 rosbridge 토픽(write_text·write_progress·write_done)을 계속 쓴다.
+string kind             # text / portrait
+string text             # 쓸 글 (portrait면 이름, 비우면 그림만)
+string portrait_json    # kind=portrait일 때 작업 JSON {"portrait":…, "name":…} (draw_portrait 토픽과 같은 내용)
+---
+bool ok
+string code             # 실패 이유 코드: reject / E1~E19
+string message
+float32 elapsed_s
+---
+string fsm_state
+int32 stroke
+int32 strokes
+int32 progress          # write_progress와 같은 값 (글씨: 끝낸 글자 수)
+int32 total
