@@ -620,7 +620,9 @@ class RealIO:
         return None
 
     # ------------------------------------------------ 글씨 획 멈춤 없이 잇기 (12/16, options.json text_join)
-    JOIN_OFF_MM = 2.0                                 # 이은 길에서 이만큼 벗어나면 정지 (가상 최대 0.2 mm)
+    JOIN_OFF_MM = 2.0                                 # 이은 길에서 이만큼 벗어나면 기록만 (가상 최대 0.2 mm)
+    JOIN_ABORT_MM = 30.0                              # 이만큼 벗어나면 정지: 엉뚱한 곳으로 크게 감 (12/17 642 mm).
+                                                      # 12/18 사용자 결정: 2 mm 정지가 실기 초상화에서 3.1·10.1 mm로 두 번 멈춰 기록만으로 바꿈
     JOIN_ACC = 150.0                                  # 가상 확인 값
 
     def join_for(self, kind):
@@ -721,6 +723,7 @@ class RealIO:
         if ret is not None and ret < 0:
             raise self.robot_state_fault() or F.RobotFault('E9', f'이어 쓰기 amovesx 실패 (ret={ret})')
         track, n, busy, braked = J.Tracker(path), 0, False, 0
+        worst = 0.0                                    # 이 길에서 가장 크게 벗어난 거리 (기록용)
         t0 = last = sped = time.monotonic()
         slow_v = fast * low / 100
         timeout = 3 * path.dist[-1] / (fast * low / 100) + 10
@@ -732,9 +735,13 @@ class RealIO:
             p, now = r.current(), time.monotonic()
             s, off = track.update(p, 1.5 * fast * (now - last) + 2.0)
             last = now
-            if off > self.JOIN_OFF_MM:
+            if off > self.JOIN_ABORT_MM:
                 raise self.robot_state_fault() or F.RobotFault(
                     'E9', f'이어 쓰기: 길에서 {off:.1f} mm 벗어나 멈춤 (이상 이동, 알람 확인)', can_move=False)
+            if off > max(worst, self.JOIN_OFF_MM):     # 멈추지 않고 기록: 실기에서 얼마나 벗어나는지 모아 기준을 다시 정함
+                if worst <= self.JOIN_OFF_MM:
+                    self.log(f'이어 쓰기: 길에서 {off:.1f} mm 벗어남 (획 {n + 1}, 멈추지 않음, 기록만)')
+                worst = off
             while n < len(path.strokes) and s > path.strokes[n][1] + 0.5:
                 n += 1
                 done()
