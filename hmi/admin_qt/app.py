@@ -542,7 +542,7 @@ class AdminWindow(QMainWindow):
         # 왼쪽 메뉴 맨 아래: 연결 신호등
         self.side.addStretch(1)
         self.lights = {}
-        for key, name in (("web", "웹 서버"), ("rosbridge", "rosbridge"), ("node", "로봇 노드"), ("dsr", "두산 드라이버")):
+        for key, name in (("web", "웹 서버"), ("rosbridge", "게이트웨이"), ("node", "로봇 노드"), ("dsr", "두산 드라이버")):
             lb = QLabel(f"● {name}")
             lb.setObjectName("light")
             self.lights[key] = lb
@@ -992,7 +992,8 @@ class AdminWindow(QMainWindow):
         now = time.monotonic()
         if now >= getattr(self, "_lights_at", 0):
             self._lights_at = now + 2.0
-            self._web, self._rb = self.diag.port_open(8000), self.diag.port_open(9090)
+            self._web = self.diag.port_open(8000)
+            self._rb = self._web and self.diag.gateway_ok(8000)       # 12/18: rosbridge 대신 웹 서버 게이트웨이
         return self._web, self._rb
 
     def update_lights(self, rec=None):
@@ -1002,7 +1003,7 @@ class AdminWindow(QMainWindow):
             lb.setToolTip(tip)
         web, rb = self.server_ports()
         put("web", web, "localhost:8000")
-        put("rosbridge", rb, "localhost:9090")
+        put("rosbridge", rb, "웹 서버 게이트웨이 (/api/health robot_link)")
         n = self.link.listeners()
         put("node", None if n < 0 else n > 0, f"/admin_cmd 구독 {n}")
         put("dsr", self.link.dsr_ready(), "두산 상태 서비스")

@@ -80,7 +80,7 @@ footer{font-size:13px;color:var(--sub)}
 <tr><th>프로젝트명</th><td>협동로봇 기반 맞춤형 한글 서예 작품 자동 제작 시스템</td></tr>
 <tr><th>기술명</th><td>붓 특성 모델링 및 3차원 궤적 생성 기반 한글 서예 로봇 시스템</td></tr>
 <tr><th>하드웨어</th><td>두산 M0609, OnRobot RG2 그리퍼, 카트리지식 붓펜 (스프링 홀더, 붓펜은 수직 — 그리퍼를 30° 기울여 아래쪽을 잡음, 12/15)</td></tr>
-<tr><th>소프트웨어</th><td>ROS 2 (doosan-robot2), Python, Tegaki(폰트 → 획 데이터), 관람객 웹 HMI(rosbridge), PyQt 관리자</td></tr>
+<tr><th>소프트웨어</th><td>ROS 2 (doosan-robot2), Python, Tegaki(폰트 → 획 데이터), 관람객 웹 HMI(서버 안 로봇 게이트웨이, 12/18 전 rosbridge), PyQt 관리자</td></tr>
 <tr><th>저장소</th><td><a href="https://github.com/ROKEY-10-D-3/hanseokbot">github.com/ROKEY-10-D-3/hanseokbot</a> (공개)</td></tr>
 </table></div>
 <div class="kpis">
@@ -112,7 +112,7 @@ footer{font-size:13px;color:var(--sub)}
 <div class="lane"><h3>glyph_data/ · 글자 데이터</h3><ul><li>폰트 → 획 위치·굵기·순서</li><li>자동 검사기, 자모 정답표</li><li>담당 A</li></ul></div>
 <div class="lane"><h3>brush_lut/ · 붓펜 측정</h3><ul><li>누름 깊이 ↔ 굵기 측정표</li><li>작업면·0점 보정</li><li>담당 B</li></ul></div>
 <div class="lane"><h3>ros2_ws/ · 로봇 실행</h3><ul><li>궤적 생성, 글씨 쓰기</li><li>FSM·예외 처리 (설계와 실제 동작 대조 필요)</li><li>담당 C</li></ul></div>
-<div class="lane"><h3>hmi/ · 운영 화면</h3><ul><li>관람객 입력, PyQt 관리자</li><li>rosbridge로 로봇과 통신</li><li>담당 D</li></ul></div>
+<div class="lane"><h3>hmi/ · 운영 화면</h3><ul><li>관람객 입력, PyQt 관리자</li><li>서버 안 로봇 게이트웨이로 로봇과 통신 (12/18, 전 rosbridge)</li><li>담당 D</li></ul></div>
 </div>
 <p class="small" style="margin-top:12px">주고받는 것: A→C 채택 glyphData · B→C workspace.json·LUT · C↔D 상태·명령 토픽. 아키텍처 그림·기술 스택·토픽·목표 노드 구조: <a href="ARCHITECTURE.html">시스템 아키텍처 페이지</a> (12/14). 산출물 상태는 아래 "산출물"에서 봅니다.</p>
 </div></section>

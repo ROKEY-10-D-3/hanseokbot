@@ -163,8 +163,8 @@ HS.app = (function () {
     const out = [];
     const ros = HS.ros.state();
     if (C().REQUIRE_ROS && ros !== 'connected') {
-      out.push({ what: '로봇 통신(rosbridge)이 연결되지 않았어요',
-        todo: 'rosbridge·로봇 노드가 켜져 있는지 확인하세요 (5초마다 다시 연결을 시도해요)' });
+      out.push({ what: '로봇 통신(웹 서버 게이트웨이)이 연결되지 않았어요',
+        todo: '웹 서버(server.py)·로봇 노드가 켜져 있는지 확인하세요 (5초마다 다시 연결을 시도해요)' });
       return out;   // 연결이 없으면 아래 로봇 상태는 믿을 수 없음
     }
     if (HS.writing.busy() || HS.ros.robotStatus() === 'writing') {
@@ -282,7 +282,7 @@ HS.app = (function () {
   /** ROS 이벤트 중 잠금과 관련된 것 연결 (진행률·완료는 writing.js가 처리) */
   function wireRos() {
     HS.ros.on('status', (s) => {
-      if (s === 'disconnected' && C().REQUIRE_ROS && HS.ros.everConnected()) lockNetwork('rosbridge 연결 끊김');
+      if (s === 'disconnected' && C().REQUIRE_ROS && HS.ros.everConnected()) lockNetwork('rosbridge 연결 끊김')   // 문구는 잠금 자동 해제 규칙(lock.js AUTO_DETAILS)과 같아야 함. 12/18부터 통로는 웹 서버 게이트웨이;
       idleSince = null;
       HS.screens.admin.onRosStatus();
     });

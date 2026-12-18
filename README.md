@@ -68,10 +68,9 @@ ROS 2 패키지로도 실행할 수 있습니다: `cd ros2_ws && colcon build --
 
 켜지는 것(순서대로):
 1. 두산 드라이버 + RG2 (`m0609_rg2_bringup`, real·virtual만). 꺼지면 전체 종료
-2. rosbridge(:9090) + rosapi. 죽으면 2초 뒤 다시
-3. 웹 서버 `hmi/server.py` (:8000). 죽으면 2초 뒤 다시
-4. 로봇 노드 `hanseokbot_node` — real·virtual은 드라이버가 **실제로 답하고 로봇이 대기 상태인 것을 확인한 뒤**(`driver_probe.py`, 최대 `driver_timeout:=`초), fake는 바로(가짜 로봇). 죽어도 다시 안 띄움
-5. 키오스크(전체 화면) 브라우저: mode real은 기본으로 켬, fake·virtual은 `kiosk:=true`일 때만. 기본 chromium(`browser:=`), 없으면 경고만 내고 건너뜀
+2. 웹 서버 `hmi/server.py` (:8000) — 화면 + 로봇 게이트웨이(`hmi/ros_gateway.py`, rclpy 노드 `hmi_gateway`). 죽으면 2초 뒤 다시. 12/18부터 rosbridge·rosapi는 띄우지 않음
+3. 로봇 노드 `hanseokbot_node` — real·virtual은 드라이버가 **실제로 답하고 로봇이 대기 상태인 것을 확인한 뒤**(`driver_probe.py`, 최대 `driver_timeout:=`초), fake는 바로(가짜 로봇). 죽어도 다시 안 띄움
+4. 키오스크(전체 화면) 브라우저: mode real은 기본으로 켬, fake·virtual은 `kiosk:=true`일 때만. 기본 chromium(`browser:=`), 없으면 경고만 내고 건너뜀
 
 - **관람객 화면:** http://localhost:8000
 - **PyQt 관리자 앱:** 웹 화면 구석의 관리자 버튼 → 비밀번호(기본 `admin`, 바꾸기는 [hmi/README.md](hmi/README.md)) → 서버가 PyQt 창을 **자동으로** 켭니다. `나가기`를 누르면 꺼지고, `관람객 화면 보기`는 작은 막대로 줄입니다. 문제가 없으면 켠 채로도 주문을 받습니다. 직접 켤 일은 보통 없습니다([hmi/admin_qt/README.md](hmi/admin_qt/README.md)).
@@ -89,7 +88,7 @@ glyph_data/   글자 데이터 (오프라인): 폰트 → 획 위치·굵기·�
 brush_lut/    붓펜 측정 (오프라인): 누름 깊이 ↔ 굵기 측정표(LUT)
 ros2_ws/      로봇 실행 (ROS 2): 궤적 계획, 작업 진행·예외, 그리퍼·안전
 portrait/     붓 초상화: 사진 → 로봇이 그릴 획
-hmi/          관람객 화면 (웹앱, rosbridge로 로봇과 통신) + PyQt 관리자 앱 (admin_qt/)
+hmi/          관람객 화면 (웹앱, server.py의 로봇 게이트웨이로 로봇과 통신) + PyQt 관리자 앱 (admin_qt/)
 docs/         설치(SETUP), 개발 규칙(CONTRIBUTING), 아키텍처, 순서도, 트러블슈팅, 발표 자료
 ```
 각 폴더의 README에 무엇을 넣는지 적어 두었습니다. 로봇 브링업 단축 명령(`sod`, `sodvir`, `sodreal`)은 [ros2_ws/README.md](ros2_ws/README.md#실행-단축-명령-sod--sodvir--sodreal). 세부 구조는 작업하면서 그 폴더 안에서 정합니다.
@@ -102,7 +101,7 @@ docs/         설치(SETUP), 개발 규칙(CONTRIBUTING), 아키텍처, 순서�
 | A. 글자 데이터 | 정제경 | `glyph_data/` | 시연 글자 확정([상태](glyph_data/docs/DEMO_GLYPHS.md)), 채택 glyphData(= glyph_db, `glyph_data/data/adopted.json`) 관리 |
 | B. 보정·측정 | 정성윤 | `brush_lut/`, `ros2_ws`(보정) | 작업 영역·붓 끝 0점·TCP 측정, 깊이↔굵기 측정표 |
 | C. 로봇 실행 | 박수형 | `ros2_ws/` | 인터페이스, 궤적 생성, FSM·재개, 예외 4종 |
-| D. HMI·발표 | 손병현 | `hmi/`, `docs/` | 관람객 웹앱·PyQt 관리자 앱, rosbridge 연결, 발표 자료 |
+| D. HMI·발표 | 손병현 | `hmi/`, `docs/` | 관람객 웹앱·PyQt 관리자 앱, 로봇 게이트웨이 연결(12/18 전 rosbridge), 발표 자료 |
 
 주고받는 것: A→C 채택 glyphData(= glyph_db), B→C `workspace.json`·LUT, C→D 상태·명령 토픽.
 
@@ -118,6 +117,6 @@ DOOSAN ROKEY 협동로봇 프로젝트(1주, 팀 D-3)의 결과물입니다.
 ## 라이선스·자료
 - 조선궁서체(조선일보사): 무료·상업 사용 가능, 무료 재배포 가능(대가 요구·수정 판매 금지, 배포 형태 그대로). 원본 TTF를 `glyph_data/data/chosun_gs/chosun.ttf`에 수정 없이 넣었습니다. 조건과 출처: [LICENSE.md](glyph_data/data/chosun_gs/LICENSE.md). 폰트에서 뽑은 경로 데이터의 공개·상업 사용 가능 여부는 확인 필요.
 - Tegaki: MIT. 이 저장소는 Tegaki 코드를 포함하지 않고 저장소 옆 폴더에서 실행합니다.
-- hangul-writer(표준 획순 대조): MIT, [사본](glyph_data/data/references/hangul-writer.LICENSE). 화면의 roslib·qrcode: [roslib](hmi/static/vendor/roslib.LICENSE.txt), [qrcode](hmi/static/vendor/qrcode.LICENSE.txt).
+- hangul-writer(표준 획순 대조): MIT, [사본](glyph_data/data/references/hangul-writer.LICENSE). 화면의 qrcode: [qrcode](hmi/static/vendor/qrcode.LICENSE.txt).
 - FrequencyWords(글자 고르기에 쓴 단어 빈도): CC BY-SA 4.0, 출처는 [ext_v2 결과](glyph_data/outputs/ext_v2/RESULTS.md).
 - 초상화 모델(MediaPipe 등): [LICENSES.md](portrait/LICENSES.md). 모델 파일은 저장소에 없습니다. 영→한 번역 모델(Argos)의 라이선스는 확인 필요.

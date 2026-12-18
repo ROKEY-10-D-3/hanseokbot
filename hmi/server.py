@@ -4,12 +4,14 @@ server.py — 한석봇 HMI 웹 서버 (FastAPI)
 하는 일
   1) 화면 파일(static/)과 폰트(fonts/)를 브라우저에 제공한다.
   2) DB(hanseokbot.db)를 읽고 쓰는 REST API를 제공한다.
-  ※ 로봇과는 통신하지 않는다. 로봇 통신은 브라우저가 rosbridge(ROS2)로 직접 한다.
+  3) 로봇 게이트웨이 (12/18, ros_gateway.py): 브라우저는 WebSocket /ws/robot 하나로 서버와 말하고,
+     서버가 rclpy로 로봇 노드와 통신한다 (Action write_job, 없으면 토픽). rosbridge가 필요 없다.
 
 실행
   pip install -r requirements.txt
   python server.py                  # http://localhost:8000
   python server.py --port 8080      # 포트 바꾸기
+  python server.py --robot sim      # ROS 없이 진짜 FSM + 가짜 로봇 (맥북·화면 시험)
 
 API 요약 (자세한 표는 INTEGRATION.md)
   GET    /api/health
@@ -29,12 +31,13 @@ from __future__ import annotations
 import argparse
 import csv
 import io
+import json
 import os
 import re
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -44,6 +47,7 @@ import portrait_api
 from admin_qt_launcher import AdminQtLauncher
 from labels import MODE_KO, REASON_KO, RESULT_KO
 import translator
+from ros_gateway import Gateway
 
 HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
@@ -149,8 +153,9 @@ def _need(value: Optional[str], name: str) -> str:
 # ───────────────────────── 상태 확인 ─────────────────────────
 @app.get("/api/health")
 def health():
-    """화면이 서버가 살아 있는지 주기적으로 확인하는 용도. mode = 실행 모드 (real이 아니면 화면 맨 위에 표시)."""
-    return {"ok": True, "mode": RUN_MODE}
+    """화면이 서버가 살아 있는지 주기적으로 확인하는 용도. mode = 실행 모드 (real이 아니면 화면 맨 위에 표시).
+    robot_link = 게이트웨이의 로봇 쪽 연결 (connected / disconnected, 관리자 창 상태등이 봄, 12/18)"""
+    return {"ok": True, "mode": RUN_MODE, "robot_link": gateway.link, "robot_backend": gateway.backend}
 
 
 # ───────────────────────── 추천 문구 ─────────────────────────
@@ -443,6 +448,52 @@ def config_local():
     return Response(body, media_type="application/javascript", headers={"Cache-Control": "no-store"})
 
 
+# ---------------------------------------------------------------- 로봇 게이트웨이 (12/18)
+# 기본 off: 시험(TestClient)이 ROS 노드를 만들지 않게. main()이 --robot 값(기본 ros)으로 바꾼다
+gateway = Gateway(backend="off")
+
+
+@app.on_event("startup")
+async def _gateway_start():
+    import asyncio
+    gateway.start(asyncio.get_running_loop())
+
+
+@app.on_event("shutdown")
+def _gateway_stop():
+    gateway.stop()
+
+
+@app.websocket("/ws/robot")
+async def ws_robot(ws: WebSocket):
+    """브라우저 ↔ 로봇 (ros_gateway.py 약속). 연결하면 지금 상태를 먼저 보낸다."""
+    await ws.accept()
+    for evt, arg in gateway.snapshot():
+        await ws.send_json({"evt": evt, "arg": arg})
+    gateway.clients.add(ws)
+    try:
+        while True:
+            try:
+                msg = json.loads(await ws.receive_text())
+            except ValueError:
+                continue
+            if isinstance(msg, dict):
+                ok = gateway.handle(msg)
+                await ws.send_json({"evt": "sent", "arg": {"op": msg.get("op"), "ok": bool(ok)}})
+    except WebSocketDisconnect:
+        pass
+    finally:
+        gateway.clients.discard(ws)
+
+
+@app.post("/api/sim/{key}")
+def sim_key(key: str):
+    """--robot sim일 때만: 고장 흉내 (ros_gateway.Gateway.sim_key 키 목록). 화면 잠금 시험용 (예전 mock_rosbridge 키)"""
+    if not gateway.sim_key(key):
+        raise HTTPException(404, "--robot sim이 아니거나 모르는 키")
+    return {"ok": True}
+
+
 # 나머지 경로는 static/ 폴더 (index.html이 첫 화면). API 경로보다 뒤에 둬야 한다.
 app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
 
@@ -459,10 +510,14 @@ def main():
     parser.add_argument("--admin-qt", choices=["ros", "sim", "off"], default=admin_qt.mode,
                         help="관리자 비밀번호를 넣으면 켤 PyQt 앱. ros(기본, ROS·ws_dsr를 source한 터미널에서 서버를 띄울 것) / "
                              "sim(ROS 없이 가짜 로봇) / off(안 켬)")
+    parser.add_argument("--robot", choices=["ros", "sim", "off"], default="ros",
+                        help="로봇 게이트웨이: ros(기본, rclpy로 로봇 노드) / sim(ROS 없이 FSM + 가짜 로봇) / off")
+    parser.add_argument("--char-sec", type=float, default=1.5, help="--robot sim: 글자당 초")
     parser.add_argument("--admin-qt-python", default=None,
                         help="PyQt 앱을 띄울 파이썬 (기본: 서버와 같은 파이썬). ROS가 시스템 python3에만 있으면 /usr/bin/python3")
     args = parser.parse_args()
     portrait_api.UPLOAD_PORT = args.upload_port
+    gateway.backend, gateway.sim_char_sec = args.robot, args.char_sec
     admin_qt.mode = args.admin_qt
     if args.admin_qt_python:
         admin_qt.python = args.admin_qt_python

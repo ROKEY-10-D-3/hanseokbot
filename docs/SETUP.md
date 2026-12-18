@@ -7,18 +7,18 @@
 팀 PC를 같은 환경으로 맞출 때는 아래 한 줄(필수)과 버전 확인을 먼저 합니다. 항목별 설명은 그 아래 체크리스트.
 
 ```bash
-# 필수 (sudo 비밀번호 때문에 일반 터미널에서)
+# 필수 (sudo 비밀번호 때문에 일반 터미널에서). rosbridge-suite는 12/18부터 화면에 필요 없음(게이트웨이가 대신함, 깔려 있어도 무해)
 sudo apt install -y ros-jazzy-rosbridge-suite python3-fastapi python3-uvicorn python3-websockets python3-pyqt5 python3-scipy
 pip3 install --user --break-system-packages "pymodbus==3.6.9"   # 그리퍼 드라이버 (12/15 실기 PC에서 확인한 버전, 아래 설명)
 # 확인: 아래 표와 같은 값이 나오면 됨
 python3 -c "import fastapi,uvicorn,websockets,pymodbus;from PyQt5.QtCore import PYQT_VERSION_STR as q;print(fastapi.__version__,uvicorn.__version__,websockets.__version__,pymodbus.__version__,q)"
-ls /opt/ros/jazzy/share | grep -x rosbridge_server
+ls /opt/ros/jazzy/share | grep -x rosbridge_server   # 선택: 12/18부터 화면에 필요 없음
 ```
 
 | 항목 | 검증된 버전 (12/15, 실기 PC) | 비고 |
 |---|---|---|
 | OS · Python · ROS | Ubuntu 24.04.5 · Python 3.12.3 · ROS 2 Jazzy | |
-| rosbridge_suite | 2.7.1 (apt) | 화면 ↔ 로봇 노드, 화면 정지 버튼 |
+| rosbridge_suite | 2.7.1 (apt) | 12/18부터 화면에 필요 없음(웹 서버 안 로봇 게이트웨이가 대신함). 설치돼 있어도 무해, 예전 도구용 |
 | fastapi · uvicorn · websockets | 0.101.0 · 0.27.1 · 10.4 (apt) | 관람객 화면 서버 `hmi/server.py` |
 | PyQt5 | 5.15.10 (apt) | 관리자 앱. pip로 깔지 않음 |
 | pymodbus | 3.6.9 (pip) | 그리퍼 드라이버 |
@@ -30,7 +30,7 @@ ls /opt/ros/jazzy/share | grep -x rosbridge_server
 | 테스트 전용 | node.js 없음 | 없으면 웹·로봇 배치 비교 30개가 skip (`hmi/TESTING.md`) |
 
 - [ ] 두산 드라이버 워크스페이스(ws_dsr, `m0609_rg2_bringup`·`dsr_msgs2` 포함) 빌드. 위치가 `~/ws_cobot_pjt/ws_dsr`가 아니면 실행 때 `WS_DSR=경로 scripts/run_hanseokbot.sh …`
-- [ ] rosbridge: `sudo apt install ros-jazzy-rosbridge-suite`
+- [ ] (선택) rosbridge: `sudo apt install ros-jazzy-rosbridge-suite` — 12/18부터 화면은 `hmi/server.py`의 게이트웨이(`/ws/robot`)로 로봇과 통신하므로 없어도 됨
 - [ ] 웹 서버: `sudo apt install python3-fastapi python3-uvicorn python3-websockets` (또는 `pip install -r hmi/requirements.txt`)
 - [ ] PyQt 관리자 앱: `sudo apt install python3-pyqt5` (pip로 깔지 말 것, ROS rqt와 충돌)
 - [ ] **그리퍼 드라이버용 `pymodbus`** — 없으면 OnRobot 드라이버가 죽어(`No module named 'pymodbus'`) 붓펜 낙하 감시(E6)가 꺼짐. 12/15 실기 PC에서 확인한 명령:

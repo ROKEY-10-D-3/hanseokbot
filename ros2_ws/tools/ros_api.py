@@ -1,6 +1,6 @@
 """ros_api.py — 관리자용 ROS 2 정석 통신: 서비스 AdminCommand · Action WriteJob · 상태 메시지 RobotStatus (12/18).
 
-기존 토픽(hmi_topics.py)은 그대로 둔다. 웹 화면은 roslib 1.4.1이라 Action을 못 써서 토픽을 계속 쓴다.
+기존 토픽(hmi_topics.py)은 그대로 둔다. 웹 화면은 웹 서버 게이트웨이(hmi/ros_gateway.py)가 이 Action으로 보낸다.
   /hanseokbot/admin       서비스 AdminCommand   짧은 관리자 명령 (토픽 admin_cmd + admin_result 를 요청·응답 하나로)
   /hanseokbot/write_job   Action WriteJob       글씨·초상화 한 작업 (요청 → 진행 → 결과, 취소 = 정지)
   /hanseokbot/status      토픽 RobotStatus      바뀔 때만 발행 + 마지막 값 유지(TRANSIENT_LOCAL) — 1초 방송은 기존 robot_status

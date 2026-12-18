@@ -5,7 +5,7 @@
   → ③ 위로 올리기 → ④ 홈 이동 (③④는 같은 화면 '조작' 칸의 버튼. 오류일 때 청록으로 바뀜) → ⑤ 관람객 화면 잠금 풀기
   비상정지(STATE 6)·직접 교시·설정 변경은 펜던트에서 (안전 등급 장치라 앱이 대신하지 않음).
 진단: 화면·로봇이 안 움직일 때 어디가 끊겼는지 터미널 없이 좁힌다.
-  웹 서버(8000)·rosbridge(9090) 포트, 로봇 노드(/admin_cmd 구독), 두산 드라이버·정지 서비스,
+  웹 서버(8000)·로봇 게이트웨이(/api/health robot_link), 로봇 노드(/admin_cmd 구독), 두산 드라이버·정지 서비스,
   로봇 노드 상태 수신, 기록 파일 위치(폴더 열기), 코드 버전(git 커밋).
 """
 from __future__ import annotations
@@ -316,7 +316,7 @@ class RecoveryPanel(QWidget):
         """관람객 화면 잠금을 풀면 곧바로 다시 잠길 상황이면 그 이유 (12/15 QA: 풀자마자 다른 사유로 다시 잠겼음)"""
         w = self.win                           # 웹 app.js returnBlockers와 같은 조건 (12/17)
         if not w.sim and not w.server_ports()[1]:
-            return "로봇 통신(rosbridge)이 끊겨 있어 풀어도 바로 다시 잠깁니다. 먼저 전체 프로그램이 켜져 있는지 확인하세요."
+            return "로봇 통신(웹 서버 게이트웨이)이 끊겨 있어 풀어도 바로 다시 잠깁니다. 먼저 전체 프로그램이 켜져 있는지 확인하세요."
         if not w.status_at or time.monotonic() - w.status_at > config.STATUS_STALE_S:
             return "로봇 노드에서 상태가 오지 않아 풀어도 바로 다시 잠깁니다. 먼저 로봇 노드가 켜져 있는지 확인하세요."
         if w.robot_state == "error":
@@ -330,7 +330,7 @@ class RecoveryPanel(QWidget):
 
 class DiagPanel(QWidget):
     """연결 점검: 무엇이 살아 있는지 한눈에 (2초마다 다시 봄)"""
-    ROWS = [("link", "이 창의 연결 방식"), ("web", "웹 서버 (localhost:8000)"), ("rosbridge", "rosbridge (localhost:9090)"),
+    ROWS = [("link", "이 창의 연결 방식"), ("web", "웹 서버 (localhost:8000)"), ("rosbridge", "로봇 게이트웨이 (웹 서버 안)"),
             ("node", "로봇 노드 (/admin_cmd 구독)"), ("status", "로봇 노드 상태 수신"),
             ("dsr", "두산 드라이버 (상태 서비스)"), ("stop", "정지 서비스"),
             ("log", "기록 파일"), ("version", "코드 버전")]
@@ -371,6 +371,17 @@ class DiagPanel(QWidget):
             return "git 정보 없음"
 
     @staticmethod
+    def gateway_ok(port=8000):
+        """웹 서버 게이트웨이가 로봇 쪽에 붙어 있는지 (/api/health robot_link, 12/18 rosbridge 대신)"""
+        import json
+        import urllib.request
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=0.3) as r:
+                return json.loads(r.read().decode()).get("robot_link") == "connected"
+        except Exception:  # noqa: BLE001
+            return False
+
+    @staticmethod
     def port_open(port):
         with socket.socket() as s:
             s.settimeout(0.15)
@@ -389,7 +400,7 @@ class DiagPanel(QWidget):
         w, L = self.win, self.win.link
         web, rb = w.server_ports()
         self.set("web", web, "열림" if web else "닫힘 — hmi/server.py가 꺼짐")
-        self.set("rosbridge", rb, "열림" if rb else "닫힘 — 관람객 화면이 로봇과 통신 못 함 (rosbridge 실행)")
+        self.set("rosbridge", rb, "연결" if rb else "끊김 — 관람객 화면이 로봇과 통신 못 함 (웹 서버·ROS 환경 확인)")
         n = L.listeners()
         self.set("node", None if n < 0 else n > 0, "알 수 없음" if n < 0 else (f"{n}개" if n else "없음 — 로봇 노드 꺼짐"))
         if not w.status_at:

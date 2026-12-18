@@ -2,7 +2,7 @@
 
 체험 부스 노트북에서 띄우는 웹앱입니다. 관람객이 이름·문구를 고르면 로봇에 보내고,
 구석의 관리자 버튼 → 비밀번호를 넣으면 **PyQt 관리자 창**이 자동으로 뜹니다. 관리(통계·로봇·복구·작업면·문구·기록)는 모두 이 창에서 합니다. 창이 켜져 있어도 문제가 없으면 관람객 화면은 그대로 쓸 수 있고, 로봇 오류·잠금·작업면 보정 중에만 막습니다.
-로봇과는 rosbridge로 통신하며, ROS 빌드와는 따로 실행합니다.
+로봇과는 `server.py` 안의 로봇 게이트웨이(`ros_gateway.py`, 12/18)로 통신합니다. 브라우저는 WebSocket `/ws/robot` 하나만 쓰고, 서버가 rclpy로 로봇 노드에 Action `/hanseokbot/write_job`(없으면 토픽)을 보냅니다. rosbridge·roslib은 더 쓰지 않습니다.
 
 | 무엇 | 어디 | 누가 쓰나 |
 |---|---|---|
@@ -32,11 +32,9 @@ python3 server.py --admin-qt off          # PyQt 앱을 켜지 않음 (로봇 �
 ```
 - `--admin-qt ros`(기본)는 `server.py`를 띄운 파이썬으로 `python3 -m admin_qt --managed`를 실행합니다. 그래서 **server.py를 `source /opt/ros/jazzy/setup.bash && source ~/ws_dsr/install/setup.bash && export ROS_DOMAIN_ID=70` 한 터미널에서** 띄워야 합니다. 안 하면 웹에 "관리자 창이 꺼져 있어요 … rclpy를 불러오지 못함"이 뜹니다. 다른 파이썬(예: venv의 서버 + 시스템 ROS)이면 `--admin-qt-python /usr/bin/python3`. 앱 출력은 `logs/admin_qt_proc.log`.
 - 처음 실행하면 `hanseokbot.db`가 자동으로 생기고 `seed_data.json`의 초기 데이터(추천 문구 8개, K-스타 20명)가 들어갑니다.
-- 실행 환경은 **ROS 2 Jazzy**(Ubuntu 24.04)입니다. 로봇 통신을 위해 rosbridge가 켜져 있어야 합니다:
-  `sudo apt install ros-jazzy-rosbridge-suite` (처음 한 번) → `source /opt/ros/jazzy/setup.bash && source ~/ws_dsr/install/setup.bash && export ROS_DOMAIN_ID=70` → `ros2 launch rosbridge_server rosbridge_websocket_launch.xml`
-  (**ws_dsr도 source해야** 관리자 `정지` 버튼이 두산 정지 서비스를 부를 수 있습니다. 없으면 `No module named 'dsr_msgs2'`)
-- 한 PC에서 rosbridge·서버·브라우저를 모두 실행합니다. 서버 API에는 인증이 없으니 외부(`--host 0.0.0.0`)로 열지 마세요.
-- **로봇 없이 확인**: ROS2가 있으면 `python3 tools/fake_robot.py`, ROS2가 없으면(맥북 등) `python3 tools/mock_rosbridge.py`. 명령·자동 테스트·체크리스트는 **[TESTING.md](TESTING.md)**, 로봇과 합칠 때는 [INTEGRATION.md](INTEGRATION.md).
+- 실행 환경은 **ROS 2 Jazzy**(Ubuntu 24.04)입니다. 12/18부터 rosbridge는 필요 없습니다. `server.py --robot ros|sim|off`(기본 ros): ros는 rclpy로 로봇 노드와 통신하므로 **server.py를 `source /opt/ros/jazzy/setup.bash && source ~/ws_dsr/install/setup.bash && export ROS_DOMAIN_ID=70` 한 터미널에서** 띄웁니다(**ws_dsr도 source해야** 관리자 `정지`가 두산 정지 서비스를 부를 수 있습니다). 연결 상태는 `/api/health`의 `robot_link`.
+- 한 PC에서 서버·브라우저·로봇 노드를 모두 실행합니다. 서버 API에는 인증이 없으니 외부(`--host 0.0.0.0`)로 열지 마세요.
+- **로봇 없이 확인**: ROS2가 없으면(맥북 등) `python3 server.py --robot sim`(서버 안에서 진짜 FSM + 가짜 로봇, 예전 `mock_rosbridge.py --fsm` 자리), ROS2가 있으면 `python3 tools/fake_robot.py` + `python3 server.py`. `tools/mock_rosbridge.py`는 남아 있지만 12/18부터 화면이 rosbridge를 쓰지 않아 화면 시험에는 안 씁니다. 명령·자동 테스트·체크리스트는 **[TESTING.md](TESTING.md)**, 로봇과 합칠 때는 [INTEGRATION.md](INTEGRATION.md).
 - **영→한 번역(오프라인)**: 부스 PC에서 인터넷 될 때 한 번 `bash tools/setup_translate.sh` (ctranslate2·sentencepiece 설치 + Argos 영→한 모델 약 100 MB를 `models/`에 받음, 커밋 안 함). 그 뒤로는 인터넷 없이 CPU로 번역합니다. 모델이 없으면 번역만 꺼지고 한국어 칸에 직접 쓰면 됩니다. 시험: `python3 translator.py "I love you, Tom" Tom=톰`
 - 관리자 비밀번호: 기본 `admin`. 바꿀 때는 `static/js/config.local.js`(커밋 안 함, 아래 참고)
 - PyQt 로봇 조작 창의 명령 기록은 `hmi/logs/admin_qt.log`(1 MB × 4개 순환), 앱 출력은 `hmi/logs/admin_qt_proc.log`에 남습니다(커밋 안 함, 위치는 `HANSEOKBOT_LOG_DIR`로 변경).
@@ -86,9 +84,10 @@ python3 server.py --admin-qt off          # PyQt 앱을 켜지 않음 (로봇 �
 hmi/
 ├─ README.md            이 문서 (실행·구조)
 ├─ INTEGRATION.md       ROS2 통합 가이드 (토픽·바꿀 값·체크리스트·문제 해결)
-├─ TESTING.md           로봇 없이 테스트하는 법 (가짜 rosbridge·가짜 로봇·자동 테스트·체크리스트)
+├─ TESTING.md           로봇 없이 테스트하는 법 (server.py --robot sim·가짜 로봇·자동 테스트·체크리스트)
 ├─ requirements.txt
-├─ server.py            FastAPI: 화면 파일 제공 + REST API (python server.py)
+├─ server.py            FastAPI: 화면 파일 제공 + REST API + /ws/robot (python server.py --robot ros|sim|off)
+├─ ros_gateway.py       로봇 게이트웨이 (12/18): 브라우저 ↔ rclpy 노드 hmi_gateway ↔ 로봇 노드 (Action write_job, 없으면 토픽)
 ├─ db.py                SQLite 테이블 생성·초기 데이터·쿼리
 ├─ portrait.py          붓 초상화: 사진 → 획(종이 mm) + 글 배치 (portrait/ 선화)
 ├─ portrait_api.py      붓 초상화: 세션·QR·웹캠 사진 API + 휴대폰 업로드 서버(:8001)
@@ -102,20 +101,18 @@ hmi/
 │  └─ tests/            pytest (ROS 없이, QT_QPA_PLATFORM=offscreen)
 ├─ tests/               pytest: 웹 paper.js 배치 = 로봇 paper_layout.py 배치 (node 필요)
 ├─ tools/
-│  ├─ fake_robot.py     가짜 로봇 노드 (rclpy) — 실제 ROS2 + rosbridge로 확인. 관리자 명령·busy·가짜 정지 서비스(-p stop_service:=true)
-│  └─ mock_rosbridge.py 가짜 rosbridge + 가짜 로봇 — ROS2 없이 확인 (관리자 명령·정지 서비스 응답 포함)
+│  ├─ fake_robot.py     가짜 로봇 노드 (rclpy) — 실제 ROS2 토픽으로 확인(server.py --robot ros와 같이). 관리자 명령·busy·가짜 정지 서비스(-p stop_service:=true)
 └─ static/              브라우저가 받는 파일
    ├─ index.html        화면 틀 (모든 화면·모달)
    ├─ available_chars.json  로봇이 쓸 수 있는 글자 (생성 파일, 위 '쓸 수 없는 글자 막기')
    ├─ blocked_chars.json    검사기 오류라 막는 글자 + 검토 글자 (생성 파일)
    ├─ css/  base.css (공통·색·글꼴) / user.css (관람객) / admin.css (관리자)
-   ├─ vendor/roslib.min.js   roslibjs 1.4.1 사본 (CDN이 안 될 때 자동 사용, BSD-2)
    └─ js/
-      ├─ config.js      ★ 설정값 모음 (토픽명·주소·종이/칸 크기·X·비밀번호·타임아웃)
+      ├─ config.js      ★ 설정값 모음 (GATEWAY_URL·종이/칸 크기·X·비밀번호·타임아웃. 통신 이름은 ros2_ws/tools/hmi_topics.py)
       ├─ ui.js          공통 도우미 (화선지 그리기 호출, 토스트, 확인 창, 화면 비율)
       ├─ paper.js       A5 종이 미리보기 (mm 단위 SVG, 로봇 write_text.py와 같은 칸 배치·최대 칸 수)
       ├─ api.js         서버 REST 호출, 서버 꺼짐 감지
-      ├─ ros.js         rosbridge 연결·5초 재연결·토픽 송수신
+      ├─ ros.js         서버 게이트웨이 /ws/robot 연결·5초 재연결·작업 보내기·상태 받기 (12/18 전 rosbridge)
       ├─ hangul.js      영→한 변환, 로마자 발음, 입력 검사 (쓸 수 있는 글자·막을 글자·최대 칸)
       ├─ name_dict.js   영어 이름 예외 사전 (Stephen → 스티븐 …)
       ├─ lock.js        점검 잠금 + 관리자 비밀번호 창

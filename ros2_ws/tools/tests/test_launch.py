@@ -81,19 +81,17 @@ def test_default_mode_is_real(monkeypatch):
 def test_fake_mode(monkeypatch):
     p = run(load(monkeypatch), mode='fake')
     assert p['hmi_server'][0].kw['additional_env'] == {'HANSEOKBOT_MODE': 'fake'}
-    assert set(p) == {'rosbridge_websocket', 'rosapi', 'hmi_server', 'hanseokbot_node'}
+    assert set(p) == {'hmi_server', 'hanseokbot_node'}                # 12/18: rosbridge·rosapi 없음 (서버 게이트웨이)
     node = p['hanseokbot_node'][0]
     assert 'robot:=sim' in node.kw['cmd'] and node.kw['respawn'] is False
-    rb = p['rosbridge_websocket'][0]
-    assert rb.kw['executable'] == 'rosbridge_websocket' and rb.kw['parameters'] == [{'port': 9090}]
-    assert rb.kw['respawn'] and p['rosapi'][0].kw['respawn'] and p['hmi_server'][0].kw['respawn']
+    assert p['hmi_server'][0].kw['respawn']
     assert Path(node.kw['cmd'][1]).exists()                            # 노드 경로가 맞는지
     assert (Path(p['hmi_server'][0].kw['cwd']) / 'server.py').exists()
 
 
 def test_real_mode_driver_shutdown_and_delay(monkeypatch):
     p = run(load(monkeypatch), mode='real', kiosk='true')
-    assert set(p) == {'dsr_driver', 'rosbridge_websocket', 'rosapi', 'hmi_server', 'driver_ready', 'hanseokbot_node', 'kiosk'}
+    assert set(p) == {'dsr_driver', 'hmi_server', 'driver_ready', 'hanseokbot_node', 'kiosk'}
     drv = p['dsr_driver'][0]
     assert 'host:=192.168.1.100' in drv.kw['cmd'] and 'mode:=real' in drv.kw['cmd']
     assert any(type(e).__name__ == 'EmitEvent' for e in drv.kw['on_exit'])

@@ -1,6 +1,6 @@
 """hmi_topics.py — 한석봇 통신 이름표 (토픽·서비스·Action, 두산 드라이버 이름까지 여기 한 곳에서만 정한다).
 
-가져다 쓰는 곳: hanseokbot_node.py · ros_api.py · robot_watch.py · hmi/admin_qt/config.py · hmi/tools/fake_robot.py · hmi/tools/mock_rosbridge.py
+가져다 쓰는 곳: hanseokbot_node.py · ros_api.py · robot_watch.py · hmi/admin_qt/config.py · hmi/tools/fake_robot.py · hmi/ros_gateway.py
 웹 화면 hmi/static/js/config.js는 파이썬을 못 읽어서 값을 따로 적는다 → 시험(hmi/tests/test_comm_names.py)이 여기와 같은지 본다.
 
 결정 2026-12-14: 토픽은 /hanseokbot/ 아래 (두산 드라이버 /dsr01과 분리).

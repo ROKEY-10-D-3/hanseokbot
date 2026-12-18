@@ -17,16 +17,15 @@ ROOT = Path(__file__).resolve().parents[3]
 def test_topic_names_match_hmi_config():
     """이름표는 hmi_topics.py 한 곳 (12/18). 관리자 창·가짜 로봇은 가져다 쓰고, 웹 config.js만 따로 적는다 → 값 비교."""
     js = (ROOT / 'hmi/static/js/config.js').read_text()
-    for key, (name, typ) in T.TOPICS.items():
-        if key == 'robot_detail' or key in T.ADMIN_KEYS:   # 관리자 명령·결과는 PyQt 앱 (12/15)
-            continue
-        assert f"name: '{name}'" in js and f"type: '{typ}'" in js.split(f"name: '{name}'")[1][:60], key
+    assert '/hanseokbot/' not in js                         # 웹은 서버 게이트웨이와만 말함 (12/18)
+    gw = (ROOT / 'hmi/ros_gateway.py').read_text()
+    assert 'import hmi_topics' in gw
     sys.path.insert(0, str(ROOT / 'hmi'))
     from admin_qt import config as C
     for key in ('admin_cmd', 'admin_result', 'robot_status', 'write_progress', 'write_done', 'pen_dropped'):
         assert T.name(key) in C.TOPICS.values(), key       # PyQt 앱도 상태·진행률을 봄
     assert C.STOP_SERVICE == T.SRV_STOP
-    for tool in ('hmi/tools/fake_robot.py', 'hmi/tools/mock_rosbridge.py'):
+    for tool in ('hmi/tools/fake_robot.py',):
         src = (ROOT / tool).read_text()
         assert 'import hmi_topics' in src and '"/hanseokbot/' not in src and '"/dsr01' not in src, tool
     assert 'TEMP_' not in js
@@ -166,9 +165,9 @@ def test_status_period_timer_in_node_source():
     assert 'create_timer(T.STATUS_PERIOD_S, StatusBeat(' in src
 
 
-def test_status_period_heartbeat_in_mock_fsm():
-    src = (ROOT / 'hmi/tools/mock_rosbridge.py').read_text()
-    assert 'fsm.heartbeat' in src
+def test_status_period_heartbeat_in_gateway_sim():
+    src = (ROOT / 'hmi/ros_gateway.py').read_text()        # --robot sim이 노드처럼 1초마다 상태 (12/18, 예전 mock_rosbridge)
+    assert 'fsm.heartbeat' in src and 'T.STATUS_PERIOD_S' in src
 
 
 def test_heartbeat_not_blocked_by_busy_fsm():

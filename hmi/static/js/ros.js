@@ -1,68 +1,74 @@
 /*
- * ros.js — rosbridge(웹소켓)로 ROS2 토픽을 주고받는 부분
+ * ros.js — 로봇과 주고받는 부분. 웹 서버의 게이트웨이(WebSocket /ws/robot, hmi/ros_gateway.py)와만 말한다 (12/18).
  *
- * - roslibjs(ROSLIB)로 config.ROSBRIDGE_URL에 연결한다.
- * - 끊기면 config.RECONNECT_MS(5초)마다 다시 연결을 시도한다.
- * - 로봇 → 웹 토픽을 받으면 HS.ros.on('이벤트', 함수)로 등록한 함수를 부른다.
+ * - 브라우저는 ROS를 모른다. 서버가 rclpy로 로봇 노드와 통신한다 (Action write_job, 없으면 토픽). rosbridge·roslib 필요 없음.
+ * - 끊기면 config.RECONNECT_MS마다 다시 연결한다. 연결하면 서버가 지금 상태(연결·상세·로봇 상태·낙하)를 먼저 보낸다.
+ * - 다른 화면 코드는 예전과 같은 이름으로 쓴다: HS.ros.on('이벤트', 함수), sendWriteText, sendPortrait …
  *
- * 이벤트 이름
- *   'status'   (state)  연결 상태: 'connected' | 'disconnected' | 'reconnecting'
- *   'progress' (n)      /write_progress — 완료한 글자 수 (공백 제외)
- *   'detail' (obj)      /robot_detail — 로봇 상세 상태 JSON (획 수 stroke/strokes, 쓰는 글자 cur_char_*)
- *   'done'     (ok)     /write_done     — 쓰기 끝 (true 성공 / false 실패)
- *   'rejected' (why)    /write_rejected — 움직이기 전에 거절 (잠그지 않음)
- *   'pen'      (bool)   /pen_dropped    — true면 붓펜 낙하
- *   'robot'    (str)    /robot_status   — 'idle' | 'writing' | 'busy'(관리자 동작 중) | 'error'
+ * 이벤트 이름 (서버 {"evt","arg"}와 같음)
+ *   'status'   (state)  연결 상태: 'connected' | 'disconnected' | 'reconnecting'  (서버와 연결 + 서버의 로봇 쪽 연결)
+ *   'progress' (n)      완료한 글자 수 (공백 제외)
+ *   'detail'   (obj)    로봇 상세 상태 (획 수 stroke/strokes, 쓰는 글자 cur_char_*, 오류 error)
+ *   'done'     (ok)     이 화면이 보낸 작업의 끝 (true 성공 / false 실패)
+ *   'rejected' (why)    움직이기 전에 거절 (잠그지 않음)
+ *   'pen'      (bool)   true면 붓펜 낙하
+ *   'robot'    (str)    'idle' | 'writing' | 'busy'(관리자 동작 중) | 'error'  (1초마다)
  *
- * 관리자 '로봇 조작'(/admin_cmd·/admin_result·정지 서비스)은 웹이 아니라 PyQt 앱(hmi/admin_qt)이 rclpy로 직접 한다.
- * 웹은 /robot_status의 'busy'만 보고 관람객 작성·관리자 복귀를 막는다.
+ * 관리자 '로봇 조작'은 웹이 아니라 PyQt 앱(hmi/admin_qt)이 rclpy로 직접 한다.
  */
 window.HS = window.HS || {};
 
 HS.ros = (function () {
   const listeners = {};
-  let ros = null;
-  let topics = {};
+  let ws = null;
   let state = 'disconnected';
+  let open = false;            // 서버와 WebSocket 연결
+  let link = 'disconnected';   // 서버의 로봇 쪽 연결 (서버가 'status'로 알려 줌)
   let everConnected = false;
   let retryTimer = null;
   let robotStatus = '-';
-  let penDropAt = 0;          // 마지막 /pen_dropped = true 수신 시각 (로봇 노드는 다시 집을 때까지 1초마다 true를 보냄)
-  let lastDetail = null;      // 마지막 /robot_detail (상태 이름·오류 문구)
+  let penDropAt = 0;           // 마지막 낙하 true 수신 시각 (로봇 노드는 다시 집을 때까지 1초마다 true를 보냄)
+  let lastDetail = null;
 
-  /** 이벤트 함수 등록 */
   function on(evt, fn) { (listeners[evt] = listeners[evt] || []).push(fn); }
   function emit(evt, arg) { (listeners[evt] || []).forEach((fn) => { try { fn(arg); } catch (e) { console.error(e); } }); }
 
   function setState(s) {
     if (state === s) return;
     state = s;
+    if (s === 'connected') everConnected = true;
     emit('status', s);
   }
+  function refresh() { setState(open && link === 'connected' ? 'connected' : 'disconnected'); }
 
-  /** rosbridge에 연결한다. 실패·끊김 시 scheduleRetry()가 다시 부른다. */
+  function url() {
+    if (HS.CONFIG.GATEWAY_URL) return HS.CONFIG.GATEWAY_URL;
+    return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/robot`;
+  }
+
+  /** 서버에 연결한다. 실패·끊김 시 scheduleRetry()가 다시 부른다. */
   function connect() {
     clearTimeout(retryTimer);
-    if (typeof ROSLIB === 'undefined') {
-      console.error('[ros] roslibjs를 불러오지 못했습니다 (CDN·vendor 모두 실패)');
-      setState('disconnected');
-      return;
-    }
-    if (ros) { try { ros.close(); } catch (_) {} }
-    ros = new ROSLIB.Ros({ url: HS.CONFIG.ROSBRIDGE_URL });
-
-    ros.on('connection', () => {
-      everConnected = true;
-      setupTopics();
-      setState('connected');
-      console.info('[ros] 연결됨', HS.CONFIG.ROSBRIDGE_URL);
-    });
-    ros.on('error', () => { /* close 이벤트가 이어서 오므로 거기서 처리 */ });
-    ros.on('close', () => {
-      topics = {};
-      setState('disconnected');
-      scheduleRetry();
-    });
+    if (ws) { try { ws.onclose = null; ws.close(); } catch (_) {} }
+    try { ws = new WebSocket(url()); } catch (e) { console.error('[ros]', e); scheduleRetry(); return; }
+    ws.onopen = () => { open = true; console.info('[ros] 게이트웨이 연결됨', url()); refresh(); };
+    ws.onmessage = (m) => {
+      let d;
+      try { d = JSON.parse(m.data); } catch (_) { return; }
+      const arg = d.arg;
+      switch (d.evt) {
+        case 'status': link = String(arg); refresh(); break;
+        case 'robot': robotStatus = String(arg); emit('robot', robotStatus); break;
+        case 'detail': if (arg && typeof arg === 'object') { lastDetail = arg; emit('detail', arg); } break;
+        case 'progress': emit('progress', Number(arg)); break;
+        case 'done': emit('done', !!arg); break;
+        case 'rejected': emit('rejected', String(arg)); break;
+        case 'pen': penDropAt = arg ? Date.now() : 0; emit('pen', !!arg); break;
+        default: break;                                   // 'sent' 등 확인용
+      }
+    };
+    ws.onerror = () => { /* onclose가 이어서 옴 */ };
+    ws.onclose = () => { open = false; link = 'disconnected'; refresh(); scheduleRetry(); };
   }
 
   function scheduleRetry() {
@@ -70,58 +76,17 @@ HS.ros = (function () {
     retryTimer = setTimeout(() => { setState('reconnecting'); connect(); }, HS.CONFIG.RECONNECT_MS);
   }
 
-  /** 토픽 객체를 만들고 구독한다. 토픽명·타입은 config.js의 TOPICS에서 가져온다. */
-  function setupTopics() {
-    const T = HS.CONFIG.TOPICS;
-    const mk = (t) => new ROSLIB.Topic({ ros, name: t.name, messageType: t.type });
-
-    topics.writeText = mk(T.WRITE_TEXT);
-    topics.writeText.advertise();
-
-    topics.progress = mk(T.WRITE_PROGRESS);
-    topics.progress.subscribe((m) => emit('progress', Number(m.data)));
-
-    topics.done = mk(T.WRITE_DONE);
-    topics.done.subscribe((m) => emit('done', !!m.data));
-
-    if (T.WRITE_REJECTED) {                              // 로봇이 움직이기 전에 거절 (글자 데이터 없음, 관리자 동작 중 등)
-      topics.rejected = mk(T.WRITE_REJECTED);
-      topics.rejected.subscribe((m) => emit('rejected', String(m.data)));
-    }
-
-    if (T.ROBOT_DETAIL) {                                // 획 단위 진행 (없거나 JSON이 깨지면 글자 단위 진행만 씀)
-      topics.detail = mk(T.ROBOT_DETAIL);
-      topics.detail.subscribe((m) => { try { lastDetail = JSON.parse(m.data); emit('detail', lastDetail); } catch (e) { /* 무시 */ } });
-    }
-
-    topics.pen = mk(T.PEN_DROPPED);
-    topics.pen.subscribe((m) => { penDropAt = m.data ? Date.now() : 0; emit('pen', !!m.data); });
-
-    topics.status = mk(T.ROBOT_STATUS);
-    topics.status.subscribe((m) => { robotStatus = String(m.data); emit('robot', robotStatus); });
-
-    if (T.DRAW_PORTRAIT) {
-      topics.portrait = mk(T.DRAW_PORTRAIT);
-      topics.portrait.advertise();
-    }
-  }
-
-  /**
-   * 로봇에게 쓸 글자를 보낸다. (std_msgs/String, data = 한글 문자열, 공백 포함 그대로)
-   * 연결이 안 되어 있으면 false.
-   */
-  function sendWriteText(text) {
-    if (state !== 'connected' || !topics.writeText) return false;
-    topics.writeText.publish(new ROSLIB.Message({ data: text }));
+  function send(obj) {
+    if (state !== 'connected' || !ws || ws.readyState !== WebSocket.OPEN) return false;
+    ws.send(JSON.stringify(obj));
     return true;
   }
 
-  /** 붓 초상화 작업 보내기 (JSON 문자열). 진행률·완료는 글씨와 같은 토픽으로 돌아온다. */
-  function sendPortrait(obj) {
-    if (state !== 'connected' || !topics.portrait) return false;
-    topics.portrait.publish(new ROSLIB.Message({ data: JSON.stringify(obj) }));
-    return true;
-  }
+  /** 로봇에게 쓸 글자를 보낸다 (공백 포함 그대로). 연결이 안 되어 있으면 false. */
+  function sendWriteText(text) { return send({ op: 'write_text', text }); }
+
+  /** 붓 초상화 작업 {"id","name","total","job"}. 진행률·완료는 글씨와 같은 이벤트로 돌아온다. */
+  function sendPortrait(obj) { return send({ op: 'portrait', msg: obj }); }
 
   return {
     connect, on, sendWriteText, sendPortrait,

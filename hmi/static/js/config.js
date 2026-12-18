@@ -3,39 +3,25 @@
  *
  * ▶ 통합할 때 바꿀 값은 모두 `TODO(통합)` 주석이 붙어 있다. (grep -n "TODO(통합)" -r hmi)
  * ▶ 추천 문구·K-스타 이름·예외 글자는 여기가 아니라 DB(관리자 '문구 관리')에서 관리한다.
- * ▶ 토픽명은 fake_robot.py / mock_rosbridge.py에도 같은 값이 있다. 바꾸면 같이 바꾼다.
+ * ▶ 토픽·서비스 이름은 여기 없다: ros2_ws/tools/hmi_topics.py 한 곳 (웹은 서버 게이트웨이와만 말함, 12/18).
  */
 window.HS = window.HS || {};
 
 HS.CONFIG = {
-  /* ───────── ROS2 (rosbridge) ───────── */
+  /* ───────── 로봇 연결 (웹 서버 게이트웨이, 12/18) ───────── */
 
-  // TODO(통합): rosbridge 주소. 로봇 PC와 화면 노트북이 다르면 로봇 PC의 IP로 바꾼다. 예: 'ws://192.168.0.10:9090'
-  ROSBRIDGE_URL: 'ws://localhost:9090',
+  // 브라우저는 ROS를 모른다. 웹 서버의 WebSocket /ws/robot(hmi/ros_gateway.py)과만 말한다.
+  // null이면 이 화면을 보낸 서버 주소를 쓴다. 토픽·서비스·Action 이름은 ros2_ws/tools/hmi_topics.py 한 곳에만 있다.
+  GATEWAY_URL: null,
 
   // 끊겼을 때 다시 연결을 시도하는 간격 (요청서: 5초)
   RECONNECT_MS: 5000,
 
-  // 처음 켰을 때 이 시간 안에 rosbridge에 연결되지 않으면 '네트워크 끊김'으로 잠금
+  // 처음 켰을 때 이 시간 안에 로봇 쪽에 연결되지 않으면 '네트워크 끊김'으로 잠금
   CONNECT_GRACE_MS: 10000,
 
-  // true: rosbridge 연결이 없으면 잠금(실제 운영). false: ROS 없이 화면만 둘러볼 때(전송은 안 됨)
+  // true: 로봇 연결이 없으면 잠금(실제 운영). false: 로봇 없이 화면만 둘러볼 때(전송은 안 됨)
   REQUIRE_ROS: true,
-
-  // 토픽 이름: /hanseokbot/ 아래로 확정 (2026-12-14). 로봇 쪽 같은 값 = ros2_ws/tools/hmi_topics.py
-  TOPICS: {
-    WRITE_TEXT:     { name: '/hanseokbot/write_text',     type: 'std_msgs/String' }, // 웹 → 로봇: 쓸 글자
-    WRITE_PROGRESS: { name: '/hanseokbot/write_progress', type: 'std_msgs/Int32'  }, // 로봇 → 웹: 완료한 글자 수
-    WRITE_DONE:     { name: '/hanseokbot/write_done',     type: 'std_msgs/Bool'   }, // 로봇 → 웹: 쓰기 끝(성공 여부)
-    PEN_DROPPED:    { name: '/hanseokbot/pen_dropped',    type: 'std_msgs/Bool'   }, // 로봇 → 웹: 붓펜 낙하
-    ROBOT_STATUS:   { name: '/hanseokbot/robot_status',   type: 'std_msgs/String' }, // 로봇 → 웹: idle / writing / busy / error (1초마다)
-    WRITE_REJECTED: { name: '/hanseokbot/write_rejected', type: 'std_msgs/String' }, // 로봇 → 웹: 쓰지 않고 거절(이유). 잠그지 않고 안내 후 첫 화면 (2026-12-14)
-    // 붓 초상화 (INTEGRATION.md §2-2). data는 JSON 문자열 {"id", "name", "total", "job"} — 진행률·완료는 위 WRITE_PROGRESS·WRITE_DONE을 같이 씀
-    DRAW_PORTRAIT:  { name: '/hanseokbot/draw_portrait',  type: 'std_msgs/String' }, // 웹 → 로봇: 초상화 작업 (로봇 노드가 받음, 12/15)
-    // 로봇 → 웹: JSON 상세 상태 (획마다 + 1초마다). 작성 중 화면이 획 단위로 채우는 데 씀 (stroke·strokes·chars·cur_char_*, 12/15)
-    ROBOT_DETAIL:   { name: '/hanseokbot/robot_detail',   type: 'std_msgs/String' },
-    // 관리자 '로봇 조작'(/hanseokbot/admin_cmd·/hanseokbot/admin_result·정지 서비스)은 PyQt 앱이 쓴다 → hmi/admin_qt/config.py
-  },
 
   /* ───────── 종이·글자 배치 (paper.js) ───────── */
   // TODO(통합): 로봇 설정 ros2_ws/config/robot.yaml의 paper·writing 값과 같아야 한다.
@@ -67,7 +53,7 @@ HS.CONFIG = {
   MAX_CHARS: null,
 
   // ⚠ 로봇 노드의 1초 상태 발행(ros2_ws/tools/hmi_topics.py STATUS_PERIOD_S)과 짝. 한쪽만 바꾸면 계속 잠기거나 못 잡음.
-  // 로봇 응답 없음 잠금 [ms]. null이면 끔. 로봇 노드(hanseokbot_node)가 /hanseokbot/robot_status를 1초마다 보내므로
+  // 로봇 응답 없음 잠금 [ms]. null이면 끔. 로봇 노드(hanseokbot_node)가 로봇 상태(robot_status)를 1초마다 보내므로
   // 12/14 PR #20 QA(노드가 죽어도 60초 넘게 안 잠김) 뒤 5000으로 켬. 화면을 켠 뒤 상태를 한 번이라도 받은 다음부터 잰다
   // (launch에서 드라이버가 답한 뒤에 노드를 켜므로). 끄면 노드가 죽어도 작성 타임아웃(기본 꺼짐)으로도 알 수 없다.
   ROBOT_STATUS_STALE_MS: 5000,
