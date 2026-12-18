@@ -174,7 +174,7 @@ footer{font-size:13px;color:var(--sub)}
 <div class="tw" style="margin-top:14px"><table>
 <tr><th>기본값 (write_text.py)</th><th>값</th><th>왜</th></tr>
 <tr><td>글자 데이터</td><td>smooth_v17 (<code>glyph_data/data/adopted.json</code>)</td><td>채택안. 후보는 <code>--glyphs</code>로</td></tr>
-<tr><td>붓펜 잡기</td><td>기울여 깊게 잡기: 그리퍼 30° (자세 90 150 90), 잡는 손끝 z <code>robot.yaml</code> <code>tilt_grip.grip_z_mm</code>, 손끝 아래 길이는 실측(<code>pen_zero.pen_length_mm</code>). 붓펜은 수직 그대로. 쓸 때마다 뽑고 꽂음(노드 파라미터 <code>place_after_job</code> 기본 켬, 끄려면 <code>--ros-args -p place_after_job:=false</code>)</td><td>위쪽을 수직으로 잡으면 붓펜이 밀림 (12/14 ②④). 12/15 모든 스크립트 기본, 예전 방식 <code>--vertical</code></td></tr>
+<tr><td>붓펜 잡기</td><td>기울여 깊게 잡기: 그리퍼 30° (자세 90 150 90), 잡는 손끝 z <code>robot.yaml</code> <code>tilt_grip.grip_z_mm</code>, 손끝 아래 길이는 실측(<code>pen_zero.pen_length_mm</code>). 붓펜은 수직 그대로. 쓸 때마다 뽑고 꽂음(노드 파라미터 <code>place_after_job</code> 기본 켬, 끄려면 <code>--ros-args -p place_after_job:=false</code>)</td><td>위쪽을 수직으로 잡으면 붓펜이 밀림 (12/14 ②④). 12/15 모든 스크립트 기본, 12/18 예전 수직 잡기 옵션 없앰 (한 방식)</td></tr>
 <tr><td>획 속도</td><td>등속 요청, 값은 <code>options.json</code> <code>write_text.speed</code>·<code>acc</code></td><td>12/13에는 느린 쪽이 더 고와 6, 12/17에 10으로 올림(사용자 결정, 멈춤 없이 잇기와 함께 쓴 실기 전)</td></tr>
 <tr><td>시작 깊이 경사</td><td><code>options.json</code> <code>start_slope</code> (진입 = 첫 먹 높이 위 0.5 mm)</td><td>닿는 순간 꽂힘 방지(12/13, 0.5에서 깊이 오차 +0.03 mm). 12/17에 획 머리가 뾰족해 1.0으로 올림</td></tr>
 <tr><td>굵기 → 깊이</td><td>측정표 <code>writing.lut</code> (20 mm/s로 잰 표), 깊이 0~2.2 mm</td><td>깊으면 붓펜이 기울어짐</td></tr>

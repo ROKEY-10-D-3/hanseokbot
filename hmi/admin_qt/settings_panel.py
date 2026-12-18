@@ -1,9 +1,10 @@
 """settings_panel.py — PyQt 관리자 '작업면·설정' 탭의 옵션·오프셋 편집 (2026-12-15)
 
 1) 글씨 옵션: ros2_ws/config/options.json (options_lib.SCHEMA 범위 안에서만). write_text.py가 기본값으로 씀
-2) 붓펜 오프셋: ros2_ws/config/workspace.json의 pen_zero.offset_mm(0점), pen.length_mm(수직 잡기 길이)
+2) 붓펜 오프셋: ros2_ws/config/workspace.json의 pen_zero.offset_mm(0점), pen.tilt.length_mm(기울여 잡은 붓펜 길이)
    — 원래 calibrate.py가 재서 쓰는 값. 손으로 조금 맞출 때만(범위 제한), 저장 전 이전 → 새 값 확인, 이전 파일은 config/history/
-저장은 '이전 → 새 값'을 보여 주고 확인을 받은 뒤에만. 로봇 노드(PR #20)는 글씨마다 다시 읽어 다음 글씨부터 적용. 붓펜 길이·예전 수직 잡기만 노드를 다시 켜야 적용.
+저장은 '이전 → 새 값'을 보여 주고 확인을 받은 뒤에만. 로봇 노드(PR #20)는 글씨마다 다시 읽어 다음 글씨부터 적용. 붓펜 길이만 노드를 다시 켜야 적용.
+(12/18: 예전 수직 잡기 길이 pen.length_mm 칸은 없앰 — 거치대 기준 전체 길이로 계산에만 쓰여 화면에서 고치지 않음)
 """
 from __future__ import annotations
 
@@ -25,8 +26,7 @@ WS_JSON = _TOOLS.parent / "config" / "workspace.json"
 # 붓펜 오프셋: (경로, 최소, 최대, 소수점, 화면 이름)
 PEN = {
     "pen_zero.offset_mm": (-3.0, 2.0, 2, "붓 0점 오프셋 [mm, 평면 기준, +가 더 누름]"),     # 12/18: +1 넘는 0점도 (robot.yaml zero.end_mm 2.0)
-    "pen.tilt.length_mm": (20.0, 80.0, 2, "붓펜 길이 (기울여 잡기 — 지금 쓰는 값) [mm]"),   # 12/15부터 기본 잡기 (robot.yaml tilt_grip)
-    "pen.length_mm": (60.0, 130.0, 1, "붓펜 길이 (예전 수직 잡기 — 지금 안 씀) [mm]"),
+    "pen.tilt.length_mm": (20.0, 80.0, 2, "붓펜 길이 (기울여 잡기) [mm]"),   # 유일한 잡기 (robot.yaml tilt_grip)
 }
 
 
@@ -139,7 +139,7 @@ class OptionsPanel(QWidget):
         row.addWidget(self.lb_saved)
         row.addWidget(self.btn_save)
         v.addLayout(row)
-        self.lb_msg = QLabel("저장하면 <b>다음 글씨부터</b> 적용됩니다(로봇 노드·write_text.py 모두). 단, 붓펜 길이와 '예전 수직 잡기'는 붓펜 잡는 높이가 바뀌어 로봇 노드를 다시 켜야 적용됩니다.")
+        self.lb_msg = QLabel("저장하면 <b>다음 글씨부터</b> 적용됩니다(로봇 노드·write_text.py 모두). 단, 붓펜 길이는 붓펜 잡는 높이가 바뀌어 로봇 노드를 다시 켜야 적용됩니다.")
         self.lb_msg.setProperty("class", "k")
         self.lb_msg.setWordWrap(True)
         v.addWidget(self.lb_msg)
@@ -215,7 +215,7 @@ class OptionsPanel(QWidget):
                 self.pen_cur[p] = float(val)
         pz = self.ws.get("pen_zero") or {}
         self.lb_pen.setText(f"0점 측정 {pz.get('measured', '-')}" + (" · 높이를 다시 재서 0점을 다시 재야 함(stale)" if pz.get("stale") else "")
-                            + f" · 붓펜 길이 측정 {(self.ws.get('pen') or {}).get('measured', '-')}")
+                            + f" · 붓펜 길이 측정 {((self.ws.get('pen') or {}).get('tilt') or {}).get('measured', '-')}")
 
     def mark_changed(self):
         """파일 값과 다른 칸을 색으로 (저장 전에 무엇이 바뀌는지 보이게)."""

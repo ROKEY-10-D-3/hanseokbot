@@ -19,7 +19,7 @@ LLM은 진행 상황·인계를 요청받았을 때만 읽는다(AGENTS.md).
 |---|---|---|
 | 붓펜 넣기·빼기 | `python3 ros2_ws/tools/gripper.py open` / `close` | 디지털 출력 → 펜던트 그리퍼 프로그램(50·5 mm). 소유권 이전 불필요 |
 | 종이 평면 | `calibrate.py workspace` (펜 **없이** 그리퍼 손끝) | 펜 없이 잰 12/11 값 그대로 (⑪: 집기 반복 후 0점이 같은지 확인 남음) |
-| 붓펜 집기·꽂기 | `pen_station.py pick` / `place` / `home --mm 100` | **기본 = 기울여 깊게 잡기**(12/15, `robot.yaml` `tilt_grip`: 자세 90 150 90, 잡는 손끝 z 105.87, 손끝 아래 약 37 mm). 예전 수직 잡기는 모든 스크립트에 `--vertical`. 잡는 방식은 집기→길이·0점→글씨→꽂기 내내 같아야 함 (ros2_ws/README "붓펜 잡는 방식") |
+| 붓펜 집기·꽂기 | `pen_station.py pick` / `place` / `home --mm 100` | **늘 기울여 깊게 잡기**(12/15 기본, `robot.yaml` `tilt_grip`: 자세 90 150 90, 잡는 손끝 z 105.87, 손끝 아래 약 37 mm). 예전 수직 잡기 옵션(`--vertical`)은 12/18 없앰 → 집기→길이·0점→글씨→꽂기 내내 한 방식 (ros2_ws/README "붓펜 잡는 방식") |
 | 붓펜 길이·0점 | `calibrate.py pen --touch` / zero ([실행 문서](../ros2_ws/README.md)) | 기울여 잡기(12/15): 길이는 실측(계산값 대신), 0점은 측정 뒤 글씨를 보며 조절(hover 0). 현재 값은 `ros2_ws/config/workspace.json` `pen.tilt.length_mm`(기울여 잡은 붓펜 길이)·`pen_zero.offset_mm`, 이력 `config/history/`. 기존 수직 그립 기록은 길이 89.7 mm, 0점 −1.1 mm |
 | 글씨 | `write_text.py "문장" [--warmup] [--glyphs 파일]` (기본 가운데 정렬, 예전 왼쪽 위 방식은 `--align top_left --row N --col N`) (데이터 기본 = 채택안) | `--plan`: 로봇 안 움직이고 배치·점 간격·글자별 검사 판정 출력. 쓰면 획별 속도 요약 + `ros2_ws/logs/` CSV. `--warmup`(`--warmup-n 3`): 왼쪽 연습지(`robot.yaml` `warmup_pad`)에 길들이기 선. 후보 글자 데이터는 `--glyphs glyph_data/outputs/<실행>/glyphData_best.json` |
 | 로그 비교 | `python3 ros2_ws/tools/compare_log.py ros2_ws/logs/write_<시각>.csv [--strokes 2,4]` | 로봇 없이: 명령보다 깊게 눌린 양, 최대 깊이, 닿을 때 하강 속도, xy 이탈, 획별 깊이 프로필 |
@@ -33,7 +33,7 @@ LLM은 진행 상황·인계를 요청받았을 때만 읽는다(AGENTS.md).
 - 로봇 노드는 쓸 때마다 붓펜을 뽑고 다시 꽂는다(노드 파라미터 `place_after_job` 기본 켬, 끄려면 `--ros-args -p place_after_job:=false`). 완료 알림은 꽂기 전, 꽂기 실패(E7)는 ERROR(화면 잠금). 누름 한계 검사는 지금 없다(#33).
 - `run_hanseokbot.sh` 기본은 `mode:=real`(12/16, 붓펜을 쥐고 있으면 켜자마자 움직임), 키오스크 전체 화면이 기본(`kiosk:=false`로 끔). HMI 작성·초상화 타임아웃은 끔(`hmi/static/js/config.js`, 노드가 죽으면 `ROBOT_STATUS_STALE_MS`로 잠금). 붓 초상화 설치는 선택 — [루트 README](../README.md) 붓 초상화 체크리스트.
 
-주의: 한 번 집은 뒤에는 `--vertical`을 섞지 않는다(로봇이 손목을 돌려 붓펜이 기울어짐). 붓펜을 쥔 채 `calibrate.py check`를 돌리지 않는다(펜이 작업면과 충돌할 수 있음). 긴급정지 뒤에는 브링업을 다시 띄운다(확인 필요).
+주의: 붓펜을 쥔 채 `calibrate.py check`를 돌리지 않는다(펜이 작업면과 충돌할 수 있음). 긴급정지 뒤에는 브링업을 다시 띄운다(확인 필요).
 
 ## 3. 글자 데이터
 | 이름 | 파일 (`glyph_data/outputs/…`) | 상태 | 오류 / 통과 (v14까지 672자, v15부터 772자) |

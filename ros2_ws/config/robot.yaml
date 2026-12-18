@@ -4,8 +4,8 @@ robot:
   model: m0609
   tool: "Tool Weight_1"            # 티치펜던트에 등록한 툴 무게 이름 (붓펜 홀더 기준으로 새로 등록 권장)
   tcp: "GripperDA_v1"              # 모든 스크립트가 쓰는 TCP 하나 = 그리퍼 손끝 (펜던트 등록, z 208.4 mm — 2026-12-11 확인).
-                                   # 높이 측정·글씨·집기·pose 모두 이 TCP. 붓 끝은 손끝 아래 붓펜 길이(workspace.json pen.length_mm,
-                                   # calibrate.py pen)만큼: 자세가 늘 수직(orientation)이라 z만 더하면 됨 (2026-12-12 TCP 하나로 통일)
+                                   # 높이 측정·글씨·집기·pose 모두 이 TCP. 붓 끝은 손끝 아래 붓펜 길이(workspace.json pen.tilt.length_mm,
+                                   # calibrate.py pen --touch)만큼: 붓펜은 늘 수직으로 매달려 z만 더하면 됨 (2026-12-12 TCP 하나로 통일)
                                    # 정확한 손끝일 필요 없음: 길이 오차와 붓펜 잡는 위치는 zero가 보정
   probe_grip_width_mm: 0           # 높이 잴 때 그리퍼 폭 (0 = 완전히 닫음). RG2는 폭에 따라 손끝 높이가 달라지므로 측정 내내 같은 폭
   home_posj: [0.0, 0.0, 90.0, 0.0, 90.0, 0.0]   # 테스트 시작·끝 자세 [deg] (교육 예제 move.py의 homej). movej로 이동
@@ -97,9 +97,8 @@ force_guard:                       # E5 과도한 누름: 쓰는 중 ΔFz(획 �
                                    # 한계 [N]는 options.json force_limit (관리자 창 설정, 12/17에 옮김). 근거는 tools/options_lib.py
   hold_s: 0.1                      # 힘 추정값은 약 30 ms마다 바뀜 → 3번 넘게 이어져야 멈춤 (튀는 값 무시)
 
-tilt_grip:                         # 기울여 깊게 잡기 — 2026-12-15부터 붓펜을 쥐는 모든 스크립트의 기본 (pen_station, write_text,
-                                   #   calibrate pen·zero, brush_lut/draw_lines). 각 스크립트 --vertical = 예전 수직 잡기
-  default: true                    # false면 모든 스크립트가 예전처럼 수직으로 잡음 (robot.orientation)
+tilt_grip:                         # 기울여 깊게 잡기 — 붓펜을 쥐는 유일한 방식 (12/15 기본, 12/18 예전 수직 잡기 옵션 없앰):
+                                   #   pen_station, write_text, calibrate pen·zero, draw_portrait, 로봇 노드, brush_lut/draw_lines
   tilt_deg: 30                     # 그리퍼 기울기: 자세 A 90, B 180 − tilt, C 90 (손가락이 닫히는 축 둘레, 비틀림 0)
                                    #   붓펜을 쥔 동안 이 자세 유지 → 붓펜은 수직(쓸 때 기울기 φ = 0). sodvir 시험용 값
   grip_z_mm: 105.87                # 잡는 손끝(TCP) z. 12/14 펜던트에서 31.7°로 잡은 높이 → 손끝 아래 붓펜 약 37 mm

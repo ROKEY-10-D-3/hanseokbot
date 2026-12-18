@@ -23,7 +23,7 @@ CFG = {'gripper': {'pen_gap_mm': (6.5, 13.0), 'closed_empty_max_mm': 4.0, 'open_
 
 
 class A:
-    vertical = False
+    tilt = None
 
 
 def run_rec(calls, code=0):
@@ -83,7 +83,7 @@ def test_no_ink_draws_deeper_second_row(monkeypatch, tmp_path):
     answers = iter(['none', '4', '2.0'])                                # 2줄 4번째 = +0.9 +0.3
     monkeypatch.setattr('builtins.input', lambda *_: next(answers))
     ws = C.W.load(str(ws_file))
-    a = types.SimpleNamespace(range=None, line_step=None, plan=False, vertical=False, tilt=None, grip_z=None,
+    a = types.SimpleNamespace(range=None, line_step=None, plan=False, tilt=None, grip_z=None,
                               skip_grip_check=True)
     assert C.cmd_pen_check(ws, cfg, a) is True
     assert ws['pen_zero']['offset_mm'] == 1.2                     # 2줄에서 읽은 값, 굵기 2.0 → 그대로
@@ -116,7 +116,7 @@ def test_skip_or_empty_answer_draws_nothing_more(monkeypatch, tmp_path):
         monkeypatch.setattr('builtins.input', lambda *_: ans)
         ws = C.W.load(str(ws_file))
         before = ws['pen_zero']
-        a = types.SimpleNamespace(range=None, line_step=None, plan=False, vertical=False, tilt=None, grip_z=None,
+        a = types.SimpleNamespace(range=None, line_step=None, plan=False, tilt=None, grip_z=None,
                                   skip_grip_check=True)
         assert C.cmd_pen_check(ws, cfg, a) is False
         assert ws['pen_zero'] == before and len(lines) == 3 * 20          # 1줄 20개만 (선마다 line 3번)
@@ -139,7 +139,7 @@ def test_connect_failure_still_puts_pen_back(monkeypatch, tmp_path):
     def boom(*a, **k):
         raise SystemExit('연결 실패')
     monkeypatch.setattr(C, 'connect', boom)
-    a = types.SimpleNamespace(range=None, line_step=None, plan=False, vertical=False, tilt=None, grip_z=None,
+    a = types.SimpleNamespace(range=None, line_step=None, plan=False, tilt=None, grip_z=None,
                               skip_grip_check=False)
     with pytest.raises(SystemExit):
         C.cmd_pen_check(C.W.load(str(ws_file)), cfg, a)

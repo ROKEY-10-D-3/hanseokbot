@@ -498,7 +498,7 @@ class RealIO:
 
     def reload_writer(self):
         """글씨·초상화 계획 직전에 options.json과 workspace.json을 다시 읽는다 (노드를 다시 켜지 않아도 다음 글씨부터 적용).
-        - 붓펜 잡는 방식·높이(grip: 기울기·잡는 z·자세)가 바뀌는 값(붓펜 길이, vertical)은 펜 집기·꽂기와 로봇 자세가
+        - 붓펜 잡는 방식·높이(grip: robot.yaml tilt_grip의 기울기·잡는 z → 자세)가 바뀌면 펜 집기·꽂기와 로봇 자세가
           노드 시작 때 정해지므로 바로 적용하지 않고 '노드를 다시 켜야 적용'으로 알린다(예전 값으로 계속 씀).
         - 파일이 깨졌거나 값이 잘못되면 예전 값으로 계속 쓰고 알린다 (작업을 막지 않음)."""
         old = self.writer
@@ -509,7 +509,7 @@ class RealIO:
             self.log(f'⚠ 설정 다시 읽기 실패 → 예전 값으로 씀: {e}')
             return old
         if new.grip != old.grip:
-            self.log('⚠ 붓펜 잡는 방식·높이가 바뀜(붓펜 길이 또는 vertical) → 노드를 다시 켜야 적용. 이번 글씨는 예전 값으로 씀')
+            self.log('⚠ 붓펜 잡는 기울기·높이가 바뀜(robot.yaml tilt_grip) → 노드를 다시 켜야 적용. 이번 글씨는 예전 값으로 씀')
             return old
         if new.opts != old.opts or new.offset != old.offset or new.ws != old.ws:
             self._log_opts(new)

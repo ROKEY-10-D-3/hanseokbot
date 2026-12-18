@@ -62,10 +62,9 @@ def test_end_hold_default_matches_cli():
 def test_writer_uses_default_grip_like_write_text(writer):
     import workspace_lib as W
     cfg, ws = R.load_setup()
-    ws_g, gp, L, _ = W.setup_grip(ws, cfg)                 # write_text main과 같은 호출 (--vertical 없음)
+    ws_g, gp, L, _ = W.setup_grip(ws, cfg)                 # write_text main과 같은 호출
     assert writer.grip == gp and writer.ws['pen']['length_mm'] == L
-    if (cfg.get('tilt_grip') or {}).get('default'):
-        assert gp['mode'] == 'tilt' and gp['ori'] == [90.0, 180.0 - cfg['tilt_grip']['tilt_deg'], 90.0]
+    assert gp['mode'] == 'tilt' and gp['ori'] == [90.0, 180.0 - cfg['tilt_grip']['tilt_deg'], 90.0]
 
 
 def test_plan_rejects(writer):
@@ -463,9 +462,12 @@ def test_reload_applies_new_pen_zero(writer, monkeypatch):
 
 
 def test_reload_keeps_old_when_grip_changes(writer, monkeypatch):
-    """붓펜 길이·잡는 방식이 바뀌면 펜 집기·로봇 자세가 노드 시작 때 정해져 있어 바로 적용하지 않음"""
+    """잡는 기울기·높이(robot.yaml tilt_grip)가 바뀌면 펜 집기·로봇 자세가 노드 시작 때 정해져 있어 바로 적용하지 않음"""
     logs = []
-    monkeypatch.setattr(RIO_MOD, 'load_opts', lambda log=print: {'vertical': not writer.opts['vertical']})
+    cfg, ws = R.load_setup()
+    tg = cfg.get('tilt_grip') or {}
+    cfg2 = {**cfg, 'tilt_grip': {**tg, 'tilt_deg': float(tg.get('tilt_deg', 30.0)) - 5.0}}
+    monkeypatch.setattr(RIO_MOD, 'load_setup', lambda: (cfg2, ws))
     io = _io_with(writer, logs)
     io.plan('가')
     assert io.writer is writer and any('다시 켜야' in m for m in logs)

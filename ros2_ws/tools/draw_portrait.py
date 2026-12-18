@@ -236,15 +236,17 @@ def main():
     ap.add_argument('--speed', type=float, help='그림 획 속도 [mm/s] (기본 config/options.json portrait_speed, 비었으면 speed)')
     ap.add_argument('--depth-min', type=float, default=0.0)
     ap.add_argument('--depth-max', type=float, help='가장 굵은 선 깊이 [mm, 0점 기준] (기본 zero.max_depth_mm)')
-    ap.add_argument('--vertical', action='store_true', help='예전 수직 잡기 (기본: 기울여 잡기, 노드·write_text와 같음)')
     ap.add_argument('--resample', type=float, default=RESAMPLE_MM, help='초상화 획 점 간격 [mm] (기본 %(default)s)')
     a = ap.parse_args()
     cfg = yaml.safe_load((CONFIG / 'robot.yaml').read_text())
     ws = W.load(CONFIG / 'workspace.json')
     if not ws.get('workspace') or not ws.get('pen_zero') or (ws.get('pen') or {}).get('length_mm') is None:
         raise SystemExit('workspace.json에 workspace/pen/pen_zero가 없음: calibrate.py workspace → pen → zero 먼저')
-    # 붓펜을 잡은 방식(기본 기울여 잡기)의 붓펜 길이·자세로 계산 (12/18 실기: 빠져 있어서 예전 수직 잡기로 움직임)
-    ws, grip, _length, msgs = W.setup_grip(ws, cfg, a.vertical)
+    # 기울여 잡은 붓펜 길이·자세로 계산 (12/18 실기: 빠져 있어서 예전 수직 잡기로 움직임)
+    try:
+        ws, grip, _length, msgs = W.setup_grip(ws, cfg)
+    except ValueError as e:
+        raise SystemExit(str(e))
     for m in msgs:
         print(m)
     job = json.loads(Path(a.job).read_text(encoding='utf-8'))

@@ -101,7 +101,7 @@ class Writer:
         if (ws.get('pen') or {}).get('length_mm') is None:
             raise F.RobotFault('E11', '붓펜 길이 없음: calibrate.py pen')
         try:                                                   # 붓펜 잡는 방식 (write_text main과 같음)
-            ws, self.grip, self.pen_len, self.grip_msgs = W.setup_grip(ws, cfg, bool(o['vertical']))
+            ws, self.grip, self.pen_len, self.grip_msgs = W.setup_grip(ws, cfg)
         except ValueError as e:
             raise F.RobotFault('E11', f'붓펜 잡기 설정: {e}')
         self.ws = ws

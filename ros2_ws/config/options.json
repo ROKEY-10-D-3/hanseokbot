@@ -21,7 +21,6 @@
   "warmup": false,
   "warmup_depth": 1.0,
   "force_limit": 2.0,
-  "vertical": false,
   "smooth_air": true,
   "text_join": true,
   "text_join_speed": 30.0,
