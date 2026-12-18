@@ -15,6 +15,8 @@ control. The five points are saved in workspace.json (`workspace.points`) for ot
       --plan                   로봇 없이 찍을 점만 출력
       --ask                    확인마다 Enter 대기 (기본은 연속 진행)
   check                        기준점 5곳을 평면 위 2 mm에 띄워 지나감 → 간격이 고른지 눈으로 확인
+  pen_check                    붓펜 교체 점검 (12/18, 관리자 창 버튼): 1줄 = 지금 0점 ±1 mm 사다리 → 첫 먹 값 입력,
+                               2줄 = 측정표상 2 mm 굵기 가로선 → 잰 굵기 입력 → 0점을 조금 고쳐 저장 (새 종이 한 장)
   zero                         붓펜을 집은 뒤: 평면 위(zero.start_mm)부터 누름 한계까지 zero.step_mm 간격으로 짧은 선을
                                묻지 않고 쭉 긋기 (q = 지금 줄 마치고 멈춤) → 먹이 처음 묻은 offset 입력
       --range A B / --step S / --col N / --set V   구간·간격 바꾸기 / N번째 칸부터 이어 긋기 / 읽은 값만 저장
@@ -506,6 +508,132 @@ def cmd_zero(ws, cfg, a):
     return save_zero(ws, cfg, float(v), length, g['mode']) if v else False
 
 
+PEN_CHECK_WIDTH_MM = 2.0      # 굵기 확인 줄: 측정표(writing.lut)에서 이 굵기가 나오는 깊이로 가로선 하나 (가장 굵은 획 근처)
+PEN_CHECK_LINE_MM = 30.0      # 그 가로선 길이 (자로 재기 쉽게)
+PEN_CHECK_MAX_FIX_MM = 0.5    # 굵기로 고치는 0점은 한 번에 이만큼까지만 (잘못 잰 값으로 크게 틀어지지 않게)
+
+
+def lut_rows(cfg):
+    p = (cfg.get('writing') or {}).get('lut')
+    if not p or p == 'none':
+        return None
+    p = Path(p) if Path(p).is_absolute() else Path(__file__).resolve().parents[2] / p
+    import json
+    return json.loads(p.read_text())['h']
+
+
+def lut_depth(rows, width):
+    """측정표에서 굵기 → 0점 기준 깊이. 표 밖이면 끝 두 점의 기울기로 늘림"""
+    d = [r['depth_mm'] for r in rows]
+    w = [r['width_mm'] for r in rows]
+    for i in range(1, len(w)):                    # 굵기가 줄지 않게
+        w[i] = max(w[i], w[i - 1])
+    if width <= w[0]:
+        return d[0]
+    if width >= w[-1]:
+        k = (d[-1] - d[-2]) / max(w[-1] - w[-2], 1e-6)
+        return d[-1] + (width - w[-1]) * k
+    for i in range(1, len(w)):
+        if width <= w[i]:
+            t = (width - w[i - 1]) / max(w[i] - w[i - 1], 1e-6)
+            return d[i - 1] + t * (d[i] - d[i - 1])
+    return d[-1]
+
+
+def pen_check_fix(rows, measured_mm, want_mm=PEN_CHECK_WIDTH_MM, limit=PEN_CHECK_MAX_FIX_MM):
+    """굵기 확인 줄이 want 대신 measured로 나왔을 때 0점을 얼마나 옮길지 (+ = 더 깊게).
+    가늘게 나왔으면 붓이 생각보다 늦게 닿는 것 → 0점을 깊게. 한 번에 ±limit까지"""
+    fix = lut_depth(rows, want_mm) - lut_depth(rows, measured_mm)
+    return round(max(-limit, min(limit, fix)), 2)
+
+
+def cmd_pen_check(ws, cfg, a):
+    """붓펜 교체 점검 (12/18): 새 종이 한 장, 붓펜을 쥔 채.
+    ① 1줄: 지금 0점 ±1.0 mm를 0.1 mm 간격 짧은 세로선 (얇음 → 두꺼움) → 먹이 처음 묻은 줄 값 입력 → 0점
+    ② 2줄: 새 0점에서 측정표상 2 mm 굵기 깊이로 가로선 하나 → 자로 잰 굵기 입력 → 0점을 조금 고침 (±0.5 mm까지)
+    값은 --file(관리자 창은 임시 사본)에 저장. 창이 비교해 보여 주고 '저장'할 때만 실제 파일로."""
+    need_workspace(ws)
+    w, z, safe = ws['workspace'], cfg['zero'], cfg['robot']['safe_height']
+    m = w['margin_mm']
+    rows = lut_rows(cfg)
+    if rows is None:
+        raise SystemExit('붓펜 측정표(robot.yaml writing.lut)가 없어 굵기 확인을 할 수 없음 → calibrate.py zero만')
+    W.pen_length(ws)
+    try:
+        wsg, g, length, msgs = W.setup_grip(ws, cfg, getattr(a, 'vertical', False), getattr(a, 'tilt', None),
+                                            getattr(a, 'grip_z', None))
+    except ValueError as e:
+        raise SystemExit(str(e))
+    cur = (ws.get('pen_zero') or {}).get('offset_mm', 0.0)
+    lo, hi = a.range or (round(cur - 1.0, 1), round(min(cur + 1.0, z['end_mm']), 1))
+    offs = W.zero_offsets(lo, hi, a.line_step or 0.1)
+    per_row = int((w['size_mm'][0] - 2 * m) // z['pitch_mm']) + 1
+    if len(offs) > per_row:
+        raise SystemExit(f'선 {len(offs)}개가 한 줄({per_row}칸)에 안 들어감 → --range를 좁히거나 --step을 키우세요')
+    slots = W.zero_slots(w['size_mm'], m, z['pitch_mm'], z['line_mm'], len(offs))
+    tmp = {**wsg, 'pen_zero': None}
+    print(f'붓펜 교체 점검: 지금 0점 {cur:+.2f} mm. ① 1줄 {lo:+.1f} → {hi:+.1f} mm, {len(offs)}줄 (왼쪽 → 오른쪽)')
+    robot = None if a.plan else connect(cfg, g['ori'])
+    try:
+        if robot:
+            robot.home()
+        drawn = []
+        for off, (_r, col, u, v_top) in zip(offs, slots):
+            (x0, y0), (x1, y1) = W.paper_to_base(ws, u, v_top), W.paper_to_base(ws, u, v_top - z['line_mm'])
+            z0, z1 = W.pen_z(tmp, x0, y0, off), W.pen_z(tmp, x1, y1, off)
+            print(f'  {col + 1}번 {off:+.1f} mm')
+            if robot is None:
+                continue
+            robot.travel(x0, y0, z0 + safe)
+            f0 = robot.force()[2]
+            robot.line(x0, y0, z0)
+            if abs(robot.force()[2] - f0) >= z['max_force_n']:
+                robot.line(x0, y0, z0 + safe)
+                print('    힘이 커서 여기서 멈춤 (이미 충분히 닿음)')
+                break
+            robot.line(x1, y1, z1, vel=z['speed'], acc=50)
+            robot.line(x1, y1, z1 + safe)
+            drawn.append(off)
+        if robot:
+            robot.home()
+        if a.plan:
+            return False
+        print(f'{len(drawn)}줄 그음. 종이에서 먹이 처음 묻은 줄을 찾으세요 (왼쪽부터 {drawn[0]:+.1f}, 0.1 mm씩 깊어짐).')
+        v = input('먹이 처음 묻은 줄의 0점(mm) 값 입력: ').strip()
+        if not v:
+            print('입력 없음 → 0점 그대로, 굵기 확인도 하지 않음. 끝까지 안 묻었으면 붓펜 길이(calibrate.py pen --touch)부터')
+            return False
+        zero = float(v)
+        save_zero(ws, cfg, zero, length, g['mode'])
+        # ② 굵기 확인 가로선 (2줄 왼쪽)
+        depth = lut_depth(rows, PEN_CHECK_WIDTH_MM)
+        v2 = h_v = w['size_mm'][1] - m - (z['line_mm'] + 10)          # 2줄 높이 (zero_slots와 같은 줄 간격)
+        u0, u1 = m, m + PEN_CHECK_LINE_MM
+        new = {**wsg, 'pen_zero': ws['pen_zero']}
+        (x0, y0), (x1, y1) = W.paper_to_base(ws, u0, v2), W.paper_to_base(ws, u1, h_v)
+        z0, z1 = W.pen_z(new, x0, y0, depth), W.pen_z(new, x1, y1, depth)
+        print(f'② 굵기 확인: 0점 {zero:+.2f} + 깊이 {depth:.2f} mm → 측정표상 {PEN_CHECK_WIDTH_MM:g} mm 굵기 가로선 {PEN_CHECK_LINE_MM:g} mm')
+        robot.travel(x0, y0, z0 + safe)
+        robot.line(x0, y0, z0)
+        robot.line(x1, y1, z1, vel=z['speed'], acc=50)
+        robot.line(x1, y1, z1 + safe)
+        robot.home()
+        v = input('그 가로선의 실제 굵기(mm, 가운데를 자로) 값 입력: ').strip()
+        if not v:
+            print(f'굵기 입력 없음 → 0점 {zero:+.2f} mm만 저장')
+            return True
+        fix = pen_check_fix(rows, float(v))
+        if abs(fix) < 0.05:
+            print(f'굵기 {float(v):g} mm ≈ {PEN_CHECK_WIDTH_MM:g} mm → 0점 {zero:+.2f} mm 그대로 좋음')
+            return True
+        print(f'굵기 {float(v):g} mm (예상 {PEN_CHECK_WIDTH_MM:g}) → 0점 {fix:+.2f} mm 고침 ({"더 깊게" if fix > 0 else "더 얕게"})')
+        save_zero(ws, cfg, round(zero + fix, 2), length, g['mode'])
+        return True
+    finally:
+        if robot:
+            robot.end()
+
+
 def save_zero(ws, cfg, v, length, grip='vertical'):
     z = cfg['zero']
     if v > z['end_mm']:
@@ -604,7 +732,7 @@ def cmd_pose(ws, cfg, a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('step', choices=['show', 'pen', 'anchor', 'workspace', 'check', 'zero', 'pose'])
+    ap.add_argument('step', choices=['show', 'pen', 'anchor', 'workspace', 'check', 'zero', 'pen_check', 'pose'])
     ap.add_argument('extra', nargs='*', help='pose 이름 (pose 단계) / X Y Z A B C (anchor 단계)')
     ap.add_argument('--name')
     ap.add_argument('--length', type=float, help='pen: 그리퍼 손끝(TCP) → 붓 끝 [mm] (--touch와 같이 주면 시작 높이 기준)')
@@ -638,6 +766,7 @@ def main():
         a.name = a.name or (a.extra[0] if a.extra else None)
     changed = {'pen': lambda: cmd_pen(ws, cfg, a), 'workspace': lambda: cmd_workspace(ws, cfg, a),
                'check': lambda: cmd_check(ws, cfg, a), 'zero': lambda: cmd_zero(ws, cfg, a),
+               'pen_check': lambda: cmd_pen_check(ws, cfg, a),
                'pose': lambda: cmd_pose(ws, cfg, a), 'anchor': lambda: cmd_anchor(ws, cfg, a)}[a.step]()
     if changed:
         out = W.save(a.file, ws, Path(a.file).parent / 'history')

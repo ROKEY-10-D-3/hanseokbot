@@ -22,7 +22,7 @@ import tempfile
 from pathlib import Path
 
 from PyQt5.QtCore import QProcess, QProcessEnvironment, QTimer
-from PyQt5.QtWidgets import (QGroupBox, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton,
+from PyQt5.QtWidgets import (QGroupBox, QHBoxLayout, QInputDialog, QLabel, QMessageBox, QPlainTextEdit, QPushButton,
                              QVBoxLayout)
 
 HERE = Path(__file__).resolve().parent
@@ -42,7 +42,22 @@ JOBS = {
                     "붓펜을 빼고 그리퍼를 완전히 닫아 두세요. 종이 위에 다른 물건이 없어야 합니다.\n"
                     "끝나면 새 값을 저장할지 물어봅니다 (저장 전에는 지금 보정값이 그대로).", "시작"),
     },
+    "pen_check": {
+        "args": ["pen_check"], "label": "붓펜 교체 점검 (0점·굵기)",
+        "confirm": ("붓펜 교체 점검", "새 붓펜으로 바꾼 뒤 한 번 (종이 한 장).\n"
+                    "먼저 운영 화면 '펜 들기'로 붓펜을 쥐고, 새 종이를 놓으세요.\n"
+                    "① 1줄: 지금 0점 ±1 mm를 0.1 mm씩 짧은 세로선 → 먹이 처음 묻은 줄의 값을 입력\n"
+                    "② 2줄: 2 mm 굵기로 예상되는 가로선 하나 → 자로 잰 굵기를 입력 → 0점을 조금 고침\n"
+                    "끝나면 바뀐 0점을 보여 주고 저장할지 묻습니다 (저장 전에는 지금 값 그대로).", "시작"),
+    },
 }
+
+
+def pen_zero_text(old: dict, new: dict) -> str:
+    o, n = (old.get("pen_zero") or {}), (new.get("pen_zero") or {})
+    return (f"붓펜 0점: {o.get('offset_mm', '?')} → {n.get('offset_mm', '?')} mm\n"
+            f"가장 깊은 누름(평면 기준): {o.get('max_press_mm', '?')} → {n.get('max_press_mm', '?')} mm\n"
+            f"측정 시각: {o.get('measured', '?')} → {n.get('measured', '?')}")
 
 
 def load_ws(path: Path) -> dict:
@@ -132,6 +147,7 @@ class CalibPanel(QGroupBox):
     # ───────── 상태 ─────────
     HOLD_WAIT_MS = 1500     # 주문을 막은 뒤 시작까지: 막기 직전에 들어간 주문이 '쓰는 중'으로 보일 시간
     starting = False
+    asking = False                  # 숫자 입력 창을 띄운 중 (같은 프롬프트로 두 번 띄우지 않게)
 
     def running(self):
         return self.starting or self.proc is not None and self.proc.state() != QProcess.NotRunning
@@ -253,7 +269,24 @@ class CalibPanel(QGroupBox):
         self.out.ensureCursorVisible()
         tail = self.buf.rstrip(" ")
         self.waiting = tail.endswith("Enter:") and not s.endswith("\n")     # input() 프롬프트에서 기다리는 중
+        if tail.endswith("값 입력:") and not s.endswith("\n") and not self.asking:   # 숫자를 묻는 프롬프트 (pen_check)
+            self.asking = True
+            QTimer.singleShot(0, lambda q=tail.splitlines()[-1]: self.ask_value(q))
         self.refresh()
+
+    def ask_value(self, prompt):
+        """보정 도구가 숫자를 물을 때 (붓펜 교체 점검). 빈칸·취소 = 입력 안 함"""
+        self.asking = False
+        if not self.running():
+            return
+        text, ok = QInputDialog.getText(self, "값 입력", prompt.replace(" 값 입력:", "").strip() + "\n(모르면 비워 두고 확인)")
+        val = text.strip() if ok else ""
+        try:
+            float(val) if val else None
+        except ValueError:
+            val = ""
+        self.proc.write((val + "\n").encode())
+        self.out.insertPlainText(val + "\n")
 
     def next(self):
         if self.running() and self.waiting:
@@ -286,6 +319,13 @@ class CalibPanel(QGroupBox):
                     self.win.add_log("calib", "ok", f"새 높이 저장 (이전 값 {keep.name})")
                 else:
                     self.win.add_log("calib", "info", "새 높이를 저장하지 않음 — 보정값 그대로")
+            elif key == "pen_check" and code == 0 and tmp and tmp.exists() and tmp.read_bytes() != WS_JSON.read_bytes():
+                old, new = load_ws(WS_JSON), load_ws(tmp)
+                if self.ask("새 0점으로 바꿀까요?", pen_zero_text(old, new), "저장", "저장 안 함"):
+                    keep = accept(WS_JSON, tmp)
+                    self.win.add_log("calib", "ok", f"붓펜 0점 저장 {(new.get('pen_zero') or {}).get('offset_mm')} mm (이전 값 {keep.name})")
+                else:
+                    self.win.add_log("calib", "info", "붓펜 0점을 저장하지 않음 — 그대로")
             elif code == 0:
                 self.win.add_log("calib", "ok", f"{JOBS[key]['label']} 끝")
             elif self.proc and self.proc.exitStatus() == QProcess.NormalExit:

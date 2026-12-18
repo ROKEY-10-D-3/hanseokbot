@@ -26,6 +26,14 @@ if a[0] == "check":
     for i in range(2):
         input(f"점 {i}: 간격을 보고 Enter: ")
         print("지나감", i, flush=True)
+elif a[0] == "pen_check":
+    z = float(input("먹이 처음 묻은 줄의 0점(mm) 값 입력: ") or "nan")
+    w = input("그 가로선의 실제 굵기(mm, 가운데를 자로) 값 입력: ")
+    if z == z:
+        d = json.load(open(f))
+        d["pen_zero"] = {"offset_mm": round(z + (0.18 if w == "1.85" else 0), 2), "max_press_mm": 9, "measured": "x"}
+        d["version"] += 1
+        json.dump(d, open(f, "w"))
 elif a[0] == "workspace":
     if os.environ.get("FAKE_SLOW"):
         print("내려가는 중", flush=True); time.sleep(30)
@@ -271,3 +279,24 @@ def test_force_limit_warns_next_to_the_box(setup, tmp_path):
     assert w.value() == 2.5
     w.setValue(0)
     assert w.value() == 1.0
+
+
+def test_pen_check_asks_values_and_saves_after_confirm(setup, monkeypatch):
+    w, real = setup
+    vals = iter([("-0.3", True), ("1.85", True)])                 # 첫 먹 −0.3, 가로선 1.85 mm
+    monkeypatch.setattr(calib.QInputDialog, "getText", staticmethod(lambda *a, **k: next(vals)))
+    answers(w.calib, True, True)                                   # 시작 → 저장
+    w.calib.start("pen_check")
+    assert wait(10, lambda: w.calib.job is None)
+    assert json.loads(real.read_text())["pen_zero"]["offset_mm"] == pytest.approx(-0.12)
+    assert list((real.parent / "history").glob("workspace_v7_*.json"))
+
+
+def test_pen_check_empty_answer_changes_nothing(setup, monkeypatch):
+    w, real = setup
+    before = real.read_text()
+    monkeypatch.setattr(calib.QInputDialog, "getText", staticmethod(lambda *a, **k: ("", False)))
+    answers(w.calib, True)
+    w.calib.start("pen_check")
+    assert wait(10, lambda: w.calib.job is None)
+    assert real.read_text() == before
