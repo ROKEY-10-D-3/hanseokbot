@@ -27,11 +27,13 @@ if a[0] == "check":
         input(f"점 {i}: 간격을 보고 Enter: ")
         print("지나감", i, flush=True)
 elif a[0] == "pen_check":
-    z = float(input("먹이 처음 묻은 줄의 0점(mm) 값 입력: ") or "nan")
-    w = input("그 가로선의 실제 굵기(mm, 가운데를 자로) 값 입력: ")
-    if z == z:
+    n = input("1줄 먹이 처음 묻은 번호 (1~20) 값 입력: ")
+    if n == "none":
+        n = input("2줄 먹이 처음 묻은 번호 (1~12) 값 입력: ")
+    w = input("그 가로선의 실제 굵기(mm, 가운데를 자로) 값 입력: ") if n not in ("", "none", "all") else ""
+    if n not in ("", "none", "all"):
         d = json.load(open(f))
-        d["pen_zero"] = {"offset_mm": round(z + (0.18 if w == "1.85" else 0), 2), "max_press_mm": 9, "measured": "x"}
+        d["pen_zero"] = {"offset_mm": round(int(n) * 0.1 - 1.2 + (0.18 if w == "1.9" else 0), 2), "max_press_mm": 9, "measured": "x"}
         d["version"] += 1
         json.dump(d, open(f, "w"))
 elif a[0] == "workspace":
@@ -283,21 +285,23 @@ def test_force_limit_warns_next_to_the_box(setup, tmp_path):
 
 def test_pen_check_asks_values_and_saves_after_confirm(setup, monkeypatch):
     w, real = setup
-    vals = iter([("-0.3", True), ("1.85", True)])                 # 첫 먹 −0.3, 가로선 1.85 mm
-    monkeypatch.setattr(calib.QInputDialog, "getText", staticmethod(lambda *a, **k: next(vals)))
-    monkeypatch.setattr(calib.QInputDialog, "getDouble", staticmethod(lambda *a, **k: (0.8, True)))
+    lines = iter(["none", "9"])                                    # 1줄 안 묻음 → 2줄 9번째
+    seen = []
+    w.calib.line_answer = lambda title, n: seen.append(title) or next(lines, "X" + str(seen))
+    w.calib.width_answer = lambda: seen.append("W") or "1.9"
+    w.calib.ask_start = lambda: 0.8
     answers(w.calib, True, True)                                   # 시작 → 저장
     w.calib.start("pen_check")
     assert wait(10, lambda: w.calib.job is None)
-    assert json.loads(real.read_text())["pen_zero"]["offset_mm"] == pytest.approx(-0.12)
+    assert json.loads(real.read_text())["pen_zero"]["offset_mm"] == pytest.approx(-0.12), seen   # 9 × 0.1 − 1.2 + 0.18
     assert list((real.parent / "history").glob("workspace_v7_*.json"))
 
 
 def test_pen_check_empty_answer_changes_nothing(setup, monkeypatch):
     w, real = setup
     before = real.read_text()
-    monkeypatch.setattr(calib.QInputDialog, "getText", staticmethod(lambda *a, **k: ("", False)))
-    monkeypatch.setattr(calib.QInputDialog, "getDouble", staticmethod(lambda *a, **k: (0.0, True)))
+    w.calib.line_answer = lambda title, n: ""
+    w.calib.ask_start = lambda: 0.0
     answers(w.calib, True)
     w.calib.start("pen_check")
     assert wait(10, lambda: w.calib.job is None)
@@ -306,13 +310,25 @@ def test_pen_check_empty_answer_changes_nothing(setup, monkeypatch):
 
 def test_pen_check_start_depth_passed_and_cancel_stops(setup, monkeypatch):
     w, real = setup
-    monkeypatch.setattr(calib.QInputDialog, "getDouble", staticmethod(lambda *a, **k: (0.0, False)))
+    w.calib.ask_start = lambda: None
     answers(w.calib, True)
     w.calib.start("pen_check")                                     # 깊이 창 취소 → 시작 안 함
     assert w.calib.job is None and not w.calib.running() and w.holds == []
-    monkeypatch.setattr(calib.QInputDialog, "getDouble", staticmethod(lambda *a, **k: (0.8, True)))
-    monkeypatch.setattr(calib.QInputDialog, "getText", staticmethod(lambda *a, **k: ("", False)))
+    w.calib.ask_start = lambda: 0.8
+    w.calib.line_answer = lambda title, n: ""
     answers(w.calib, True)
     w.calib.start("pen_check")
     assert w.calib.extra == ["--range", "0.8", "2.0"]
     assert wait(10, lambda: w.calib.job is None)
+
+
+def test_line_dialog_answers():
+    d = calib.LineDialog(None, "1줄", 20)
+    d.num.setValue(7)
+    d.r_right.setChecked(True)
+    d.done_with(str(d.num.value() * (1 if d.r_left.isChecked() else -1)))
+    assert d.answer == "-7" and d.minimumWidth() >= 600
+    w = calib.WidthDialog(None)
+    w.num.setValue(1.6)
+    w.done_with(f"{w.num.value():.1f}")
+    assert w.answer == "1.6"

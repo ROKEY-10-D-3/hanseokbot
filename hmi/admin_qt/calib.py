@@ -22,8 +22,98 @@ import tempfile
 from pathlib import Path
 
 from PyQt5.QtCore import QProcess, QProcessEnvironment, QTimer
-from PyQt5.QtWidgets import (QGroupBox, QHBoxLayout, QInputDialog, QLabel, QMessageBox, QPlainTextEdit, QPushButton,
-                             QVBoxLayout)
+import re
+
+from PyQt5.QtWidgets import (QButtonGroup, QDialog, QDoubleSpinBox, QGroupBox, QHBoxLayout, QInputDialog, QLabel,
+                             QMessageBox, QPlainTextEdit, QPushButton, QRadioButton, QSpinBox, QVBoxLayout)
+
+DIALOG_W = 620          # 확인·입력 창 가로 (12/18 사용자: 너무 좁음)
+BIG = "font-size: 16px;"
+
+
+class LineDialog(QDialog):
+    """붓펜 점검: 먹이 처음 묻은 줄 고르기 (12/18). 결과 answer = 'N' / '-N'(오른쪽부터) / 'none' / 'all' / ''(취소)"""
+
+    def __init__(self, parent, title, n):
+        super().__init__(parent)
+        self.setWindowTitle("먹이 처음 묻은 줄")
+        self.setMinimumWidth(DIALOG_W)
+        self.answer = ""
+        v = QVBoxLayout(self)
+        head = QLabel(f"<b>{title} ({'맨 위' if title.startswith('1') else '둘째'} 줄)</b><br>종이의 짧은 선 {n}개 중 먹이 <b>처음</b> 보이는 선을 골라 주세요."
+                      "<br>왼쪽이 얕고 오른쪽으로 갈수록 깊습니다.")
+        head.setWordWrap(True)
+        head.setStyleSheet(BIG)
+        v.addWidget(head)
+        row = QHBoxLayout()
+        self.r_left, self.r_right = QRadioButton("왼쪽부터"), QRadioButton("오른쪽부터")
+        self.r_left.setChecked(True)
+        grp = QButtonGroup(self)
+        for r in (self.r_left, self.r_right):
+            r.setStyleSheet(BIG)
+            grp.addButton(r)
+            row.addWidget(r)
+        self.num = QSpinBox()
+        self.num.setRange(1, max(1, n))
+        self.num.setSuffix(" 번째")
+        self.num.setStyleSheet("font-size: 20px; min-width: 120px; min-height: 36px;")
+        row.addWidget(self.num)
+        ok = QPushButton("이 줄로")
+        ok.setStyleSheet(BIG + "min-height: 36px; font-weight: 700;")
+        ok.clicked.connect(lambda: self.done_with(str(self.num.value() * (1 if self.r_left.isChecked() else -1))))
+        row.addWidget(ok)
+        v.addLayout(row)
+        row2 = QHBoxLayout()
+        for text, ans in (("하나도 안 묻음", "none"), ("처음부터 다 묻음", "all"), ("모르겠음", "")):
+            b = QPushButton(text)
+            b.setStyleSheet(BIG + "min-height: 36px;")
+            b.clicked.connect(lambda _=False, a=ans: self.done_with(a))
+            row2.addWidget(b)
+        v.addLayout(row2)
+        tip = QLabel("하나도 안 묻음 → 다음 줄에 더 깊게 / 처음부터 다 묻음 → 다음 줄에 더 얕게 한 번 더 긋습니다.  "
+                     "모르겠음 → 0점을 바꾸지 않고 끝냅니다.")
+        tip.setWordWrap(True)
+        tip.setStyleSheet("color: #666; font-size: 13px;")
+        v.addWidget(tip)
+
+    def done_with(self, ans):
+        self.answer = ans
+        self.accept()
+
+
+class WidthDialog(QDialog):
+    """굵기 줄을 자로 잰 값 [mm]. 결과 answer = '1.6' / ''(모름)"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle("굵기 줄")
+        self.setMinimumWidth(DIALOG_W)
+        self.answer = ""
+        v = QVBoxLayout(self)
+        head = QLabel("<b>2 mm로 예상한 가로선</b>의 가운데 굵기를 자로 재서 넣어 주세요.<br>"
+                      "가늘면 0점을 더 깊게, 굵으면 더 얕게 조금 고칩니다 (한 번에 0.5 mm까지).")
+        head.setWordWrap(True)
+        head.setStyleSheet(BIG)
+        v.addWidget(head)
+        row = QHBoxLayout()
+        self.num = QDoubleSpinBox()
+        self.num.setRange(0.1, 6.0)
+        self.num.setSingleStep(0.1)
+        self.num.setDecimals(1)
+        self.num.setValue(2.0)
+        self.num.setSuffix(" mm")
+        self.num.setStyleSheet("font-size: 20px; min-width: 140px; min-height: 36px;")
+        row.addWidget(self.num)
+        for text, ans in (("이 굵기로", None), ("안 잼 (0점만 저장)", "")):
+            b = QPushButton(text)
+            b.setStyleSheet(BIG + "min-height: 36px;" + ("font-weight: 700;" if ans is None else ""))
+            b.clicked.connect(lambda _=False, a=ans: self.done_with(f"{self.num.value():.1f}" if a is None else a))
+            row.addWidget(b)
+        v.addLayout(row)
+
+    def done_with(self, ans):
+        self.answer = ans
+        self.accept()
 
 HERE = Path(__file__).resolve().parent
 ROS2_WS = Path(os.environ.get("HANSEOKBOT_ROS2_WS", HERE.parents[1] / "ros2_ws"))
@@ -202,6 +292,7 @@ class CalibPanel(QGroupBox):
         """확인 창 (기본 버튼은 취소 쪽: Enter 실수로 움직이거나 덮어쓰지 않게). 테스트에서 바꿔 끼움"""
         box = QMessageBox(QMessageBox.Warning, title, title, parent=self)
         box.setInformativeText(text)
+        box.setStyleSheet(f"QLabel {{ min-width: {DIALOG_W - 120}px; {BIG} }} QPushButton {{ {BIG} min-height: 32px; padding: 0 14px; }}")
         yes = box.addButton(ok, QMessageBox.AcceptRole)
         box.addButton(cancel, QMessageBox.RejectRole)
         box.setDefaultButton(box.buttons()[-1])
@@ -233,10 +324,17 @@ class CalibPanel(QGroupBox):
     def ask_start(self):
         """붓펜 점검 첫 줄 깊이 [mm, 평면 기준, +가 더 누름]. 기본 = 지금 0점 − 1.0. 취소면 None"""
         cur = float(((load_ws(WS_JSON).get("pen_zero") or {}).get("offset_mm")) or 0.0)
-        v, ok = QInputDialog.getDouble(
-            self, "첫 줄 깊이", f"지금 0점 {cur:+.2f} mm\n첫 줄 깊이 [mm] (+가 더 누름, 0.1 mm씩 2 mm 구간)\n"
-            "지난번에 하나도 안 묻었으면 더 크게 (예: +0.8)", round(cur - 1.0, 1), -3.0, 2.0, 1)
-        return round(v, 1) if ok else None
+        d = QInputDialog(self)
+        d.setWindowTitle("첫 줄 깊이")
+        d.setInputMode(QInputDialog.DoubleInput)
+        d.setDoubleRange(-3.0, 2.0)
+        d.setDoubleDecimals(1)
+        d.setDoubleValue(round(cur - 1.0, 1))
+        d.setLabelText(f"지금 0점 {cur:+.2f} mm.  첫 줄 깊이 [mm] (+가 더 누름). 여기부터 0.1 mm씩 깊게 한 줄을 긋습니다.\n"
+                       "지난번에 하나도 안 묻었으면 더 크게 (예: +0.8), 처음부터 다 묻었으면 더 작게.")
+        d.setMinimumWidth(DIALOG_W)
+        d.setStyleSheet(BIG)
+        return round(d.doubleValue(), 1) if d.exec_() else None
 
     def hold(self, on):
         """관람객 주문 막기·풀기. → 원하는 대로 됐나 (서버가 꺼져 있으면 웹도 주문을 못 보내므로 된 것으로 본다)"""
@@ -284,7 +382,8 @@ class CalibPanel(QGroupBox):
         self.out.ensureCursorVisible()
         tail = self.buf.rstrip(" ")
         self.waiting = tail.endswith("Enter:") and not s.endswith("\n")     # input() 프롬프트에서 기다리는 중
-        if tail.endswith("값 입력:") and not s.endswith("\n") and not self.asking:   # 숫자를 묻는 프롬프트 (pen_check)
+        # 숫자를 묻는 프롬프트 (pen_check). 빈 읽기에서 같은 질문을 또 띄우지 않게: 새 출력이 프롬프트로 끝날 때만
+        if s.strip() and tail.endswith("값 입력:") and not s.endswith("\n") and not self.asking:
             self.asking = True
             QTimer.singleShot(0, lambda q=tail.splitlines()[-1]: self.ask_value(q))
         self.refresh()
@@ -294,18 +393,35 @@ class CalibPanel(QGroupBox):
         self.asking = False
         if not self.running():
             return
-        text, ok = QInputDialog.getText(self, "값 입력", prompt.replace(" 값 입력:", "").strip() + "\n(없거나 모르면 비워 두고 확인)")
-        val = text.strip() if ok else ""
-        try:
-            float(val) if val else None
-        except ValueError:
-            val = ""
+        m = re.search(r"\(1~(\d+)\)", prompt)
+        if "번호" in prompt and m:
+            val = self.line_answer(prompt.split(" 먹이")[0], int(m.group(1)))
+        elif "굵기" in prompt:
+            val = self.width_answer()
+        else:
+            text, ok = QInputDialog.getText(self, "값 입력", prompt.replace(" 값 입력:", "").strip())
+            val = text.strip() if ok else ""
+        if not self.running():
+            return
         self.proc.write((val + "\n").encode())
+        self.buf += val + "\n"                 # 답도 기록에 (다음 질문이 같은 줄에 붙어 앞 질문으로 읽히지 않게)
         self.out.insertPlainText(val + "\n")
+
+    def line_answer(self, title, n):
+        """줄 고르기 창 → 'N' / '-N' / 'none' / 'all' / ''. 테스트에서 바꿔 끼움"""
+        d = LineDialog(self, title, n)
+        d.exec_()
+        return d.answer
+
+    def width_answer(self):
+        d = WidthDialog(self)
+        d.exec_()
+        return d.answer
 
     def next(self):
         if self.running() and self.waiting:
             self.proc.write(b"\n")
+            self.buf += "\n"
             self.waiting = False
             self.out.insertPlainText("\n")
             self.refresh()

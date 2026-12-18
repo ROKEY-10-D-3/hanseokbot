@@ -639,31 +639,42 @@ def cmd_pen_check(ws, cfg, a):
         return drawn
 
     def pick_line(answer, drawn):
-        """'왼쪽부터 몇 번째 줄' → 그 줄의 0점 (12/18: mm 값을 종이에서 알 수 없어 번호로 받음)"""
+        """답 → 그 줄의 0점. 'N' = 왼쪽부터 N번째, '-N' = 오른쪽(끝)부터 N번째 (12/18: 종이에서 바로 셀 수 있게)"""
         n = int(float(answer))
-        if not 1 <= n <= len(drawn):
-            raise SystemExit(f'{n}번째 줄은 없음 (1 ~ {len(drawn)})')
-        print(f'{n}번째 줄 = 0점 {drawn[n - 1]:+.1f} mm')
-        return drawn[n - 1]
+        if not 1 <= abs(n) <= len(drawn):
+            raise SystemExit(f'{abs(n)}번째 줄은 없음 (1 ~ {len(drawn)})')
+        off = drawn[n - 1] if n > 0 else drawn[n]
+        print(f"{'왼쪽' if n > 0 else '오른쪽'}부터 {abs(n)}번째 줄 = 0점 {off:+.1f} mm")
+        return off
+
+    def ask_line(drawn, row):
+        print(f'{row}줄에 {len(drawn)}개 그음 (왼쪽 1번 {drawn[0]:+.1f} mm → 오른쪽 {drawn[-1]:+.1f} mm, 0.1 mm씩 깊어짐).')
+        print("답: 왼쪽부터 번호 N / 오른쪽부터 -N / none = 하나도 안 묻음(더 깊게 한 줄 더) / all = 처음부터 묻음(더 얕게 한 줄 더)")
+        return input(f'{row}줄 먹이 처음 묻은 번호 (1~{len(drawn)}) 값 입력: ').strip().lower()
 
     try:
         drawn = ladder(offs, 0)
         if a.plan:
             return False
         row = 1
-        print(f'1줄에 {len(drawn)}개 그음. 왼쪽부터 세어 먹이 처음 묻은 줄의 번호를 넣으세요 '
-              f'(1번 {drawn[0]:+.1f} mm, 0.1 mm씩 깊어짐). 하나도 안 묻었으면 비워 두기 → 2줄에 더 깊게 더 긋습니다.')
-        v = input(f'1줄 먹이 처음 묻은 번호 (1~{len(drawn)}) 값 입력: ').strip()
-        if not v and drawn and drawn[-1] < z['end_mm'] - 1e-9:
-            lo2 = round(drawn[-1] + 0.1, 1)
-            offs2 = W.zero_offsets(lo2, round(min(lo2 + 0.1 * (per_row - 1), z['end_mm']), 1), 0.1)
-            print(f'② 더 깊게: 2줄 {offs2[0]:+.1f} → {offs2[-1]:+.1f} mm, {len(offs2)}줄')
-            drawn = ladder(offs2, 1)
-            row = 2
-            print(f'2줄에 {len(drawn)}개 그음 (1번 {drawn[0]:+.1f} mm). 왼쪽부터 세어 먹이 처음 묻은 번호를 넣으세요.')
-            v = input(f'2줄 먹이 처음 묻은 번호 (1~{len(drawn)}) 값 입력: ').strip()
-        if not v:
-            print(f"입력 없음 → 0점 그대로. +{z['end_mm']:g} mm까지 안 묻었으면 붓펜 길이(calibrate.py pen --touch)부터 다시 재세요")
+        v = ask_line(drawn, 1)
+        if v in ('', 'none', 'all') and drawn:            # 한 번 더: 안 묻었으면 더 깊게, 처음부터 묻었으면 더 얕게 (2줄)
+            n = per_row
+            if v == 'all':
+                hi2 = round(drawn[0] - 0.1, 1)
+                lo2 = round(hi2 - 0.1 * (n - 1), 1)
+            else:
+                lo2 = round(drawn[-1] + 0.1, 1)
+                hi2 = round(min(lo2 + 0.1 * (n - 1), z['end_mm']), 1)
+            if lo2 <= hi2 and (v == 'all' or drawn[-1] < z['end_mm'] - 1e-9):
+                offs2 = W.zero_offsets(lo2, hi2, 0.1)
+                print(f"② {'더 얕게' if v == 'all' else '더 깊게'}: 2줄 {offs2[0]:+.1f} → {offs2[-1]:+.1f} mm, {len(offs2)}개")
+                drawn = ladder(offs2, 1)
+                row = 2
+                v = ask_line(drawn, 2)
+        if v in ('', 'none', 'all'):
+            print({'all': '2줄도 처음부터 묻음 → 붓펜 길이가 많이 다름. calibrate.py pen --touch부터 다시 재세요',
+                   }.get(v, f"안 묻음 → 0점 그대로. +{z['end_mm']:g} mm까지 안 묻었으면 붓펜 길이(calibrate.py pen --touch)부터 다시 재세요"))
             return False
         zero = pick_line(v, drawn)
         save_zero(ws, cfg, zero, length, g['mode'])
