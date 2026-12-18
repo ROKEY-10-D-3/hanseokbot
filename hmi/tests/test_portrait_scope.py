@@ -84,7 +84,7 @@ def test_scope_names_match_converter_and_screen():
     import re
     root = Path(__file__).resolve().parents[2]
     html = (root / "hmi/static/index.html").read_text(encoding="utf-8")
-    src = (root / "portrait/claude/xdog_portrait.py").read_text(encoding="utf-8")
+    src = (root / "portrait/xdog_portrait.py").read_text(encoding="utf-8")
     assert tuple(re.findall(r'data-scope="(\w+)"', html)) == PA.portrait.SCOPES
     assert all(f"'{s}'" in src for s in PA.portrait.SCOPES)
 

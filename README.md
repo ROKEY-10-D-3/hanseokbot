@@ -118,4 +118,4 @@ DOOSAN ROKEY 협동로봇 프로젝트(1주, 팀 D-3)의 결과물입니다.
 - Tegaki: MIT. 이 저장소는 Tegaki 코드를 포함하지 않고 저장소 옆 폴더에서 실행합니다.
 - hangul-writer(표준 획순 대조): MIT, [사본](glyph_data/data/references/hangul-writer.LICENSE). 화면의 roslib·qrcode: [roslib](hmi/static/vendor/roslib.LICENSE.txt), [qrcode](hmi/static/vendor/qrcode.LICENSE.txt).
 - FrequencyWords(글자 고르기에 쓴 단어 빈도): CC BY-SA 4.0, 출처는 [ext_v2 결과](glyph_data/outputs/ext_v2/RESULTS.md).
-- 초상화 모델(MediaPipe 등): [LICENSES.md](portrait/claude/LICENSES.md). 모델 파일은 저장소에 없습니다. 영→한 번역 모델(Argos)의 라이선스는 확인 필요.
+- 초상화 모델(MediaPipe 등): [LICENSES.md](portrait/LICENSES.md). 모델 파일은 저장소에 없습니다. 영→한 번역 모델(Argos)의 라이선스는 확인 필요.

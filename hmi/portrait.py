@@ -2,13 +2,12 @@
 portrait.py — 사진 한 장 → 붓펜 초상화 획 + 이름 배치 (붓 초상화 메뉴)
 
 하는 일
-  사진(웹캠 촬영 또는 휴대폰 업로드 JPEG/PNG 바이트) → portrait/claude의 선화
+  사진(웹캠 촬영 또는 휴대폰 업로드 JPEG/PNG 바이트) → portrait/의 선화
   기본 'ink' = xdog_v22_10.py (12/17 사용자: v22.9 + 눈동자는 사진에 보이는 영역만큼, 안광은 사진의 실제 밝은 점만)
   이전 'v22.9' = xdog_v22_9.py (v22.8 + 눈만 큰 사진에서 다시 계산·0.7 mm·안광)
   이전 'v22.8' = xdog_default.py (v22 + 앞머리·이마선·턱선·머릿결 정리)
   이전 'v22' = xdog_portrait.py (12/16: 얼굴 선은 모두 사진에서 딴 먹 모양 그대로)
-  예전 'hybrid' = Pipeline(video=False) + make_strokes('hybrid') (눈·눈썹·입·턱은 랜드마크, 머리·어깨는 XDoG)
-  되돌리기: HANSEOK_PORTRAIT=v22.9 (또는 v22.8, v22, hybrid) 로 서버를 켠다.
+  되돌리기: HANSEOK_PORTRAIT=v22.9 (또는 v22.8, v22) 로 서버를 켠다. (12/16 이전 hybrid는 12/18 지움)
   → A5 종이 mm 좌표 획 + 오른쪽 아래 이름 칸 배치 → '초상화 작업(job)' dict.
   화면 미리보기와 로봇(ros2_ws/tools/draw_portrait.py)이 같은 job을 쓴다 = 미리보기에 보인 획을 그대로 그림.
 
@@ -16,7 +15,7 @@ portrait.py — 사진 한 장 → 붓펜 초상화 획 + 이름 배치 (붓 초
 
 준비 (처음 한 번)
   pip install opencv-contrib-python mediapipe          (+ apt python3-scipy, ximgproc 세선화 때문에 contrib)
-  portrait/claude/models/ 에 MediaPipe face_landmarker.task, selfie_multiclass_256x256.tflite (hybrid는 selfie_segmenter.tflite)
+  portrait/models/ 에 MediaPipe face_landmarker.task, selfie_multiclass_256x256.tflite
   없으면 available()이 이유를 돌려주고 화면은 '초상화 준비 안 됨'으로 막는다.
 
 job 형식 (좌표: 종이 왼쪽 위 원점, x 오른쪽·y 아래 [mm], paper_layout.py·paper.js와 같은 방향)
@@ -39,13 +38,12 @@ import threading
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PORTRAIT_DIR = ROOT / "portrait" / "claude"
-STYLE = os.environ.get("HANSEOK_PORTRAIT", "ink")     # 선화 방식: ink (기본 v22.10) / v22.9 / v22.8 / v22 (12/17 이전) / hybrid (12/16 이전)
+PORTRAIT_DIR = ROOT / "portrait"
+STYLE = os.environ.get("HANSEOK_PORTRAIT", "ink")     # 선화 방식: ink (기본 v22.10) / v22.9 / v22.8 / v22 (12/17 이전)
 MODELS = {"ink": ("face_landmarker.task", "selfie_multiclass_256x256.tflite"),
           "v22.9": ("face_landmarker.task", "selfie_multiclass_256x256.tflite"),
           "v22.8": ("face_landmarker.task", "selfie_multiclass_256x256.tflite"),
-          "v22": ("face_landmarker.task", "selfie_multiclass_256x256.tflite"),
-          "hybrid": ("face_landmarker.task", "selfie_segmenter.tflite")}
+          "v22": ("face_landmarker.task", "selfie_multiclass_256x256.tflite")}
 
 # ───────── 종이 배치 (A5 가로, 여백 = robot.yaml paper → static/layout.json, 2026-12-15부터 25 mm) ─────────
 def _paper_from_layout():
@@ -113,22 +111,21 @@ class Busy(Exception):
 
 _lock = threading.Lock()     # MediaPipe 그래프는 스레드 안전이 아님 → 한 번에 한 장
 _mods = None
-_pipe = None                 # 켜 둔 변환기: 사진마다 새로 만들면 모델 3개를 닫는 데만 1초 넘게 걸림 (12/15 측정)
 _err = None
 
 
 def _load():
-    """portrait/claude 모듈을 불러온다 (처음 한 번). 실패하면 이유를 기억."""
+    """portrait/ 모듈을 불러온다 (처음 한 번). 실패하면 이유를 기억."""
     global _mods, _err
     if _mods is not None or _err is not None:
         return _mods
     try:
         if STYLE not in MODELS:
-            raise RuntimeError(f"HANSEOK_PORTRAIT는 ink / v22.9 / v22.8 / v22 / hybrid: {STYLE}")
+            raise RuntimeError(f"HANSEOK_PORTRAIT는 ink / v22.9 / v22.8 / v22: {STYLE}")
         missing = [m for m in MODELS[STYLE]
                    if not (PORTRAIT_DIR / "models" / m).exists()]
         if missing:
-            raise RuntimeError(f"모델 파일 없음: portrait/claude/models/{', '.join(missing)} (portrait/claude/README.md)")
+            raise RuntimeError(f"모델 파일 없음: portrait/models/{', '.join(missing)} (portrait/README.md)")
         sys.path.insert(0, str(PORTRAIT_DIR))
         import cv2
         import numpy as np
@@ -145,12 +142,9 @@ def _load():
         elif STYLE == "v22.8":
             import xdog_default
             _mods["ink"] = xdog_default
-        elif STYLE == "v22":
+        else:                                    # v22
             import xdog_portrait
             _mods["ink"] = xdog_portrait
-        else:
-            from pipeline import Params, Pipeline, make_strokes
-            _mods.update(Params=Params, Pipeline=Pipeline, make_strokes=make_strokes)
     except Exception as e:                       # ImportError, 모델 없음 등
         _err = f"{type(e).__name__}: {e}"
     return _mods
@@ -376,35 +370,6 @@ def _mm(np, m, kept, mm_px, ox, oy, min_w):
              for (x, y), w in zip(st.pts, st.width)] for st in kept]
 
 
-def _hybrid_strokes(m, img, min_w, shown=False, limit=None, scope="face"):
-    """12/16 이전 방식 → (선화 px 획, mm/px). 범위는 고정(얼굴만)이고 캐릭터·그림은 못 그린다."""
-    if scope == "picture":
-        raise PortraitError(NO_FACE)
-    params = m["Params"]()
-    with _lock:
-        global _pipe
-        if _pipe is None:
-            _pipe = m["Pipeline"](video=False, params=params)
-        _pipe.p = params
-        try:
-            r = _pipe.process(img)
-        except Exception:
-            _pipe = None                         # 고장 난 채로 다음 손님에게 쓰지 않게 새로 만듦
-            raise
-        finally:
-            if _pipe is not None:
-                _pipe.forget()                   # 얼굴 정보는 변환기에 남기지 않음 (개인정보)
-    if r is None:
-        raise PortraitError(NO_FACE)
-    strokes = m["make_strokes"]("hybrid", r["mask"], r["lm"], params.min_len_px, params.outer_min_len_px, r["person"],
-                                r.get("edge"), r)
-    mm_px = (PORTRAIT_SIDE - 2 * INK_PAD) / params.size
-    kept = [st for st in strokes if st.source == "img:mole" or st.length() * mm_px >= MIN_STROKE_MM]   # 점은 길이 0 = 눌렀다 들기
-    for st in kept:
-        st.width = (st.width if st.width is not None else m["np"].full(len(st.pts), 1.5)) * WIDTH_MM_PER_PX
-    return kept, mm_px
-
-
 def _decode(cv2, np, data):
     """사진 바이트 → BGR. EXIF 회전 반영(OpenCV 기본). 투명한 png·webp는 흰 종이 위에 놓은 것으로 (투명한 곳이 검게 읽혀 테두리가 생기지 않게, 12/17)"""
     buf = np.frombuffer(data, np.uint8)
@@ -440,7 +405,7 @@ def convert(data: bytes, name: str, direction: str | None = None, shown: bool = 
     if shown:
         shown = _seen.get(_key(data, scope)) or True                # 없으면(서버 재시작 등) 같은 방식으로 다시 뽑음
         _seen.clear()
-    kept, mm_px = (_hybrid_strokes if STYLE == "hybrid" else _ink_strokes)(m, img, min_w, shown, _draw_limit(limit_s, speed, lay, name) if limit_s else None, scope)
+    kept, mm_px = _ink_strokes(m, img, min_w, shown, _draw_limit(limit_s, speed, lay, name) if limit_s else None, scope)
     if mirror:
         side = PORTRAIT_SIDE - 2 * INK_PAD
         for st in kept:

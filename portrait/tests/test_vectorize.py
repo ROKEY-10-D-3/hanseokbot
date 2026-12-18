@@ -75,12 +75,3 @@ def test_realtime_budget_on_busy_mask():
     assert time.perf_counter() - t < 1.0
 
 
-def test_hybrid_runs_on_synthetic_landmarks():
-    from pipeline import make_strokes
-    rng = np.random.default_rng(1)
-    lm = rng.uniform(100, 280, (478, 2))
-    m = blank(384, 384)
-    cv2.circle(m, (192, 192), 150, 255, 3)
-    for mode in ("lines", "hybrid", "landmarks"):
-        s = make_strokes(mode, m, lm)
-        assert s and all(len(x.pts) >= 2 for x in s)

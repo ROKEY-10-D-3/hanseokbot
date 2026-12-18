@@ -100,14 +100,3 @@ def test_ink_line_region_has_no_ink():
     assert "ink" in [s.source for s in st if s.pts[:, 1].mean() < 150]
 
 
-def test_split_keeps_width_and_removes_overlap():
-    """뼈대와 겹치는 부분만 잘리고, 남은 조각은 자리와 굵기를 지킨다."""
-    import pytest
-    pytest.importorskip("mediapipe")
-    from pipeline import _split
-    hit = np.zeros((100, 100), bool)
-    hit[:, 40:60] = True
-    s = P.Stroke(np.array([[5., 50.], [95., 50.]]), np.array([1.0, 2.0]), "ink")
-    a, b = _split(s, hit, 10)
-    assert a.pts[:, 0].max() < 41 and b.pts[:, 0].min() > 59
-    assert a.width.max() < b.width.min() and _split(s, hit, 60) == []
