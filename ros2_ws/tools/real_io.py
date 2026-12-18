@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import itertools
 import math
+import os
+import subprocess
 import time
 
 import fsm_core as F
@@ -249,9 +251,29 @@ class RealIO:
                 return _fault(e)
             raise
         if s in STATE_STOPPED:
+            if s in (3, 10):                       # 서보 꺼짐: 랜선이 빠지면 로봇이 스스로 서보를 끈다 (12/18 실기 2번) → 통신 끊김으로 안내
+                why = self.link_down()
+                if why:
+                    return F.RobotFault('E3', f'통신 끊김 뒤 서보 꺼짐 ({why}): 랜선 확인 → 로봇 다시 연결 → 서보 켜기 → 홈 이동',
+                                        can_move=False)
             code = 'E16' if s == 6 else 'E4'
             return F.RobotFault(code, f'로봇 상태 {s} {STATE_STOPPED[s]}', can_move=False)
         return self.authority_fault()
+
+    ROBOT_HOST = os.environ.get('HANSEOKBOT_ROBOT_HOST', '192.168.1.100')
+
+    def link_down(self):
+        """로봇 쪽 통신이 끊겼다는 흔적 → 이유 문자열, 없으면 ''. 드라이버 끊김 토픽(다시 연결 전까지 남음) 또는 로봇으로 가는 랜카드 선 빠짐."""
+        if self.watcher is not None and getattr(self.watcher, 'disconnected', False):
+            return '드라이버 끊김 신호'
+        try:
+            out = subprocess.run(['ip', 'route', 'get', self.ROBOT_HOST], capture_output=True, text=True, timeout=1.0).stdout.split()
+            dev = out[out.index('dev') + 1]
+            if open(f'/sys/class/net/{dev}/carrier').read().strip() == '0':
+                return f'랜선 빠짐 ({dev})'
+        except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+            pass
+        return ''
 
     SETTLE_S = 0.5                                    # 멈췄다는 답 뒤에도 마지막 0.5 mm쯤은 아직 가는 중일 수 있음 (12/16 실기 E9 헛경보 2번)
     ARRIVE_MM = 2.0                                   # 이동이 끝났다고 돌아왔을 때 목표와 이만큼 넘게 다르면 이상
