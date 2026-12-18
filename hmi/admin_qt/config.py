@@ -107,7 +107,7 @@ CONFIRM = {
     "authority_take": ("제어권을 PC로 가져올까요?",
                        "펜던트로 로봇을 움직이는 사람이 없는지 먼저 확인하세요. 로봇은 움직이지 않습니다.", "가져오기"),
     # 펜 꽂기도 펜 들기처럼 확인 창 없이 바로 (12/16 사용자 요청). 붓펜이 떨어지는 그리퍼 열기만 묻는다
-    # 홈 이동은 확인 창 없이 바로 (12/15 사용자 요청). 붓이 종이 가까이면 노드가 먼저 위로 든다(robot_io.RealIO.home → lift_if_touching)
+    # 홈 이동은 확인 창 없이 바로 (12/15 사용자 요청). 붓이 종이 가까이면 노드가 먼저 위로 든다(real_io.RealIO.home → lift_if_touching)
 }
 
 PEN_REPLACE_AT = None         # 붓펜 교체 기준 횟수 (웹 config.js PEN_REPLACE_X와 같게, None = 아직 안 정함)

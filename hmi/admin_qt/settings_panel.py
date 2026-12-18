@@ -259,7 +259,11 @@ class OptionsPanel(QWidget):
                 ws = W.load(self.ws_path)
                 for p, (_, b) in d_pen.items():
                     _set(ws, p, b)
-                ws.setdefault("pen_zero", {})["edited_by"] = "PyQt 관리자 (손으로 맞춤)"
+                pz = ws.setdefault("pen_zero", {})
+                pz["edited_by"] = "PyQt 관리자 (손으로 맞춤)"
+                if "pen_zero.offset_mm" in d_pen and pz.get("max_depth_mm") is not None:
+                    # 가장 깊은 누름(평면 기준)도 0점을 따라 (calibrate.save_zero와 같게, 12/18 검토)
+                    pz["max_press_mm"] = round(float(pz["offset_mm"]) + float(pz["max_depth_mm"]), 3)
                 W.save(self.ws_path, ws, self.ws_path.parent / "history")
         except (ValueError, OSError) as e:
             self.show_saved("저장 실패", "#c62828")

@@ -129,7 +129,7 @@ class Robot:
         from rclpy.signals import SignalHandlerOptions
         # Same as the team examples: no rclpy signal handler, so a stray signal does not shut the context down
         # mid-run ("rcl node's context is invalid", seen 2026-12-11). Ctrl+C still raises KeyboardInterrupt.
-        # hanseokbot_node가 이미 rclpy를 켰으면 그대로 쓴다 (DSR 호출용 노드만 따로 만든다, robot_io.py)
+        # hanseokbot_node가 이미 rclpy를 켰으면 그대로 쓴다 (DSR 호출용 노드만 따로 만든다, real_io.py)
         self._own_rclpy = not rclpy.ok()
         if self._own_rclpy:
             rclpy.init(signal_handler_options=SignalHandlerOptions.NO)

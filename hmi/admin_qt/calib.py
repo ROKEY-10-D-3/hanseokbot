@@ -64,7 +64,7 @@ class LineDialog(QDialog):
         row.addWidget(ok)
         v.addLayout(row)
         row2 = QHBoxLayout()
-        for text, ans in (("하나도 안 묻음", "none"), ("처음부터 다 묻음", "all"), ("모르겠음", "")):
+        for text, ans in (("하나도 안 묻음", "none"), ("처음부터 다 묻음", "all"), ("모르겠음", "skip")):
             b = QPushButton(text)
             b.setStyleSheet(BIG + "min-height: 36px;")
             b.clicked.connect(lambda _=False, a=ans: self.done_with(a))
@@ -137,8 +137,9 @@ JOBS = {
         "confirm": ("붓펜 교체 점검", "새 붓펜으로 바꾼 뒤 한 번 (종이 한 장).\n"
                     "새 종이를 놓으세요. 붓펜을 쥐고 있지 않으면 거치대에서 집고, 끝나면 다시 꽂습니다\n"
                     "(이미 쥐고 있었으면 쥔 채로 끝남).\n"
-                    "① 1줄: 지금 0점 ±1 mm를 0.1 mm씩 짧은 세로선 → 먹이 처음 묻은 줄의 값을 입력\n"
-                    "② 2줄: 2 mm 굵기로 예상되는 가로선 하나 → 자로 잰 굵기를 입력 → 0점을 조금 고침\n"
+                    "① 맨 위 줄: 0.1 mm씩 깊어지는 짧은 세로선 → 먹이 처음 묻은 선을 단추로 고름\n"
+                    "   (왼쪽/오른쪽부터 N번째 · 하나도 안 묻음 · 처음부터 다 묻음 → 한 줄 더)\n"
+                    "② 다음 줄: 2 mm 굵기로 예상되는 가로선 하나 → 자로 잰 굵기를 넣으면 0점을 조금 고침\n"
                     "끝나면 바뀐 0점을 보여 주고 저장할지 묻습니다 (저장 전에는 지금 값 그대로).", "시작"),
     },
 }
@@ -434,7 +435,10 @@ class CalibPanel(QGroupBox):
             self.win.add_log("calib", "fail", "정지로 보정 시작 안 함")
         elif self.running():
             self.proc.kill()
-            self.win.add_log("calib", "fail", "정지로 보정 중단 — 보정값은 바뀌지 않음")
+            msg = "정지로 보정 중단 — 보정값은 바뀌지 않음"
+            if self.job in ("pen_check",):
+                msg += ". 붓펜이 그리퍼에 남았을 수 있음 → 운영 화면에서 확인하고 '펜 꽂기' 또는 손으로 꽂은 뒤 홈 이동"
+            self.win.add_log("calib", "fail", msg)
 
     def on_finished(self, code, _status):
         self.hold(False)

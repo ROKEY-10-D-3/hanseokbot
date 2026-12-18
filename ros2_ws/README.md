@@ -91,6 +91,7 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
 - 죽으면: 드라이버 → 전체 종료 / server.py·키오스크 → 2초 뒤 다시 / 로봇 노드 → **다시 띄우지 않음**(스스로 다시 움직이지 않는 규칙). Ctrl+C 한 번으로 전부 끔. 창을 닫아 버렸거나 '이미 켜져 있습니다'가 나오면 `scripts/stop_hanseokbot.sh`.
 - 쓰기 값은 `write_text.py` CLI 기본값과 같다(`path_planner.Writer`). 쓰기가 끝나면 홈 → 완료 알림 → 붓펜을 거치대에 꽂음(12/15부터 쓸 때마다 뽑고 꽂기, 노드 파라미터라 끄려면 `--ros-args -p place_after_job:=false`, 그러면 예전처럼 쥔 채 홈 대기). 꽂기가 두 번 실패하면 완료는 그대로, 로봇은 ERROR(E7, 화면 잠금).
 - 시험: `python3 -m pytest ros2_ws/tools/tests -q` (FSM·노드 연결·실제 동작 판정·launch 구조, 로봇 없이). 화면까지: `hmi/TESTING.md` A절 (`hmi/server.py --robot sim`, 12/18).
+- 가상 시험 한 번에: `python3 scripts/virtual_check.py` ([VIRTUAL_TEST](../docs/VIRTUAL_TEST.md))
 
 - 12/15 main(#22~#27) 반영: 노드도 **기울여 깊게 잡기**(robot.yaml `tilt_grip`, 자세 A 90 B 150 C 90, 거치대 잡는 z `grip_z_mm`)로 집고 씀(`path_planner.Writer`가 `workspace_lib.setup_grip`을 write_text와 같이 부름). 여백 25 mm 침범 검사·길들이기 선 쓰기 영역 안도 같음. 관리자 조작은 PyQt 앱(`hmi/admin_qt`)이 `/hanseokbot/admin_cmd`로 보냄(웹 로봇 조작 없음). 붓 초상화 `/hanseokbot/draw_portrait`도 노드가 받음(12/15, 아래)
 - **12/15 세로획 끝처리 D2 → D1 기본**: `write_text_tilt.py --end` 기본이 `needle`(D1 현침: 끝 길이는 `config/options.json` `needle_mm`·명령줄 `--needle-mm`, 짧은 획은 길이의 절반에 걸쳐 깊이를 0까지 줄이며 움직이며 들기). 예전 D2(수로: 끝 깊이 × 0.8 유지 후 끝점 바로 위로 들기)는 `--end hold`. 노드·붓 초상화 이름도 같음. `config/options.json`의 `end`(needle/hold/off)·`needle_mm`·`end_hold`로 바꾸고, PyQt 작업면·설정 탭에서 고를 수 있음(다음 글씨부터)
@@ -139,7 +140,7 @@ grep -rn "from pymodbus" <ws_dsr>/src 2>/dev/null | head -3      # 드라이버�
 | 붓펜 길이 | `pen.tilt.length_mm` (기울여 잡고 `pen --touch`), 없으면 계산값 = 잡는 z − 거치대 붓 끝(68.7) + 경고 | `pen.length_mm` (89.7) |
 | 0점 | `pen_zero.grip`이 `tilt`인 값 (아니면 경고) | `grip`이 `vertical`이거나 없는 값 |
 
-- 쥐는 방식은 **한 번 집으면 끝까지 같아야** 합니다: `pen_station.py pick` → `calibrate.py pen --touch`·`zero` → `write_text.py`·`brush_lut/draw_lines.py` → `pen_station.py place`. 예전 방식으로 하려면 모두에 `--vertical`. 섞으면 로봇이 손목을 돌려 붓펜이 기울어집니다.
+- 쥐는 방식은 **한 번 집으면 끝까지 같아야** 합니다: `pen_station.py pick` → `calibrate.py pen --touch`·`zero` → `write_text.py`·`brush_lut/draw_lines.py` → `pen_station.py place`. 예전 방식으로 하려면 모두에 `--vertical`. (12/18부터 `zero`·`pen_check`는 붓펜을 안 쥐었으면 스스로 집고, 거기서 집었으면 끝나고 다시 꽂음) 섞으면 로봇이 손목을 돌려 붓펜이 기울어집니다.
 - `robot.yaml` `tilt_grip.default: false`로 바꾸면 모든 스크립트가 예전처럼 수직으로 잡습니다.
 - 붓펜 없이 재는 `calibrate.py workspace`·`check`·`anchor`·`pose`는 예전처럼 수직 자세입니다.
 - 기울여 잡은 길이·0점을 아직 안 쟀으면 계산값으로 쓰고 경고합니다. 12/14 실기에서는 계산값으로 쓰면 글씨가 굵고 진해 `--hover-mm` 0.6~0.7로 맞췄습니다 → **기울여 잡은 채로 `pen --touch` → `zero`를 다시 재는 것**이 먼저입니다.
@@ -166,6 +167,7 @@ grep -rn "from pymodbus" <ws_dsr>/src 2>/dev/null | head -3      # 드라이버�
 | `workspace` | 기준점 TL 자세, 종이 크기, 작업면 평면 z = ax + by + c, 5점(TL BL BR TR C) | 판·종이를 옮겼을 때 | `workspace` (높이만: `workspace --heights 1`) |
 | `pen` | 붓펜 길이: 그리퍼 손끝(TCP) → 붓 끝 mm. 기울여 잡기는 `pen.tilt`, 수직은 `pen.length_mm`에 따로 | 붓펜 교체·잡는 위치 변경 (→ zero도) | `pen --touch`(기울여 잡은 채로, 조금씩 내려가다 닿는 순간 `q`), 수직은 `pen --touch --vertical` |
 | `pen_zero` | 측정 평면에서 먹이 처음 묻을 때까지 붓펜을 더 누르는 양 (잰 잡기 방식 `grip`도 저장) | 붓펜을 다시 집음, 잉크 상태 변화, 잡는 방식 변경 | `zero` (수직은 `zero --vertical`) |
+| `pen_zero` (점검) | 위 0점을 조금 고침: 1줄 = 지금 0점 ±1 mm 사다리 → 먹이 처음 묻은 줄(왼쪽부터 N, 오른쪽부터 −N, 안 묻음 `none`·처음부터 묻음 `all` → 한 줄 더), 2줄 = 2 mm 예상 가로선 → 잰 굵기로 ±0.5 mm (12/18) | 붓펜 교체 | `pen_check` (관리자 창 설정 `붓펜 교체 점검`) |
 | `poses` | 붓펜 거치대·종이 집기·건네기 6축 자세 | 거치대·판을 옮김 | `pose NAME` |
 
 순서: `sod` → (다른 터미널) `sodvir` 또는 `sodreal` → `python3 ros2_ws/tools/calibrate.py ...`
@@ -184,6 +186,7 @@ grep -rn "from pymodbus" <ws_dsr>/src 2>/dev/null | head -3      # 드라이버�
 3. **`check`**: 그리퍼 손끝을 5점의 종이 위 2 mm에 띄워 지나갑니다. 간격이 고르면 통과. **붓펜을 쥔 채로 하면 안 됩니다**(붓이 종이에 박힘) → 12/15부터 시작 전에 확인해서 쥐고 있으면 꽂고 시작.
 4. **붓펜을 집고**(`pen_station.py pick` = 기울여 잡기, 붓펜 길이는 기울여 잡은 채로 `pen --touch`. 수직이면 89.7 mm) → **`zero`**(같은 잡기 자세로 움직임): 평면 위 2 mm(`zero.start_mm` −2.0)부터 평면 아래 2.0 mm(`zero.end_mm`, 12/12 저녁 3.6 → 2.0)까지
    0.1 mm(`zero.step_mm`) 간격 짧은 선을 **묻지 않고 쭉** 긋습니다(왼쪽 위부터 오른쪽, 22칸마다 아래 줄, 41줄 = 한 장).
+   12/18부터 `zero`·`pen_check`는 붓펜을 안 쥐었으면 스스로 `pen_station.py pick`으로 집고, 거기서 집었으면 끝나고 `place`로 다시 꽂습니다.
    먹이 보이면 **`q`**(Enter 없이) → 지금 줄을 마치고 멈춤. 끝나면 먹이 처음 묻은 offset을 한 번 입력(나중에 `zero --set V`도 됨).
    `--range A B`로 구간만(예: `--range 1 3`), `--step`으로 간격, 같은 종이에 이어 그을 땐 `--col N`(끝날 때 알려 줌). 붓펜이 8 N 이상 밀리면 멈춤.
    위에서부터(얇음→두꺼움) 내려가야 길이 오차가 있어도 붓이 상하지 않음. 붓펜 길이 오차, 붓펜을 물 때마다 달라지는 위치는 여기서 한 번에 보정됩니다.

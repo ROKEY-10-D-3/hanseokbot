@@ -14,7 +14,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 - **로봇 노드와의 통신은 ROS 2(Action `write_job` + 토픽)**입니다. 12/18부터 화면이 아니라 `server.py`의 게이트웨이가 주고받습니다(전에는 화면이 rosbridge로 토픽을 직접).
 - `server.py`는 화면 파일 제공 + DB(문구, 기록, 붓펜 횟수, 잠금 상태) + PyQt 관리자 앱 켜기·끄기(`/api/admin-qt/start|ping|stop`) + 붓 초상화 사진 변환(`/api/portrait/*`, 휴대폰 업로드 8001)만 합니다. 12/18부터 로봇 게이트웨이(`/ws/robot`, `--robot ros|sim|off`)도 맡습니다(PyQt 앱은 따로 rclpy).
 - 로봇 노드는 **토픽 5개**(§2) + **관리자 명령 토픽 2개와 `busy` 상태**(§2-1) + **거절 토픽**(§2 약속 5) + **붓 초상화 토픽 1개**(§2-2)만 맞추면 됩니다. 웹 쪽 코드를 고칠 필요는 없습니다(Action `/hanseokbot/write_job`이 있으면 게이트웨이가 그것을 씀).
-- 관리자 로봇 조작은 **PyQt 앱(`admin_qt/`, rclpy로 ROS 직접 통신) 하나**입니다(웹에 있던 같은 기능은 2026-12-15 뺌). PyQt 앱은 웹에서 관리자 비밀번호를 넣으면 `server.py`가 켜고 첫 화면으로 돌아가면 끕니다(`--admin-qt ros|sim|off`, 기본 ros). ros 모드에서는 **server.py를 ROS·ws_dsr를 source한 터미널에서** 띄우세요. 통신 이름(토픽·서비스·Action·두산 이름)은 12/18부터 `ros2_ws/tools/hmi_topics.py` 한 곳에만 있고, 게이트웨이·`admin_qt/config.py`·`tools/fake_robot.py`·`tools/mock_rosbridge.py`가 가져다 씁니다.
+- 관리자 로봇 조작은 **PyQt 앱(`admin_qt/`, rclpy로 ROS 직접 통신) 하나**입니다(웹에 있던 같은 기능은 2026-12-15 뺌). PyQt 앱은 웹에서 관리자 비밀번호를 넣으면 `server.py`가 켜고 첫 화면으로 돌아가면 끕니다(`--admin-qt ros|sim|off`, 기본 ros). ros 모드에서는 **server.py를 ROS·ws_dsr를 source한 터미널에서** 띄우세요. 통신 이름(토픽·서비스·Action·두산 이름)은 12/18부터 `ros2_ws/tools/hmi_topics.py` 한 곳에만 있고, 게이트웨이·`admin_qt/config.py`·`tools/fake_robot.py`가 가져다 씁니다.
 - **진짜 로봇 노드는 `ros2_ws/tools/hanseokbot_node.py`입니다** (2026-12-14, PR #20). 실행·확인 방법은 `ros2_ws/README.md` "로봇 노드". `tools/fake_robot.py`는 시험용으로 남겨 둡니다. 붓 초상화(§2-2)도 노드가 받습니다(`Bridge.on_draw_portrait`). 가상 모드 확인 완료, 실기 시험 중(12/15).
 
 ---
@@ -60,7 +60,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 3. 한 번에 **작업 하나**입니다. 웹은 `write_done`을 받기 전에는 다음 글자를 보내지 않습니다.
 4. 쓰다가 멈추게 되면 `write_done(false)`나 `robot_status("error")`를 보내 주세요. (작성 타임아웃은 12/15부터 기본 꺼짐: 아무것도 안 보내면 화면은 계속 '작성 중'. 노드가 죽은 경우는 `ROBOT_STATUS_STALE_MS` 잠금이 잡음)
 5. glyph_db에 없는 글자를 받으면 `write_rejected`(이유)를 보내 주세요(2026-12-14 결정. 예전에는 `write_done(false)`라 화면이 잠겼음. 웹이 `available_chars.json`으로 미리 막지만 목록과 glyph_db가 어긋날 수 있으니 로봇 쪽 검사도 유지). 목록에 있는데 못 쓰는 글자는 그 글자를 관리자 화면 **예외 글자**에 추가하면 다음부터 웹이 미리 막습니다.
-6. ⚠ **`robot_status`는 반드시 1초마다 다시 보냅니다** (12/14부터 필수). 화면은 `config.js`의 `ROBOT_STATUS_STALE_MS`(`5000`, 사용자 결정) 동안 상태가 안 오면 `로봇 응답 없음`으로 잠급니다(화면을 켠 뒤 첫 상태를 받은 다음부터 잼). **노드를 고치다가 1초 발행을 지우거나 주기를 늘리면 화면이 계속 잠깁니다.** 그럴 때는 `ROBOT_STATUS_STALE_MS`도 같이 바꾸세요. hanseokbot_node는 FSM과 따로 도는 타이머(`StatusBeat`, 주기 `hmi_topics.STATUS_PERIOD_S`)로 보내고, 간격이 2.5초를 넘으면 노드 로그에 경고를 남깁니다. `ros2_ws/tools/tests/test_hanseokbot_node.py`의 `test_status_period_*`·`test_heartbeat_*`가 이 약속을 지키는지 봅니다. `tools/fake_robot.py`와 `tools/mock_rosbridge.py`도 1초마다 보냅니다.
+6. ⚠ **`robot_status`는 반드시 1초마다 다시 보냅니다** (12/14부터 필수). 화면은 `config.js`의 `ROBOT_STATUS_STALE_MS`(`5000`, 사용자 결정) 동안 상태가 안 오면 `로봇 응답 없음`으로 잠급니다(화면을 켠 뒤 첫 상태를 받은 다음부터 잼). **노드를 고치다가 1초 발행을 지우거나 주기를 늘리면 화면이 계속 잠깁니다.** 그럴 때는 `ROBOT_STATUS_STALE_MS`도 같이 바꾸세요. hanseokbot_node는 FSM과 따로 도는 타이머(`StatusBeat`, 주기 `hmi_topics.STATUS_PERIOD_S`)로 보내고, 간격이 2.5초를 넘으면 노드 로그에 경고를 남깁니다. `ros2_ws/tools/tests/test_hanseokbot_node.py`의 `test_status_period_*`·`test_heartbeat_*`가 이 약속을 지키는지 봅니다. `tools/fake_robot.py`와 `server.py --robot sim`도 1초마다 보냅니다.
 7. **붓펜 낙하는 한 번만 보내면 놓칠 수 있습니다**(그 순간 화면·게이트웨이 연결이 재연결 중이면 사라짐). 붓펜을 다시 꽂을 때까지 `pen_dropped(true)`를 1초마다 보내고, 같이 `robot_status("error")`도 보내 주세요. 웹은 둘 중 하나만 받아도 잠급니다.
 8. 웹은 새로고침되어도 **보낸 작업을 다시 보내지 않고** 이어서 `write_done`을 기다립니다. 새로고침 뒤 처음 받은 `robot_status`가 `idle`이면 그사이 끝난 것으로 보고 `완료`로 정리합니다. 또 `robot_status`가 `writing`·`busy`인 동안은 새 글자를 보내지 않으니, 쓰는 동안 `writing`을 꼭 유지해 주세요(`busy`는 §2-1 관리자 동작 중).
 9. 타임아웃·낙하로 잠긴 뒤에 `write_done`이 늦게 오면 웹은 붓펜 횟수만 +1 하고 기록에 메모를 남깁니다.
@@ -218,7 +218,7 @@ python3 tools/fake_robot.py --ros-args -p char_sec:=0.5      # 빠르게
 토픽을 직접 보고 싶으면: `ros2 topic echo /hanseokbot/write_text`, 직접 보내려면 `ros2 topic pub --once /hanseokbot/pen_dropped std_msgs/msg/Bool "{data: true}"`.
 
 ### C. ROS2가 없는 PC(맥북 등)에서 화면만 확인 — `server.py --robot sim` (12/18)
-서버 안에서 진짜 FSM 코어 + 가짜 로봇(`sim_io`)을 돌립니다(예전 `mock_rosbridge.py --fsm` 자리). 터미널 하나면 됩니다. 키로 고장을 넣는 시험(붓펜 낙하·무응답 등)은 B(`fake_robot.py`)로 합니다. `tools/mock_rosbridge.py`는 남아 있지만 12/18부터 화면이 rosbridge를 쓰지 않아 화면과는 연결되지 않습니다.
+서버 안에서 진짜 FSM 코어 + 가짜 로봇(`sim_io`)을 돌립니다(예전 `mock_rosbridge.py --fsm` 자리). 터미널 하나면 됩니다. 고장 흉내(붓펜 낙하·무응답 등)는 `curl -X POST localhost:8000/api/sim/<키>`(키는 [TESTING.md](TESTING.md) A절), 실제 ROS 토픽으로 넣으려면 B(`fake_robot.py`). `tools/mock_rosbridge.py`는 12/18 지웠습니다.
 ```bash
 cd hmi && pip install -r requirements.txt   # 맥북 등 일반 파이썬 (Ubuntu 24.04면 위 "파이썬 패키지 설치")
 python3 server.py --robot sim --char-sec 0.5
@@ -300,9 +300,9 @@ python3 server.py --robot sim --char-sec 0.5
 - [ ] 화선지가 A5 가로 비율(210:148)
 
 ### 이번 PR에서 실제로 확인한 것 / 못 한 것
-- ✅ `server.py` + `tools/mock_rosbridge.py`로 위 목록 중 ROS 실물 없이 가능한 항목 전부(정상 흐름, 붓펜 낙하, 타임아웃, 로봇 오류, 통신 끊김·재연결, DB 서버 꺼짐·복구 후 기록, 새로고침 후 잠금 유지, 쓰는 중 새로고침 시 재전송 없음, DB 꺼진 채 복귀·전송 차단, 타임아웃 뒤 늦은 완료의 붓펜 횟수, 예외 글자, 문구 관리, CSV, 1366/1920 화면) — 헤드리스 Chrome 자동 테스트
+- ✅ `server.py` + `tools/mock_rosbridge.py`로 위 목록 중 ROS 실물 없이 가능한 항목 전부(정상 흐름, 붓펜 낙하, 타임아웃, 로봇 오류, 통신 끊김·재연결, DB 서버 꺼짐·복구 후 기록, 새로고침 후 잠금 유지, 쓰는 중 새로고침 시 재전송 없음, DB 꺼진 채 복귀·전송 차단, 타임아웃 뒤 늦은 완료의 붓펜 횟수, 예외 글자, 문구 관리, CSV, 1366/1920 화면) — 헤드리스 Chrome 자동 테스트 (12/18 전, 지금은 `server.py --robot sim`)
 - ✅ (QA, 2026-12-11) 진짜 rosbridge + `fake_robot.py` (Ubuntu 24.04, Jazzy, `ROS_DOMAIN_ID=70`)로 위 체크리스트를 돌렸고, 나온 문제(pydantic 1에서 문구 관리 500, DB 꺼진 사이 끝난 작업 기록 누락, 긴 글자 레이아웃, 로봇 노드 죽음 감지, 서버 입력 검증)는 이후 커밋에서 고쳤습니다.
-- ✅ 위 수정은 `server.py`(pydantic 1.10.14 + fastapi 0.101 / pydantic 2) + `tools/mock_rosbridge.py` 헤드리스 Chrome 테스트로 다시 확인했습니다.
+- ✅ 위 수정은 `server.py`(pydantic 1.10.14 + fastapi 0.101 / pydantic 2) + `tools/mock_rosbridge.py` 헤드리스 Chrome 테스트로 다시 확인했습니다 (12/18 전, 지금은 `server.py --robot sim`).
 - ⏳ **실제 로봇(M0609) + hanseokbot_node**: 가상 모드 통합 완료, 실기 시험 중(12/15). 글씨는 잘 쓰고, 관리자 페이지 쪽 문제가 남음(세부 정리 전). 작성 타임아웃은 12/15부터 꺼서 긴 문구의 작성 시간 제한은 없음.
 
 ---

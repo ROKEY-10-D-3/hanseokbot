@@ -7,9 +7,11 @@
 |---|---|---|
 | **A. 서버 안 가짜 로봇** (`server.py --robot sim`, 12/18) | 파이썬만 (ROS 없음) | 화면 흐름·잠금·DB 확인. 맥북 등 ROS 없는 PC |
 | **B. 가짜 로봇** (`tools/fake_robot.py`) | ROS 2 Jazzy | 실제 ROS 토픽까지 확인 (토픽명·도메인·게이트웨이 문제 찾기). 키로 고장 넣기 |
-
-12/18부터 화면은 rosbridge가 아니라 `server.py` 안 로봇 게이트웨이(`/ws/robot`)로 로봇과 통신합니다. `tools/mock_rosbridge.py`는 남아 있지만 화면과는 연결되지 않습니다.
 | **C. 자동 테스트** (Playwright, 헤드리스) | A 또는 B + Playwright | 같은 확인을 여러 번 반복할 때 |
+
+12/18부터 화면은 rosbridge가 아니라 `server.py` 안 로봇 게이트웨이(`/ws/robot`)로 로봇과 통신합니다. `tools/mock_rosbridge.py`는 12/18 지웠습니다(대신 A의 `server.py --robot sim`, 고장 흉내는 `POST /api/sim/<키>`).
+
+가상 시험 한 번에: `python3 scripts/virtual_check.py` ([VIRTUAL_TEST](../docs/VIRTUAL_TEST.md))
 
 ---
 

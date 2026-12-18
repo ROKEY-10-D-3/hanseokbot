@@ -1,7 +1,7 @@
 """Work-area calibration → ros2_ws/config/workspace.json (previous versions kept in config/history/).
 
-xy once, heights by the robot: hold the gripper vertically over the TL margin point (15 mm right of and
-below the paper's top-left corner), lower it to 5-10 mm above the paper, press Enter. With the paper size the
+xy once, heights by the robot: hold the gripper vertically over the TL margin point (workspace.margin_mm, now 25 mm,
+right of and below the paper's top-left corner), lower it to 5-10 mm above the paper, press Enter. With the paper size the
 robot computes the other margin corners + the centre, travels there and finds the surface with force/compliance
 control. The five points are saved in workspace.json (`workspace.points`) for other scripts.
 
@@ -15,9 +15,11 @@ control. The five points are saved in workspace.json (`workspace.points`) for ot
       --plan                   로봇 없이 찍을 점만 출력
       --ask                    확인마다 Enter 대기 (기본은 연속 진행)
   check                        기준점 5곳을 평면 위 2 mm에 띄워 지나감 → 간격이 고른지 눈으로 확인
-  pen_check                    붓펜 교체 점검 (12/18, 관리자 창 버튼): 1줄 = 지금 0점 ±1 mm 사다리 → 첫 먹 값 입력,
+  pen_check                    붓펜 교체 점검 (12/18, 관리자 창 버튼, 안 쥐었으면 집고 시작, 끝나면 꽂음):
+                               1줄 = 지금 0점 ±1 mm 사다리 → 먹이 처음 묻은 줄을 왼쪽부터 N(오른쪽부터 −N),
+                               안 묻음 none·처음부터 묻음 all → 한 줄 더,
                                2줄 = 측정표상 2 mm 굵기 가로선 → 잰 굵기 입력 → 0점을 조금 고쳐 저장 (새 종이 한 장)
-  zero                         붓펜을 집은 뒤: 평면 위(zero.start_mm)부터 누름 한계까지 zero.step_mm 간격으로 짧은 선을
+  zero                         (안 쥐었으면 집고 시작, 끝나면 꽂음): 평면 위(zero.start_mm)부터 누름 한계까지 zero.step_mm 간격으로 짧은 선을
                                묻지 않고 쭉 긋기 (q = 지금 줄 마치고 멈춤) → 먹이 처음 묻은 offset 입력
       --range A B / --step S / --col N / --set V   구간·간격 바꾸기 / N번째 칸부터 이어 긋기 / 읽은 값만 저장
   pose NAME                    로봇을 그 자세로 옮겨 놓고 Enter → 자세 저장 (pen_holder, paper_pick, handover)
@@ -25,8 +27,8 @@ control. The five points are saved in workspace.json (`workspace.points`) for ot
                                로봇에서 읽는 쪽을 권장
 
 One TCP for everything: robot.yaml robot.tcp (gripper fingertips, GripperDA_v1). Heights are measured with the fingertips
-at a fixed width (probe_grip_width_mm) before the pen is picked up; the pen tip is `pen.length_mm` below the fingertips
-(the pen always hangs straight down, vertical or tilted grip), and the error in that length plus the pen's grip position are absorbed by `zero`.
+at a fixed width (probe_grip_width_mm) before the pen is picked up; the pen tip is `pen.length_mm` (vertical grip)
+or `pen.tilt.length_mm` (tilted grip, the default) below the fingertips (the pen always hangs straight down), and the error in that length plus the pen's grip position are absorbed by `zero`.
 Run after `sod` and a bringup (`sodvir` first, then `sodreal`):  python3 ros2_ws/tools/calibrate.py workspace
 """
 from __future__ import annotations
@@ -105,7 +107,18 @@ def read_gap(cfg):
 
 def run_tool(args):
     """Run another tool script (pen_station.py, gripper.py) in its own process → return code (output shown)."""
-    return subprocess.run([sys.executable, str(HERE / args[0])] + list(args[1:])).returncode
+    return subprocess.run([sys.executable, str(HERE / args[0])] + list(args[1:]), preexec_fn=_die_with_parent).returncode
+
+
+def _die_with_parent():
+    """자식(pen_station·gripper)도 부모(calibrate)가 죽으면 같이 끝나게 — 관리자 창 '정지'가 calibrate만 죽여도
+    집기·꽂기가 혼자 로봇을 움직이지 않게 (12/18 검토). Linux prctl(PR_SET_PDEATHSIG)"""
+    try:
+        import ctypes
+        import signal
+        ctypes.CDLL('libc.so.6', use_errno=True).prctl(1, signal.SIGKILL)
+    except (OSError, AttributeError):
+        pass
 
 
 def ensure_holding_pen(cfg, a, read=read_gap, run=run_tool, record=None):
@@ -508,9 +521,10 @@ def cmd_zero(ws, cfg, a):
     print(f'{lo:+.1f} → {hi:+.1f} mm, {step:g} mm 간격 {len(offs)}줄 (왼쪽 위부터 오른쪽으로, 끝에서 아래 줄로)'
           + (f', {a.col}번째 칸부터' if a.col else ''))
     picked = False if a.plan or getattr(a, 'skip_grip_check', False) else ensure_holding_pen(cfg, a)
-    robot = None if a.plan else connect(cfg, g['ori'])  # same fingertip TCP; pen_z adds the grip's pen length
+    robot = None
     drawn = []
     try:
+        robot = None if a.plan else connect(cfg, g['ori'])  # same fingertip TCP; pen_z adds the grip's pen length (try 안: 실패해도 꽂음)
         if robot:
             robot.home()                                # every test run starts and ends at home
             ask(a, f'붓펜을 집었는지 확인 후 Enter (TCP {robot.tcp}, 붓펜 길이 {length:g} mm): ')
@@ -606,14 +620,20 @@ def cmd_pen_check(ws, cfg, a):
         raise SystemExit(str(e))
     cur = (ws.get('pen_zero') or {}).get('offset_mm', 0.0)
     lo, hi = a.range or (round(cur - 1.0, 1), round(min(cur + 1.0, z['end_mm']), 1))
+    if hi > z['end_mm'] + 1e-9:
+        raise SystemExit(f"끝 {hi} mm > 0점 찾기 한계 {z['end_mm']} mm (robot.yaml zero.end_mm)")
     offs = W.zero_offsets(lo, hi, a.line_step or 0.1)
     per_row = int((w['size_mm'][0] - 2 * m) // z['pitch_mm']) + 1
     if len(offs) > per_row:
         raise SystemExit(f'선 {len(offs)}개가 한 줄({per_row}칸)에 안 들어감 → --range를 좁히거나 --step을 키우세요')
     tmp = {**wsg, 'pen_zero': None}
     print(f'붓펜 교체 점검: 지금 0점 {cur:+.2f} mm. ① 1줄 {lo:+.1f} → {hi:+.1f} mm, {len(offs)}줄 (왼쪽 → 오른쪽)')
+    for m_ in msgs:
+        if '0점(pen_zero)' not in m_:
+            print(m_)
     picked = False if a.plan or getattr(a, 'skip_grip_check', False) else ensure_holding_pen(cfg, a)
-    robot = None if a.plan else connect(cfg, g['ori'])
+    robot = None
+
     def ladder(offs, row):
         """짧은 세로선 한 줄 (row번째 줄, 왼쪽 → 오른쪽). → 그은 offset들"""
         slots = W.zero_slots(w['size_mm'], m, z['pitch_mm'], z['line_mm'], len(offs), start=row * per_row)
@@ -653,12 +673,17 @@ def cmd_pen_check(ws, cfg, a):
         return input(f'{row}줄 먹이 처음 묻은 번호 (1~{len(drawn)}) 값 입력: ').strip().lower()
 
     try:
+        robot = None if a.plan else connect(cfg, g['ori'])     # try 안: 연결이 실패해도 여기서 집은 붓펜은 꽂음
         drawn = ladder(offs, 0)
         if a.plan:
             return False
+        if not drawn:                                      # 첫 줄부터 힘이 커서 멈춤 = 이미 깊게 닿음
+            print('첫 선부터 힘이 커서 멈춤 → 붓펜이 이미 깊게 닿음. 첫 줄 깊이를 더 작게 해서 다시 하세요')
+            return False
         row = 1
         v = ask_line(drawn, 1)
-        if v in ('', 'none', 'all') and drawn:            # 한 번 더: 안 묻었으면 더 깊게, 처음부터 묻었으면 더 얕게 (2줄)
+        # 한 번 더: none(하나도 안 묻음) → 더 깊게, all(처음부터 묻음) → 더 얕게 (2줄). ''·skip(모르겠음)은 그냥 끝
+        if v in ('none', 'all') and len(drawn) == len(offs):   # 힘으로 멈춘 줄이면 더 깊게 가지 않음
             n = per_row
             if v == 'all':
                 hi2 = round(drawn[0] - 0.1, 1)
@@ -671,41 +696,59 @@ def cmd_pen_check(ws, cfg, a):
                 print(f"② {'더 얕게' if v == 'all' else '더 깊게'}: 2줄 {offs2[0]:+.1f} → {offs2[-1]:+.1f} mm, {len(offs2)}개")
                 drawn = ladder(offs2, 1)
                 row = 2
+                if not drawn:
+                    print('2줄 첫 선부터 힘이 커서 멈춤 → 0점 그대로')
+                    return False
                 v = ask_line(drawn, 2)
-        if v in ('', 'none', 'all'):
-            print({'all': '2줄도 처음부터 묻음 → 붓펜 길이가 많이 다름. calibrate.py pen --touch부터 다시 재세요',
-                   }.get(v, f"안 묻음 → 0점 그대로. +{z['end_mm']:g} mm까지 안 묻었으면 붓펜 길이(calibrate.py pen --touch)부터 다시 재세요"))
+        if v in ('', 'skip', 'none', 'all'):
+            print({'all': '처음부터 묻음 → 0점 그대로. 2줄까지도 그렇다면 붓펜 길이가 많이 다름: calibrate.py pen --touch부터 다시 재세요',
+                   'none': f"안 묻음 → 0점 그대로. +{z['end_mm']:g} mm까지 안 묻었으면 붓펜 길이(calibrate.py pen --touch)부터 다시 재세요",
+                   }.get(v, '모르겠음 → 0점 그대로 (아무것도 저장하지 않음)'))
             return False
         zero = pick_line(v, drawn)
         save_zero(ws, cfg, zero, length, g['mode'])
-        # ② 굵기 확인 가로선 (2줄 왼쪽)
-        depth = lut_depth(rows, PEN_CHECK_WIDTH_MM)
-        v2 = h_v = w['size_mm'][1] - m - row * (z['line_mm'] + 10)    # 사다리 다음 줄 (zero_slots와 같은 줄 간격)
-        u0, u1 = m, m + PEN_CHECK_LINE_MM
-        new = {**wsg, 'pen_zero': ws['pen_zero']}
-        (x0, y0), (x1, y1) = W.paper_to_base(ws, u0, v2), W.paper_to_base(ws, u1, h_v)
-        z0, z1 = W.pen_z(new, x0, y0, depth), W.pen_z(new, x1, y1, depth)
-        print(f'② 굵기 확인: 0점 {zero:+.2f} + 깊이 {depth:.2f} mm → 측정표상 {PEN_CHECK_WIDTH_MM:g} mm 굵기 가로선 {PEN_CHECK_LINE_MM:g} mm')
-        robot.travel(x0, y0, z0 + safe)
-        robot.line(x0, y0, z0)
-        robot.line(x1, y1, z1, vel=z['speed'], acc=50)
-        robot.line(x1, y1, z1 + safe)
-        robot.home()
-        v = input('그 가로선의 실제 굵기(mm, 가운데를 자로) 값 입력: ').strip()
-        if not v:
-            print(f'굵기 입력 없음 → 0점 {zero:+.2f} mm만 저장')
+        try:
+            return _pen_check_width(ws, cfg, a, robot, rows, wsg, zero, row, length, g)
+        except Exception as e:  # noqa: BLE001  (굵기 줄에서 실패해도 사다리로 찾은 0점은 남긴다)
+            print(f'굵기 확인 중 실패 ({e}) → 사다리로 찾은 0점 {zero:+.2f} mm만 저장')
             return True
-        fix = pen_check_fix(rows, float(v))
-        if abs(fix) < 0.05:
-            print(f'굵기 {float(v):g} mm ≈ {PEN_CHECK_WIDTH_MM:g} mm → 0점 {zero:+.2f} mm 그대로 좋음')
-            return True
-        print(f'굵기 {float(v):g} mm (예상 {PEN_CHECK_WIDTH_MM:g}) → 0점 {fix:+.2f} mm 고침 ({"더 깊게" if fix > 0 else "더 얕게"})')
-        save_zero(ws, cfg, round(zero + fix, 2), length, g['mode'])
-        return True
     finally:
         if robot:
             robot.end()
         put_back_pen(a, picked)
+
+
+def _pen_check_width(ws, cfg, a, robot, rows, wsg, zero, row, length, g):
+    """붓펜 점검 ②: 측정표상 2 mm 굵기 가로선 → 잰 굵기로 0점을 조금 고침 (±0.5, end_mm 넘지 않게)"""
+    w, z, safe = ws['workspace'], cfg['zero'], cfg['robot']['safe_height']
+    m = w['margin_mm']
+    # ② 굵기 확인 가로선 (사다리 다음 줄 왼쪽)
+    depth = lut_depth(rows, PEN_CHECK_WIDTH_MM)
+    v2 = h_v = w['size_mm'][1] - m - row * (z['line_mm'] + 10)    # 사다리 다음 줄 (zero_slots와 같은 줄 간격)
+    u0, u1 = m, m + PEN_CHECK_LINE_MM
+    new = {**wsg, 'pen_zero': ws['pen_zero']}
+    (x0, y0), (x1, y1) = W.paper_to_base(ws, u0, v2), W.paper_to_base(ws, u1, h_v)
+    z0, z1 = W.pen_z(new, x0, y0, depth), W.pen_z(new, x1, y1, depth)
+    print(f'② 굵기 확인: 0점 {zero:+.2f} + 깊이 {depth:.2f} mm → 측정표상 {PEN_CHECK_WIDTH_MM:g} mm 굵기 가로선 {PEN_CHECK_LINE_MM:g} mm')
+    robot.travel(x0, y0, z0 + safe)
+    robot.line(x0, y0, z0)
+    robot.line(x1, y1, z1, vel=z['speed'], acc=50)
+    robot.line(x1, y1, z1 + safe)
+    robot.home()
+    v = input('그 가로선의 실제 굵기(mm, 가운데를 자로) 값 입력: ').strip()
+    if not v:
+        print(f'굵기 입력 없음 → 0점 {zero:+.2f} mm만 저장')
+        return True
+    fix = pen_check_fix(rows, float(v))
+    if abs(fix) < 0.05:
+        print(f'굵기 {float(v):g} mm ≈ {PEN_CHECK_WIDTH_MM:g} mm → 0점 {zero:+.2f} mm 그대로 좋음')
+        return True
+    print(f'굵기 {float(v):g} mm (예상 {PEN_CHECK_WIDTH_MM:g}) → 0점 {fix:+.2f} mm 고침 ({"더 깊게" if fix > 0 else "더 얕게"})')
+    new_zero = round(max(zero - PEN_CHECK_MAX_FIX_MM, min(zero + fix, z['end_mm'])), 2)
+    if new_zero != round(zero + fix, 2):
+        print(f"0점 한계 +{z['end_mm']:g} mm에 맞춤 → {new_zero:+.2f} mm")
+    save_zero(ws, cfg, new_zero, length, g['mode'])
+    return True
 
 
 def save_zero(ws, cfg, v, length, grip='vertical'):

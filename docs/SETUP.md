@@ -75,8 +75,8 @@ ls /opt/ros/jazzy/share | grep -x rosbridge_server   # 선택: 12/18부터 화�
 - [ ] 붓펜이 **거치대에 꽂혀 있음**(로봇이 직접 집음). 손에 쥐고 있으면 PyQt `펜 꽂기` 먼저
 - [ ] 종이(화선지)가 판 위 제자리에 있음
 - [ ] **비상정지 버튼 옆에 사람**이 있음 (real)
-- [ ] 보정값 확인: `ros2_ws/config/workspace.json` `pen_zero.pen_length_mm`(기울여 잡은 붓펜 길이)·`pen_zero.offset_mm`(붓 0점). 바뀔 수 있는 값이라 숫자는 파일에서 확인
+- [ ] 보정값 확인: `ros2_ws/config/workspace.json` `pen.tilt.length_mm`(기울여 잡은 붓펜 길이)·`pen_zero.offset_mm`(붓 0점). 바뀔 수 있는 값이라 숫자는 파일에서 확인
   ```bash
-  python3 -c "import json;p=json.load(open('ros2_ws/config/workspace.json'))['pen_zero'];print(p['pen_length_mm'],p['offset_mm'])"
+  python3 -c "import json;w=json.load(open('ros2_ws/config/workspace.json'));print(w['pen']['tilt']['length_mm'],w['pen_zero']['offset_mm'])"
   ```
 - [ ] 켠 뒤 노드 로그에 `pymodbus 없음`·`/onrobot_joint_states 안 옴`·`…초째 INIT` 경고가 없는지 확인

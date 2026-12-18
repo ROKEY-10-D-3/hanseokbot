@@ -80,7 +80,7 @@ def test_no_ink_draws_deeper_second_row(monkeypatch, tmp_path):
 
     monkeypatch.setattr(C, 'connect', lambda *a, **k: R())
     monkeypatch.setattr(C, 'ensure_holding_pen', lambda *a, **k: False)
-    answers = iter(['', '4', '2.0'])                                # 2줄 4번째 = +0.9 +0.3
+    answers = iter(['none', '4', '2.0'])                                # 2줄 4번째 = +0.9 +0.3
     monkeypatch.setattr('builtins.input', lambda *_: next(answers))
     ws = C.W.load(str(ws_file))
     a = types.SimpleNamespace(range=None, line_step=None, plan=False, vertical=False, tilt=None, grip_z=None,
@@ -88,3 +88,59 @@ def test_no_ink_draws_deeper_second_row(monkeypatch, tmp_path):
     assert C.cmd_pen_check(ws, cfg, a) is True
     assert ws['pen_zero']['offset_mm'] == 1.2                     # 2줄에서 읽은 값, 굵기 2.0 → 그대로
     assert json.dumps(ws)                                          # 저장 가능한 모양
+
+
+
+def test_skip_or_empty_answer_draws_nothing_more(monkeypatch, tmp_path):
+    """모르겠음(skip)·창 닫기('')는 더 긋지 않고 끝 (12/18 검토: 전에는 ''가 더 깊게 한 줄 더)"""
+    import shutil
+    import types
+    from pathlib import Path
+    import yaml
+    root = Path(C.__file__).resolve().parents[1]
+    ws_file = tmp_path / 'ws.json'
+    shutil.copy(root / 'config' / 'workspace.json', ws_file)
+    cfg = yaml.safe_load((root / 'config' / 'robot.yaml').read_text())
+    for ans in ('skip', ''):
+        lines = []
+
+        class R:
+            tcp = 'x'
+            def home(self): pass
+            def end(self): pass
+            def travel(self, *p): pass
+            def force(self): return [0, 0, 0]
+            def line(self, x, y, z, **k): lines.append(z)
+
+        monkeypatch.setattr(C, 'connect', lambda *a, **k: R())
+        monkeypatch.setattr('builtins.input', lambda *_: ans)
+        ws = C.W.load(str(ws_file))
+        before = ws['pen_zero']
+        a = types.SimpleNamespace(range=None, line_step=None, plan=False, vertical=False, tilt=None, grip_z=None,
+                                  skip_grip_check=True)
+        assert C.cmd_pen_check(ws, cfg, a) is False
+        assert ws['pen_zero'] == before and len(lines) == 3 * 20          # 1줄 20개만 (선마다 line 3번)
+
+
+def test_connect_failure_still_puts_pen_back(monkeypatch, tmp_path):
+    import shutil
+    import types
+    from pathlib import Path
+    import pytest
+    import yaml
+    root = Path(C.__file__).resolve().parents[1]
+    ws_file = tmp_path / 'ws.json'
+    shutil.copy(root / 'config' / 'workspace.json', ws_file)
+    cfg = yaml.safe_load((root / 'config' / 'robot.yaml').read_text())
+    back = []
+    monkeypatch.setattr(C, 'ensure_holding_pen', lambda *a, **k: True)
+    monkeypatch.setattr(C, 'put_back_pen', lambda a, picked, **k: back.append(picked))
+
+    def boom(*a, **k):
+        raise SystemExit('연결 실패')
+    monkeypatch.setattr(C, 'connect', boom)
+    a = types.SimpleNamespace(range=None, line_step=None, plan=False, vertical=False, tilt=None, grip_z=None,
+                              skip_grip_check=False)
+    with pytest.raises(SystemExit):
+        C.cmd_pen_check(C.W.load(str(ws_file)), cfg, a)
+    assert back == [True]
