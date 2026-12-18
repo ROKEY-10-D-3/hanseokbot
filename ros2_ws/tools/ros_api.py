@@ -19,10 +19,11 @@ import itertools
 import threading
 import time
 
-NS = '/hanseokbot'
-SRV_ADMIN = f'{NS}/admin'
-ACTION_WRITE = f'{NS}/write_job'
-TOPIC_STATUS = f'{NS}/status'
+import hmi_topics as T
+
+SRV_ADMIN = T.srv('admin')                 # 이름은 hmi_topics.py 한 곳에서
+ACTION_WRITE = T.action('write_job')
+TOPIC_STATUS = T.STATUS_TOPIC[0]
 
 EXECUTOR_THREADS = 4            # Action 1 + 서비스 1 + 타이머·구독 2. 기본값(CPU 수)보다 적게, 고정
 SRV_CID_PREFIX = 'srv:'         # 서비스로 온 명령의 id. 이 id의 결과는 admin_result 토픽에 다시 내보내지 않는다

@@ -21,7 +21,7 @@ class Watcher:
     _bad_since = None
 
     def __init__(self, node, drop_mm=1.5, joint_topic='/onrobot_joint_states',
-                 disconnect_topic=f'{T.DSR_NS}/robot_disconnection'):
+                 disconnect_topic=T.DSR_DISCONNECT_TOPIC):
         self.node = node
         self.drop_mm = drop_mm
         self._w = None
@@ -33,7 +33,7 @@ class Watcher:
         self._q = self._moved_t = None
         try:
             from sensor_msgs.msg import JointState as _JS
-            node.create_subscription(_JS, f'{T.DSR_NS}/joint_states', self._on_arm, 10)
+            node.create_subscription(_JS, T.DSR_JOINT_TOPIC, self._on_arm, 10)
         except ImportError:
             pass
         try:

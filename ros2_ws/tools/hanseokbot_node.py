@@ -257,7 +257,7 @@ def main(argv=None):
     fsm = F.HanseokFSM(io, out, cfg, on_record=ev.record)
     if robot == 'real':
         from dsr_msgs2.msg import RobotError
-        node.create_subscription(RobotError, f'{T.DSR_NS}/error', lambda m: ev.alarm(
+        node.create_subscription(RobotError, T.DSR_ERROR_TOPIC, lambda m: ev.alarm(
             m.level, m.code, ' / '.join(x for x in (m.msg1, m.msg2, m.msg3) if x)), 10)
     if watch is not None:
         watch.attach(fsm)

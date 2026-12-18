@@ -1,34 +1,38 @@
 """config.py — 관리자 로봇 조작 앱(PyQt5) 설정값
 
-웹 화면(hmi/static/js/config.js)과 같은 약속을 쓴다. 토픽명을 바꾸면 세 곳을 같이 바꾼다:
-  hmi/static/js/config.js TOPICS · hmi/tools/fake_robot.py · 이 파일 TOPICS
+통신 이름(토픽·서비스·두산 드라이버)은 ros2_ws/tools/hmi_topics.py 한 곳에서 가져온다 (12/18). 여기서 고치지 않는다.
 명령줄로도 덮어쓸 수 있다: python3 -m admin_qt --stop-service /dsr01/dsr_controller2/motion/move_stop
 """
 
-# 토픽 이름: /hanseokbot/ 아래로 확정 (2026-12-14). 로봇 쪽 같은 값 = ros2_ws/tools/hmi_topics.py
+import sys as _sys
+from pathlib import Path as _Path
+
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[2] / "ros2_ws" / "tools"))
+import hmi_topics as _T  # noqa: E402
+
 TOPICS = {
-    "ADMIN_SRV": "/hanseokbot/admin",              # 앱 → 로봇: 서비스 hanseokbot_interfaces/srv/AdminCommand (12/18). 없으면 아래 토픽
-    "ADMIN_CMD": "/hanseokbot/admin_cmd",          # 앱 → 로봇: std_msgs/String JSON {"id":1,"cmd":"home"}
-    "ADMIN_RESULT": "/hanseokbot/admin_result",    # 로봇 → 앱: std_msgs/String JSON {"id":1,"cmd":"home","ok":true,"msg":"..."}
-    "ROBOT_STATUS": "/hanseokbot/robot_status",    # 로봇 → 앱: std_msgs/String idle / writing / busy / error
-    "WRITE_PROGRESS": "/hanseokbot/write_progress",  # 로봇 → 앱: std_msgs/Int32 (표시만)
-    "WRITE_DONE": "/hanseokbot/write_done",        # 로봇 → 앱: std_msgs/Bool (표시만)
-    "PEN_DROPPED": "/hanseokbot/pen_dropped",      # 로봇 → 앱: std_msgs/Bool (표시만)
-    "ROBOT_DETAIL": "/hanseokbot/robot_detail",    # 로봇 → 앱: std_msgs/String JSON 상세 상태(글자·획 k/N·오류) — 노드가 보냄. 획 단위 오류 기록용
+    "ADMIN_SRV": _T.srv("admin"),                 # 앱 → 로봇: 서비스 AdminCommand (12/18). 없으면 아래 토픽
+    "ADMIN_CMD": _T.name("admin_cmd"),            # 앱 → 로봇: String JSON {"id":1,"cmd":"home"}
+    "ADMIN_RESULT": _T.name("admin_result"),      # 로봇 → 앱: String JSON {"id","cmd","ok","msg"}
+    "ROBOT_STATUS": _T.name("robot_status"),      # 로봇 → 앱: idle / writing / busy / error
+    "WRITE_PROGRESS": _T.name("write_progress"),  # 표시만
+    "WRITE_DONE": _T.name("write_done"),          # 표시만
+    "PEN_DROPPED": _T.name("pen_dropped"),        # 표시만
+    "ROBOT_DETAIL": _T.name("robot_detail"),      # 상세 상태 JSON (획 단위 오류 기록용)
 }
 
 # 정지 버튼: 로봇 노드를 거치지 않고 두산 드라이버 서비스를 바로 부른다.
 # dsr_msgs2/srv/MoveStop: int32 stop_mode (1 = DR_QSTOP) → bool success. 2026-12-14 사용자 PC에서 호출 성공 확인.
 # ※ 소프트웨어 정지일 뿐, 안전 등급 비상정지가 아니다. 사람이 위험하면 펜던트·비상정지 버튼.
-STOP_SERVICE = "/dsr01/dsr_controller2/motion/move_stop"
+STOP_SERVICE = _T.SRV_STOP
 STOP_MODE = 1                 # DR_QSTOP
 STOP_TIMEOUT_S = 3.0          # 정지 서비스 응답을 기다리는 시간
 
 # 두산 드라이버 상태·복구 (운영 화면 '복구'). 펜던트에 가지 않고 흔한 보호정지를 풀기 위함.
 #   서비스 이름 = DSR_PREFIX + 아래 이름 (2026-12-15 에뮬레이터에서 이름·응답 확인)
-DSR_PREFIX = "/dsr01/dsr_controller2/"
-DSR_ERROR_TOPIC = "/dsr01/error"          # dsr_msgs2/msg/RobotError (level, group, code, msg1~3)
-DSR_JOINT_TOPIC = "/dsr01/joint_states"   # sensor_msgs/JointState (rad) — 운영 화면 J1~J6
+DSR_PREFIX = _T.DSR_SRV + "/"
+DSR_ERROR_TOPIC = _T.DSR_ERROR_TOPIC         # dsr_msgs2/msg/RobotError (level, group, code, msg1~3)
+DSR_JOINT_TOPIC = _T.DSR_JOINT_TOPIC  # sensor_msgs/JointState (rad) — 운영 화면 J1~J6
 DSR_POLL_S = 1.0                          # 로봇 상태·자세를 읽는 간격
 # GetRobotState.robot_state → (화면 글자, 색). 앱에서 풀 수 있는 상태는 아래 CONTROL, 6 비상정지는 버튼을 직접 풀어야 함
 DSR_STATE = {0: ("초기화 중", "#757575"), 1: ("대기", "#2e7d32"), 2: ("움직이는 중", "#1565c0"),
@@ -45,7 +49,7 @@ DSR_ALERT = (3, 5, 6, 8, 9, 10)           # 위 '로봇' 칸에 멈춤으로 크
 ADMIN_CMD_TIMEOUT_S = 90.0    # 명령을 보낸 뒤 결과가 이 시간 안에 없으면 '응답 없음' (웹과 같음)
 # 명령별 예외: 펜 꽂기는 걸리면 스스로 찾아 들어가기(4번 × 2판, 판 사이 홈)까지 해서 90초를 넘을 수 있음 (12/15)
 ADMIN_CMD_TIMEOUT_BY_CMD = {"pen_place": 300.0, "pen_pick": 120.0, "reconnect": 180.0, "authority_take": 200.0}   # 제어권은 받은 뒤 다시 연결까지
-DSR_AUTHORITY_TOPIC = "/dsr01/control_authority"          # 패치한 드라이버에만 있음 (ros2_ws/driver_patch)
+DSR_AUTHORITY_TOPIC = _T.AUTHORITY_TOPIC         # 패치한 드라이버에만 있음 (ros2_ws/driver_patch)
 AUTHORITY = {None: ("드라이버가 알려 주지 않음", "#757575"), "pc": ("PC (한석봇)", "#2e7d32"), "pendant": ("펜던트", "#b5772b"),
              "handover": ("펜던트에 넘기는 중 — 펜던트에서 제어권을 요청하세요", "#b5772b"),
              "requesting": ("요청 중 — 펜던트에서 허용하세요", "#b5772b"), "denied": ("펜던트 (요청을 거절함)", "#b7302c")}
