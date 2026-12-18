@@ -75,6 +75,28 @@ def _item(text, color: str | None = None, bold: bool = False, tip: str | None = 
     return it
 
 
+class _bulk:
+    """표를 한꺼번에 채울 때: 칸마다 열 너비를 다시 재지 않게(ResizeToContents) 잠시 끄고, 다 채운 뒤 한 번만 맞춘다.
+    12/18 실기: 사건 283줄을 채우는 데 약 4초 → 창이 멈춤(기록·진단 들어갈 때, 10초마다). 칸 수 제곱으로 느려짐"""
+
+    def __init__(self, t: QTableWidget):
+        self.t, self.h = t, t.horizontalHeader()
+
+    def __enter__(self):
+        self.modes = [self.h.sectionResizeMode(c) for c in range(self.h.count())]
+        self.t.setUpdatesEnabled(False)
+        for c, m in enumerate(self.modes):
+            if m == QHeaderView.ResizeToContents:
+                self.h.setSectionResizeMode(c, QHeaderView.Interactive)
+        return self.t
+
+    def __exit__(self, *exc):
+        for c, m in enumerate(self.modes):
+            self.h.setSectionResizeMode(c, m)
+        self.t.setUpdatesEnabled(True)
+        return False
+
+
 def _table(headers: list[str]) -> QTableWidget:
     t = QTableWidget(0, len(headers))
     t.setHorizontalHeaderLabels(headers)
@@ -225,7 +247,11 @@ class LogsPanel(QWidget):
         rows = [d for d in rows if not (d.get("kind") == "alarm" and d.get("title") in linked)]
         return [d for d in reversed(rows) if k is None or d.get("level") == k or d.get("kind") == k]
 
-    def _fill_events(self):
+    def _fill_events(self, *_):
+        with _bulk(self.t_events):
+            self._fill_events_rows()
+
+    def _fill_events_rows(self):
         rows, t = self.shown_events(), self.t_events
         t.setRowCount(len(rows))
         for i, d in enumerate(rows):
@@ -276,7 +302,11 @@ class LogsPanel(QWidget):
         return filter_writes(rows, self.f_date.currentData(), self.f_mode.currentData(),
                              self.f_result.currentData(), self.f_query.text(), self.now())
 
-    def _fill_writes(self):
+    def _fill_writes(self, *_):
+        with _bulk(self.t_writes):
+            self._fill_writes_rows()
+
+    def _fill_writes_rows(self):
         rows = self.filtered_writes()
         t = self.t_writes
         t.setRowCount(len(rows))
@@ -293,7 +323,11 @@ class LogsPanel(QWidget):
             t.setItem(i, 5, _item(r.get("ended_at") or ""))
         self.w_count.setText(f"{len(rows)}건" + (f" / 전체 {len(self.write_rows)}건" if len(rows) != len(self.write_rows) else ""))
 
-    def _fill_errors(self):
+    def _fill_errors(self, *_):
+        with _bulk(self.t_errors):
+            self._fill_errors_rows()
+
+    def _fill_errors_rows(self):
         rows = [r for r in self.error_rows if r.get("id") not in self.hidden_errors]
         t = self.t_errors
         t.setRowCount(len(rows))
