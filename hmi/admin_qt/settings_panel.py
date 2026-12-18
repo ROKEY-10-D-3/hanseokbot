@@ -24,8 +24,9 @@ import workspace_lib as W  # noqa: E402
 WS_JSON = _TOOLS.parent / "config" / "workspace.json"
 # 붓펜 오프셋: (경로, 최소, 최대, 소수점, 화면 이름)
 PEN = {
-    "pen_zero.offset_mm": (-3.0, 1.0, 2, "붓 0점 오프셋 [mm, 평면 기준]"),
-    "pen.length_mm": (60.0, 130.0, 1, "붓펜 길이 (수직 잡기) [mm]"),
+    "pen_zero.offset_mm": (-3.0, 2.0, 2, "붓 0점 오프셋 [mm, 평면 기준, +가 더 누름]"),     # 12/18: +1 넘는 0점도 (robot.yaml zero.end_mm 2.0)
+    "pen.tilt.length_mm": (20.0, 80.0, 2, "붓펜 길이 (기울여 잡기 — 지금 쓰는 값) [mm]"),   # 12/15부터 기본 잡기 (robot.yaml tilt_grip)
+    "pen.length_mm": (60.0, 130.0, 1, "붓펜 길이 (예전 수직 잡기 — 지금 안 씀) [mm]"),
 }
 
 
