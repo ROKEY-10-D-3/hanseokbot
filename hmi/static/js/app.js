@@ -262,7 +262,7 @@ HS.app = (function () {
   }
 
   /** 키보드 단축키는 없다 (12/17 사용자: 조작은 마우스·터치로만). Enter·Esc가 단추를 누르지 않게 막고, 입력 칸 글쓰기만 둔다.
-   *  예외: 잠금 화면 비밀번호 칸의 Enter(lock.js), 초상화 사진 단계의 Enter = 찍기(screens/portrait.js, 12/18) */
+   *  예외: 비밀번호 칸(톱니 창·잠금 창)의 Enter = 확인(lock.js, 12/18), 초상화 사진 단계의 Enter = 찍기(screens/portrait.js, 12/18) */
   function onKey(e) {
     resetIdle();
     const onButton = e.target.closest && e.target.closest('button');

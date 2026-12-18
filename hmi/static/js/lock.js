@@ -321,13 +321,16 @@ HS.lock = (function () {
         $(msg).textContent = hasHangul($(inp).value) ? '한글로 입력되고 있어요. 한/영 키를 눌러 주세요 · Switch to English input' : '';
       });
     });
+    // 비밀번호 칸만 예외: admin 치고 Enter = 확인 (12/18 사용자. 다른 단추의 Enter·Esc 단축키는 계속 없음)
     $('#pinPw').addEventListener('keydown', (e) => {
       restartPinTimer();
-      e.stopPropagation();                   // Enter·Esc 단축키 없음: 확인·뒤로 단추로만 (12/17)
+      e.stopPropagation();
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); tryPassword('#pinPw', '#pinMsg', '#pinCard'); }
     });
     $('#lockOk').addEventListener('click', () => tryPassword('#lockPw', '#lockMsg', '#lockCard'));
     $('#lockPw').addEventListener('keydown', (e) => {
-      e.stopPropagation();                   // Enter 단축키 없음: 확인 단추로만 (12/17)
+      e.stopPropagation();
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); tryPassword('#lockPw', '#lockMsg', '#lockCard'); }
     });
   }
 
