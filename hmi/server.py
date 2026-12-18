@@ -521,9 +521,9 @@ def _gateway_stop():
 async def ws_robot(ws: WebSocket):
     """브라우저 ↔ 로봇 (ros_gateway.py 약속). 연결하면 지금 상태를 먼저 보낸다."""
     await ws.accept()
+    gateway.clients.add(ws)            # 먼저 등록: 지금 상태를 보내는 사이에 온 완료·거절도 놓치지 않게 (12/18 검토)
     for evt, arg in gateway.snapshot():
         await ws.send_json({"evt": evt, "arg": arg})
-    gateway.clients.add(ws)
     try:
         while True:
             try:
@@ -531,7 +531,7 @@ async def ws_robot(ws: WebSocket):
             except ValueError:
                 continue
             if isinstance(msg, dict):
-                ok = gateway.handle(msg)
+                ok = gateway.handle(msg, ws)
                 await ws.send_json({"evt": "sent", "arg": {"op": msg.get("op"), "ok": bool(ok)}})
     except WebSocketDisconnect:
         pass

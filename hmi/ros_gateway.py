@@ -93,6 +93,22 @@ class Gateway:
         except RuntimeError:          # 루프가 이미 닫힘 (끄는 중)
             pass
 
+    def emit_to(self, ws, evt, arg):
+        """한 화면에만 (작업을 보낸 화면의 '거절'). ws가 없거나 이미 끊겼으면 모두에게 (예전처럼)."""
+        if ws is None or self.loop is None:
+            return self.emit(evt, arg)
+        data = json.dumps({"evt": evt, "arg": arg}, ensure_ascii=False)
+
+        def one():
+            if ws in self.clients:
+                asyncio.ensure_future(self._send(ws, data))
+            else:
+                self._send_all(data)
+        try:
+            self.loop.call_soon_threadsafe(one)
+        except RuntimeError:
+            pass
+
     def _send_all(self, data):
         for ws in list(self.clients):
             asyncio.ensure_future(self._send(ws, data))
@@ -115,17 +131,19 @@ class Gateway:
         return out
 
     # ---------------------------------------------------------------- 브라우저 → 로봇 쪽
-    def handle(self, msg):
-        """브라우저가 보낸 것 하나. 보냈으면 True."""
+    def handle(self, msg, origin=None):
+        """브라우저가 보낸 것 하나. 보냈으면 True. origin = 보낸 화면(WebSocket): 거절은 그 화면에만 (12/18 검토:
+        둘째 화면·두 번 누름의 거절이 쓰는 중인 화면까지 처음으로 보내던 것)."""
         if self._impl is None or self.link != "connected":
             return False
+        self.origin = origin
         op = msg.get("op")
         if op == "write_text":
             return self._impl.write_text(str(msg.get("text") or ""))
         if op == "portrait":
             m = msg.get("msg")
             if not isinstance(m, dict) or not isinstance(m.get("job"), dict):
-                self.emit("rejected", "초상화 작업 형식이 아님")
+                self.emit_to(origin, "rejected", "초상화 작업 형식이 아님")
                 return False
             job = dict(m["job"])
             job.setdefault("total", m.get("total"))
@@ -153,6 +171,7 @@ class _RosLink:
     def __init__(self, gw):
         self.gw = gw
         self.use_action = False
+        self.job_via = None        # 지금 작업을 보낸 길 'action'|'topic' (끝 알림을 그 길에서만 받음, 12/18 검토)
         self.goal = None
 
     def start(self):
@@ -171,8 +190,9 @@ class _RosLink:
         sub("robot_detail", String, self._on_detail)
         sub("write_progress", Int32, lambda m: gw.emit("progress", int(m.data)))
         sub("pen_dropped", Bool, lambda m: gw.emit("pen", bool(m.data)))
-        sub("write_done", Bool, lambda m: None if self.use_action else gw.emit("done", bool(m.data)))
-        sub("write_rejected", String, lambda m: None if self.use_action else gw.emit("rejected", m.data))
+        sub("write_done", Bool, lambda m: None if self.job_via == "action" else gw.emit("done", bool(m.data)))
+        sub("write_rejected", String,
+            lambda m: None if self.job_via == "action" else gw.emit_to(getattr(gw, "origin", None), "rejected", m.data))
         self.pub_text = n.create_publisher(String, T.name("write_text"), 10)
         self.pub_portrait = n.create_publisher(String, T.name("draw_portrait"), 10)
         self.action = None
@@ -213,27 +233,31 @@ class _RosLink:
     def write_text(self, text):
         if self.use_action:
             return self._send_goal(kind="text", text=text)
+        self.job_via = "topic"
         self.pub_text.publish(self.String(data=text))
         return True
 
     def portrait(self, job, name, raw):
         if self.use_action:
             return self._send_goal(kind="portrait", text=name, portrait_json=json.dumps(job, ensure_ascii=False))
+        self.job_via = "topic"
         self.pub_portrait.publish(self.String(data=json.dumps(raw, ensure_ascii=False)))
         return True
 
     def _send_goal(self, **fields):
         goal = self.WriteJob.Goal(**fields)
-        fut = self.action.send_goal_async(goal)
         gw = self.gw
+        origin = getattr(gw, "origin", None)
+        self.job_via = "action"
+        fut = self.action.send_goal_async(goal)
 
         def on_accept(f):
             try:
                 h = f.result()
             except Exception as e:  # noqa: BLE001
-                return gw.emit("rejected", f"로봇 노드 응답 오류: {e!r}")
+                return gw.emit_to(origin, "rejected", f"로봇 노드 응답 오류: {e!r}")
             if not h.accepted:
-                return gw.emit("rejected", "로봇이 다른 작업 중")
+                return gw.emit_to(origin, "rejected", "로봇이 다른 작업 중")
             h.get_result_async().add_done_callback(on_result)
 
         def on_result(f):
@@ -244,7 +268,7 @@ class _RosLink:
             if r.ok:
                 gw.emit("done", True)
             elif r.code == "reject":
-                gw.emit("rejected", r.message)
+                gw.emit_to(origin, "rejected", r.message)
             else:
                 gw.job_failed(r.message)
         fut.add_done_callback(on_accept)

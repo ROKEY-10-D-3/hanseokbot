@@ -64,7 +64,10 @@ HS.ros = (function () {
         case 'done': emit('done', !!arg); break;
         case 'rejected': emit('rejected', String(arg)); break;
         case 'pen': penDropAt = arg ? Date.now() : 0; emit('pen', !!arg); break;
-        default: break;                                   // 'sent' 등 확인용
+        case 'sent':                                      // 서버가 로봇 쪽으로 못 보냄 → 쓰는 중으로 멈춰 있지 않게 거절로 (12/18 검토)
+          if (arg && arg.ok === false && (arg.op === 'write_text' || arg.op === 'portrait')) emit('rejected', '로봇 쪽 연결 없음');
+          break;
+        default: break;
       }
     };
     ws.onerror = () => { /* onclose가 이어서 옴 */ };
