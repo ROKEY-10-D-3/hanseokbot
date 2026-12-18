@@ -79,12 +79,14 @@ async def web_checks(results, job_timeout):
 
 
 def wait_idle(timeout=600):
-    """작업 끝(done) 뒤에도 로봇은 펜 꽂기 등으로 잠시 바쁘다 → 다음 시험 전에 'idle'을 기다린다."""
+    """작업 끝(done) 뒤에도 로봇은 펜 꽂기 등으로 잠시 바쁘다 → 다음 시험 전에 'idle'을 기다린다.
+    'error'면 기다려도 안 풀리므로 바로 돌아간다 (12/18 MSI: E14에서 10분씩 기다렸음)"""
     import websockets
 
     async def go():
         async with websockets.connect("ws://127.0.0.1:8000/ws/robot") as ws:
-            return await ws_until(ws, lambda m: m["evt"] == "robot" and m["arg"] == "idle", timeout) is not None
+            m = await ws_until(ws, lambda m: m["evt"] == "robot" and m["arg"] in ("idle", "error"), timeout)
+            return m is not None and m["arg"] == "idle"
     try:
         return asyncio.run(go())
     except Exception:  # noqa: BLE001
@@ -114,13 +116,21 @@ def main():
     src = f"source /opt/ros/jazzy/setup.bash; [ -f {ROOT}/ros2_ws/install/setup.bash ] && source {ROOT}/ros2_ws/install/setup.bash; " \
           f"[ -f ${{WS_DSR:-$HOME/ws_cobot_pjt/ws_dsr}}/install/setup.bash ] && source ${{WS_DSR:-$HOME/ws_cobot_pjt/ws_dsr}}/install/setup.bash; "
 
+    # 붓펜 위치 기록: 새 노트북엔 없고 가상엔 그리퍼 폭도 안 옴 → 노드가 E14(펜 위치 모름)로 멈춤 (12/18 MSI).
+    # 기록이 없을 때만 '거치대에 있음(empty)'으로 둔다. 실기 PC의 기록은 건드리지 않는다 (real 모드는 이 스크립트가 받지 않음)
+    pen_note = "기록 있음"
+    sys.path.insert(0, str(ROOT / "ros2_ws/tools"))
+    import pen_state as PST
+    if not PST.STATE_FILE.exists():
+        PST.save("empty", "virtual_check", "가상 시험: 펜은 거치대에 있다고 둠")
+        pen_note = "기록 없어서 '거치대(empty)'로 만듦"
     if health() is not None:
         sys.exit("이미 웹 서버(8000)가 켜져 있음 → scripts/stop_hanseokbot.sh 로 끄고 다시")
     print(f"켜는 중: mode={a.mode} domain={a.domain}  (로그 {launch_log})")
     p = subprocess.Popen(["bash", str(ROOT / "scripts/run_hanseokbot.sh"), f"mode:={a.mode}", f"domain:={a.domain}", "kiosk:=false"],
                          stdout=open(launch_log, "w"), stderr=subprocess.STDOUT, env=env,
                          preexec_fn=lambda: (signal.signal(signal.SIGINT, signal.SIG_DFL), os.setsid()))
-    results = []
+    results = [("0 펜 위치 기록", True, pen_note)]
     try:
         h = None
         for _ in range(90):

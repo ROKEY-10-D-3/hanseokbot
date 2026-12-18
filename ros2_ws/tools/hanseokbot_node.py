@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import json
+import signal
 import sys
 import threading
 import time
@@ -295,8 +296,13 @@ def main(argv=None):
         while rclpy.ok() and not stop.is_set():
             ex.spin_once(timeout_sec=0.2)
     except KeyboardInterrupt:
-        log('Ctrl+C: 하던 동작이 있으면 정지하고 끝냄')
+        signal.signal(signal.SIGINT, signal.SIG_IGN)     # launch가 Ctrl+C를 한 번 더 보내도 아래 정지 처리는 끝까지 (12/18 가상 MSI)
+        try:
+            log('Ctrl+C: 하던 동작이 있으면 정지하고 끝냄')
+        except Exception:  # noqa: BLE001  (rclpy가 이미 꺼졌으면 로그만 못 남김)
+            pass
     finally:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         fsm.submit_admin(None, 'stop')                    # 하던 일이 있으면 E17 → stop_motion, 쓰는 중이면 write_done(false)
         for i in range(80):                               # 동작이 멈추고 결과를 발행할 시간 (최대 8초). 꽂기는 여러 단계라 1초마다 다시
             if not fsm._busy_kind:
