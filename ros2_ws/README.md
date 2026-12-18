@@ -18,15 +18,12 @@ tools/pen_station.py     붓펜 거치대에서 집기·꽂기 (pick / place / u
 tools/export_layout.py   글자 크기(robot.yaml writing.cell_mm) → HMI 최대 칸 수 hmi/static/layout.json (25 mm = 6 × 3 = 18칸)
 tools/write_text_tilt.py  시험용: 쓰기 영역에 글자 쓰기 (기울여 잡은 붓펜 기본·--vertical 예전 수직, --end hold/needle/off, 서예식 역입 --reverse-mm, 기본 가운데 정렬·어절 줄바꿈, --align top_left 예전 왼쪽 위 방식(--row/--col), --cell-mm 크기, --hover-mm 허공 시험, --plan 미리 보기, --resample 1 점 재분할, 속도 기록 → logs/)
 tools/draw_portrait.py   HMI 붓 초상화 작업(hmi/portraits/*.json) 그리기: 초상화 획(굵기 → 측정표 깊이) + 오른쪽 세로 글(write_text 획 처리), --plan, --hover-mm. plan()/run()은 ROS 노드가 부를 함수
-tools/write_text_vtest.py 세로획 시험: 한 글자를 칸마다 다른 끝·몸통 옵션으로 (12/14, 트러블슈팅 12/14 ①)
-tools/pen_station_tilt.py 호환용: pen_station.py를 그대로 부름 (12/14 기울여 잡기 시험 파일, 12/15 본 코드에 합침)
 tools/write_text.py      예전 이름: write_text_tilt.py를 그대로 부름
 tools/driver_guard.py    두산 드라이버를 맡아 남은 것 검사 → 켜기 → 로봇 노드 뒤에 끄기. --clean = scripts/stop_hanseokbot.sh
 tools/driver_probe.py    드라이버가 실제로 답하는지 확인 (로봇 노드를 켜기 전)
 tools/event_log.py       사건 기록 (hmi/logs/robot_events.jsonl, 관리자 창 기록·진단)
 driver_patch/            두산 드라이버 제어권 패치 (scripts/build_driver_patch.sh로 빌드, 선택)
 tools/paper_layout.py    A5 글자 배치 계산 (문구 → 글자별 칸 좌표 mm, 가운데 정렬). 설명: docs/2026-12-14/PAPER_LAYOUT.md
-tools/plot_paper_layout.py  배치 방식 비교 그림(SVG)
 tools/compare_log.py     속도 기록(실제 손끝) ↔ 명령 경로 비교: 명령보다 깊이 눌린 양, 닿을 때 하강 속도, xy 이탈, 획별 깊이 프로필 (로봇 없이)
 tools/score_photo.py     사진 ↔ 조선궁서체 채점(오프라인, 로봇은 카메라 안 씀): 기준 표식(--marks)이나 기준점으로 종이를 펴고 글자마다 위치 어긋남·IoU·넘친 먹·빠진 먹·굵기 비(먹/폰트) + overlay.png
 tools/fsm_core.py        로봇 노드의 두뇌: 주문 처리 상태 기계 (FSM_DESIGN, 순수 파이썬)
@@ -127,7 +124,7 @@ grep -rn "from pymodbus" <ws_dsr>/src 2>/dev/null | head -3      # 드라이버�
 | 붓펜 길이 | `pen.tilt.length_mm` (기울여 잡고 `pen --touch`), 없으면 계산값 = 잡는 z − 거치대 붓 끝(68.7) + 경고 | `pen.length_mm` (89.7) |
 | 0점 | `pen_zero.grip`이 `tilt`인 값 (아니면 경고) | `grip`이 `vertical`이거나 없는 값 |
 
-- 쥐는 방식은 **한 번 집으면 끝까지 같아야** 합니다: `pen_station.py pick` → `calibrate.py pen --touch`·`zero` → `write_text.py`·`write_text_vtest.py`·`brush_lut/draw_lines.py` → `pen_station.py place`. 예전 방식으로 하려면 모두에 `--vertical`. 섞으면 로봇이 손목을 돌려 붓펜이 기울어집니다.
+- 쥐는 방식은 **한 번 집으면 끝까지 같아야** 합니다: `pen_station.py pick` → `calibrate.py pen --touch`·`zero` → `write_text.py`·`brush_lut/draw_lines.py` → `pen_station.py place`. 예전 방식으로 하려면 모두에 `--vertical`. 섞으면 로봇이 손목을 돌려 붓펜이 기울어집니다.
 - `robot.yaml` `tilt_grip.default: false`로 바꾸면 모든 스크립트가 예전처럼 수직으로 잡습니다.
 - 붓펜 없이 재는 `calibrate.py workspace`·`check`·`anchor`·`pose`는 예전처럼 수직 자세입니다.
 - 기울여 잡은 길이·0점을 아직 안 쟀으면 계산값으로 쓰고 경고합니다. 12/14 실기에서는 계산값으로 쓰면 글씨가 굵고 진해 `--hover-mm` 0.6~0.7로 맞췄습니다 → **기울여 잡은 채로 `pen --touch` → `zero`를 다시 재는 것**이 먼저입니다.
@@ -228,7 +225,7 @@ A5 여백 20 mm(쓸 수 있는 영역 170×108 mm, 12/15부터 여백 25 mm → 
 그래서 `write_text.py`는 위치는 칸 배율(칸/1000 mm/단위), 굵기는 따로 **가장 굵은 획 110 단위 = W**(0.0195 mm/단위)로 바꾼 뒤 측정표(`robot.yaml writing.lut`)에서 깊이를 찾습니다.
 칸과 같은 배율로 굵기를 쓰면(`--true-width`) 30 mm 칸에서 점의 60%가 최대 깊이에 붙었습니다(12/13 측정, 지금 기본 칸은 25 mm)(ㅇ이 통째로 최대 깊이). `--lut none`은 예전 깊이 직선 비례.
 
-**세로획 끝처리 D2 (12/14 채택 → 12/15부터 기본은 D1 현침, D2는 `--end hold --end-hold 0.8`):** 세로획(아래로 5 mm 이상, 수직 ±22°, 거의 곧은 획: ㅣ·ㅏ·ㅓ·ㅜ 기둥, ㅁ·ㅂ 세로)은 끝 쪽 최대 깊이 × 0.8을 끝까지 유지하고 끝점 바로 위로 듦(D2 수로). 폰트 기둥 끝의 약 5 mm 꼬리를 움직이며 들 때 생기던 갈고리 꼬리를 없앰. ㅅ 삐침·ㄱ 같은 비스듬하거나 꺾인 획은 그대로(적용하면 삐침 끝이 덩어리, 깊이 2.47 mm로 한계 넘음). 시험 도구 `tools/write_text_vtest.py`(옵션 8가지·끝 깊이 문턱 C), 근거 `docs/2026-12-14/TROUBLESHOOTING.md` ①.
+**세로획 끝처리 D2 (12/14 채택 → 12/15부터 기본은 D1 현침, D2는 `--end hold --end-hold 0.8`):** 세로획(아래로 5 mm 이상, 수직 ±22°, 거의 곧은 획: ㅣ·ㅏ·ㅓ·ㅜ 기둥, ㅁ·ㅂ 세로)은 끝 쪽 최대 깊이 × 0.8을 끝까지 유지하고 끝점 바로 위로 듦(D2 수로). 폰트 기둥 끝의 약 5 mm 꼬리를 움직이며 들 때 생기던 갈고리 꼬리를 없앰. ㅅ 삐침·ㄱ 같은 비스듬하거나 꺾인 획은 그대로(적용하면 삐침 끝이 덩어리, 깊이 2.47 mm로 한계 넘음). 시험 도구는 `write_text_vtest.py`(12/18 지움, git 기록에 있음), 근거 `docs/2026-12-14/TROUBLESHOOTING.md` ①.
 
 **움직임 옵션 (12/13 저녁 채택):** 획 속도 `--speed` 6 mm/s(지금 값은 `config/options.json` `write_text.speed`), 시작 깊이 경사 `--start-slope` 0.5(지금 값은 같은 파일 `start_slope`, 시작점에서 첫 먹 깊이로 닿고 획 안에서 점점 누름, 진입은 첫 먹 높이 위 0.5 mm — 트러블슈팅 12/13 ⑫(= ⑧ 시험 3), `docs/2026-12-13/PATH_V2_PLAN.md` B1). 이전: 획 속도 20 mm/s·`--acc` 100, 획 전 내리기·획 후 올리기 `--approach-speed` 10 mm/s·`--approach-acc` 30(전에는 `speed.fine_l` 30). `--marks`: 쓰기 영역 네 꼭짓점(여백 20 mm 선)에 안쪽으로 뻗는 ㄱ자 기준 표식(팔 4 mm) — 사진 채점용 호모그래피 기준점. 로봇은 카메라를 쓰지 않고, 사진은 오프라인 평가에만 씀. 글자와 2 mm 안이면 경고. `--exit-lead-mm MM`(시험, 기본 = `--lead-mm`): 이탈점을 끝점 뒤 MM에, 0이면 끝점 바로 위로 들기(획 끝 꼬리, PATH_V2_PLAN B1b). `--drag-k K`: 끌림 보상, 눌린 붓끝이 뒤로 처지는 만큼(K × 깊이 mm) 경로를 진행 방향으로 앞당김(기본 0 = 끔, 1.0에서 ㅇ이 원에 가까워짐, 트러블슈팅 12/13 ⑦).
 

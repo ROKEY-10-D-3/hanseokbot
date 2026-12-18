@@ -107,7 +107,7 @@ def by_modbus(node, cmd):
 
 def record_pen_state(arg, gap, gw):
     """붓펜 상태 기록 (pen_state.py, 12/15 예외 처리): open → 안 쥐고 있음(쥐고 있었다면 떨어뜨림).
-    close·폭 지정 → 폭을 읽으면 폭으로, 못 읽으면 '모름' (손으로 붓펜을 넣었으면 pen_station_tilt.py state held)."""
+    close·폭 지정 → 폭을 읽으면 폭으로, 못 읽으면 '모름' (손으로 붓펜을 넣었으면 pen_station.py state held)."""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import pen_state as PST
     if arg == 'open':

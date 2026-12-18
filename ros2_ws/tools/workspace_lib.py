@@ -284,7 +284,7 @@ def zero_matches(ws, g):
 
 
 def setup_grip(ws, cfg, vertical=False, tilt=None, grip_z=None, length=None):
-    """For scripts that move while HOLDING the pen (write_text, write_text_vtest, draw_lines, calibrate zero):
+    """For scripts that move while HOLDING the pen (write_text, draw_lines, calibrate zero):
     → (ws with the grip's pen length, grip dict, length, message lines). length overrides the length.
     Messages warn when the length is only computed or pen_zero was measured with the other grip."""
     g = grip(cfg, vertical, tilt, grip_z)

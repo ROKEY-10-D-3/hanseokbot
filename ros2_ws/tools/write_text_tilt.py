@@ -475,7 +475,7 @@ def vertical_stroke(st, ws, min_len=5.0, ratio=2.5, straight=0.85):
 
 
 def needle_end(st, offset, taper):
-    """세로획 끝처리 D1 현침 (write_text_vtest.py와 같음): over the last `taper` mm (at most half the stroke) the depth
+    """세로획 끝처리 D1 현침 (12/14 세로획 시험 write_text_vtest.py에서 고름, 그 파일은 12/18 지움): over the last `taper` mm (at most half the stroke) the depth
     falls in a straight line from its value there to 0 at the end; the brush keeps moving while it lifts slowly
     (the font's own tail is about 5 mm). Normal exit (ahead of the end). 12/14 '사' test (vertical grip): the
     hooked tail stayed — tried again here with the tilted, deeper grip. z follows the press change."""
