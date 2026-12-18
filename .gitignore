@@ -81,6 +81,11 @@
 !/glyph_data/outputs/smooth_v17/*.py
 !/glyph_data/outputs/smooth_v17/*.png
 !/glyph_data/outputs/smooth_v17/compare_v16_v17.html
+# 12/18 후보 smooth_v18 = smooth_v17 + ㄹ 받침 기둥 끝 통일 + ㅌ 모양 통일 (glyph_data/outputs/smooth_v18/RESULTS.md)
+!/glyph_data/outputs/smooth_v18/*.json
+!/glyph_data/outputs/smooth_v18/*.txt
+!/glyph_data/outputs/smooth_v18/*.py
+!/glyph_data/outputs/smooth_v18/*.png
 # 획순·IoU 비교 페이지 v15→v16 (compare_page_v6, data.json은 올리지 않음)
 !/glyph_data/outputs/compare_page_v6/index.html
 !/glyph_data/outputs/compare_page_v6/gungseo_compare_v16.html
