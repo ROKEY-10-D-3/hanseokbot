@@ -1,7 +1,7 @@
 """Pick the brush pen out of its holder (cap stays in the holder) / put it back.
 
-기본은 기울여 깊게 잡기 (2026-12-15, robot.yaml tilt_grip: 자세 A 90, B 180 − 30, C 90, 잡는 손끝 z 105.87).
---vertical = 예전 수직 잡기 (poses.pen_holder 그대로). 쥐는 방식은 write_text·calibrate pen·zero와 같아야 함.
+늘 기울여 깊게 잡기 (2026-12-15 기본, 12/18 예전 수직 잡기 옵션 없앰. robot.yaml tilt_grip: 자세 A 90, B 180 − 30, C 90,
+잡는 손끝 z 105.87). x y는 poses.pen_holder, z는 tilt_grip.grip_z_mm. write_text·calibrate pen·zero·노드와 같은 잡기.
 
   python3 ros2_ws/tools/pen_station.py pick --plan    # print the moves only, robot does not move
   python3 ros2_ws/tools/pen_station.py pick           # home → above holder → straight down → grip → pull up (uncap) → home
@@ -864,9 +864,6 @@ def main():
     ap.add_argument('--trial', action='store_true',
                     help='place 시험 모드: 끝나면 결과를 물어보고(1 들어감 2 가장자리 걸림 3 비켜 미끄러짐 4 다른 곳 5 기타) '
                          'logs/place_trials.csv에 한 줄. 실패하면 쥔 채 대기 높이로 곧장 올라가 다음 시험을 바로 할 수 있게')
-    ap.add_argument('--vertical', action='store_true',
-                    help='예전 수직 잡기 (자세 robot.orientation, 잡는 z = poses.pen_holder). 기본은 기울여 깊게 잡기 '
-                         '(robot.yaml tilt_grip, 2026-12-15부터)')
     ap.add_argument('--tilt', type=float, default=None,
                     help='그리퍼 기울기 [deg, 0~45] (기본 robot.yaml tilt_grip.tilt_deg = 30): 자세 A 90, B 180 − tilt, C 90')
     ap.add_argument('--grip-z', type=float, default=None,
@@ -893,7 +890,7 @@ def main():
         return move_up(cfg, ps, 100.0 if a.mm is None else a.mm)
     if a.step == 'home':
         try:                                      # 기울여 잡기면 붓펜 쥔 홈 (robot.home_pen_posj, 12/15)
-            cfg['robot']['orientation'] = W.grip(cfg, a.vertical, a.tilt, a.grip_z)['ori']
+            cfg['robot']['orientation'] = W.grip(cfg, a.tilt, a.grip_z)['ori']
         except ValueError as e:
             raise SystemExit(str(e))
         return go_home(cfg, ps, a.mm, a.plan)
@@ -903,20 +900,19 @@ def main():
     g, taught_tcp = grip_xyz(ws), hp.get('tcp_at_measure')
     check_tcp(taught_tcp, tcp)
     try:
-        gp = W.grip(cfg, a.vertical, a.tilt, a.grip_z)
+        gp = W.grip(cfg, a.tilt, a.grip_z)
     except ValueError as e:
         raise SystemExit(str(e))
-    if gp['mode'] == 'tilt':
-        # 기울여 깊게 잡기 (12/14 사례 ④, 2026-12-15 기본): x y는 가르친 값, z는 grip_z, 쥔 동안 이 자세 유지.
-        # 붓펜은 거치대에서 수직이라 이 자세로 잡으면 쥔 동안 계속 수직 → 위아래 이동은 BASE z 그대로.
-        try:
-            L, _ = W.grip_length(ws, gp)
-        except ValueError as e:
-            raise SystemExit(f'--grip-z {gp["grip_z"]}: {e}')
-        cfg['robot']['orientation'] = gp['ori']
-        print(f"기울여 잡기: 기울기 {gp['tilt']:g}° (A B C = {gp['ori']}), 잡는 손끝 z {gp['grip_z']:.2f} "
-              f"(수직이면 {g[2]:.2f}), 손끝 아래 붓펜 약 {L:.1f} mm — 예전 수직 잡기는 --vertical")
-        g = [g[0], g[1], gp['grip_z']]
+    # 기울여 깊게 잡기 (12/14 사례 ④, 2026-12-15 기본, 12/18 유일): x y는 가르친 값, z는 grip_z, 쥔 동안 이 자세 유지.
+    # 붓펜은 거치대에서 수직이라 이 자세로 잡으면 쥔 동안 계속 수직 → 위아래 이동은 BASE z 그대로.
+    try:
+        L, _ = W.grip_length(ws, gp)
+    except ValueError as e:
+        raise SystemExit(f'--grip-z {gp["grip_z"]}: {e}')
+    cfg['robot']['orientation'] = gp['ori']
+    print(f"기울여 잡기: 기울기 {gp['tilt']:g}° (A B C = {gp['ori']}), 잡는 손끝 z {gp['grip_z']:.2f} "
+          f"(가르친 pen_holder z {g[2]:.2f}), 손끝 아래 붓펜 약 {L:.1f} mm")
+    g = [g[0], g[1], gp['grip_z']]
     gcfg = cfg.get('gripper') or {}
     pen = {'pad': float(gcfg.get('pad_mm', 0.0)), 'range': tuple(gcfg.get('pen_gap_mm', (5.0, 30.0)))}
     if a.step == 'series':                        # 꽂기 실패 패턴 연속 시험 (12/15)

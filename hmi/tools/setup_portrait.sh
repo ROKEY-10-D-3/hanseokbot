@@ -9,15 +9,14 @@
 # 그래서 requirements.txt에 넣지 않고 여기서 --no-deps + 고정 버전으로만 넣는다.
 #   1) opencv: Ubuntu 기본(cv2.ximgproc 있음)을 그대로 씀. 없으면 멈추고 방법을 알려 줌
 #   2) mediapipe와 꼭 필요한 의존성만 (--no-deps)
-#   3) 모델 3개 → portrait/claude/models/ (저장소에 없음, .gitignore)
+#   3) 모델 2개 → portrait/models/ (저장소에 없음, .gitignore)
 #   4) numpy 버전이 그대로인지, ROS·PyQt를 여전히 불러오는지 검사
 # 되돌리기: python3 -m pip uninstall --break-system-packages mediapipe absl-py flatbuffers sounddevice
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-MODELS="$ROOT/portrait/claude/models"
+MODELS="$ROOT/portrait/models"
 PIP_PKGS=("mediapipe==1.4.0" "absl-py==2.5.1" "flatbuffers==25.12.19" "sounddevice==0.5.6")
 URL_FACE="https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task"
-URL_SEG="https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite"
 # 머리카락·귀·안경·옷 구분(16 MB). 없어도 초상화는 되지만 머리카락 없이 윤곽만 그려짐
 URL_PARTS="https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite"
 CHECK_ONLY=0
@@ -47,7 +46,7 @@ fi
 
 echo "[3/4] 모델 → $MODELS"
 mkdir -p "$MODELS"
-for url in "$URL_FACE" "$URL_SEG" "$URL_PARTS"; do
+for url in "$URL_FACE" "$URL_PARTS"; do
   f="$MODELS/$(basename "$url")"
   if [ -s "$f" ]; then
     echo "  이미 있음: $(basename "$f") ($(du -h "$f" | cut -f1))"

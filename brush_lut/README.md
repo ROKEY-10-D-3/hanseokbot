@@ -14,7 +14,7 @@ data/<날짜>/        실험별 결과 (원본 스캔은 data/<날짜>/raw/, git
 
 ## 실험 절차
 0. **먼저 손으로**: 실제로 쓸 종이에 붓펜을 세워 눌러 보고 최소·최대 굵기, 번짐을 본다 → 종이·글자 크기 후보 결정.
-1. **준비**: 붓펜을 거치대에서 집고(`pen_station.py pick`, 12/15부터 기울여 깊게 잡기가 기본 — `ros2_ws/config/robot.yaml` `tilt_grip`, 예전 수직 잡기는 `--vertical`), 붓펜 길이를 `calibrate.py pen --touch`로 잼(TCP는 `GripperDA_v1` 하나, `ros2_ws/README.md` "TCP는 하나").
+1. **준비**: 붓펜을 거치대에서 집고(`pen_station.py pick`, 늘 기울여 깊게 잡기 — `ros2_ws/config/robot.yaml` `tilt_grip`), 붓펜 길이를 `calibrate.py pen --touch`로 잼(TCP는 `GripperDA_v1` 하나, `ros2_ws/README.md` "TCP는 하나").
    종이는 테이프로 고정(로봇 축과 나란하지 않아도 됨 — 보정에서 회전을 잰다).
 2. **작업 영역 보정** (`ros2_ws/README.md` "작업 영역 보정"): `calibrate.py pen` → `workspace` → `check`(붓펜 없이) → 붓펜 집기 → `zero`.
    먼저 `sodvir`로 동작만 확인하고, 실제 값은 `sodreal`에서 잰다.

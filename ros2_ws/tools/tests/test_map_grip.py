@@ -46,9 +46,9 @@ def test_holding_places_first_then_closes():
     assert st == 'closed_empty' and calls == ['pen_station.py place', 'gripper.py close'] and saved == ['empty']
 
 
-def test_vertical_grip_is_passed_to_place():
-    _, calls, _, _ = run_check([9.5, 51.0, 2.8], a=SimpleNamespace(vertical=True))
-    assert calls[0] == 'pen_station.py place --vertical'
+def test_old_vertical_attr_is_ignored_place_is_plain():
+    _, calls, _, _ = run_check([9.5, 51.0, 2.8], a=SimpleNamespace(vertical=True))      # 12/18: no --vertical any more
+    assert calls[0] == 'pen_station.py place'
 
 
 def test_open_is_closed():

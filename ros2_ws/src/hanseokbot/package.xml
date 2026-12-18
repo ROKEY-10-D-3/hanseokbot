@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>hanseokbot</name>
+  <version>0.1.0</version>
+  <description>한석봇(HANSEOKBOT) 로봇 노드: 주문 → FSM → 두산 M0609 붓펜 글씨·초상화</description>
+  <maintainer email="noreply@example.com">ROKEY-10-D-3</maintainer>
+  <license>TODO</license>  <!-- 저장소 라이선스 미정 (팀 결정) -->
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>hanseokbot_interfaces</exec_depend>
+  <!-- 실제 로봇 모드에서만: 두산 드라이버(doosan-robot2)의 dsr_msgs2, DSR_ROBOT2. 가짜 모드는 없어도 됨 -->
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

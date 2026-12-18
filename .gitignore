@@ -114,3 +114,9 @@ __pycache__/
 /hmi/portraits/
 # HMI 운영 PC 전용 설정 (관리자 비밀번호 등, hmi/static/js/config.local.example.js 참고)
 /hmi/static/js/config.local.js
+
+# ROS 2 colcon 빌드 결과 (ros2_ws에서 colcon build)
+/ros2_ws/build/
+/ros2_ws/install/
+/ros2_ws/log/
+/logs/

@@ -3,14 +3,14 @@
 
 설계: docs/FSM_DESIGN.md 6절 (스레드 셋), HMI 규약: hmi/INTEGRATION.md §2·§2-1, 토픽 이름: hmi_topics.py.
 
-  받는 일꾼 (rclpy 실행기 스레드)  write_text·admin_cmd 구독 → FSM 큐에 넣기만, 1초마다 상태·낙하 발행
+  받는 일꾼 (rclpy 실행기, 스레드 4개)  write_text·admin_cmd 구독, 서비스·Action(ros_api.py) → FSM 큐에 넣기만, 1초마다 상태·낙하 발행
   일하는 일꾼 (FSM 스레드)          fsm_core.HanseokFSM.run_forever — 로봇 동작은 이 스레드에서만
-  지켜보는 일꾼 (감시 스레드)       real: 드라이버 상태 토픽 (robot_io.py)
+  지켜보는 일꾼 (감시 스레드)       real: 드라이버 상태 토픽 (robot_watch.py)
 
 실행 (ROS 2 Jazzy, ROS_DOMAIN_ID 맞추기. 화면 쪽은 rosbridge + hmi/server.py)
   python3 ros2_ws/tools/hanseokbot_node.py                         # 가짜 로봇 동작 (기본, 드라이버 필요 없음)
   python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p char_sec:=0.5
-  python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real   # 실제 로봇 (sod + 브링업 필요, robot_io.py)
+  python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real   # 실제 로봇 (sod + 브링업 필요, real_io.py)
 
 종료: Ctrl+C 한 번. 하던 동작이 있으면 정지(move_stop)를 부르고, 쓰는 중이었으면 write_done(false).
   [확인 필요] 실제 로봇에서 Ctrl+C 뒤 정지 서비스 호출이 되는지 (rclpy 신호 처리를 끄고 init해서 되도록 했음).
@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import json
+import signal
 import sys
 import threading
 import time
@@ -177,7 +178,7 @@ def gripper_watch_warnings(watch, find_spec=None):
 
 def main(argv=None):
     import rclpy
-    from rclpy.executors import SingleThreadedExecutor
+    from rclpy.executors import MultiThreadedExecutor
     from rclpy.node import Node
     from rclpy.signals import SignalHandlerOptions
     from std_msgs.msg import Bool, Int32, String
@@ -209,8 +210,9 @@ def main(argv=None):
     cfg = F.Config(glyphs=load_glyph_set(), place_after_job=bool(node.get_parameter('place_after_job').value))
 
     if robot == 'real':
-        import robot_io                                   # 3단계: 실제 로봇 동작 (DSR 노드는 따로 만든다)
-        watch = robot_io.Watcher(node)                    # 그리퍼 폭·드라이버 끊김 토픽 → 깃발 (받는 일꾼 스레드에서 콜백)
+        import real_io                                    # 3단계: 실제 로봇 동작 (DSR 노드는 따로 만든다)
+        import robot_watch
+        watch = robot_watch.Watcher(node)                    # 그리퍼 폭·드라이버 끊김 토픽 → 깃발 (받는 일꾼 스레드에서 콜백)
         for m in gripper_watch_warnings(None):
             node.get_logger().warning(m)
         grip_check = {}
@@ -220,20 +222,20 @@ def main(argv=None):
             for m in gripper_watch_warnings(watch):
                 node.get_logger().warning(m)
         grip_check['t'] = node.create_timer(T.GRIP_WATCH_CHECK_S, _check_grip_watch)
-        io = robot_io.RealIO(log=log, watcher=watch)
+        io = real_io.RealIO(log=log, watcher=watch)
         io.smooth_air = node.get_parameter('smooth_air').value is True
         log('글씨 획 사이 부드러운 이동: ' + ('늘 켬 (실행 명령 smooth_air:=true)' if io.smooth_air else '설정 탭(options.json smooth_air)을 따름'))
     elif robot == 'sim':
         import sim_io
-        import robot_io
+        import path_planner
         glyphs = {}
 
         def stroke_counts(text):                          # 화면 미리보기와 같은 글자 획 수 (연습에서도 획이 맞게 그려짐)
             if not glyphs:
                 import write_text as WT
                 glyphs.update(WT.load_glyphs())
-            cfg_, ws_ = robot_io.load_setup()
-            w = robot_io.Writer(cfg_, ws_, glyphs=glyphs, opts=robot_io.load_opts(lambda m: None))
+            cfg_, ws_ = path_planner.load_setup()
+            w = path_planner.Writer(cfg_, ws_, glyphs=glyphs, opts=path_planner.load_opts(lambda m: None))
             return [len(strokes) for _, strokes in w.plan(text).chars]
         io = sim_io.SimIO(char_sec=float(node.get_parameter('char_sec').value), log=log, stroke_counts=stroke_counts)
         watch = None
@@ -252,10 +254,12 @@ def main(argv=None):
             ev.admin(ADMIN_KO[cmd], ok, msg)
         publish_result(cid, cmd, ok, msg)
     out.admin_result = admin_result
+    import ros_api
+    hooks = ros_api.FsmHooks(out)                         # 서비스·Action이 결과를 기다리게 출력에 끼움 (토픽 발행은 그대로)
     fsm = F.HanseokFSM(io, out, cfg, on_record=ev.record)
     if robot == 'real':
         from dsr_msgs2.msg import RobotError
-        node.create_subscription(RobotError, f'{T.DSR_NS}/error', lambda m: ev.alarm(
+        node.create_subscription(RobotError, T.DSR_ERROR_TOPIC, lambda m: ev.alarm(
             m.level, m.code, ' / '.join(x for x in (m.msg1, m.msg2, m.msg3) if x)), 10)
     if watch is not None:
         watch.attach(fsm)
@@ -265,6 +269,8 @@ def main(argv=None):
     node.create_subscription(String, T.name('draw_portrait'), lambda m: Bridge.on_draw_portrait(fsm, m.data), 10)
     # ⚠ 1초 상태 발행: 화면은 5초 안 오면 잠근다 (config.js ROBOT_STATUS_STALE_MS). 지우거나 주기를 늘리지 말 것
     node.create_timer(T.STATUS_PERIOD_S, StatusBeat(fsm, warn=node.get_logger().warning))
+
+    ros_api.make_ros_api(node, fsm, hooks, log=log)      # 서비스 /hanseokbot/admin · Action /hanseokbot/write_job (interfaces 있을 때)
 
     stop_now = lambda: None  # noqa: E731
     if robot == 'real':                       # 끌 때 쓰는 정지: FSM이 긴 이동·꽂기 안에 있어도 바로 나가게 따로 부른다 (12/17)
@@ -282,14 +288,21 @@ def main(argv=None):
 
     # 터미널 키 명령은 없앰 (12/17 사용자: 키보드 조작 없음). sim 고장 흉내는 sim_command()로 시험에서만
 
-    ex = SingleThreadedExecutor()
+    # 멀티스레드 실행기: 서비스·Action 콜백이 결과를 기다리는 동안에도 1초 상태 발행·구독이 돈다.
+    # 로봇을 움직이는 것은 여전히 FSM 스레드 하나. 스레드 수는 고정 (ros_api.EXECUTOR_THREADS)
+    ex = MultiThreadedExecutor(num_threads=ros_api.EXECUTOR_THREADS)
     ex.add_node(node)
     try:
         while rclpy.ok() and not stop.is_set():
             ex.spin_once(timeout_sec=0.2)
     except KeyboardInterrupt:
-        log('Ctrl+C: 하던 동작이 있으면 정지하고 끝냄')
+        signal.signal(signal.SIGINT, signal.SIG_IGN)     # launch가 Ctrl+C를 한 번 더 보내도 아래 정지 처리는 끝까지 (12/18 가상 MSI)
+        try:
+            log('Ctrl+C: 하던 동작이 있으면 정지하고 끝냄')
+        except Exception:  # noqa: BLE001  (rclpy가 이미 꺼졌으면 로그만 못 남김)
+            pass
     finally:
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         fsm.submit_admin(None, 'stop')                    # 하던 일이 있으면 E17 → stop_motion, 쓰는 중이면 write_done(false)
         for i in range(80):                               # 동작이 멈추고 결과를 발행할 시간 (최대 8초). 꽂기는 여러 단계라 1초마다 다시
             if not fsm._busy_kind:

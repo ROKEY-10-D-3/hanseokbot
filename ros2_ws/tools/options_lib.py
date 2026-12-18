@@ -41,7 +41,6 @@ SCHEMA = {
     # 멈춤 문턱 (E5). 1.2의 근거: 12/15 쓰기 3회(0.1 s 이어진 최대) 보통 획 30개 최대 +0.69 N, 0점 아래 3.5 mm +0.70~0.91,
     # 일부러 4.0~4.3 mm +1.11~2.17 (9획 중 8획이 1.2 넘음). 끄는 값은 없음. 이어지는 시간은 robot.yaml force_guard.hold_s
     'force_limit':  ('float', 1.0, 2.5, 1.2, '과도한 누름 한계 [N]', '쓰는 중 붓을 누르는 힘이 이 값을 넘으면 멈춤. 시험으로 정한 값 1.2'),
-    'vertical':     ('bool', None, None, False, '예전 수직 잡기', '끄면 기울여 깊게 잡기(기본)'),
     'smooth_air':   ('bool', None, None, False, '글씨 획 사이 부드러운 이동',
                      '위 → 옆 → 아래를 멈추지 않고 한 번에. 다음 글씨부터 적용. 아래 「멈춤 없이 잇기」를 켜면 그쪽이 우선'),
     # 글씨 작업만 (12/16). 로봇 노드와 write_text --text-join
@@ -78,6 +77,11 @@ SCHEMA = {
 PORTRAIT_ONLY = tuple(k for k in SCHEMA if k.startswith('portrait_'))
 
 
+# 없앤 옵션: 예전 파일(history·이전 options.json)에 남아 있어도 경고 없이 버린다.
+# vertical = 예전 수직 잡기 (12/18 없앰, 붓펜은 늘 robot.yaml tilt_grip으로 기울여 잡음)
+REMOVED = ('vertical',)
+
+
 def defaults() -> dict:
     return {k: v[3] for k, v in SCHEMA.items()}
 
@@ -112,6 +116,8 @@ def validate(values: dict):
     """(쓸 수 있는 값만, 오류 목록)"""
     ok, errs = {}, []
     for k, v in (values or {}).items():
+        if k in REMOVED:
+            continue
         val, err = check(k, v)
         if err:
             errs.append(err)

@@ -7,18 +7,18 @@
 팀 PC를 같은 환경으로 맞출 때는 아래 한 줄(필수)과 버전 확인을 먼저 합니다. 항목별 설명은 그 아래 체크리스트.
 
 ```bash
-# 필수 (sudo 비밀번호 때문에 일반 터미널에서)
+# 필수 (sudo 비밀번호 때문에 일반 터미널에서). rosbridge-suite는 12/18부터 화면에 필요 없음(게이트웨이가 대신함, 깔려 있어도 무해)
 sudo apt install -y ros-jazzy-rosbridge-suite python3-fastapi python3-uvicorn python3-websockets python3-pyqt5 python3-scipy
 pip3 install --user --break-system-packages "pymodbus==3.6.9"   # 그리퍼 드라이버 (12/15 실기 PC에서 확인한 버전, 아래 설명)
 # 확인: 아래 표와 같은 값이 나오면 됨
 python3 -c "import fastapi,uvicorn,websockets,pymodbus;from PyQt5.QtCore import PYQT_VERSION_STR as q;print(fastapi.__version__,uvicorn.__version__,websockets.__version__,pymodbus.__version__,q)"
-ls /opt/ros/jazzy/share | grep -x rosbridge_server
+ls /opt/ros/jazzy/share | grep -x rosbridge_server   # 선택: 12/18부터 화면에 필요 없음
 ```
 
 | 항목 | 검증된 버전 (12/15, 실기 PC) | 비고 |
 |---|---|---|
 | OS · Python · ROS | Ubuntu 24.04.5 · Python 3.12.3 · ROS 2 Jazzy | |
-| rosbridge_suite | 2.7.1 (apt) | 화면 ↔ 로봇 노드, 화면 정지 버튼 |
+| rosbridge_suite | 2.7.1 (apt) | 12/18부터 화면에 필요 없음(웹 서버 안 로봇 게이트웨이가 대신함). 설치돼 있어도 무해, 예전 도구용 |
 | fastapi · uvicorn · websockets | 0.101.0 · 0.27.1 · 10.4 (apt) | 관람객 화면 서버 `hmi/server.py` |
 | PyQt5 | 5.15.10 (apt) | 관리자 앱. pip로 깔지 않음 |
 | pymodbus | 3.6.9 (pip) | 그리퍼 드라이버 |
@@ -30,7 +30,7 @@ ls /opt/ros/jazzy/share | grep -x rosbridge_server
 | 테스트 전용 | node.js 없음 | 없으면 웹·로봇 배치 비교 30개가 skip (`hmi/TESTING.md`) |
 
 - [ ] 두산 드라이버 워크스페이스(ws_dsr, `m0609_rg2_bringup`·`dsr_msgs2` 포함) 빌드. 위치가 `~/ws_cobot_pjt/ws_dsr`가 아니면 실행 때 `WS_DSR=경로 scripts/run_hanseokbot.sh …`
-- [ ] rosbridge: `sudo apt install ros-jazzy-rosbridge-suite`
+- [ ] (선택) rosbridge: `sudo apt install ros-jazzy-rosbridge-suite` — 12/18부터 화면은 `hmi/server.py`의 게이트웨이(`/ws/robot`)로 로봇과 통신하므로 없어도 됨
 - [ ] 웹 서버: `sudo apt install python3-fastapi python3-uvicorn python3-websockets` (또는 `pip install -r hmi/requirements.txt`)
 - [ ] PyQt 관리자 앱: `sudo apt install python3-pyqt5` (pip로 깔지 말 것, ROS rqt와 충돌)
 - [ ] **그리퍼 드라이버용 `pymodbus`** — 없으면 OnRobot 드라이버가 죽어(`No module named 'pymodbus'`) 붓펜 낙하 감시(E6)가 꺼짐. 12/15 실기 PC에서 확인한 명령:
@@ -51,11 +51,10 @@ ls /opt/ros/jazzy/share | grep -x rosbridge_server
     "mediapipe==1.4.0" "absl-py==2.5.1" "flatbuffers==25.12.19" "sounddevice==0.5.6"
   # 2-b) 없으면 → 버전을 묶어서 (설치 미리보기로만 확인)
   #   pip3 install --user --break-system-packages "numpy<2" "opencv-contrib-python<4.12" mediapipe
-  # 3) 모델 3개 (저장소에 없음, PC마다). 홈 폴더에서 하면 ~/portrait/...에 받아져 안 쓰임
-  mkdir -p portrait/claude/models
-  wget -P portrait/claude/models https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
-  wget -P portrait/claude/models https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite
-  wget -P portrait/claude/models https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite
+  # 3) 모델 2개 (저장소에 없음, PC마다). 홈 폴더에서 하면 ~/portrait/...에 받아져 안 쓰임
+  mkdir -p portrait/models
+  wget -P portrait/models https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
+  wget -P portrait/models https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite
   # 4) 확인
   python3 -c "import cv2, mediapipe, numpy; cv2.ximgproc; print(cv2.__version__, mediapipe.__version__, numpy.__version__)"   # 4.6.0 1.4.0 1.26.4
   source /opt/ros/jazzy/setup.bash && python3 -c "import rclpy, PyQt5.QtWidgets; print('ok')"                       # ROS·PyQt 그대로인지
@@ -76,8 +75,8 @@ ls /opt/ros/jazzy/share | grep -x rosbridge_server
 - [ ] 붓펜이 **거치대에 꽂혀 있음**(로봇이 직접 집음). 손에 쥐고 있으면 PyQt `펜 꽂기` 먼저
 - [ ] 종이(화선지)가 판 위 제자리에 있음
 - [ ] **비상정지 버튼 옆에 사람**이 있음 (real)
-- [ ] 보정값 확인: `ros2_ws/config/workspace.json` `pen_zero.pen_length_mm`(기울여 잡은 붓펜 길이)·`pen_zero.offset_mm`(붓 0점). 바뀔 수 있는 값이라 숫자는 파일에서 확인
+- [ ] 보정값 확인: `ros2_ws/config/workspace.json` `pen.tilt.length_mm`(기울여 잡은 붓펜 길이)·`pen_zero.offset_mm`(붓 0점). 바뀔 수 있는 값이라 숫자는 파일에서 확인
   ```bash
-  python3 -c "import json;p=json.load(open('ros2_ws/config/workspace.json'))['pen_zero'];print(p['pen_length_mm'],p['offset_mm'])"
+  python3 -c "import json;w=json.load(open('ros2_ws/config/workspace.json'));print(w['pen']['tilt']['length_mm'],w['pen_zero']['offset_mm'])"
   ```
 - [ ] 켠 뒤 노드 로그에 `pymodbus 없음`·`/onrobot_joint_states 안 옴`·`…초째 INIT` 경고가 없는지 확인

@@ -4,12 +4,14 @@ server.py — 한석봇 HMI 웹 서버 (FastAPI)
 하는 일
   1) 화면 파일(static/)과 폰트(fonts/)를 브라우저에 제공한다.
   2) DB(hanseokbot.db)를 읽고 쓰는 REST API를 제공한다.
-  ※ 로봇과는 통신하지 않는다. 로봇 통신은 브라우저가 rosbridge(ROS2)로 직접 한다.
+  3) 로봇 게이트웨이 (12/18, ros_gateway.py): 브라우저는 WebSocket /ws/robot 하나로 서버와 말하고,
+     서버가 rclpy로 로봇 노드와 통신한다 (Action write_job, 없으면 토픽). rosbridge가 필요 없다.
 
 실행
   pip install -r requirements.txt
   python server.py                  # http://localhost:8000
   python server.py --port 8080      # 포트 바꾸기
+  python server.py --robot sim      # ROS 없이 진짜 FSM + 가짜 로봇 (맥북·화면 시험)
 
 API 요약 (자세한 표는 INTEGRATION.md)
   GET    /api/health
@@ -29,12 +31,13 @@ from __future__ import annotations
 import argparse
 import csv
 import io
+import json
 import os
 import re
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -44,6 +47,7 @@ import portrait_api
 from admin_qt_launcher import AdminQtLauncher
 from labels import MODE_KO, REASON_KO, RESULT_KO
 import translator
+from ros_gateway import Gateway
 
 HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
@@ -139,6 +143,54 @@ def _hangul(value: Optional[str], name: str) -> str:
     return v
 
 
+def _json_file(name: str) -> dict:
+    try:
+        return json.loads((STATIC_DIR / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def banned_words() -> set:
+    """금지어 (static/banned_words.json, 화면과 같은 파일). 띄어쓰기로 나눈 낱말 단위로만 비교"""
+    return set(_json_file("banned_words.json").get("words") or [])
+
+
+def text_problem(text: str) -> str:
+    """로봇에 보낼 글(추천 문구·K-스타 이름)의 문제를 한 줄로, 없으면 ''. 화면 hangul.js validate와 같은 기준:
+    글자 데이터에 없는 글자 · 막을 글자(관리자 예외 + 검사기 오류) · 최대 칸 수 · 금지어(낱말 단위)"""
+    avail = set(_json_file("available_chars.json").get("chars") or "")
+    blocked = set(_json_file("blocked_chars.json").get("chars") or "") | {r["ch"] for r in db.list_exceptions()}
+    bad = sorted({c for c in text if c != " " and (c in blocked or (avail and c not in avail))})
+    if bad:
+        return "로봇이 아직 쓸 수 없는 글자: " + " ".join(bad)
+    cells = _json_file("layout.json").get("max_cells")
+    if cells and len(text) > cells:
+        return f"띄어쓰기 포함 최대 {cells}칸 (지금 {len(text)}칸)"
+    hit = [w for w in text.split() if w in banned_words()]
+    if hit:
+        return "금지어: " + " ".join(dict.fromkeys(hit))
+    return ""
+
+
+def _writable(value: Optional[str], name: str) -> str:
+    """관리자 저장용: 형식(_hangul) + 로봇이 쓸 수 있는지(text_problem). 아니면 400과 이유"""
+    v = _hangul(value, name)
+    why = text_problem(v)
+    if why:
+        raise HTTPException(400, f"저장하지 않았습니다 — {why}")
+    return v
+
+
+@app.get("/api/content/check")
+def content_check():
+    """저장된 추천 문구·K-스타 이름 중 지금 기준으로 못 쓰는 것 (글자 데이터·예외·금지어가 바뀐 뒤 확인용)"""
+    out = [{"table": "phrases", "id": r["id"], "text": r["text"], "problem": text_problem(r["text"] or "")}
+           for r in db.list_phrases()]
+    out += [{"table": "stars", "id": r["id"], "text": r["name_ko"], "problem": text_problem(r["name_ko"] or "")}
+            for r in db.list_stars()]
+    return [x for x in out if x["problem"]]
+
+
 def _need(value: Optional[str], name: str) -> str:
     """필수 문자열이 비어 있으면 400 오류를 낸다."""
     if value is None or not str(value).strip():
@@ -149,8 +201,9 @@ def _need(value: Optional[str], name: str) -> str:
 # ───────────────────────── 상태 확인 ─────────────────────────
 @app.get("/api/health")
 def health():
-    """화면이 서버가 살아 있는지 주기적으로 확인하는 용도. mode = 실행 모드 (real이 아니면 화면 맨 위에 표시)."""
-    return {"ok": True, "mode": RUN_MODE}
+    """화면이 서버가 살아 있는지 주기적으로 확인하는 용도. mode = 실행 모드 (real이 아니면 화면 맨 위에 표시).
+    robot_link = 게이트웨이의 로봇 쪽 연결 (connected / disconnected, 관리자 창 상태등이 봄, 12/18)"""
+    return {"ok": True, "mode": RUN_MODE, "robot_link": gateway.link, "robot_backend": gateway.backend}
 
 
 # ───────────────────────── 추천 문구 ─────────────────────────
@@ -162,7 +215,7 @@ def get_phrases():
 @app.post("/api/phrases")
 def post_phrase(p: PhraseIn):
     data = _dump(p)
-    data["text"] = _hangul(p.text, "text")
+    data["text"] = _writable(p.text, "text")
     if p.kind is not None and p.kind not in db.PHRASE_KINDS:
         raise HTTPException(400, "kind는 속담 또는 사자성어만 됩니다")
     return {"id": db.add_phrase(data)}
@@ -174,7 +227,7 @@ def put_phrase(row_id: int, p: PhraseIn):
         raise HTTPException(400, "kind는 속담 또는 사자성어만 됩니다")
     data = _dump(p)
     if p.text is not None:
-        data["text"] = _hangul(p.text, "text")
+        data["text"] = _writable(p.text, "text")
     if not db.update_row("phrases", db.PHRASE_FIELDS, row_id, data):
         raise HTTPException(404, "없는 문구입니다")
     return {"ok": True}
@@ -196,7 +249,7 @@ def get_stars():
 @app.post("/api/stars")
 def post_star(s: StarIn):
     data = _dump(s)
-    data["name_ko"] = _hangul(s.name_ko, "name_ko")
+    data["name_ko"] = _writable(s.name_ko, "name_ko")
     if s.tab not in STAR_TABS:
         raise HTTPException(400, "tab은 idol / character / drama 중 하나여야 합니다")
     return {"id": db.add_star(data)}
@@ -208,7 +261,7 @@ def put_star(row_id: int, s: StarIn):
         raise HTTPException(400, "tab은 idol / character / drama 중 하나여야 합니다")
     data = _dump(s)
     if s.name_ko is not None:
-        data["name_ko"] = _hangul(s.name_ko, "name_ko")
+        data["name_ko"] = _writable(s.name_ko, "name_ko")
     if not db.update_row("stars", db.STAR_FIELDS, row_id, data):
         raise HTTPException(404, "없는 이름입니다")
     return {"ok": True}
@@ -443,6 +496,57 @@ def config_local():
     return Response(body, media_type="application/javascript", headers={"Cache-Control": "no-store"})
 
 
+# ---------------------------------------------------------------- 로봇 게이트웨이 (12/18)
+# 기본 off: 시험(TestClient)이 ROS 노드를 만들지 않게. main()이 --robot 값(기본 ros)으로 바꾼다
+gateway = Gateway(backend="off")
+
+
+@app.on_event("startup")
+async def _gateway_start():
+    import asyncio
+    gateway.start(asyncio.get_running_loop())
+    try:                                   # 글자 데이터·금지어가 바뀌어 못 쓰게 된 저장 문구를 켤 때 알림
+        for x in content_check():
+            print(f"[content] {x['table']} #{x['id']} '{x['text']}': {x['problem']}", flush=True)
+    except Exception as e:  # noqa: BLE001  (DB가 없을 때 등)
+        print(f"[content] 검사 못 함: {e}", flush=True)
+
+
+@app.on_event("shutdown")
+def _gateway_stop():
+    gateway.stop()
+
+
+@app.websocket("/ws/robot")
+async def ws_robot(ws: WebSocket):
+    """브라우저 ↔ 로봇 (ros_gateway.py 약속). 연결하면 지금 상태를 먼저 보낸다."""
+    await ws.accept()
+    gateway.clients.add(ws)            # 먼저 등록: 지금 상태를 보내는 사이에 온 완료·거절도 놓치지 않게 (12/18 검토)
+    for evt, arg in gateway.snapshot():
+        await ws.send_json({"evt": evt, "arg": arg})
+    try:
+        while True:
+            try:
+                msg = json.loads(await ws.receive_text())
+            except ValueError:
+                continue
+            if isinstance(msg, dict):
+                ok = gateway.handle(msg, ws)
+                await ws.send_json({"evt": "sent", "arg": {"op": msg.get("op"), "ok": bool(ok)}})
+    except WebSocketDisconnect:
+        pass
+    finally:
+        gateway.clients.discard(ws)
+
+
+@app.post("/api/sim/{key}")
+def sim_key(key: str):
+    """--robot sim일 때만: 고장 흉내 (ros_gateway.Gateway.sim_key 키 목록). 화면 잠금 시험용 (예전 mock_rosbridge 키)"""
+    if not gateway.sim_key(key):
+        raise HTTPException(404, "--robot sim이 아니거나 모르는 키")
+    return {"ok": True}
+
+
 # 나머지 경로는 static/ 폴더 (index.html이 첫 화면). API 경로보다 뒤에 둬야 한다.
 app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
 
@@ -459,10 +563,14 @@ def main():
     parser.add_argument("--admin-qt", choices=["ros", "sim", "off"], default=admin_qt.mode,
                         help="관리자 비밀번호를 넣으면 켤 PyQt 앱. ros(기본, ROS·ws_dsr를 source한 터미널에서 서버를 띄울 것) / "
                              "sim(ROS 없이 가짜 로봇) / off(안 켬)")
+    parser.add_argument("--robot", choices=["ros", "sim", "off"], default="ros",
+                        help="로봇 게이트웨이: ros(기본, rclpy로 로봇 노드) / sim(ROS 없이 FSM + 가짜 로봇) / off")
+    parser.add_argument("--char-sec", type=float, default=1.5, help="--robot sim: 글자당 초")
     parser.add_argument("--admin-qt-python", default=None,
                         help="PyQt 앱을 띄울 파이썬 (기본: 서버와 같은 파이썬). ROS가 시스템 python3에만 있으면 /usr/bin/python3")
     args = parser.parse_args()
     portrait_api.UPLOAD_PORT = args.upload_port
+    gateway.backend, gateway.sim_char_sec = args.robot, args.char_sec
     admin_qt.mode = args.admin_qt
     if args.admin_qt_python:
         admin_qt.python = args.admin_qt_python

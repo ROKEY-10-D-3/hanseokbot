@@ -17,9 +17,7 @@ def test_lock_reasons():
 
 def test_topics_and_thresholds():
     src = (JS / "config.js").read_text(encoding="utf-8")
-    web = dict(re.findall(r"^\s+(\w+):\s*\{ name: '([^']+)'", src, re.M))
-    both = web.keys() & config.TOPICS.keys()
-    assert len(both) >= 5 and all(web[k] == config.TOPICS[k] for k in both)
+    assert "/hanseokbot/" not in src            # 12/18: 웹은 ROS 이름을 모른다 (서버 게이트웨이, 이름은 hmi_topics.py 한 곳)
     assert int(re.search(r"ROBOT_STATUS_STALE_MS: (\d+)", src)[1]) == config.STATUS_STALE_S * 1000
     x = re.search(r"PEN_REPLACE_X: (\w+)", src)[1]
     assert (None if x == "null" else int(x)) == config.PEN_REPLACE_AT

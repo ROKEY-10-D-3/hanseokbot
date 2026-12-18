@@ -8,8 +8,8 @@
 띄우는 것과 순서 (7-1)
   1 두산 드라이버 + RG2   mode real·virtual만. driver_guard.py가 맡음: 남은 드라이버 검사 → 켜기 → 로봇 노드 뒤에 끄기.
                           죽으면 전체 종료 (로봇과 끊긴 채 나머지만 돌면 위험)
-  2 rosbridge + rosapi    각각 죽으면 2초 뒤 다시 (화면이 알아서 다시 연결). rosapi는 화면의 노드·정지 서비스 표시
-  3 HMI 서버 server.py    죽으면 2초 뒤 다시 (DB는 그대로)
+  2 (12/18 뺌) rosbridge·rosapi — 웹 서버가 ROS 게이트웨이를 맡음
+  3 HMI 서버 server.py    화면 + 로봇 게이트웨이(rclpy 노드 hmi_gateway). 죽으면 2초 뒤 다시 (DB·로봇 작업은 그대로, 상태로 다시 맞춤)
   4 로봇 노드             real·virtual: hanseokbot_node robot:=real (driver_probe.py가 드라이버 응답을 확인한 뒤)
                           fake: hanseokbot_node robot:=sim (fake_robot:=true면 예전 fake_robot.py)
                           죽어도 다시 띄우지 않음: 스스로 다시 움직이지 않는다는 규칙 (FSM_DESIGN 4절 2)
@@ -40,7 +40,7 @@ HOSTS = {'real': '192.168.1.100', 'virtual': '127.0.0.1'}   # 인계 문서 5-1
 
 def _setup(context):
     a = {k: LaunchConfiguration(k).perform(context) for k in
-         ('mode', 'host', 'port', 'model', 'rosbridge_port', 'kiosk', 'browser', 'fake_robot', 'char_sec', 'smooth_air',
+         ('mode', 'host', 'port', 'model', 'kiosk', 'browser', 'fake_robot', 'char_sec', 'smooth_air',
           'driver_timeout')}
     mode = a['mode']
     if mode not in ('real', 'virtual', 'fake'):
@@ -60,16 +60,7 @@ def _setup(context):
             sigterm_timeout='30', sigkill_timeout='10',    # 로봇 노드가 끝난 뒤 드라이버를 끄고 확인할 시간 (driver_guard)
             on_exit=[LogInfo(msg='두산 드라이버가 꺼짐 → 전체 종료'), EmitEvent(event=Shutdown(reason='driver exited'))]))
 
-    # 2 rosbridge + rosapi: 실행 파일을 직접 띄운다. 예전처럼 rosbridge_websocket_launch.xml을 ExecuteProcess로
-    #   감싸면 respawn이 바깥 ros2 launch만 지켜서, 안쪽 rosbridge_websocket이 죽어도 다시 안 뜨고(rosapi가 살아
-    #   있어 바깥이 안 끝남) 바깥을 죽이면 안쪽이 고아로 9090을 잡았음 (PR #20 ROS PC QA 1-7)
-    out.append(Node(package='rosbridge_server', executable='rosbridge_websocket', name='rosbridge_websocket',
-                    parameters=[{'port': int(a['rosbridge_port'])}], output='screen',
-                    respawn=True, respawn_delay=2.0))
-    out.append(Node(package='rosapi', executable='rosapi_node', name='rosapi', output='screen',
-                    respawn=True, respawn_delay=2.0))
-    if a['rosbridge_port'] != '9090':
-        out.append(LogInfo(msg=f"rosbridge 포트 {a['rosbridge_port']}: hmi/static/js/config.js ROSBRIDGE_URL도 바꿔야 함"))
+    # 2 (12/18) rosbridge·rosapi는 뺐다: 브라우저는 웹 서버 게이트웨이(hmi/ros_gateway.py, WebSocket /ws/robot)와만 말한다
 
     # 3 HMI 서버
     out.append(ExecuteProcess(cmd=['python3', 'server.py'], cwd=str(HMI), name='hmi_server', output='screen',
@@ -123,7 +114,6 @@ def generate_launch_description():
         DeclareLaunchArgument('port', default_value='12345'),
         DeclareLaunchArgument('model', default_value='m0609'),
         DeclareLaunchArgument('domain', default_value='70', description='ROS_DOMAIN_ID (99 = 실제 로봇과 분리 시험)'),
-        DeclareLaunchArgument('rosbridge_port', default_value='9090'),
         DeclareLaunchArgument('kiosk', default_value='',
                               description='true면 브라우저 키오스크(전체 화면). 비우면 mode real은 켬, fake·virtual은 끔'),
         DeclareLaunchArgument('browser', default_value='chromium', description='키오스크 브라우저 실행 파일'),

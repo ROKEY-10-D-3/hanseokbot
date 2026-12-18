@@ -2,7 +2,7 @@
 
 체험 부스 노트북에서 띄우는 웹앱입니다. 관람객이 이름·문구를 고르면 로봇에 보내고,
 구석의 관리자 버튼 → 비밀번호를 넣으면 **PyQt 관리자 창**이 자동으로 뜹니다. 관리(통계·로봇·복구·작업면·문구·기록)는 모두 이 창에서 합니다. 창이 켜져 있어도 문제가 없으면 관람객 화면은 그대로 쓸 수 있고, 로봇 오류·잠금·작업면 보정 중에만 막습니다.
-로봇과는 rosbridge로 통신하며, ROS 빌드와는 따로 실행합니다.
+로봇과는 `server.py` 안의 로봇 게이트웨이(`ros_gateway.py`, 12/18)로 통신합니다. 브라우저는 WebSocket `/ws/robot` 하나만 쓰고, 서버가 rclpy로 로봇 노드에 Action `/hanseokbot/write_job`(없으면 토픽)을 보냅니다. rosbridge·roslib은 더 쓰지 않습니다.
 
 | 무엇 | 어디 | 누가 쓰나 |
 |---|---|---|
@@ -32,11 +32,9 @@ python3 server.py --admin-qt off          # PyQt 앱을 켜지 않음 (로봇 �
 ```
 - `--admin-qt ros`(기본)는 `server.py`를 띄운 파이썬으로 `python3 -m admin_qt --managed`를 실행합니다. 그래서 **server.py를 `source /opt/ros/jazzy/setup.bash && source ~/ws_dsr/install/setup.bash && export ROS_DOMAIN_ID=70` 한 터미널에서** 띄워야 합니다. 안 하면 웹에 "관리자 창이 꺼져 있어요 … rclpy를 불러오지 못함"이 뜹니다. 다른 파이썬(예: venv의 서버 + 시스템 ROS)이면 `--admin-qt-python /usr/bin/python3`. 앱 출력은 `logs/admin_qt_proc.log`.
 - 처음 실행하면 `hanseokbot.db`가 자동으로 생기고 `seed_data.json`의 초기 데이터(추천 문구 8개, K-스타 20명)가 들어갑니다.
-- 실행 환경은 **ROS 2 Jazzy**(Ubuntu 24.04)입니다. 로봇 통신을 위해 rosbridge가 켜져 있어야 합니다:
-  `sudo apt install ros-jazzy-rosbridge-suite` (처음 한 번) → `source /opt/ros/jazzy/setup.bash && source ~/ws_dsr/install/setup.bash && export ROS_DOMAIN_ID=70` → `ros2 launch rosbridge_server rosbridge_websocket_launch.xml`
-  (**ws_dsr도 source해야** 관리자 `정지` 버튼이 두산 정지 서비스를 부를 수 있습니다. 없으면 `No module named 'dsr_msgs2'`)
-- 한 PC에서 rosbridge·서버·브라우저를 모두 실행합니다. 서버 API에는 인증이 없으니 외부(`--host 0.0.0.0`)로 열지 마세요.
-- **로봇 없이 확인**: ROS2가 있으면 `python3 tools/fake_robot.py`, ROS2가 없으면(맥북 등) `python3 tools/mock_rosbridge.py`. 명령·자동 테스트·체크리스트는 **[TESTING.md](TESTING.md)**, 로봇과 합칠 때는 [INTEGRATION.md](INTEGRATION.md).
+- 실행 환경은 **ROS 2 Jazzy**(Ubuntu 24.04)입니다. 12/18부터 rosbridge는 필요 없습니다. `server.py --robot ros|sim|off`(기본 ros): ros는 rclpy로 로봇 노드와 통신하므로 **server.py를 `source /opt/ros/jazzy/setup.bash && source ~/ws_dsr/install/setup.bash && export ROS_DOMAIN_ID=70` 한 터미널에서** 띄웁니다(**ws_dsr도 source해야** 관리자 `정지`가 두산 정지 서비스를 부를 수 있습니다). 연결 상태는 `/api/health`의 `robot_link`.
+- 한 PC에서 서버·브라우저·로봇 노드를 모두 실행합니다. 서버 API에는 인증이 없으니 외부(`--host 0.0.0.0`)로 열지 마세요.
+- **로봇 없이 확인**: ROS2가 없으면(맥북 등) `python3 server.py --robot sim`(서버 안에서 진짜 FSM + 가짜 로봇, 예전 `mock_rosbridge.py --fsm` 자리), ROS2가 있으면 `python3 tools/fake_robot.py` + `python3 server.py`. `tools/mock_rosbridge.py`는 12/18 지웠습니다(대신 `server.py --robot sim`, 고장 흉내는 `POST /api/sim/<키>`). 명령·자동 테스트·체크리스트는 **[TESTING.md](TESTING.md)**, 로봇과 합칠 때는 [INTEGRATION.md](INTEGRATION.md).
 - **영→한 번역(오프라인)**: 부스 PC에서 인터넷 될 때 한 번 `bash tools/setup_translate.sh` (ctranslate2·sentencepiece 설치 + Argos 영→한 모델 약 100 MB를 `models/`에 받음, 커밋 안 함). 그 뒤로는 인터넷 없이 CPU로 번역합니다. 모델이 없으면 번역만 꺼지고 한국어 칸에 직접 쓰면 됩니다. 시험: `python3 translator.py "I love you, Tom" Tom=톰`
 - 관리자 비밀번호: 기본 `admin`. 바꿀 때는 `static/js/config.local.js`(커밋 안 함, 아래 참고)
 - PyQt 로봇 조작 창의 명령 기록은 `hmi/logs/admin_qt.log`(1 MB × 4개 순환), 앱 출력은 `hmi/logs/admin_qt_proc.log`에 남습니다(커밋 안 함, 위치는 `HANSEOKBOT_LOG_DIR`로 변경).
@@ -69,11 +67,11 @@ python3 server.py --admin-qt off          # PyQt 앱을 켜지 않음 (로봇 �
 
 ## 붓 초상화
 
-- 카메라 미리보기는 먹 그림, 「이렇게 그려 드릴게요」는 그 먹 그림을 로봇 획·붓 굵기로 바꾼 것이다(12/17). 둘이 비슷하도록 가장 가는 획(`ros2_ws/config/options.json` `portrait_min_mm`)을 붓 한계 가까이 내린다. 얼굴 맨 바깥선은 한 획으로 잇고 조금 두껍게 하며 미리보기에도 같이 그린다(관리자 창 설정 `portrait_outline`, 굵기는 `portrait/claude/xdog_portrait.py` `FACE_OUTLINE_W`). 붓보다 가는 선은 관리자 창 설정 「붓보다 가는 선도 그리기」(`portrait_thin`)로 정한다. 켬 = 미리보기 굵기 그대로 보내고 확인 화면에도 그대로 보임(종이에서는 끊기거나 더 굵을 수 있음), 끔 = `portrait_min_mm`까지 굵게. 가는 선이 안 닿으면 「그림 가는 선 최소 깊이」(`portrait_depth_min`)로 가는 선만 더 누른다(획 수·이름은 그대로, 확인 화면 굵기에는 안 보임). 미리보기에서 획까지 만들면 한 장에 약 3초라 하지 않는다.
-- 선화 방식 (기본 `ink` = **v22.10**, 12/17): `portrait/claude/xdog_v22_10.py` — v22.9에서 눈동자를 사진에 보이는 홍채 영역만큼 채우고, 안광은 사진에 실제로 있는 밝은 점만 그 자리에 비운다(없으면 안 넣음). 앞머리 사이 눈썹은 미리보기에서도 큰 크기로 찾는다. 되돌리기 `HANSEOK_PORTRAIT=v22.9`. v22.9(`xdog_v22_9.py`)는 v22.8(`xdog_default.py`)에서 눈만 '찍기' 때 큰 사진으로 다시 계산하고, 눈 획은 `EYE_MM`까지 가늘게(`portrait_min_mm`이 더 작으면 그 값), 사진에 보이는 안광은 비워 둔다(미리보기의 눈은 v22.8 그대로). v22.8은 눈·코·입과 바깥 윤곽은 v22(`xdog_portrait.py`)처럼 사진에서 딴 먹 모양(XDoG)이고, 앞머리·이마 경계선·턱선·머릿결을 정리했다(`xdog_v22_8.py`). 머릿결과 앞머리 위쪽은 결 방향을 따라 만든 선이다. 이전 방식은 `HANSEOK_PORTRAIT=v22.8` 또는 `v22`로 서버를 켠다. 카메라 미리보기도 같은 방식이고 그릴 자리만 잘라 종이의 초상화 칸에 보인다(`POST /api/portrait/live`, 저장 안 함. 첫 그림 전에는 로딩, 얼굴이 안 보이면 안내). 모델 `selfie_multiclass_256x256.tflite`가 더 필요하다(루트 README). 그림 획 속도와 가장 가는 획은 `ros2_ws/config/options.json`의 `portrait_speed`·`portrait_min_mm`(관리자 앱에서 고침). 예전 방식은 `HANSEOK_PORTRAIT=hybrid`로 서버를 켠다. 아래 '변환'은 예전 `hybrid` 설명.
+- 카메라 미리보기는 먹 그림, 「이렇게 그려 드릴게요」는 그 먹 그림을 로봇 획·붓 굵기로 바꾼 것이다(12/17). 둘이 비슷하도록 가장 가는 획(`ros2_ws/config/options.json` `portrait_min_mm`)을 붓 한계 가까이 내린다. 얼굴 맨 바깥선은 한 획으로 잇고 조금 두껍게 하며 미리보기에도 같이 그린다(관리자 창 설정 `portrait_outline`, 굵기는 `portrait/xdog_portrait.py` `FACE_OUTLINE_W`). 붓보다 가는 선은 관리자 창 설정 「붓보다 가는 선도 그리기」(`portrait_thin`)로 정한다. 켬 = 미리보기 굵기 그대로 보내고 확인 화면에도 그대로 보임(종이에서는 끊기거나 더 굵을 수 있음), 끔 = `portrait_min_mm`까지 굵게. 가는 선이 안 닿으면 「그림 가는 선 최소 깊이」(`portrait_depth_min`)로 가는 선만 더 누른다(획 수·이름은 그대로, 확인 화면 굵기에는 안 보임). 미리보기에서 획까지 만들면 한 장에 약 3초라 하지 않는다.
+- 선화 방식 (기본 `ink` = **v22.10**, 12/17): `portrait/xdog_v22_10.py` — v22.9에서 눈동자를 사진에 보이는 홍채 영역만큼 채우고, 안광은 사진에 실제로 있는 밝은 점만 그 자리에 비운다(없으면 안 넣음). 앞머리 사이 눈썹은 미리보기에서도 큰 크기로 찾는다. 되돌리기 `HANSEOK_PORTRAIT=v22.9`. v22.9(`xdog_v22_9.py`)는 v22.8(`xdog_default.py`)에서 눈만 '찍기' 때 큰 사진으로 다시 계산하고, 눈 획은 `EYE_MM`까지 가늘게(`portrait_min_mm`이 더 작으면 그 값), 사진에 보이는 안광은 비워 둔다(미리보기의 눈은 v22.8 그대로). v22.8은 눈·코·입과 바깥 윤곽은 v22(`xdog_portrait.py`)처럼 사진에서 딴 먹 모양(XDoG)이고, 앞머리·이마 경계선·턱선·머릿결을 정리했다(`xdog_v22_8.py`). 머릿결과 앞머리 위쪽은 결 방향을 따라 만든 선이다. 이전 방식은 `HANSEOK_PORTRAIT=v22.8` 또는 `v22`로 서버를 켠다. 카메라 미리보기도 같은 방식이고 그릴 자리만 잘라 종이의 초상화 칸에 보인다(`POST /api/portrait/live`, 저장 안 함. 첫 그림 전에는 로딩, 얼굴이 안 보이면 안내). 모델 `selfie_multiclass_256x256.tflite`가 더 필요하다(루트 README). 그림 획 속도와 가장 가는 획은 `ros2_ws/config/options.json`의 `portrait_speed`·`portrait_min_mm`(관리자 앱에서 고침).
 - 그리는 범위(글·사진 페이지 단추, 웹캠·휴대폰 공통): 얼굴만(기본)·어깨까지·옷깃까지 = 턱 아래로 얼굴 폭의 몇 배까지 담을지(`xdog_portrait.py` `REACH`). 사진이 거기서 끝나면 사진 끝까지다. 칸 크기는 같아서 넓게 담을수록 얼굴은 작아진다.
 - 캐릭터·그림: 얼굴을 찾지 않고 그림의 선을 얼굴 모드와 같은 XDoG로 딴다(`xdog_portrait.py` `picture_lines()`, 값 `PIC_XDOG`·`PIC_DOT`, 12/17 어두운 면을 따던 방식에서 바꿈). 눈·코 같은 작은 검은 점은 채우고, 카메라에 들어 보인 사진·휴대폰 화면은 네모 테두리 안만 그린다. 넓은 검은 면은 테두리만 남기고(`FILL_MM`), 거울상으로 뒤집지 않는다. 검은 선이 없는 그림(연한 색·색면만)은 「선을 찾지 못했어요」로 거절한다. 실기로 그려 본 적은 아직 없다(12/17). 웹캠은 카메라 화면 전체를 고정 틀로 쓰고(자르지 않아 크기가 오락가락하지 않음) 최근 3장 다수결로 선 깜빡임을 줄인다. 찍으면 화면에 보인 먹 그림 그대로 획을 만든다(얼굴 모드와 같음). 맨 바깥 윤곽선 두껍게는 먹 그림에서 해서 미리보기에도 보인다(12/17).
-- 변환: `portrait.py`가 `portrait/claude`의 로봇용 '혼합' 선화(`pipeline.py` `Pipeline(video=False)` + `make_strokes('hybrid')`: 눈·눈썹·입·턱은 얼굴 랜드마크, 머리·어깨는 XDoG 선)를 사진 한 장에 돌려 종이 mm 획으로 바꿉니다. CPU만으로 약 1초. 선 굵기는 1 px → 0.5 mm로 붓펜 측정표 범위(0.52~2.0 mm)에 맞춥니다.
+- 변환: `portrait.py`가 `portrait/`의 선화(기본 `xdog_v22_10.py`, 위 줄)를 사진 한 장에 돌려 종이 mm 획으로 바꿉니다. (12/16 이전 '혼합' 방식 hybrid는 12/18 지움) CPU만으로 약 1초. 선 굵기는 1 px → 0.5 mm로 붓펜 측정표 범위(0.52~2.0 mm)에 맞춥니다.
 - 준비(선택, 처음 한 번): [docs/SETUP.md](../docs/SETUP.md)의 붓 초상화 항목을 그대로 따릅니다(mediapipe는 `--no-deps`로, numpy 1.26.4를 지켜야 ROS·PyQt가 안 깨짐. 모델 파일 위치도 거기). QR은 python `qrcode`가 없어도 브라우저가 그림. 없으면 서버 시작 때 `붓 초상화: 쓸 수 없음 — 이유`가 나오고 화면은 찍기 버튼을 막습니다.
 - 휴대폰 업로드: `server.py`가 업로드 전용 서버를 `0.0.0.0:8001`에 같이 띄웁니다(경로 `/p/<키>` GET·POST 둘뿐). 주소는 늘 같아서 휴대폰 페이지를 한 번 열어 두면 계속 보낼 수 있고(12/17), 키오스크가 사진을 기다릴 때만 받습니다. 키는 `hmi/.upload_key`(커밋 안 함)이고, 지우고 서버를 다시 켜면 주소가 바뀝니다. DB·관리자 API는 그대로 127.0.0.1에만 있습니다. 휴대폰과 PC가 같은 와이파이여야 하고, 방화벽이 8001을 막으면 `sudo ufw allow 8001/tcp`. QR 주소가 틀리면 `HANSEOKBOT_LAN_HOST=192.168.x.x python3 server.py`. 쓰지 않으려면 `--no-upload`(웹캠만).
 - 웹캠: 브라우저가 `http://localhost`에서 카메라 권한을 한 번 묻습니다(허용). 카메라가 없으면 화면이 QR만 안내합니다.
@@ -86,11 +84,12 @@ python3 server.py --admin-qt off          # PyQt 앱을 켜지 않음 (로봇 �
 hmi/
 ├─ README.md            이 문서 (실행·구조)
 ├─ INTEGRATION.md       ROS2 통합 가이드 (토픽·바꿀 값·체크리스트·문제 해결)
-├─ TESTING.md           로봇 없이 테스트하는 법 (가짜 rosbridge·가짜 로봇·자동 테스트·체크리스트)
+├─ TESTING.md           로봇 없이 테스트하는 법 (server.py --robot sim·가짜 로봇·자동 테스트·체크리스트)
 ├─ requirements.txt
-├─ server.py            FastAPI: 화면 파일 제공 + REST API (python server.py)
+├─ server.py            FastAPI: 화면 파일 제공 + REST API + /ws/robot (python server.py --robot ros|sim|off)
+├─ ros_gateway.py       로봇 게이트웨이 (12/18): 브라우저 ↔ rclpy 노드 hmi_gateway ↔ 로봇 노드 (Action write_job, 없으면 토픽)
 ├─ db.py                SQLite 테이블 생성·초기 데이터·쿼리
-├─ portrait.py          붓 초상화: 사진 → 획(종이 mm) + 글 배치 (portrait/claude 혼합 선화)
+├─ portrait.py          붓 초상화: 사진 → 획(종이 mm) + 글 배치 (portrait/ 선화)
 ├─ portrait_api.py      붓 초상화: 세션·QR·웹캠 사진 API + 휴대폰 업로드 서버(:8001)
 ├─ translator.py        영→한 오프라인 번역 (Argos 모델 + ctranslate2, 이름은 소리대로) → /api/translate
 ├─ models/              번역 모델 (tools/setup_translate.sh가 받음, 커밋 안 함)
@@ -102,20 +101,18 @@ hmi/
 │  └─ tests/            pytest (ROS 없이, QT_QPA_PLATFORM=offscreen)
 ├─ tests/               pytest: 웹 paper.js 배치 = 로봇 paper_layout.py 배치 (node 필요)
 ├─ tools/
-│  ├─ fake_robot.py     가짜 로봇 노드 (rclpy) — 실제 ROS2 + rosbridge로 확인. 관리자 명령·busy·가짜 정지 서비스(-p stop_service:=true)
-│  └─ mock_rosbridge.py 가짜 rosbridge + 가짜 로봇 — ROS2 없이 확인 (관리자 명령·정지 서비스 응답 포함)
+│  ├─ fake_robot.py     가짜 로봇 노드 (rclpy) — 실제 ROS2 토픽으로 확인(server.py --robot ros와 같이). 관리자 명령·busy·가짜 정지 서비스(-p stop_service:=true)
 └─ static/              브라우저가 받는 파일
    ├─ index.html        화면 틀 (모든 화면·모달)
    ├─ available_chars.json  로봇이 쓸 수 있는 글자 (생성 파일, 위 '쓸 수 없는 글자 막기')
    ├─ blocked_chars.json    검사기 오류라 막는 글자 + 검토 글자 (생성 파일)
    ├─ css/  base.css (공통·색·글꼴) / user.css (관람객) / admin.css (관리자)
-   ├─ vendor/roslib.min.js   roslibjs 1.4.1 사본 (CDN이 안 될 때 자동 사용, BSD-2)
    └─ js/
-      ├─ config.js      ★ 설정값 모음 (토픽명·주소·종이/칸 크기·X·비밀번호·타임아웃)
+      ├─ config.js      ★ 설정값 모음 (GATEWAY_URL·종이/칸 크기·X·비밀번호·타임아웃. 통신 이름은 ros2_ws/tools/hmi_topics.py)
       ├─ ui.js          공통 도우미 (화선지 그리기 호출, 토스트, 확인 창, 화면 비율)
       ├─ paper.js       A5 종이 미리보기 (mm 단위 SVG, 로봇 write_text.py와 같은 칸 배치·최대 칸 수)
       ├─ api.js         서버 REST 호출, 서버 꺼짐 감지
-      ├─ ros.js         rosbridge 연결·5초 재연결·토픽 송수신
+      ├─ ros.js         서버 게이트웨이 /ws/robot 연결·5초 재연결·작업 보내기·상태 받기 (12/18 전 rosbridge)
       ├─ hangul.js      영→한 변환, 로마자 발음, 입력 검사 (쓸 수 있는 글자·막을 글자·최대 칸)
       ├─ name_dict.js   영어 이름 예외 사전 (Stephen → 스티븐 …)
       ├─ lock.js        점검 잠금 + 관리자 비밀번호 창
@@ -137,6 +134,8 @@ hmi/
 - ①②는 **채택안이 바뀔 때마다 두 스크립트를 같이 다시 실행**합니다(손으로 고치지 않음). 글자 데이터가 고쳐져 검사기 오류가 없어지면 ②에서 자동으로 빠집니다.
 - ②의 파일에는 막지 않는 **검토 글자**(사람이 그림으로 봐야 하는 글자)도 `review`에 이유와 함께 적혀 있습니다. 육안 확인 뒤 문제가 있으면 ③으로 막으세요.
 - PyQt `예외 글자` 표에는 ③만 보입니다. ①②로 막힌 글자는 표에 없고 거기서 지울 수도 없습니다.
+- **금지어 (12/18)**: `static/banned_words.json`의 `words`. 띄어쓰기로 나눈 **낱말이 똑같을 때만** 막습니다(「시발점」처럼 낱말 안에 든 것은 통과). 시연용으로 「바보」 하나만 들어 있고, 실제 목록은 팀이 정해 추가합니다. 화면은 「쓸 수 없는 낱말이 있어요」로 막습니다.
+- **관리자 저장 검사 (12/18)**: PyQt에서 추천 문구·K-스타 이름을 저장할 때 서버가 ①②③ + 최대 칸 수 + 금지어를 같은 기준으로 봅니다. 걸리면 「저장하지 않았습니다 — 이유」가 뜹니다. 채택안·예외·금지어가 바뀐 뒤 이미 저장된 문구는 `GET /api/content/check`로 확인합니다(서버를 켤 때 로그에도 `[content]`로 나옴).
 - 파일을 못 읽으면(없음·깨짐) 그 검사만 건너뜁니다. 이때는 로봇 노드가 `write_done(false)`로 거절해야 합니다.
 - PyQt `콘텐츠`에서 쓸 수 없는 글자가 든 문구·K-스타를 저장하면 저장은 되고 경고가 뜹니다.
 

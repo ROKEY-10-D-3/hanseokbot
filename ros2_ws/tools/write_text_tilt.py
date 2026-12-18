@@ -2,9 +2,9 @@
 
 2026-12-15: write_text.py를 이 파일로 합침 (본체). write_text.py는 같은 모듈을 가리키는 호환용 별칭.
 
-붓펜은 기본으로 기울여 깊게 잡은 상태 (2026-12-15, robot.yaml tilt_grip, pen_station.py pick과 같은 자세): 모든 이동을
+붓펜은 늘 기울여 깊게 잡은 상태 (2026-12-15 기본, 12/18 유일한 방식, robot.yaml tilt_grip, pen_station.py pick과 같은 자세): 모든 이동을
 그 자세(A 90, B 180 − 30, C 90)로 하고, 붓펜은 수직 그대로라 붓 끝 높이 계산은 같으며 손끝 아래 붓펜 길이만 짧다
-(calibrate.py pen --touch를 기울여 잡은 채로 잰 값, 없으면 잡는 z − 거치대 붓 끝 계산값 + 경고). --vertical = 예전 수직 잡기.
+(calibrate.py pen --touch를 기울여 잡은 채로 잰 값, 없으면 잡는 z − 거치대 붓 끝 계산값 + 경고).
 세로획 끝처리 --end needle(D1 현침, 12/15부터 기본)/hold(D2 수로, 12/14~12/15 기본)/off, 역입 --reverse-mm(서예식 굵기 맞춤 기본).
 
 
@@ -475,7 +475,7 @@ def vertical_stroke(st, ws, min_len=5.0, ratio=2.5, straight=0.85):
 
 
 def needle_end(st, offset, taper):
-    """세로획 끝처리 D1 현침 (write_text_vtest.py와 같음): over the last `taper` mm (at most half the stroke) the depth
+    """세로획 끝처리 D1 현침 (12/14 세로획 시험 write_text_vtest.py에서 고름, 그 파일은 12/18 지움): over the last `taper` mm (at most half the stroke) the depth
     falls in a straight line from its value there to 0 at the end; the brush keeps moving while it lifts slowly
     (the font's own tail is about 5 mm). Normal exit (ahead of the end). 12/14 '사' test (vertical grip): the
     hooked tail stayed — tried again here with the tilted, deeper grip. z follows the press change."""
@@ -766,8 +766,8 @@ def main():
                     help='글자 배치: center = 가운데 정렬(기본, paper_layout.py, 어절 단위 줄바꿈·줄 안 띄어쓰기 반 칸), '
                          'top_left = 예전 방식(왼쪽 위 칸부터, --row·--col)')
     ap.add_argument('--hover-mm', type=float, default=None, metavar='MM',
-                    help='모든 점(획·진입·이탈·표식·길들이기)을 MM 위로 올려 씀. 기본: 기울여 잡기면 robot.yaml tilt_grip.hover_mm '
-                         '(0.6: 기울여 잡은 붓펜 길이·0점을 아직 안 재서 깊게 눌림, 12/15), --vertical이면 0. '
+                    help='모든 점(획·진입·이탈·표식·길들이기)을 MM 위로 올려 씀. 기본 robot.yaml tilt_grip.hover_mm '
+                         '(12/15 0.6 → 지금 0: 그 높이를 pen_zero에 넣음). '
                          '0 = 올리지 않음, 30 = 허공 시험 (종이에 안 닿음)')
     ap.add_argument('--row', type=int, default=1, help='시작 줄 (1부터, --align top_left에서만)')
     ap.add_argument('--col', type=int, default=1, help='시작 칸 (1부터, --align top_left에서만)')
@@ -897,9 +897,6 @@ def main():
     ap.add_argument('--steps-settle', type=float, default=0.5, metavar='S', help='--force-steps 멈춘 뒤 읽기 전 기다림 [s] (기본 0.5)')
     ap.add_argument('--glyphs', help='글자 데이터 파일 (기본 glyph_data 채택안)')
     ap.add_argument('--plan', action='store_true', help='로봇을 움직이지 않고 배치·획만 출력')
-    ap.add_argument('--vertical', action='store_true',
-                    help='예전 수직 잡기로 씀 (자세 robot.orientation, 붓펜 길이 pen.length_mm). 기본은 기울여 깊게 잡기 '
-                         '(robot.yaml tilt_grip, pen_station.py pick과 같아야 함)')
     ap.add_argument('--tilt', type=float, default=None,
                     help='그리퍼 기울기 [deg, 0~45] (기본 robot.yaml tilt_grip.tilt_deg = 30): 자세 A 90, B 180 − tilt, C 90')
     ap.add_argument('--grip-z', type=float, default=None,
@@ -927,16 +924,16 @@ def main():
         raise SystemExit('붓펜 길이 없음: calibrate.py pen --length <그리퍼 손끝→붓 끝 mm> → zero')
     if ws['pen_zero'].get('stale'):
         print('경고: pen_zero가 붓펜 길이·작업면 변경 뒤 다시 재지 않은 값입니다 (calibrate.py zero 권장)')
-    # 붓펜 잡는 방식 (기본 = 기울여 깊게 잡기, 2026-12-15): 자세와 손끝 아래 붓펜 길이만 바뀜 (workspace.json은 그대로)
+    # 붓펜 잡는 방식 = 기울여 깊게 잡기 (robot.yaml tilt_grip): 자세와 손끝 아래 붓펜 길이 (workspace.json은 그대로)
     try:
-        ws, grip, a.pen_len, msgs = W.setup_grip(ws, cfg, a.vertical, a.tilt, a.grip_z, a.pen_length_mm)
+        ws, grip, a.pen_len, msgs = W.setup_grip(ws, cfg, a.tilt, a.grip_z, a.pen_length_mm)
     except ValueError as e:
         raise SystemExit(str(e))
     a.ori, a.tilt, a.grip_mode = grip['ori'], grip['tilt'], grip['mode']
     for m_ in msgs:
         print(m_)
-    if a.hover_mm is None:                                 # 12/15: 기울여 잡기 기본 0.6 mm 위 (사용자 결정)
-        a.hover_mm = float((cfg.get('tilt_grip') or {}).get('hover_mm', 0.0)) if a.grip_mode != 'vertical' else 0.0
+    if a.hover_mm is None:                                 # 기본 robot.yaml tilt_grip.hover_mm (지금 0)
+        a.hover_mm = float((cfg.get('tilt_grip') or {}).get('hover_mm', 0.0))
         if a.hover_mm:
             print(f'기본 hover {a.hover_mm:g} mm (robot.yaml tilt_grip.hover_mm, 안 올리려면 --hover-mm 0)')
     pz = ws['pen_zero']

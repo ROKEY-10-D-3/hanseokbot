@@ -227,7 +227,7 @@ def test_unlock_waits_for_the_same_things_as_the_web(win, monkeypatch):
     assert wait(2, lambda: win.robot_state == "idle") and r.unlock_blocker() == ""
     monkeypatch.setattr(win, "sim", False)
     monkeypatch.setattr(win, "server_ports", lambda: (True, False))
-    assert "rosbridge" in r.unlock_blocker()
+    assert "게이트웨이" in r.unlock_blocker()
     monkeypatch.setattr(win, "server_ports", lambda: (True, True))
     assert r.unlock_blocker() == ""
     win.link.beat.stop()

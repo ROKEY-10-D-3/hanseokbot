@@ -66,9 +66,15 @@ HS.screens.admin = (function () {
     $('#adTitle').textContent = v.title;
     $('#adSub').textContent = v.sub;
     $('#adLock').hidden = !s.locked;                    // 처음 잠긴 이유: 닫으면 이 잠금이 풀린다
-    $('#adLock').textContent = s.locked ? `화면이 잠긴 이유: ${HS.lock.explain(s.reason, s.detail).why}${s.since ? ` (${s.since})` : ''}` : '';
-    // 창이 켜져 있으면 막는 이유만 한 줄, 창이 없으면 할 일까지
-    $('#adWhy').innerHTML = blk.map((x) => `<li><b>${esc(x.what)}</b>${v.list ? `<br>→ ${esc(x.todo)}` : ''}</li>`).join('');
+    // 잠긴 이유 한 줄 + 시각은 다음 줄에 작게 (12/18: 날짜가 줄 중간에서 끊기던 것)
+    const since = s.since ? String(s.since).split(' ').pop() : '';
+    $('#adLock').innerHTML = s.locked
+      ? `화면이 잠긴 이유: ${esc(HS.lock.explain(s.reason, s.detail).why)}${since ? `<span class="since">${esc(since)}부터</span>` : ''}` : '';
+    // 창이 켜져 있으면 막는 이유만 한 줄, 창이 없으면 할 일까지.
+    // 로봇 오류가 이미 '잠긴 이유'로 보이면 같은 말을 되풀이하지 않고 할 일만 (12/18 사용자 요청)
+    $('#adWhy').innerHTML = blk.map((x) => (s.locked && x.kind === 'robot_error')
+      ? `<li><b>할 일</b> → ${esc(x.todo)}${x.code ? ` <span class="code">${esc(x.code)}</span>` : ''}</li>`
+      : `<li><b>${esc(x.what)}</b>${v.list ? `<br>→ ${esc(x.todo)}` : ''}</li>`).join('');
     $('#adWhy').hidden = !blk.length || opening || !qt;
     $('#adOpen').hidden = !v.open;
     $('#adExit').hidden = !v.exit;

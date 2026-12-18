@@ -242,6 +242,13 @@ def main():
     ws = W.load(CONFIG / 'workspace.json')
     if not ws.get('workspace') or not ws.get('pen_zero') or (ws.get('pen') or {}).get('length_mm') is None:
         raise SystemExit('workspace.json에 workspace/pen/pen_zero가 없음: calibrate.py workspace → pen → zero 먼저')
+    # 기울여 잡은 붓펜 길이·자세로 계산 (12/18 실기: 빠져 있어서 예전 수직 잡기로 움직임)
+    try:
+        ws, grip, _length, msgs = W.setup_grip(ws, cfg)
+    except ValueError as e:
+        raise SystemExit(str(e))
+    for m in msgs:
+        print(m)
     job = json.loads(Path(a.job).read_text(encoding='utf-8'))
     try:
         steps = plan(job, ws, cfg, depth_min=a.depth_min, depth_max=a.depth_max, resample=a.resample)
@@ -258,7 +265,7 @@ def main():
     if a.plan:
         return
     from dsr_robot import Robot
-    r = Robot(cfg['robot'], 'hanseokbot_portrait', tcps=cfg.get('tcps'))
+    r = Robot({**cfg['robot'], 'orientation': grip['ori']}, 'hanseokbot_portrait', tcps=cfg.get('tcps'))
     try:
         r.home()
         import options_lib

@@ -333,15 +333,17 @@ class HanseokFSM:
             if kind is None and st == State.IDLE:
                 self._busy_kind = 'text'
                 self._jobs.put(_Job('text', text=text))
-                return
+                return True                 # 받음 (서비스·Action이 이 값으로 자기 주문인지 안다, 12/18)
         if st == State.MAINT or kind == 'admin':
             self.out.log(f'관리자 동작 중 쓰기 거절: {text!r}')     # 거절 규칙 3 (QA P1)
-            return self._reject('관리자 동작 중')
+            self._reject('관리자 동작 중')
+            return False
         if st in WRITING_STATES or kind == 'text':
             self.out.log(f'쓰는 중 새 주문 무시: {text!r}')          # E10: 화면은 write_done 전에 다시 안 보냄
-            return
+            return False
         self.out.log(f'{st.value}에서 쓰기 거절: {text!r}')
         self._reject(f'{st.value} 상태')
+        return False
 
     def submit_portrait(self, job):
         """붓 초상화 (12/15, /hanseokbot/draw_portrait). 받는 규칙은 글씨와 같다 (한 번에 하나, 관리자 동작 중 거절)."""
@@ -351,15 +353,17 @@ class HanseokFSM:
             if kind is None and st == State.IDLE:
                 self._busy_kind = 'text'
                 self._jobs.put(_Job('portrait', text=name, job=job))
-                return
+                return True                 # 받음 (서비스·Action이 이 값으로 자기 주문인지 안다, 12/18)
         if st == State.MAINT or kind == 'admin':
             self.out.log(f'관리자 동작 중 초상화 거절: {name!r}')
-            return self._reject('관리자 동작 중')
+            self._reject('관리자 동작 중')
+            return False
         if st in WRITING_STATES or kind == 'text':
             self.out.log(f'쓰는 중 새 초상화 무시: {name!r}')
-            return
+            return False
         self.out.log(f'{st.value}에서 초상화 거절: {name!r}')
         self._reject(f'{st.value} 상태')
+        return False
 
     def submit_admin(self, cid, cmd: str):
         if cmd == 'stop':

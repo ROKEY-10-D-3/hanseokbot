@@ -3,7 +3,7 @@
 fake_robot.py — 실제 ROS2 환경에서 로봇 대신 토픽을 주고받는 '가짜 로봇 노드' (rclpy)
 
 언제 쓰나
-  - ROS2 + rosbridge는 있는데 로봇(M0609)이 없을 때, 화면 ↔ ROS2 연결을 끝까지 확인
+  - ROS2는 있는데 로봇(M0609)이 없을 때, 화면 ↔ ROS2 연결을 끝까지 확인 (12/18부터 rosbridge 필요 없음: server.py 게이트웨이)
   - 로봇 팀은 이 파일을 '화면이 기대하는 토픽 동작의 예시'로 보면 된다 (INTEGRATION.md 참고)
 
 하는 일
@@ -17,11 +17,10 @@ fake_robot.py — 실제 ROS2 환경에서 로봇 대신 토픽을 주고받는 
   - 터미널 명령으로 이상 상황 흉내 (입력 후 Enter)
       p 붓펜 낙하 / e 로봇 오류 / f 쓰기 실패 / s 무응답 켜기·끄기 / i 정상화 / q 종료
 
-실행 (ROS 2 Jazzy, 터미널 3개. 각 터미널에서 먼저
+실행 (ROS 2 Jazzy, 터미널 2개. 각 터미널에서 먼저
       source /opt/ros/jazzy/setup.bash && export ROS_DOMAIN_ID=70   ← 팀 공통 도메인. 다르면 토픽이 안 보임)
-  1) ros2 launch rosbridge_server rosbridge_websocket_launch.xml
-  2) cd hmi && python3 server.py
-  3) cd hmi && python3 tools/fake_robot.py            # 글자당 1.5초
+  1) cd hmi && python3 server.py --robot ros       # 게이트웨이가 rclpy로 토픽을 주고받음 (기본 ros)
+  2) cd hmi && python3 tools/fake_robot.py            # 글자당 1.5초
      python3 tools/fake_robot.py --ros-args -p char_sec:=0.5
 """
 import json
@@ -32,17 +31,22 @@ import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Bool, Int32, String
 
-# 토픽 이름 (/hanseokbot/ 아래, 2026-12-14 확정) — static/js/config.js TOPICS, ros2_ws/tools/hmi_topics.py와 같아야 한다.
-T_WRITE_TEXT = "/hanseokbot/write_text"
-T_PORTRAIT = "/hanseokbot/draw_portrait"     # 붓 초상화 작업 (JSON: id, name, total, job)
-T_PROGRESS = "/hanseokbot/write_progress"
-T_DONE = "/hanseokbot/write_done"
-T_PEN = "/hanseokbot/pen_dropped"
-T_STATUS = "/hanseokbot/robot_status"
-T_ADMIN_CMD = "/hanseokbot/admin_cmd"
-T_ADMIN_RESULT = "/hanseokbot/admin_result"
-T_REJECTED = "/hanseokbot/write_rejected"   # 움직이기 전 거절 (화면은 잠그지 않음)
-SRV_STOP = "/dsr01/dsr_controller2/motion/move_stop"       # 두산 드라이버 정지 서비스 (config.js STOP_SERVICE)
+import sys as _sys
+from pathlib import Path as _Path
+
+_sys.path.insert(0, str(_Path(__file__).resolve().parents[2] / "ros2_ws" / "tools"))
+import hmi_topics as _T  # noqa: E402  이름은 여기 한 곳에서 (12/18)
+
+T_WRITE_TEXT = _T.name("write_text")
+T_PORTRAIT = _T.name("draw_portrait")
+T_PROGRESS = _T.name("write_progress")
+T_DONE = _T.name("write_done")
+T_PEN = _T.name("pen_dropped")
+T_STATUS = _T.name("robot_status")
+T_ADMIN_CMD = _T.name("admin_cmd")
+T_ADMIN_RESULT = _T.name("admin_result")
+T_REJECTED = _T.name("write_rejected")
+SRV_STOP = _T.SRV_STOP                # 두산 드라이버 정지 서비스
 ADMIN_SEC = {"home": 3.0, "lift": 1.5, "pen_pick": 6.0, "pen_place": 6.0, "grip_open": 1.0, "grip_close": 1.0}
 
 

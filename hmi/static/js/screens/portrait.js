@@ -388,6 +388,13 @@ HS.screens.portrait = (function () {
       $('#ptName').addEventListener('input', onNameInput);
       $('#ptNameKo').addEventListener('input', renderName);
       $('#ptShoot').addEventListener('click', shoot);
+      // Enter = 찍기 (12/18 사용자 요청). 사진 단계에서만, 한글 조합 중·누르고 있기·잠금·관리자 가림 중에는 안 함
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' || e.isComposing || e.repeat || !inside || step !== 'photo') return;
+        if (HS.lock.isLocked() || HS.app.mode() === 'admin') return;
+        e.preventDefault();
+        shoot();                                            // 단추가 꺼져 있으면(카메라·이름 확인 전) shoot()이 그냥 돌아감
+      });
       $$('#ptScope button').forEach((b) => b.addEventListener('click', () => pickScope(b.dataset.scope)));
       $('#ptRetake').addEventListener('click', openPhoto);
       $('#ptDraw').addEventListener('click', draw);

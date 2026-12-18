@@ -12,7 +12,7 @@
  */
 window.HS = window.HS || {};
 HS.screens = HS.screens || {};
-HS.data = { phrases: [], stars: [], exceptions: [], available: null, blocked: [] };   // DB에서 받아 둔 목록 (문구 관리 저장 시 새로 받음)
+HS.data = { phrases: [], stars: [], exceptions: [], available: null, blocked: [], banned: [] };   // DB에서 받아 둔 목록 (문구 관리 저장 시 새로 받음)
 // available: 로봇이 쓸 수 있는 글자 Set (static/available_chars.json, glyph_data/scripts/export_available_chars.py가 만듦)
 // blocked:   글자 데이터는 있지만 검사기 오류인 글자 (static/blocked_chars.json, glyph_data/scripts/export_blocked_chars.py가 만듦)
 // exceptions = 관리자가 DB에 넣은 예외 글자 + blocked (입력 검사에서 같은 '아직 쓸 수 없는 글자'로 막음)
@@ -59,6 +59,7 @@ HS.app = (function () {
       HS.data.dbExceptions = ex.map((e) => e.ch);
     } catch (e) { console.warn('[app] 데이터 불러오기 실패', e); }
     await loadAvailable();
+    await loadBanned();
     await loadBlocked();
     // 입력 검사는 HS.data.exceptions 하나만 보므로 관리자 예외(DB)와 검사기 오류 글자(파일)를 합쳐 둔다.
     // 관리자 '문구 관리 > 예외 글자' 표는 DB만 보여 주므로, 파일에서 온 글자는 거기 안 보인다(지울 수도 없음).
@@ -84,6 +85,16 @@ HS.app = (function () {
    * 글자 데이터는 있지만 자동 검사기가 '오류'로 본 글자(획 수·방향이 틀림)를 받는다 → 입력에서 막음.
    * '검토' 글자(파일의 review)는 막지 않는다. 못 받으면 막지 않고 넘어간다(관리자 예외만 적용).
    */
+  async function loadBanned() {      // 금지어 (static/banned_words.json, 서버 저장 검사와 같은 파일)
+    try {
+      const res = await fetch('banned_words.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error(res.status);
+      HS.data.banned = [...(await res.json()).words];
+    } catch (e) {
+      console.warn('[app] banned_words.json을 불러오지 못했습니다. 금지어 검사를 건너뜁니다.', e);
+    }
+  }
+
   async function loadBlocked() {
     try {
       const res = await fetch('blocked_chars.json', { cache: 'no-store' });
@@ -163,8 +174,8 @@ HS.app = (function () {
     const out = [];
     const ros = HS.ros.state();
     if (C().REQUIRE_ROS && ros !== 'connected') {
-      out.push({ what: '로봇 통신(rosbridge)이 연결되지 않았어요',
-        todo: 'rosbridge·로봇 노드가 켜져 있는지 확인하세요 (5초마다 다시 연결을 시도해요)' });
+      out.push({ what: '로봇 통신(웹 서버 게이트웨이)이 연결되지 않았어요',
+        todo: '웹 서버(server.py)·로봇 노드가 켜져 있는지 확인하세요 (5초마다 다시 연결을 시도해요)' });
       return out;   // 연결이 없으면 아래 로봇 상태는 믿을 수 없음
     }
     if (HS.writing.busy() || HS.ros.robotStatus() === 'writing') {
@@ -173,8 +184,8 @@ HS.app = (function () {
     const rs = HS.ros.robotStatus();
     const err = (HS.ros.lastDetail() || {}).error;
     if (rs === 'error') {
-      out.push({ what: `로봇 노드가 오류 상태예요${err ? ` — ${err}` : ''}`,
-        todo: /^E(3|11)\b/.test(err || '') ? `관리자 창의 '운영' 화면: 로봇 다시 연결 → 홈 이동`
+      out.push({ what: `로봇 노드가 오류 상태예요${err ? ` — ${err}` : ''}`, kind: 'robot_error', code: (err || '').split(' ')[0],
+        todo: /^E(3|11)\b/.test(err || '') ? `랜선을 확인하고 관리자 창의 '운영' 화면: 로봇 다시 연결 → (서보가 꺼졌으면) 서보 켜기 → 홈 이동`
           : /^E19\b/.test(err || '') ? `펜던트 조작이 끝났으면 관리자 창의 '운영' 화면: 제어권 가져오기 → 홈 이동`
           : /^E16\b/.test(err || '') ? `눌린 비상정지 버튼을 직접 푼 뒤 관리자 창의 '운영' 화면: 서보 켜기 → 홈 이동`
           : /^E4\b/.test(err || '') ? `닿은 것을 치우고 관리자 창의 '운영' 화면: 켜져 있는 해제 버튼 → 위로 올리기 → 홈 이동`
@@ -250,7 +261,8 @@ HS.app = (function () {
     else if (count >= X * C().PEN_WARN_RATIO) dot.classList.add('warn');
   }
 
-  /** 키보드 단축키는 없다 (12/17 사용자: 조작은 마우스·터치로만). Enter·Esc가 단추를 누르지 않게 막고, 입력 칸 글쓰기만 둔다 */
+  /** 키보드 단축키는 없다 (12/17 사용자: 조작은 마우스·터치로만). Enter·Esc가 단추를 누르지 않게 막고, 입력 칸 글쓰기만 둔다.
+   *  예외: 비밀번호 칸(톱니 창·잠금 창)의 Enter = 확인(lock.js, 12/18), 초상화 사진 단계의 Enter = 찍기(screens/portrait.js, 12/18) */
   function onKey(e) {
     resetIdle();
     const onButton = e.target.closest && e.target.closest('button');
@@ -281,7 +293,7 @@ HS.app = (function () {
   /** ROS 이벤트 중 잠금과 관련된 것 연결 (진행률·완료는 writing.js가 처리) */
   function wireRos() {
     HS.ros.on('status', (s) => {
-      if (s === 'disconnected' && C().REQUIRE_ROS && HS.ros.everConnected()) lockNetwork('rosbridge 연결 끊김');
+      if (s === 'disconnected' && C().REQUIRE_ROS && HS.ros.everConnected()) lockNetwork('rosbridge 연결 끊김')   // 문구는 잠금 자동 해제 규칙(lock.js AUTO_DETAILS)과 같아야 함. 12/18부터 통로는 웹 서버 게이트웨이;
       idleSince = null;
       HS.screens.admin.onRosStatus();
     });
