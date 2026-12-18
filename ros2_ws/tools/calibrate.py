@@ -610,14 +610,13 @@ def cmd_pen_check(ws, cfg, a):
     per_row = int((w['size_mm'][0] - 2 * m) // z['pitch_mm']) + 1
     if len(offs) > per_row:
         raise SystemExit(f'선 {len(offs)}개가 한 줄({per_row}칸)에 안 들어감 → --range를 좁히거나 --step을 키우세요')
-    slots = W.zero_slots(w['size_mm'], m, z['pitch_mm'], z['line_mm'], len(offs))
     tmp = {**wsg, 'pen_zero': None}
     print(f'붓펜 교체 점검: 지금 0점 {cur:+.2f} mm. ① 1줄 {lo:+.1f} → {hi:+.1f} mm, {len(offs)}줄 (왼쪽 → 오른쪽)')
     picked = False if a.plan or getattr(a, 'skip_grip_check', False) else ensure_holding_pen(cfg, a)
     robot = None if a.plan else connect(cfg, g['ori'])
-    try:
-        if robot:
-            robot.home()
+    def ladder(offs, row):
+        """짧은 세로선 한 줄 (row번째 줄, 왼쪽 → 오른쪽). → 그은 offset들"""
+        slots = W.zero_slots(w['size_mm'], m, z['pitch_mm'], z['line_mm'], len(offs), start=row * per_row)
         drawn = []
         for off, (_r, col, u, v_top) in zip(offs, slots):
             (x0, y0), (x1, y1) = W.paper_to_base(ws, u, v_top), W.paper_to_base(ws, u, v_top - z['line_mm'])
@@ -637,18 +636,31 @@ def cmd_pen_check(ws, cfg, a):
             drawn.append(off)
         if robot:
             robot.home()
+        return drawn
+
+    try:
+        drawn = ladder(offs, 0)
         if a.plan:
             return False
+        row = 1
         print(f'{len(drawn)}줄 그음. 종이에서 먹이 처음 묻은 줄을 찾으세요 (왼쪽부터 {drawn[0]:+.1f}, 0.1 mm씩 깊어짐).')
+        print('하나도 안 묻었으면 비워 두세요 → 더 깊게 한 줄 더 긋습니다.')
         v = input('먹이 처음 묻은 줄의 0점(mm) 값 입력: ').strip()
+        if not v and drawn and drawn[-1] < z['end_mm'] - 1e-9:
+            lo2 = round(drawn[-1] + 0.1, 1)
+            offs2 = W.zero_offsets(lo2, round(min(lo2 + 0.1 * (per_row - 1), z['end_mm']), 1), 0.1)
+            print(f'② 더 깊게: 2줄 {offs2[0]:+.1f} → {offs2[-1]:+.1f} mm, {len(offs2)}줄')
+            drawn = ladder(offs2, 1)
+            row = 2
+            v = input('2줄에서 먹이 처음 묻은 줄의 0점(mm) 값 입력: ').strip()
         if not v:
-            print('입력 없음 → 0점 그대로, 굵기 확인도 하지 않음. 끝까지 안 묻었으면 붓펜 길이(calibrate.py pen --touch)부터')
+            print(f"입력 없음 → 0점 그대로. +{z['end_mm']:g} mm까지 안 묻었으면 붓펜 길이(calibrate.py pen --touch)부터 다시 재세요")
             return False
         zero = float(v)
         save_zero(ws, cfg, zero, length, g['mode'])
         # ② 굵기 확인 가로선 (2줄 왼쪽)
         depth = lut_depth(rows, PEN_CHECK_WIDTH_MM)
-        v2 = h_v = w['size_mm'][1] - m - (z['line_mm'] + 10)          # 2줄 높이 (zero_slots와 같은 줄 간격)
+        v2 = h_v = w['size_mm'][1] - m - row * (z['line_mm'] + 10)    # 사다리 다음 줄 (zero_slots와 같은 줄 간격)
         u0, u1 = m, m + PEN_CHECK_LINE_MM
         new = {**wsg, 'pen_zero': ws['pen_zero']}
         (x0, y0), (x1, y1) = W.paper_to_base(ws, u0, v2), W.paper_to_base(ws, u1, h_v)

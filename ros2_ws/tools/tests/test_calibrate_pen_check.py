@@ -55,3 +55,36 @@ def test_unreadable_width_follows_record_and_unknown_stops():
     with pytest.raises(SystemExit):                          # 붓펜이 아닌 폭
         C.ensure_holding_pen(CFG, A(), read=lambda c: 20.0, run=run_rec(calls))
     assert calls == []
+
+
+def test_no_ink_draws_deeper_second_row(monkeypatch, tmp_path):
+    """첫 줄에 먹이 안 묻어 비워 두면 2줄에 더 깊게 (12/18 실기: −1.1~+0.8에서 하나도 안 묻음)"""
+    import json
+    import shutil
+    import types
+    from pathlib import Path
+    import yaml
+    root = Path(C.__file__).resolve().parents[1]
+    ws_file = tmp_path / 'ws.json'
+    shutil.copy(root / 'config' / 'workspace.json', ws_file)
+    cfg = yaml.safe_load((root / 'config' / 'robot.yaml').read_text())
+    lines = []
+
+    class R:
+        tcp = 'x'
+        def home(self): pass
+        def end(self): pass
+        def travel(self, *p): pass
+        def force(self): return [0, 0, 0]
+        def line(self, x, y, z, **k): lines.append(z)
+
+    monkeypatch.setattr(C, 'connect', lambda *a, **k: R())
+    monkeypatch.setattr(C, 'ensure_holding_pen', lambda *a, **k: False)
+    answers = iter(['', '1.2', '2.0'])
+    monkeypatch.setattr('builtins.input', lambda *_: next(answers))
+    ws = C.W.load(str(ws_file))
+    a = types.SimpleNamespace(range=None, line_step=None, plan=False, vertical=False, tilt=None, grip_z=None,
+                              skip_grip_check=True)
+    assert C.cmd_pen_check(ws, cfg, a) is True
+    assert ws['pen_zero']['offset_mm'] == 1.2                     # 2줄에서 읽은 값, 굵기 2.0 → 그대로
+    assert json.dumps(ws)                                          # 저장 가능한 모양

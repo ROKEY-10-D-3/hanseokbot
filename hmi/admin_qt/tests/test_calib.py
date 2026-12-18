@@ -285,6 +285,7 @@ def test_pen_check_asks_values_and_saves_after_confirm(setup, monkeypatch):
     w, real = setup
     vals = iter([("-0.3", True), ("1.85", True)])                 # 첫 먹 −0.3, 가로선 1.85 mm
     monkeypatch.setattr(calib.QInputDialog, "getText", staticmethod(lambda *a, **k: next(vals)))
+    monkeypatch.setattr(calib.QInputDialog, "getDouble", staticmethod(lambda *a, **k: (0.8, True)))
     answers(w.calib, True, True)                                   # 시작 → 저장
     w.calib.start("pen_check")
     assert wait(10, lambda: w.calib.job is None)
@@ -296,7 +297,22 @@ def test_pen_check_empty_answer_changes_nothing(setup, monkeypatch):
     w, real = setup
     before = real.read_text()
     monkeypatch.setattr(calib.QInputDialog, "getText", staticmethod(lambda *a, **k: ("", False)))
+    monkeypatch.setattr(calib.QInputDialog, "getDouble", staticmethod(lambda *a, **k: (0.0, True)))
     answers(w.calib, True)
     w.calib.start("pen_check")
     assert wait(10, lambda: w.calib.job is None)
     assert real.read_text() == before
+
+
+def test_pen_check_start_depth_passed_and_cancel_stops(setup, monkeypatch):
+    w, real = setup
+    monkeypatch.setattr(calib.QInputDialog, "getDouble", staticmethod(lambda *a, **k: (0.0, False)))
+    answers(w.calib, True)
+    w.calib.start("pen_check")                                     # 깊이 창 취소 → 시작 안 함
+    assert w.calib.job is None and not w.calib.running() and w.holds == []
+    monkeypatch.setattr(calib.QInputDialog, "getDouble", staticmethod(lambda *a, **k: (0.8, True)))
+    monkeypatch.setattr(calib.QInputDialog, "getText", staticmethod(lambda *a, **k: ("", False)))
+    answers(w.calib, True)
+    w.calib.start("pen_check")
+    assert w.calib.extra == ["--range", "0.8", "2.0"]
+    assert wait(10, lambda: w.calib.job is None)

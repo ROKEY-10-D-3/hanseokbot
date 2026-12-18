@@ -214,6 +214,12 @@ class CalibPanel(QGroupBox):
         title, text, ok = JOBS[key]["confirm"]
         if not self.ask(title, text, ok, "취소") or self.blocked():
             return
+        self.extra = []
+        if key == "pen_check":                    # 시작 깊이를 창에서 (12/18: 지금 0점 −1에서 하나도 안 묻음 → 바꿀 수 있게)
+            lo = self.ask_start()
+            if lo is None:
+                return
+            self.extra = ["--range", f"{lo:.1f}", f"{min(lo + 2.0, 2.0):.1f}"]
         # 보정은 로봇 노드를 거치지 않아 노드가 '대기'로 보인다 → 먼저 관람객 주문을 막고, 그사이 들어간 주문이 없는지 다시 본다
         if not self.hold(True):
             why = "관람객 주문을 막지 못했습니다 → 관람객 화면의 관리자 버튼으로 연 창에서 하세요"
@@ -223,6 +229,14 @@ class CalibPanel(QGroupBox):
         self.starting, self.job = True, key
         self.win.refresh()
         QTimer.singleShot(self.HOLD_WAIT_MS, lambda: self.launch(key))
+
+    def ask_start(self):
+        """붓펜 점검 첫 줄 깊이 [mm, 평면 기준, +가 더 누름]. 기본 = 지금 0점 − 1.0. 취소면 None"""
+        cur = float(((load_ws(WS_JSON).get("pen_zero") or {}).get("offset_mm")) or 0.0)
+        v, ok = QInputDialog.getDouble(
+            self, "첫 줄 깊이", f"지금 0점 {cur:+.2f} mm\n첫 줄 깊이 [mm] (+가 더 누름, 0.1 mm씩 2 mm 구간)\n"
+            "지난번에 하나도 안 묻었으면 더 크게 (예: +0.8)", round(cur - 1.0, 1), -3.0, 2.0, 1)
+        return round(v, 1) if ok else None
 
     def hold(self, on):
         """관람객 주문 막기·풀기. → 원하는 대로 됐나 (서버가 꺼져 있으면 웹도 주문을 못 보내므로 된 것으로 본다)"""
@@ -258,7 +272,7 @@ class CalibPanel(QGroupBox):
         p.finished.connect(self.on_finished)
         self.proc = p
         # 창이 비정상으로 죽으면 보정도 같이 끝나게 (안 그러면 보정이 혼자 남아 로봇을 움직인다, 12/17)
-        p.start("setpriv", ["--pdeathsig", "KILL", self.python, "-u", str(CALIB), *JOBS[key]["args"], "--file", str(self.tmpdir / "workspace.json")])
+        p.start("setpriv", ["--pdeathsig", "KILL", self.python, "-u", str(CALIB), *JOBS[key]["args"], *getattr(self, "extra", []), "--file", str(self.tmpdir / "workspace.json")])
         self.win.add_log("calib", "sent", f"{JOBS[key]['label']} 시작")
         self.win.refresh()
 
