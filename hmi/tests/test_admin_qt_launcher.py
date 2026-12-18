@@ -1,6 +1,8 @@
 """admin_qt_launcher: 관리자 페이지에 들어가면 켜고, 나가거나 ping이 끊기면 끄는지 (PyQt 없이 sleep 프로세스로 시험)"""
 import sys
 import time
+
+import pytest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -84,3 +86,39 @@ def test_cv2_qt_plugin_path_not_passed_to_app(tmp_path, monkeypatch):
         time.sleep(0.05)
     q.stop()
     assert out.read_text() == "(None, None)"
+
+
+def test_hold_blocks_orders_only_while_app_runs():
+    q = AdminQtLauncher("ros", cmd=SLEEP)
+    assert q.status()["hold"] is False
+    assert q.set_hold(True)["hold"] is False            # 앱이 꺼져 있으면 막지 않음
+    q.start()
+    assert q.set_hold(True)["hold"] is True and q.held()
+    q.stop()
+    assert not q.held()                                  # 앱이 꺼지면 저절로 풀림
+    q.start()
+    assert not q.held()
+    q.stop()
+
+
+def test_order_refused_while_held(monkeypatch):
+    import server
+    from fastapi import HTTPException
+    monkeypatch.setattr(server.admin_qt, "held", lambda: True)
+    for fn in (server.post_log, server.start_write_session):
+        with pytest.raises(HTTPException) as e:
+            fn(server.WriteLogIn(mode="name", text="가"))
+        assert e.value.status_code == 409
+
+
+def test_hold_stays_when_app_crashes_while_calibrating():
+    """보정 중에 창이 비정상으로 죽으면 로봇이 아직 움직일 수 있다 → 창을 다시 열 때까지 주문을 막는다 (12/17)"""
+    q = AdminQtLauncher("ros", cmd=SLEEP)
+    q.start()
+    q.set_hold(True)
+    q.proc.kill()
+    q.proc.wait(3)
+    assert q.held() and q.status()["hold"] is True
+    q.start()
+    assert not q.held()
+    q.stop()

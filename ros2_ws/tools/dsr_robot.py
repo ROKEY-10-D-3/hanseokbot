@@ -86,8 +86,40 @@ def fkin_list(D, posj, q):
     return [float(v) for v in list(p)[:6]]
 
 
+class DsrNoReply(RuntimeError):
+    """두산 드라이버가 응답하지 않음 (명령이 실행됐는지 알 수 없음 → 스스로 다시 움직이지 않는다)."""
+
+
+class BoundedRclpy:
+    """DSR_ROBOT2가 쓰는 rclpy 자리에 넣는 대리 객체. spin_until_future_complete에만 제한을 둔다.
+
+    설치된 래퍼는 응답을 끝없이 기다려서, 드라이버가 멈추면 노드도 영원히 멈췄다 (12/16 10:22 초상화 40/48획).
+    동기 이동(movel·movej)은 움직이는 동안 답이 없는 게 정상이므로 '답이 없고 + 관절도 안 움직인' 시간이
+    limit_s를 넘을 때만 DsrNoReply. last_moved() → 관절이 마지막으로 움직인 시각(monotonic) 또는 None."""
+
+    def __init__(self, real, last_moved, limit_s=10.0, slice_s=0.5, clock=time.monotonic):
+        self._real, self._last_moved = real, last_moved
+        self._limit, self._slice, self._clock = limit_s, slice_s, clock
+
+    def __getattr__(self, name):
+        return getattr(self._real, name)
+
+    def spin_until_future_complete(self, node, future, executor=None, timeout_sec=None):
+        if timeout_sec is not None:
+            return self._real.spin_until_future_complete(node, future, executor, timeout_sec)
+        t0 = self._clock()
+        while True:
+            self._real.spin_until_future_complete(node, future, executor, self._slice)
+            if future.done():
+                return
+            quiet = self._clock() - max(t0, self._last_moved() or t0)
+            if quiet > self._limit:
+                raise DsrNoReply(f'두산 드라이버가 {quiet:.0f}초 동안 응답하지 않음 (로봇도 움직이지 않음)')
+
+
 class Robot:
-    def __init__(self, rcfg, node_name='hanseokbot_tool', tcps=None):
+    def __init__(self, rcfg, node_name='hanseokbot_tool', tcps=None, last_moved=None):
+        """last_moved: 주면 드라이버 응답 대기에 제한을 둔다 (BoundedRclpy, 로봇 노드). 없으면 예전처럼 끝없이 기다림."""
         import rclpy
         import DR_init
         # setattr, not `DR_init.__dsr__id = ...`: inside a class body Python mangles __names
@@ -106,8 +138,14 @@ class Robot:
         # Service discovery is slow right after start: a request sent too early can lose its reply and hang
         # forever (seen in the emulator, 2026-12-11). Wait a moment before the first call.
         time.sleep(3)
+        import sys
+        old = getattr(sys.modules.get('DSR_ROBOT2'), 'g_node', None)
+        if old is not None and old is not self.node:    # 다시 연결: 래퍼가 import할 때의 노드에 묶이므로 새 노드로 다시 읽는다
+            sys.modules.pop('DSR_ROBOT2')
         import DSR_ROBOT2 as D
         from DR_common2 import posx, posj
+        if last_moved is not None:
+            D.rclpy = BoundedRclpy(rclpy, last_moved)
         self.D, self._posx, self._posj = D, posx, posj
         # The fixed 3 s was not enough on the real robot with a discovery server (PR #20 8차 실기: the node hung in
         # INIT, the driver never got the first set_robot_mode). Wait until the wrapper's own clients see the services.

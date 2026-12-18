@@ -35,6 +35,8 @@ HS.screens.done = (function () {
       $('#doneProverbKo').textContent = hasProverb ? `“${job.proverb}”` : (st ? st.ko : '');
       $('#doneProverbKind').textContent = hasProverb ? HS.ui.proverbKindLabel(job.proverbKind) : (st ? '— 한글 이야기' : '');
       $('#doneProverb').classList.toggle('story', !hasProverb && !!st);
+      $('#doneTook').hidden = !job.tookMs;
+      $('#doneTook').textContent = job.tookMs ? `걸린 시간 ${HS.writing.mmss(job.tookMs)} · Finished in ${HS.writing.mmss(job.tookMs)}` : '';
       let left = Math.round(HS.CONFIG.DONE_HOME_MS / 1000);
       const show = () => { $('#doneCount').textContent = `${left}초 후 첫 화면으로 · Returning in ${left}s`; };
       show();
@@ -42,7 +44,5 @@ HS.screens.done = (function () {
       timer = setTimeout(() => HS.app.go('home'), HS.CONFIG.DONE_HOME_MS);
     },
     leave() { clearTimeout(timer); clearInterval(tick); HS.writing.dismissDone(); },
-    onEnter() { HS.app.go('home'); },    // Enter로 바로 처음으로
-    onEsc() { HS.app.go('home'); },
   };
 })();

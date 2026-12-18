@@ -70,7 +70,9 @@ class FaultTracker:
             self.last_running = dict(d)
             self.last_error = ""
             return None
-        if err and err != self.last_error:
+        if not err:
+            self.last_error = ""            # 복구됨 → 같은 오류가 다시 나면 새로 알린다
+        elif err != self.last_error:
             self.last_error = err
             f = self.build(d, err)
             self.last_running = None

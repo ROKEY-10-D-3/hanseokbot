@@ -20,11 +20,18 @@ W = 1440                     # 긴 변 계산 크기 [px]
 OUTLINE_MM = 6.              # 머리·얼굴 윤곽은 이만큼 벌어진 틈까지 이어 한 획으로 [mm]
 LIVE_W = 640                 # 미리보기 계산 크기 [px]
 W_MM = (.58, 2.0)            # 획 굵기 [mm]. 붓펜 측정표에서 0.52 = 깊이 0(닿기 직전) → 깊이 약 0.1 mm인 0.58부터
+ONE_OUTLINE = True           # 얼굴 맨 바깥 테두리를 한 번에 두껍게 (12/17 사용자). 미리보기에도 같이 그려 둘이 같음. 화면 설정 portrait_outline이 정함
+FACE_OUTLINE_W = (1.4, 1.2)  # 얼굴의 맨 바깥 테두리 획: 굵기 × 이 값, 적어도 이만큼 [mm] (12/17 사용자: 최외곽선은 조금 두껍게, 그림 공통)
+OUTLINE_W = (1.4, 1.2)       # 맨 바깥 테두리 획: 굵기 × 이 값, 적어도 이만큼 [mm] (12/17 사용자: 조금 두껍게. 캐릭터·그림에만)
+FILL_MM = 8.                 # 캐릭터·그림에서 이보다 넓은 검은 면은 테두리만 [mm]
 BOX = 98.0                   # 초상화 칸 [mm] (hmi/portrait.py와 같은 정사각 칸)
+REACH = {'face': .62, 'shoulder': .9, 'collar': 1.2}             # 그리는 범위: 턱 아래로 얼굴 폭의 몇 배까지 (사진이 더 짧으면 사진 끝까지)
+PICTURE = 'picture'          # 캐릭터·그림: 얼굴을 찾지 않고 그림의 어두운 선을 그대로
 SIGMA = 1.7                  # 얼굴 폭 400 px일 때 XDoG 크기 [px]
 PAPER, INK = np.array([236, 247, 251.]), np.array([23, 26, 29.])
 blur = lambda a, s: cv2.GaussianBlur(a.astype(np.float32), (0, 0), s)
 _seg = _lmk = None
+TONE = None                  # ink_map에 일부만 잘라 줄 때 사진 전체의 밝기 범위 (xdog_v22_9.big_eyes)
 
 
 def segment(im):
@@ -45,7 +52,7 @@ def biggest(m):
     return lb == 1 + st[1:, 4].argmax() if n > 1 else m
 
 
-def frame(im):
+def frame(im, reach=REACH['face']):
     """분할만으로 자를 곳 정하기: 얼굴·머리·머리 장식이 다 들어가고 가슴 위까지. → (자른 사진, 장식 마스크, 얼굴 폭 비율, 자른 자리, 자른 곳의 거친 분할)"""
     k = min(1, 640 / max(im.shape[:2]))
     sm = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
@@ -64,7 +71,7 @@ def frame(im):
     n, lb = cv2.connectedComponents(((a == 1) | (a == 3) | (a == 5) | (hat if hat is not None else False)).astype(np.uint8))
     head = np.isin(lb, np.setdiff1d(np.unique(lb[near]), [0]))            # 얼굴에 이어진 머리만 (뒷사람 빼기)
     hy, hx = np.nonzero(head)
-    top, bot = hy.min() - .12 * fw, y1 + .62 * fw
+    top, bot = hy.min() - .12 * fw, y1 + reach * fw
     l, r = min(hx.min() - .1 * fw, x0 - .45 * fw), max(hx.max() + .1 * fw, x1 + .45 * fw)
     l, r = max(l, x0 - .9 * fw), min(r, x1 + .9 * fw)
     H = bot - top
@@ -269,7 +276,7 @@ def ink_map(im, conf, hat, fw, Z):
     lab = cv2.cvtColor(im.astype(np.float32) / 255, cv2.COLOR_BGR2Lab)
     tx, ty = tangent(cv2.resize(lab, None, fx=.5 / Z * 1.25, fy=.5 / Z * 1.25, interpolation=cv2.INTER_AREA), 2.6)
     g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)
-    lo, hi = np.percentile(g[person], (1, 99))
+    lo, hi = TONE or np.percentile(g[person], (1, 99))
     g = np.clip((g - lo) / max(hi - lo, 40), 0, 1).astype(np.float32)
     g = cv2.bilateralFilter(g, 11, .08, 4 * Z)
     raw = xdog(g, SIGMA * u, 100)
@@ -409,13 +416,15 @@ def join(st, gap, bend=60):
 def one_outline(st, weight, fw, near=16):
     """맨 바깥 테두리(어깨 → 목 → 얼굴 → 머리 → 반대쪽 어깨)를 한 획으로 (12/16 사용자 선택).
     사람 분할 경계를 따라가되, 사진에서 딴 먹이 near [얼굴 폭/400] 안에 있으면 그 먹의 자리·굵기를 그대로 쓰고 빈 곳만 이어 채운다.
-    테두리에 쓴 먹은 원래 획에서 빼고, 안쪽으로 갈라지는 나머지는 따로 남긴다."""
+    테두리에 쓴 먹은 원래 획에서 빼고, 안쪽으로 갈라지는 나머지는 따로 남긴다.
+    머리·귀 장식이 사진 가장자리에 닿아 테두리가 토막 나면 토막마다 한 획 (12/17: 긴 쪽만 써서 반대쪽이 얇던 것).
+    → (획, 앞에서부터 테두리 획 수)"""
     u = fw / 400
     body = biggest(blur((weight > .45).astype(np.float32), 4 * u) > .5).astype(np.uint8)
     h, w = body.shape
     cs = cv2.findContours(body, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0]
     if not cs:
-        return st
+        return st, 0
     c = max(cs, key=len)[:, 0].astype(float)
     e = 8 * u
     ok = (c[:, 0] > e) & (c[:, 0] < w - 1 - e) & (c[:, 1] > e) & (c[:, 1] < h - 1 - e)
@@ -425,12 +434,23 @@ def one_outline(st, weight, fw, near=16):
         k = int(np.flatnonzero(~ok)[-1]) if ok[0] else 0                   # 사진 가장자리에서 시작하게 돌림
         c, ok = np.roll(c, -k, 0), np.roll(ok, -k)
     runs = np.flatnonzero(np.diff(np.r_[False, ok, False])).reshape(-1, 2)
-    a, b = max(runs, key=lambda t: t[1] - t[0])
-    c = _smooth(c[a:b], 5 * u)
+    edges = []
+    for a, b in sorted(runs, key=lambda t: t[0] - t[1]):
+        if b - a < 60 * u:                                                  # 가장자리에 낀 짧은 토막
+            break
+        new = _one_edge(st, c[a:b], u, near)
+        if new:
+            edges.append(new[0]); st = new[1]
+    return edges + st, len(edges)
+
+
+def _one_edge(st, c, u, near):
+    """테두리 한 토막 c → (테두리 획, 나머지 획). 그 자리에 먹이 너무 적으면 None."""
+    c = _smooth(c, 5 * u)
     t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]
     g = np.arange(0, t[-1], 2 * u)
-    if len(g) < 50:
-        return st
+    if len(g) < 25:
+        return None
     c = np.stack([np.interp(g, t, c[:, i]) for i in (0, 1)], 1)
     n = np.gradient(c, axis=0); n = np.c_[-n[:, 1], n[:, 0]]; n /= np.linalg.norm(n, axis=1)[:, None] + 1e-9
     off, wid, got = np.zeros(len(g)), np.zeros(len(g)), np.zeros(len(g))    # 테두리 자리마다: 먹까지 거리, 굵기, 그 먹 획의 길이
@@ -459,12 +479,18 @@ def one_outline(st, weight, fw, near=16):
                 inner.append((p[a:b:4], pv[a:b:4], tag))
     k = got > 0
     if k.mean() < .3:                                                       # 테두리 먹이 너무 적으면(분할이 틀렸을 수 있음) 그대로
-        return st
+        return None
     i = np.arange(len(g))
     off, wid = np.interp(i, i[k], off[k]), np.interp(i, i[k], wid[k])
     z = lambda a, r: np.convolve(np.pad(a, r, mode='edge'), np.ones(2 * r + 1) / (2 * r + 1), 'valid')
     line = c + n * z(off, 4)[:, None]
-    return [(line[::2], z(wid, 4)[::2], 'line')] + out + inner
+    return (line[::2], z(wid, 4)[::2], 'line'), out + inner
+
+
+def thick_outline(st, n, lo, hi, mm):
+    """맨 바깥 테두리 획(앞에서 n개, one_outline)을 조금 두껍게 (FACE_OUTLINE_W). mm: 1 mm = 몇 px. 캐릭터·그림은 thick_mask()."""
+    gain, least = FACE_OUTLINE_W
+    return [(q, np.clip(np.maximum(v * gain, least * mm), lo, hi), t) for q, v, t in st[:n]] + st[n:]
 
 
 def bridge(st, m, weight, fw, gap, bend=40):
@@ -619,9 +645,101 @@ def paint(st, shape, k=2):
     return np.uint8(PAPER + (INK - PAPER) * a)
 
 
-def draw(im, size, fast=False):
-    """→ (자른 사진, 먹 마스크, 머릿결 획, 얼굴 폭 [px], 원본에서 자른 자리, 획 중요도 지도)"""
-    im, hat, fw, at, small = frame(im)
+PIC_XDOG = (1.4, 60, .45)     # 캐릭터·그림 선: XDoG (크기 [px, 960 기준], 세기, 먹 문턱). 12/17: 어두운 면을 따던 방식이 판화처럼 뭉개져서 바꿈
+PIC_DOT = (.35, 1 / 18)      # 둘레보다 이만큼 어둡고 그림 긴 변의 이 비율² 보다 작은 덩어리(눈·코)는 채움
+
+
+def flat(rgba):
+    """투명한 그림(png·webp)은 흰 종이 위에 놓은 것으로 (투명한 곳이 검게 읽히면 그 경계를 테두리로 그림, 12/17)"""
+    if rgba.ndim < 3 or rgba.shape[2] < 4:
+        return rgba
+    a = rgba[..., 3:4].astype(np.float32) / 255
+    return np.uint8(rgba[..., :3] * a + 255 * (1 - a))
+
+
+def picture_lines(g):
+    """회색 그림 → 먹 마스크. 선은 XDoG(얼굴 모드와 같은 방식, 넓은 색면은 테두리만 남음), 작은 검은 점은 채움.
+    카메라에 들어 보인 사진·휴대폰 화면이면 그 네모 테두리를 찾아 안쪽만 (테두리와 방 배경은 안 그림)."""
+    n = max(g.shape); Z = n / 960
+    sig, p, th = PIC_XDOG
+    lo, hi = np.percentile(g, (1, 99))
+    f = cv2.bilateralFilter(np.clip((g - lo) / max(hi - lo, 40), 0, 1).astype(np.float32), 9, .1, 3 * Z)
+    m = blur(xdog(f, sig * Z, p), .8 * Z) > th
+    bg = cv2.morphologyEx(cv2.medianBlur(g, 5), cv2.MORPH_CLOSE, disk(n / 40))
+    dk = blur(g.astype(np.float32), Z) / np.maximum(bg, 60) < PIC_DOT[0]
+    c, lab, st, _ = cv2.connectedComponentsWithStats(dk.astype(np.uint8))
+    small = np.zeros(c, bool)
+    small[1:] = (st[1:, 4] < (PIC_DOT[1] * n) ** 2) & (st[1:, 4] > (n / 400) ** 2) & (st[1:, 4] > .35 * st[1:, 2] * st[1:, 3])
+    m |= small[lab]
+    e = cv2.dilate(cv2.Canny(cv2.GaussianBlur(g, (0, 0), 1.5 * Z), 30, 90), disk(1.5 * Z))
+    best = None
+    for c in cv2.findContours(e, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]:
+        h = cv2.convexHull(c)
+        a = cv2.approxPolyDP(h, .03 * cv2.arcLength(h, True), True)
+        A = cv2.contourArea(a)
+        if len(a) == 4 and .12 * g.size < A < .92 * g.size and (best is None or A > best[0]):
+            best = (A, a)
+    if best is not None:
+        q = np.zeros(g.shape, np.uint8)
+        cv2.fillPoly(q, [best[1]], 1)
+        m &= cv2.erode(q, disk(8 * sig * Z)) > 0                      # 테두리 안쪽 띠까지 뺌 (어두운 화면 테두리)
+    return components(m, 40 * Z * Z, .03 * n)
+
+
+def picture(im, size, whole=False):
+    """캐릭터·그림 (얼굴 인식 없음): picture_lines()의 선 → draw()와 같은 묶음.
+    붓으로 다 칠하기 넓은 검은 면은 테두리만 남긴다. 선이 없으면 ValueError.
+    whole: 웹캠 (미리보기·찍은 장면). 자르지 않고 카메라 화면 전체를 고정 틀로 쓴다 = 보이는 그대로
+    (장면마다 잘라 크기가 오락가락하던 것, 12/17. 사람 분할로 사람을 빼 보았으나 사람 닮은 캐릭터까지 지워서 안 씀).
+    아니면(휴대폰으로 올린 그림) 선이 있는 범위로 자른다."""
+    k = size / max(im.shape[:2])                                  # 작은 그림은 키워서 선을 딴다 (계단 모양 테두리 막기, 12/17)
+    g = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)
+    g = cv2.resize(g, None, fx=k, fy=k, interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
+
+    m = picture_lines(g)
+    ys, xs = np.nonzero(m)
+    if len(ys) < 50 or m.mean() > .5:                                                        # 빈 종이 / 카메라가 가려진 새까만 장면
+        raise ValueError('선을 찾지 못함')
+    pad = .02 * max(g.shape)
+    y0, y1, x0, x1 = max(0, ys.min() - pad), min(g.shape[0], ys.max() + pad), max(0, xs.min() - pad), min(g.shape[1], xs.max() + pad)
+    if whole:
+        y0, y1, x0, x1 = 0, g.shape[0], 0, g.shape[1]
+    at = [int(y0 / k), min(im.shape[0], int(np.ceil(y1 / k))), int(x0 / k), min(im.shape[1], int(np.ceil(x1 / k)))]
+    c = im[at[0]:at[1], at[2]:at[3]]
+    z = size / max(c.shape[:2])
+    shape = max(1, round(c.shape[1] * z)), max(1, round(c.shape[0] * z))
+    m = cv2.resize(m[int(y0):int(np.ceil(y1)), int(x0):int(np.ceil(x1))].astype(np.float32), shape, interpolation=cv2.INTER_LINEAR)
+    m = blur(m, size / 960) > .5
+    mm = size / BOX                                                                          # 1 mm = 몇 px
+    core = cv2.erode(m.astype(np.uint8), disk(FILL_MM / 2 * mm))                             # 넓은 면
+    big = cv2.dilate(core, disk(FILL_MM / 2 * mm)) > 0
+    m &= ~((cv2.distanceTransform(m.astype(np.uint8), cv2.DIST_L2, 5) > 1.2 * mm) & big)     # 안쪽을 비우고 테두리 1.2 mm
+    m = thick_mask(m, mm)
+    return cv2.resize(c, shape, interpolation=cv2.INTER_AREA if z < 1 else cv2.INTER_CUBIC), m, [], 560 * size / 960, at, np.ones(m.shape, np.float32)
+
+
+def thick_mask(m, mm):
+    """그림의 맨 바깥 윤곽선을 OUTLINE_W만큼 두껍게 (먹 그림에서 → 미리보기와 로봇 획이 같다, 12/17). mm: 1 mm = 몇 px"""
+    u = m.astype(np.uint8)
+    cs, _ = cv2.findContours(cv2.morphologyEx(u, cv2.MORPH_CLOSE, disk(1.5 * mm)), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    sil = np.zeros_like(u)
+    cv2.drawContours(sil, cs, -1, 1, -1)
+    outer = m & (cv2.distanceTransform(sil, cv2.DIST_L2, 5) < 2 * mm)          # 실루엣 가장자리 2 mm 안의 선
+    if outer.sum() < 20:
+        return m
+    w = 4 * np.median(cv2.distanceTransform(u, cv2.DIST_L2, 5)[outer])         # 선 굵기 어림 [px]
+    k, least = OUTLINE_W
+    rad = min(max((k - 1) * w, least * mm - w) / 2, (W_MM[1] * mm - w) / 2)
+    if rad < .5:
+        return m
+    return m | (cv2.dilate(outer.astype(np.uint8), disk(rad)) > 0)
+
+
+def draw(im, size, fast=False, scope='face'):
+    """→ (자른 사진, 먹 마스크, 머릿결 획, 얼굴 폭 [px], 원본에서 자른 자리, 획 중요도 지도). scope: REACH의 이름 또는 PICTURE."""
+    if scope == PICTURE:
+        return picture(im, size, whole=fast)                     # 웹캠(미리보기 = fast)은 화면 전체 고정 틀
+    im, hat, fw, at, small = frame(im, REACH[scope])
     k = size / max(im.shape[:2]); Z = size / 960                  # Z: 화소 단위 필터 배율
     im = cv2.resize(im, (round(im.shape[1] * k), round(im.shape[0] * k)), interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
     fw *= im.shape[1]
@@ -654,29 +772,34 @@ def paint_ink(m, hair, Z):
     return np.uint8(paint(hair, m.shape) * (1 - a) + INK * a)
 
 
-def convert(im, box=BOX, widths=W_MM, shown=False, join_mm=1., limit=None, outline_mm=OUTLINE_MM, one=True):
+def convert(im, box=BOX, widths=W_MM, shown=False, join_mm=1., limit=None, outline_mm=None, one=None, scope='face'):
     """→ (자른 사진, 먹 마스크, 그리는 순서의 획 [(점 px, 폭 px, 종류)], 머릿결, 배율 mm/px). 얼굴이 없으면 ValueError.
     shown: live()가 보여 준 그 사진 → 화면에 보인 먹 모양 그대로 획을 만든다 (크기만 W로 키움).
     live()가 돌려준 계산 결과(seen)를 주면 선을 다시 뽑지 않고, True면 같은 방식으로 다시 뽑는다.
-    one: 맨 바깥 테두리를 한 획으로 (one_outline).
-    outline_mm: 머리·얼굴 바깥 윤곽만 이 틈까지 이음 (bridge, 0 = 안 이음).
+    scope: 그리는 범위 (REACH) 또는 PICTURE (캐릭터·그림, 얼굴 인식 없음).
+    one: 맨 바깥 테두리를 한 획으로 잇고 두껍게 (one_outline, FACE_OUTLINE_W). None = ONE_OUTLINE.
+    outline_mm: 머리·얼굴 바깥 윤곽만 이 틈까지 이음 (bridge, 0 = 안 이음). None = 안 이음 (미리보기에 없는 선이 생김).
     join_mm: 이만큼 가까운 획은 붓을 들지 않고 이음 (0 = 안 이음). limit: (그림 시간 목표 [s], 획 하나 들고 옮기기 [s], 긋는 속도 [mm/s]), 넘으면 덜 중요한 획을 뺌 (없으면 다 그림)."""
+    one = ONE_OUTLINE if one is None else one
+    outline_mm = outline_mm or 0
+    if scope == PICTURE:
+        one, outline_mm = False, 0                                # 윤곽 이음은 얼굴 전용. 웹캠(shown)이면 얼굴처럼 화면에 보인 먹 그대로 (12/17: 다시 따서 미리보기와 달라지던 것)
     if shown:
-        m, hair, fw, (y0, y1, x0, x1), weight = shown if isinstance(shown, tuple) else draw(im, LIVE_W, fast=True)[1:]
+        m, hair, fw, (y0, y1, x0, x1), weight = shown if isinstance(shown, tuple) else draw(im, LIVE_W, True, scope)[1:]
         im = cv2.resize(im[y0:y1, x0:x1], m.shape[::-1], interpolation=cv2.INTER_AREA)
         k = W / LIVE_W; size = (round(im.shape[1] * k), round(im.shape[0] * k))
         im = cv2.resize(im, size, interpolation=cv2.INTER_CUBIC)
         m = cv2.resize(blur(m, .8 * LIVE_W / 960), size, interpolation=cv2.INTER_CUBIC) > .5
         hair, fw = [(q * k, w * k, t) for q, w, t in hair], fw * k
     else:
-        im, m, hair, fw, _, weight = draw(im, W)
+        im, m, hair, fw, _, weight = draw(im, W, scope=scope)
     mm = box / W
     lo, hi = (v / mm for v in widths)
     hair = [(q, np.clip(w, lo, hi), t) for q, w, t in hair]
     st = ink_strokes(m, fw / 400, lo, hi) + hair
     weight = cv2.resize(weight, m.shape[::-1], interpolation=cv2.INTER_NEAREST)
     if one:
-        st = one_outline(st, weight, fw)
+        st = thick_outline(*one_outline(st, weight, fw), lo, hi, 1 / mm)
     if outline_mm:
         st = bridge(st, m, weight, fw, outline_mm / mm)
     if limit:
@@ -687,16 +810,41 @@ def convert(im, box=BOX, widths=W_MM, shown=False, join_mm=1., limit=None, outli
     return im, m, st, hair, mm
 
 
-def live(im):
-    """카메라 한 장 → (같은 크기의 먹 그림, convert(shown=)에 줄 계산 결과). 얼굴 둘레만 그리고 나머지는 종이색. 얼굴이 없으면 None."""
+def show_outline(pic, seen):
+    """미리보기 그림에 맨 바깥 테두리 한 획을 convert와 같은 방식·굵기로 얹는다 (한 장에 약 0.2~0.5초)."""
+    m, _, fw, _, weight = seen
+    mm = BOX / max(m.shape)
+    lo, hi = (v / mm for v in W_MM)
+    weight = cv2.resize(weight, m.shape[::-1], interpolation=cv2.INTER_NEAREST)
+    st, n = one_outline(ink_strokes(m, fw / 400, lo, hi), weight, fw)
+    if n:
+        a = blur(paint(thick_outline(st[:n], n, lo, hi, 1 / mm), m.shape).mean(2) < 140, .6)[..., None]
+        pic[:] = np.rint(pic * (1 - a) + INK * a)
+
+
+_RECENT = []      # 캐릭터·그림 미리보기의 최근 먹 그림 [(시각, 마스크)]
+
+
+def live(im, scope='face'):
+    """카메라 한 장 → (그릴 자리만 자른 먹 그림, convert(shown=)에 줄 계산 결과). 긴 변 = 초상화 칸. 얼굴이 없으면 None.
+    캐릭터·그림은 최근 3장의 다수결로 (카메라 잡음에 선이 깜빡이는 것을 줄임, 12/17). 돌려준 계산 결과 = 보인 그림."""
     try:
-        seen = draw(im, LIVE_W, fast=True)[1:]                    # 사진은 빼고 (먹 마스크, 머릿결, 얼굴 폭, 자리)만
+        seen = draw(im, LIVE_W, True, scope)[1:]                  # 사진은 빼고 (먹 마스크, 머릿결, 얼굴 폭, 자리)만
     except ValueError:
         return None
-    m, hair, _, (y0, y1, x0, x1), _ = seen
-    out = np.empty_like(im); out[:] = PAPER
-    out[y0:y1, x0:x1] = cv2.resize(paint_ink(m, hair, LIVE_W / 960), (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA)
-    return out, seen
+    if scope == PICTURE:
+        now, m = time.monotonic(), seen[0]
+        _RECENT[:] = [(t, x) for t, x in _RECENT if now - t < 1.5 and x.shape == m.shape][-2:]
+        if len(_RECENT) == 2:
+            vote = m.astype(np.uint8) + _RECENT[0][1] + _RECENT[1][1] >= 2
+            _RECENT.append((now, m))
+            seen = (vote, *seen[1:])
+        else:
+            _RECENT.append((now, m))
+    pic = paint_ink(seen[0], seen[1], LIVE_W / 960)
+    if ONE_OUTLINE and scope != PICTURE:
+        show_outline(pic, seen)
+    return pic, seen
 
 
 def save(out, st, shape):
@@ -720,14 +868,15 @@ def same(crop, m, st, hair):
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
     ap.add_argument('photos', nargs='+', type=Path); ap.add_argument('--out', type=Path, required=True)
+    ap.add_argument('--scope', choices=[*REACH, PICTURE], default='face', help='그리는 범위 / picture = 캐릭터·그림')
     a = ap.parse_args()
     a.out.mkdir(parents=True)
     locate(np.zeros((64, 64, 3), np.uint8)); segment(np.zeros((64, 64, 3), np.uint8))                      # 모델 켜는 시간은 따로 (앱에서는 켜 둠)
     log = [' '.join(['python3'] + sys.argv), 'code ' + hashlib.sha256(Path(__file__).read_bytes()).hexdigest()]
     for i, f in enumerate(a.photos):
         from PIL import Image
-        im = np.array(Image.open(f).convert('RGB'))[..., ::-1].copy()
-        t = time.perf_counter(); crop, m, st, hair, mm = convert(im); t = time.perf_counter() - t
+        im = flat(np.array(Image.open(f).convert('RGBA')))[..., ::-1].copy()
+        t = time.perf_counter(); crop, m, st, hair, mm = convert(im, scope=a.scope); t = time.perf_counter() - t
         d = a.out / f'{i}'; d.mkdir()
         save(d, st, crop.shape)
         cv2.imwrite(str(d / 'crop.png'), crop); cv2.imwrite(str(d / 'result.png'), paint(st, crop.shape))

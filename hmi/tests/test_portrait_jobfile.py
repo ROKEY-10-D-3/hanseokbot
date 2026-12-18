@@ -57,4 +57,20 @@ def test_webcam_photo_keeps_shown_frame_and_mirror(monkeypatch):      # 12/16: �
     assert asyncio.run(PA.kiosk_photo("t", Req(), shown=True))["state"] == "ready"
     asyncio.run(PA.kiosk_photo("t", Req()))
     PA._process(s, b"x", "phone")
-    assert seen == [{"shown": True, "mirror": True}, {"shown": False, "mirror": True}, {}]
+    assert seen == [{"shown": True, "mirror": True, "scope": "face"}, {"shown": False, "mirror": True, "scope": "face"}, {"scope": "face"}]
+
+
+def test_thin_lines_stay_on_the_confirm_screen(monkeypatch):      # 12/17: 「붓보다 가는 선도 그리기」
+    import portrait as P
+    import options_lib as O
+    base = O.load_options()
+    monkeypatch.setattr(O, "load_options", lambda *a, **k: {**base, "portrait_thin": True, "portrait_min_mm": .7})
+    assert P._draw_opts()[0] == P.THIN_MM and P._draw_opts()[3]
+    lay = P.layout("신")
+    x, y = lay["box"][0] + 20, lay["box"][1] + 20
+    line = [[x, y, .3], [x + 10, y, .3], [x + 20, y, .3]]
+    job = P._job([line], lay, "신", {}, True)
+    assert "preview" in job and [p[2] for p in job["preview"][0][0]] and min(p[2] for p in job["preview"][0][0]) > 0
+    assert P.rename(job, "김신")["thin"]                           # 글만 바꿔도 그대로
+    monkeypatch.setattr(O, "load_options", lambda *a, **k: {**base, "portrait_thin": False, "portrait_min_mm": .7})
+    assert P._draw_opts()[0] == .7 and "thin" not in P._job([line], lay, "신", {})

@@ -209,7 +209,5 @@ HS.screens.word = (function () {
       T.check();                                  // 번역 모델 준비 여부를 미리 확인 (첫 번역 대기 줄이기)
       setTimeout(() => $('#wordInput').focus(), 80);
     },
-    onEnter: confirm,
-    onEsc() { HS.app.go('home'); },
   };
 })();

@@ -35,9 +35,10 @@ class LinkBase(QObject):
     stop_done = pyqtSignal(bool, str)
     robot = pyqtSignal(dict)
     alarm = pyqtSignal(dict)
-    joints = pyqtSignal(list)          # 관절 각 [rad] ×6 (로봇 탭 J1~J6)
+    joints = pyqtSignal(list)          # 관절 각 [rad] ×6 (운영 화면 J1~J6)
     detail = pyqtSignal(dict)          # 로봇 노드 상세 상태 JSON (글자·획·오류)
     control_done = pyqtSignal(bool, str)
+    authority = pyqtSignal(str)            # 제어권 (pc·pendant·…), 패치한 드라이버에서만 옴
 
     name = "?"
 
@@ -95,9 +96,12 @@ class RosLink(LinkBase):
         n.create_subscription(Int32, T["WRITE_PROGRESS"], lambda m: self.progress.emit(m.data), 10)
         n.create_subscription(Bool, T["WRITE_DONE"], lambda m: self.done.emit(m.data), 10)
         n.create_subscription(Bool, T["PEN_DROPPED"], lambda m: self.pen.emit(m.data), 10)
+        from rclpy.qos import DurabilityPolicy, QoSProfile
+        n.create_subscription(String, config.DSR_AUTHORITY_TOPIC, lambda m: self.authority.emit(m.data),
+                              QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         if T.get("ROBOT_DETAIL"):
             n.create_subscription(String, T["ROBOT_DETAIL"], self._on_detail, 10)
-        try:                                   # 관절 각 (두산 드라이버) → 로봇 탭 J1~J6. 10 Hz로 줄여서 보냄
+        try:                                   # 관절 각 (두산 드라이버) → 운영 화면 J1~J6. 10 Hz로 줄여서 보냄
             from sensor_msgs.msg import JointState
             self._jt = 0.0
             n.create_subscription(JointState, config.DSR_JOINT_TOPIC, self._on_joints, 10)
@@ -114,7 +118,7 @@ class RosLink(LinkBase):
             self.stop_err = f"dsr_msgs2를 못 불러옴({e}) — ws_dsr를 source한 터미널에서 앱을 실행하세요"
             n.get_logger().error(self.stop_err)
 
-        # 두산 상태·복구 (복구 탭). 없으면 표시만 '모름'
+        # 두산 상태·복구 (운영 화면 '복구'). 없으면 표시만 '모름'
         self.dsr, self._polling = {}, False
         try:
             from dsr_msgs2.msg import RobotError
@@ -216,16 +220,20 @@ class RosLink(LinkBase):
 
     def poll_robot(self):
         """상태·모드·자세를 한 번에 물어 셋 다 오면 robot 시그널 (앞 요청이 끝나기 전에는 다시 안 물음)"""
-        if self._polling or not self.dsr or not self._rclpy.ok():
+        now = time.monotonic()
+        # 드라이버가 멈추면 답이 영영 안 올 수 있다 → 5초 지나면 버리고 다시 묻는다 (12/16: 한 번 잃으면 끝까지 안 물었음)
+        if (self._polling and now - self._poll_at < 5.0) or not self.dsr or not self._rclpy.ok():
             return
         self._read_last_alarm()
         ready = {k: v for k, v in self.dsr.items() if k in ("state", "mode", "pos") and v[1].service_is_ready()}
         if not ready:
             return
-        self._polling = True
+        self._polling, self._poll_at = True, now
         out, left = {}, set(ready)
 
         def done(key, f):
+            if self._poll_at != now:              # 버린 요청의 늦은 답
+                return
             try:
                 r = f.result()
                 out[key] = (r.robot_state if key == "state" else r.robot_mode if key == "mode"
@@ -285,7 +293,8 @@ class RosLink(LinkBase):
 class SimLink(LinkBase):
     """ROS 없이 화면 확인용. fake_robot.py와 같은 규칙(쓰는 중·동작 중 거절, busy 상태)"""
     name = "시뮬레이션 (ROS 없음)"
-    SEC = {"home": 3.0, "lift": 1.5, "pen_pick": 6.0, "pen_place": 6.0, "grip_open": 1.0, "grip_close": 1.0}
+    SEC = {"home": 3.0, "lift": 1.5, "pen_pick": 6.0, "pen_place": 6.0, "grip_open": 1.0, "grip_close": 1.0,
+           "reconnect": 2.0, "authority_take": 1.0, "authority_give": 0.5}
 
     def __init__(self, speed=1.0):
         super().__init__()
@@ -332,6 +341,9 @@ class SimLink(LinkBase):
             self.job = None
             self._set("idle")
             self._reply(cid, cmd, True, "완료")
+            if cmd.startswith("authority"):
+                self.authority.emit("pc" if cmd.endswith("take") else "handover")
+                self._set("idle" if cmd.endswith("take") else "error")
         self.job = QTimer(self, singleShot=True, timeout=finish)
         self.job.start(int(self.SEC[cmd] * 1000 / self.speed))
 
@@ -355,11 +367,15 @@ class SimLink(LinkBase):
     def poll_robot(self):
         self.robot.emit({"state": self.dsr_state, "mode": 1, "pos": [367.0, 6.5, 420.0, 0.0, 180.0, 0.0]})
 
+    def announce(self):
+        self.authority.emit("pc")
+
     def robot_control(self, code):
         def finish():
-            ok = (code == 2 and self.dsr_state in (5, 9)) or (code == 3 and self.dsr_state in (3, 10))
+            to = {(5, 2): 1, (3, 3): 1, (9, 4): 8, (10, 5): 8, (8, 7): 1}.get((self.dsr_state, code))
+            ok = to is not None
             if ok:
-                self.dsr_state = 1
+                self.dsr_state = to
             self.control_done.emit(ok, "성공 (시뮬레이션)" if ok else "지금 상태에서는 해당 없음 (시뮬레이션)")
         QTimer.singleShot(300, finish)
 

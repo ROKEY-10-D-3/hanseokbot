@@ -10,7 +10,6 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("HANSEOKBOT_LOG_DIR", "/tmp/hanseokbot_test_log")
 QtWidgets = pytest.importorskip("PyQt5.QtWidgets")
-from PyQt5.QtCore import QTimer  # noqa: E402
 
 from admin_qt import app as appmod, config  # noqa: E402
 from admin_qt.links import SimLink  # noqa: E402
@@ -44,6 +43,7 @@ def win(monkeypatch):
 
 
 def test_reset_command_view(win):
+    win.add_log("info", "info", "old")
     win.btn_log_reset.click()
     assert win.table.isRowHidden(0)
     win.add_log("info", "info", "new")
@@ -172,29 +172,47 @@ def test_content_tab_loads_on_open(win, monkeypatch):
     assert calls
 
 
-def test_options_hint_only_in_admin_mode(win):
-    """관리자 모드: 옵션 숨김 + '개발자 모드에서 고침' 안내 / 개발자 모드: 옵션 보임 + 안내 숨김"""
-    win.set_dev(False)
-    assert win.options.isHidden() and not win.lb_opt_hint.isHidden()
-    win.set_dev(True)
-    assert not win.options.isHidden() and win.lb_opt_hint.isHidden()
+def test_one_mode_shows_everything(win):
+    """12/16 사용자: 관리자·개발자 모드 통합 → 옵션과 진단이 언제나 보임"""
+    assert not win.options.isHidden() and win.logs.tabs.indexOf(win.diag_area) >= 0
 
 
-def test_dev_password_is_admin_and_hangul_layout_ok():
-    """개발자 모드 비밀번호 = 웹 관리자와 같은 admin, 한/영 상태로 친 'ㅁ으ㅑㅜ'도 통과"""
-    assert config.DEV_PASSWORD == "admin" or os.environ.get("HANSEOKBOT_DEV_PASSWORD")
-    assert config.dev_password_ok(config.DEV_PASSWORD)
-    assert config.hangul_to_keys("ㅁ으ㅑㅜ") == "admin"
-    assert config.dev_password_ok("ㅁ으ㅑㅜ")
-    assert not config.dev_password_ok("") and not config.dev_password_ok("dev")
+def test_one_command_is_one_row(win):
+    n = win.table.rowCount()
+    win.send("lift")
+    assert rows(win)[0][2] == "보냄" and win.table.rowCount() == n + 1
+    assert wait(2, lambda: win.pending is None)
+    assert rows(win)[0][2] == "완료" and "초 걸림" in rows(win)[0][3] and win.table.rowCount() == n + 1
 
 
 def test_tabs_scroll_and_window_fits_small_screen(win):
-    """긴 탭(진단·복구)도 스크롤 안에 있어 창이 노트북 화면(1366×768)보다 커지지 않는다"""
-    win.set_dev(True)
+    """긴 화면(설정·연결 점검)도 스크롤 안에 있어 창이 노트북 화면(1366×768)보다 커지지 않는다"""
     assert win.minimumSizeHint().height() < 700
     win.resize(1340, 720)
     wait(0.05)
     assert win.height() <= 720
-    win.tabs.setCurrentWidget(win.diag)
-    assert win.tabs.currentWidget() is win.diag and win.tabs.indexOf(win.diag) >= 0
+    win.open_diag()
+    assert win.diag_open()
+
+
+def test_peek_keeps_stop_and_returns(win, monkeypatch):
+    """관람객 화면 보기: 창은 닫히지 않고 숨고, 막대에서 정지·되돌아오기. 정지가 실패하면 경고가 보이게 관리자 창으로"""
+    win.showFullScreen()
+    win.btn_peek.click()
+    assert not win.isVisible() and win.peek_bar.isVisible() and win.tick.isActive()
+    win.link.status.emit("error")
+    wait(0.1)
+    assert win.peek_bar.box.property("alert") == "true"
+    calls = []
+    monkeypatch.setattr(win.link, "call_stop", lambda: calls.append(1))
+    win.peek_bar.btn_stop.click()
+    assert calls == [1]
+    monkeypatch.setattr(QtWidgets.QMessageBox, "critical", lambda *a: calls.append(2))
+    win.on_stop_done(False, "응답 없음")
+    assert calls == [1, 2] and win.isVisible() and win.isFullScreen() and not win.peek_bar.isVisible()
+    win.btn_peek.click()
+    win.peek_bar.btn_back.click()
+    assert win.isVisible() and win.isFullScreen() and not win.peek_bar.isVisible()
+    win.btn_peek.click()
+    win.close()                                   # 서버가 끄는 경우: 막대도 같이 닫힘
+    assert not win.peek_bar.isVisible()

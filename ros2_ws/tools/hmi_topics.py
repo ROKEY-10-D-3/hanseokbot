@@ -36,6 +36,10 @@ DSR_SRV = f'{DSR_NS}/dsr_controller2'
 SRV_STOP = f'{DSR_SRV}/motion/move_stop'        # 화면 정지 버튼과 같은 서비스, stop_mode 1 = DR_QSTOP
 SRV_PAUSE = f'{DSR_SRV}/motion/move_pause'      # [확인 필요] 실기에서 ros2 service list로
 SRV_RESUME = f'{DSR_SRV}/motion/move_resume'    # [확인 필요]
+# 제어권: ros2_ws/driver_patch/control_authority.patch를 넣은 드라이버에만 있다 (scripts/build_driver_patch.sh). 없으면 기능이 꺼진다
+AUTHORITY_TOPIC = f'{DSR_NS}/control_authority'          # String(마지막 값 유지): pc·pendant·requesting·denied·handover
+SRV_AUTH_TAKE = f'{DSR_SRV}/system/take_control_authority'
+SRV_AUTH_GIVE = f'{DSR_SRV}/system/give_control_authority'
 
 
 def name(key):

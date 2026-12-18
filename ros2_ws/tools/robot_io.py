@@ -39,7 +39,7 @@ ROOT = HERE.parents[1]
 
 # get_robot_state (DSR 매뉴얼 robot state). 5·6은 FSM_DESIGN E4에 적힌 값, 나머지는 [확인 필요]
 STATE_STOPPED = {3: 'SAFE_OFF (서보 꺼짐)', 5: 'SAFE_STOP (보호정지)', 6: 'EMERGENCY_STOP (비상정지)',
-                 9: 'SAFE_STOP2', 10: 'SAFE_OFF2'}
+                 8: 'RECOVERY (복구 모드)', 9: 'SAFE_STOP2', 10: 'SAFE_OFF2'}
 
 
 # ---------------------------------------------------------------- 경로 계산 (로봇 없이 시험 가능)
@@ -91,6 +91,8 @@ class Writer:
     END_HOLD = 0.8                    # D2 수로 K (12/14 #19, write_text --end-hold 기본, END='hold'일 때). 0 = 끔
     WARM = dict(length=20.0, top_mm=None, n=1, depth=1.6)   # top_mm None = 쓰기 영역 안 위/아래 가장자리 (12/15)
 
+    advance_pad = True                # 연습지 줄을 씀. 웹 서버의 미리보기·시간 계산은 False (실제로 긋지 않으므로 줄을 넘기지 않음)
+
     def __init__(self, cfg, ws, glyphs=None, opts=None):
         """opts: options_lib 값 (None = 기본값 = write_text CLI 기본값). 노드는 load_opts()로 options.json을 넘긴다.
         노드가 쓰는 옵션: speed acc depth_min depth_max lead_mm lift_mm start_slope end needle_mm end_hold resample cell_mm warmup_depth.
@@ -107,6 +109,8 @@ class Writer:
         self.SPEED, self.ACC = float(o['speed']), float(o['acc'])
         self.PORTRAIT_SPEED = float(o['portrait_speed'] or self.SPEED)     # 그림 획만, 이름 글자는 SPEED (12/16)
         self.SIDE_ACC = o['portrait_side_acc']             # 그림 곡선 옆 가속 한계 [mm/s²], None = 끔
+        self.FORCE_LIMIT = float(o['force_limit'])         # 과도한 누름 한계 [N] (E5)
+        self.LINE_DEPTH = float(o['portrait_depth_min'])   # 그림 선만의 최소 깊이 [mm]
         self.PORTRAIT_SMOOTH = bool(o['portrait_smooth_air'])
         self.LEAD, self.RESAMPLE = float(o['lead_mm']), float(o['resample'])
         self.SLOPE, self.END_HOLD = float(o['start_slope']), float(o['end_hold'])
@@ -232,7 +236,7 @@ class Writer:
         import draw_portrait as DP
         try:
             steps = DP.plan(job, self.ws, self.cfg, glyphs=self.glyphs, start_slope=self.SLOPE, end_hold=self.END_HOLD,
-                            end=self.END, needle_mm=self.NEEDLE)
+                            end=self.END, needle_mm=self.NEEDLE, line_depth_min=self.LINE_DEPTH)
         except (ValueError, KeyError, TypeError) as e:
             raise F.Reject(f'초상화 계획 실패: {e}')
         if not steps:
@@ -284,10 +288,10 @@ class Writer:
         """plan_portrait와 같은 계획으로 종이에 남을 먹 (draw_portrait.ink_preview). 화면 미리보기가 실제와 같게 (12/15)."""
         import draw_portrait as DP
         steps = DP.plan(job, self.ws, self.cfg, glyphs=self.glyphs, start_slope=self.SLOPE, end_hold=self.END_HOLD,
-                        end=self.END, needle_mm=self.NEEDLE)
+                        end=self.END, needle_mm=self.NEEDLE, line_depth_min=self.LINE_DEPTH)
         if not self.lut_rows:
             raise ValueError('붓펜 측정표(writing.lut) 없음')
-        return DP.ink_preview(steps, self.ws, self.lut_rows, self.offset)
+        return DP.ink_preview(steps, self.ws, self.lut_rows, self.offset, curve=True)
 
     def text_preview(self, text):
         """plan()과 같은 글자 획(가운데 정렬·끝처리·시작 경사·측정표)으로 종이에 남을 먹, 글자별·획별 (12/15 사용자:
@@ -326,7 +330,8 @@ class Writer:
         pad = self.WT.load_pad(self.cfg)
         if not pad:
             return None
-        warm, row = self.WT.pad_warmup(self.ws, pad, self.offset + d['depth'], d['length'], d['n'])
+        warm, row = self.WT.pad_warmup(self.ws, pad, self.offset + d['depth'], d['length'], d['n'],
+                                       advance=self.advance_pad)
         self.warm_note = f'길들이기 선: 연습지 왼쪽 위 {row + 1}번째 줄 (종이 밖)'
         return warm
 
@@ -349,12 +354,21 @@ def _fault(e, code='E9'):
     """기존 스크립트가 던지는 SystemExit·RuntimeError를 FSM 예외로."""
     if isinstance(e, F.RobotFault):
         return e
+    if type(e).__name__ == 'DsrNoReply':            # 명령이 실행됐는지 모름 → 자동으로 다시 쓰거나 들지 않는다 (CommLost 아님)
+        return F.RobotFault('E3', f'{e} → 관리자 \'로봇 다시 연결\'', can_move=False)
     return F.RobotFault(code, str(e) or type(e).__name__)
+
+
+def _place_fault(e, state_fault=None):
+    """꽂기 중 예외 → FSM 예외. 드라이버 무응답이면 꽂혔는지 모르므로 PlaceFailed(다시 꽂기·자동 들기)로 바꾸지 않는다 (12/17)."""
+    if type(e).__name__ == 'DsrNoReply':
+        return _fault(e)
+    return state_fault or F.PlaceFailed(str(e))
 
 
 class RealIO:
     smooth_air = False
-    force_guard = None                              # (limit N, hold s): connect가 robot.yaml force_guard로 채움 (E5)
+    force_guard = None                              # (limit N, hold s): options.json force_limit + robot.yaml force_guard.hold_s, 작업마다 다시 읽음 (E5)
     pen_range = (6.5, 13.0)                         # 쥔 붓펜 폭 범위: connect가 robot.yaml gripper.pen_gap_mm로 채움
 
     def __init__(self, log=print, watcher=None, no_pen_gap_mm=4.0):
@@ -377,10 +391,11 @@ class RealIO:
             self.pad = float((self.cfg.get('gripper') or {}).get('pad_mm', 5))
             self.pen_range = tuple((self.cfg.get('gripper') or {}).get('pen_gap_mm', (6.5, 13.0)))   # 쥔 붓펜 폭 (pen_state, #31)
             fg = self.cfg.get('force_guard') or {}
-            self.force_guard = (float(fg.get('limit_n', 1.2)), float(fg.get('hold_s', 0.1)))     # E5 (write_text_tilt와 같은 값)
+            hold = float(fg.get('hold_s', 0.1))
             if self.watcher:
                 self.watcher.pen_range = self.pen_range
             self.writer = Writer(self.cfg, self.ws, opts=load_opts(self.log))
+            self.force_guard = (self.writer.FORCE_LIMIT, hold)     # E5 (write_text_tilt와 같은 값)
             self._log_opts(self.writer)
             if self.writer.JOIN:
                 self._ratio = None                             # 지난 노드가 이어 쓰다 죽었으면 낮은 비율이 남음 → 첫 이동 전에 100%로
@@ -389,7 +404,9 @@ class RealIO:
                 self.log(m)
             rcfg = {**self.cfg['robot'], 'orientation': gp['ori']}   # 쥔 동안 이 자세 (pen_station·write_text와 같음)
             self.cfg = {**self.cfg, 'robot': rcfg}
-            self.r = Robot(rcfg, 'hanseokbot_dsr', tcps=self.cfg.get('tcps'))
+            self._sol_home = False
+            self.r = Robot(rcfg, 'hanseokbot_dsr', tcps=self.cfg.get('tcps'),
+                           last_moved=self.watcher.last_moved if self.watcher else None)
             if self.smooth_air and not all(callable(getattr(self.r.D, name, None))
                                            for name in ('amoveb', 'check_motion')):
                 raise RuntimeError('smooth_air: amoveb/check_motion 설치 확인 필요')
@@ -415,13 +432,16 @@ class RealIO:
         self._srv = {'stop': (n.create_client(MoveStop, T.SRV_STOP), MoveStop),
                      'pause': (n.create_client(MovePause, T.SRV_PAUSE), MovePause),
                      'resume': (n.create_client(MoveResume, T.SRV_RESUME), MoveResume)}
+        from std_srvs.srv import Trigger
+        self._auth = {'auth_take': (n.create_client(Trigger, T.SRV_AUTH_TAKE), Trigger),
+                      'auth_give': (n.create_client(Trigger, T.SRV_AUTH_GIVE), Trigger)}      # 패치한 드라이버에만 있음 → 기다리지 않음
         for k, (c, _) in self._srv.items():
             if not c.wait_for_service(timeout_sec=5.0):
                 self.log(f'경고: {k} 서비스가 5초 안에 안 보임 ({c.srv_name}) — 이름 확인 필요')
 
     def _call(self, key, timeout=2.0, **req):
         import rclpy
-        c, typ = self._srv[key]
+        c, typ = self._srv.get(key) or self._auth[key]
         r = typ.Request()
         for k, v in req.items():
             setattr(r, k, v)
@@ -441,17 +461,119 @@ class RealIO:
             except Exception:  # noqa: BLE001
                 pass
 
+    @property
+    def connected(self):
+        return self.r is not None and bool(self._srv)
+
+    RESTART_WAIT_S = (30.0, 60.0)               # 드라이버 재시작마다 기다리는 시간 (두 번째가 마지막)
+
+    def reconnect(self):
+        """관리자 '로봇 다시 연결' (오류 상태에서만, 로봇은 움직이지 않음): 드라이버가 답하지 않으면 드라이버를 다시 켜고,
+        래퍼·TCP·모드를 처음부터 다시 맞춘다. 비상정지·보호정지면 그 이유로 실패한다."""
+        import driver_probe as P
+        ok, why = P.wait_ready(8.0, log=self.log)
+        if ok and self.connected and self.authority_fault():    # 연결을 끊으면 '제어권 가져오기'까지 막힌다 → 그대로 두고 알림
+            raise self.authority_fault()
+        self.close()
+        self.r, self._srv = None, {}
+        if not ok and P.NO_REPLY not in why:                # 드라이버는 답함: 로봇이 멈춘 상태일 뿐 → 드라이버를 다시 켜지 않는다
+            raise F.RobotFault('E16' if P.NAMES[6] in why else 'E4',
+                               f"{why}: 운영 화면에서 상태를 먼저 푼 뒤 '로봇 다시 연결' → '홈 이동'", can_move=False)
+        if not ok:
+            if not P.request_driver_restart():
+                raise F.RobotFault('E3', f'{why}. 드라이버를 다시 켤 수 없음 (bringup_all로 띄운 것이 아님): 전체를 껐다 켜세요',
+                                   can_move=False)
+            self.log('두산 드라이버가 답하지 않아 다시 켬')
+            # 랜선을 뽑았다 꽂은 뒤 첫 재시작은 로봇에 붙고도 컨트롤러를 못 올린 채 멈출 때가 있었다(CPU 200%).
+            # 한 번 더 켜면 5초 만에 올라왔다 (12/17 실기 1회) → 30초 안에 안 되면 한 번 더 켬
+            for i, wait in enumerate(self.RESTART_WAIT_S):
+                time.sleep(3.0)
+                ok, why = P.wait_ready(wait, log=self.log)
+                if ok or i == len(self.RESTART_WAIT_S) - 1:
+                    break
+                self.log(f'다시 켠 드라이버가 {wait:.0f}초 안에 준비되지 않음 ({why}) → 한 번 더 켬')
+                P.request_driver_restart()
+            if not ok:
+                raise F.RobotFault('E3', f'드라이버를 두 번 다시 켰지만 준비되지 않음: {why}. 랜선·제어기 전원을 보고, 안 되면 전체를 껐다 켜세요',
+                                   can_move=False)
+        if self.watcher:
+            self.watcher.disconnected = False
+        self.connect()
+        f = self.robot_state_fault()
+        if f:
+            raise f
+        return '다시 연결됨 (로봇은 움직이지 않음). 주변을 확인하고 홈 이동을 누르세요'
+
+    # ------------------------------------------------ 제어권 (패치한 드라이버에서만, 12/16)
+    AUTH_WAIT_S = 20.0                          # 펜던트에서 사람이 허용을 누를 시간
+    _auth = {}
+
+    def _auth_state(self):
+        return getattr(self.watcher, 'authority', None)
+
+    def _need_auth(self):
+        if self._auth_state() is None or not self._auth:
+            raise F.Reject('이 드라이버는 제어권 기능이 없음 (scripts/build_driver_patch.sh 실행 뒤 다시 켜기)')
+
+    def _call_auth(self, key, what):
+        try:
+            self._call(key)
+        except F.RobotFault as e:                   # 제어권이 어디 있는지 모름 → 자동 들기를 하지 않는다
+            raise F.RobotFault('E19', f'{what}: {e.msg}', can_move=False)
+
+    def authority_take(self):
+        self._need_auth()
+        if self._auth_state() == 'pc':
+            return '이미 PC가 제어권을 갖고 있음'
+        self.watcher.authority = 'requesting'
+        self._call_auth('auth_take', '제어권 요청을 보내지 못함')
+        end = time.monotonic() + self.AUTH_WAIT_S
+        while time.monotonic() < end:
+            s = self._auth_state()
+            if s == 'pc':
+                self.reconnect()                # 펜던트에서 TCP·수동 모드로 바꿨을 수 있음 → 처음부터 다시 맞춘다 (12/17)
+                return '제어권을 가져옴 (로봇은 움직이지 않음). 주변을 확인하고 홈 이동을 누르세요'
+            if s == 'denied':
+                raise F.RobotFault('E19', '펜던트가 제어권 요청을 거절함', can_move=False)
+            time.sleep(0.1)
+        raise F.RobotFault('E19', f'{self.AUTH_WAIT_S:.0f}초 안에 제어권을 받지 못함: 펜던트에서 허용하세요', can_move=False)
+
+    def authority_give(self):
+        self._need_auth()
+        self._call_auth('auth_give', '펜던트에 넘기기를 보내지 못함')
+        return '펜던트에서 제어권을 요청하면 넘어감'
+
+    def authority_fault(self):
+        s = self._auth_state()
+        if s in (None, 'pc'):
+            return None
+        return F.RobotFault('E19', '펜던트에 제어권을 넘기는 중' if s == 'handover' else 'PC에 제어권이 없음 (펜던트가 갖고 있음)', can_move=False)
+
     # ------------------------------------------------ 상태
+    def idle_fault(self):
+        """쉬는 동안 1초마다 (FSM 스레드): 비상정지·보호정지·서보 꺼짐·드라이버 응답 없음이면 RobotFault, 정상이면 None (12/16)."""
+        if self.r is None:
+            return F.RobotFault('E3', '로봇에 연결되지 않음', can_move=False)
+        try:
+            return self.robot_state_fault()             # 제어권 확인 포함 (authority_fault)
+        except Exception as e:  # noqa: BLE001
+            return _fault(e, 'E3')
+
     def robot_state_fault(self):
         """보호정지·비상정지면 RobotFault(can_move=False). get_robot_state가 없으면 None."""
         D = self.r.D
         if not hasattr(D, 'get_robot_state'):
             return None
-        s = D.get_robot_state()
+        try:
+            s = D.get_robot_state()
+        except Exception as e:  # noqa: BLE001
+            if type(e).__name__ == 'DsrNoReply':
+                return _fault(e)
+            raise
         if s in STATE_STOPPED:
             code = 'E16' if s == 6 else 'E4'
             return F.RobotFault(code, f'로봇 상태 {s} {STATE_STOPPED[s]}', can_move=False)
-        return None
+        return self.authority_fault()
 
     SETTLE_S = 0.5                                    # 멈췄다는 답 뒤에도 마지막 0.5 mm쯤은 아직 가는 중일 수 있음 (12/16 실기 E9 헛경보 2번)
     ARRIVE_MM = 2.0                                   # 이동이 끝났다고 돌아왔을 때 목표와 이만큼 넘게 다르면 이상
@@ -481,6 +603,7 @@ class RealIO:
 
     OFF_LINE_MM = 5.0        # 직선 이동(movel) 중 시작→목표 선분에서 이만큼 벗어나면 이상 이동 (6차 QA: 3210 J1 속도)
     OFF_TRAVEL_MM = 60.0     # 관절 보간 공중 이동(movejx)은 직선이 아니라 넉넉히: 선분에서 이만큼 벗어나면 이상
+    OFF_TRAVEL_RATIO = 0.25  # 먼 이동은 더 휜다: 홈 → 종이 왼쪽 끝 382 mm에서 정상인데 62.4 mm (12/16 가상 측정) → 거리의 이 비율까지 허용
 
     def _watched(self, kind, target, check, what, vel=None, acc=None):
         """이동을 비동기(amovel·amovejx)로 보내고 끝날 때까지 지켜본다 (PR #20 6차 QA FIX_REQUEST_detect_during_motion).
@@ -500,7 +623,7 @@ class RealIO:
         else:
             v, a = r.speeds['travel_j']
             ret = D.amovejx(pose, vel=v, acc=a, ref=D.DR_BASE, sol=r.sol)
-            lim, speed = self.OFF_TRAVEL_MM, 20.0
+            lim, speed = max(self.OFF_TRAVEL_MM, self.OFF_TRAVEL_RATIO * math.dist(start, target)), 20.0
         if ret is not None and ret < 0:
             raise self.robot_state_fault() or F.RobotFault('E9', f'{what}: {name} 실패 (ret={ret})')
         self._monitor_path((start, target), check, what, lim, speed)
@@ -596,7 +719,7 @@ class RealIO:
             except BaseException as e:  # noqa: BLE001 - pen_station은 SystemExit로 알림
                 f = self.robot_state_fault()
                 if act == 'insert':
-                    raise f or F.PlaceFailed(str(e))
+                    raise _place_fault(e, f)
                 raise f or _fault(e)
 
     def _home_sol(self):
@@ -650,7 +773,7 @@ class RealIO:
                     PS.place_with_recovery(self.st, g, ps, ori, flip is not None,
                                            {'pad': self.pad, 'range': self.pen_range}, rc)
                 except BaseException as e:  # noqa: BLE001 - SystemExit
-                    raise self.robot_state_fault() or F.PlaceFailed(str(e))
+                    raise _place_fault(e, self.robot_state_fault())
                 self._home_sol()
             else:
                 self._move_steps(PS.plan('place', g, ps, flip=flip), check)
@@ -691,6 +814,8 @@ class RealIO:
         if new.opts != old.opts or new.offset != old.offset or new.ws != old.ws:
             self._log_opts(new)
         self.writer = new
+        if self.force_guard:
+            self.force_guard = (new.FORCE_LIMIT, self.force_guard[1])     # 과도한 누름 한계도 다음 작업부터
         return new
 
     def plan(self, text):
@@ -752,6 +877,8 @@ class RealIO:
             if isinstance(e, F.RobotFault):
                 e.can_move = False
                 raise
+            if type(e).__name__ == 'DsrNoReply':        # 드라이버 무응답 = E3 → 화면이 '로봇 다시 연결'을 안내
+                raise _fault(e) from e
             raise F.RobotFault('E9', f'공중 이동 실패: {e}', can_move=False) from e
 
     def _approach(self, previous, entry, check, air):
@@ -1165,6 +1292,12 @@ class Watcher:
         self.disconnected = False
         self.fsm = None
         self._lock = threading.Lock()
+        self._q = self._moved_t = None
+        try:
+            from sensor_msgs.msg import JointState as _JS
+            node.create_subscription(_JS, f'{T.DSR_NS}/joint_states', self._on_arm, 10)
+        except ImportError:
+            pass
         try:
             from sensor_msgs.msg import JointState
             node.create_subscription(JointState, joint_topic, self._on_joint, 10)
@@ -1176,8 +1309,34 @@ class Watcher:
         except Exception as e:  # noqa: BLE001
             node.get_logger().warn(f'끊김 토픽 구독 못 함 ({e}) — 끊김은 서비스 응답 없음으로만 앎')
 
+        try:
+            from rclpy.qos import DurabilityPolicy, QoSProfile
+            from std_msgs.msg import String
+            node.create_subscription(String, T.AUTHORITY_TOPIC, self._on_authority,
+                                     QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        except ImportError:
+            pass
+
+    authority = None                       # 제어권: None(드라이버가 알려 주지 않음)·pc·pendant·requesting·denied·handover
+
+    def _on_authority(self, msg):
+        self.authority = msg.data
+
     def attach(self, fsm):
         self.fsm = fsm
+
+    MOVED_RAD = 0.0005                     # 이만큼 넘게 바뀌면 '움직임' (약 0.03°, 멈춰 있을 때 흔들림보다 크게) [확인 필요: 실기 잡음]
+
+    def _on_arm(self, msg):
+        q = {k: v for k, v in zip(msg.name, msg.position) if not k.startswith('rg2_')}   # 그리퍼 폭 떨림은 팔 움직임이 아님
+        if self._q is None or any(abs(v - self._q.get(k, v)) > self.MOVED_RAD for k, v in q.items()):
+            if self._q is not None:
+                self._moved_t = time.monotonic()
+            self._q = q
+
+    def last_moved(self):
+        """팔 관절이 마지막으로 움직인 시각(monotonic). 모르면 None (dsr_robot.BoundedRclpy)"""
+        return self._moved_t
 
     @staticmethod
     def joint_to_width(j):

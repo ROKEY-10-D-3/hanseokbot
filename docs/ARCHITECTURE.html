@@ -130,11 +130,11 @@ footer{padding:24px 0 40px;color:var(--sub);font-size:13px;border-top:1px solid 
 <p class="lead">글자 모양과 붓 특성은 시연 전에 파일로 만들어 둡니다. 관람객이 문구를 넣으면 그 파일로 바로 경로를 만듭니다.</p>
 <div class="flow"><b>오프라인 · 글자 (A)</b><span>조선궁서체 TTF</span><i>→</i><span>Tegaki 획 추출</span><i>→</i><span>획순 정답표·검사·후처리</span><i>→</i><span class="on">smooth_v17 한글 772자</span></div>
 <div class="flow"><b>오프라인 · 붓 (B)</b><span>작업면·0점 보정</span><i>→</i><span>깊이별 직선 긋기</span><i>→</i><span>사진으로 굵기 측정</span><i>→</i><span class="on">깊이↔굵기 LUT</span></div>
-<div class="flow"><b>주문 연동 목표 (C·D)</b><span>문구 입력 (HMI)</span><i>→</i><span>토픽 write_text</span><i>→</i><span>칸 배치·mm 변환 (25 mm, A5 6×3)</span><i>→</i><span>굵기 → 깊이 (LUT)</span><i>→</i><span>3D 궤적 (x, y, z)</span><i>→</i><span class="on">M0609 필기 6 mm/s</span><i>→</i><span>진행률·완료 토픽</span></div>
+<div class="flow"><b>주문 연동 목표 (C·D)</b><span>문구 입력 (HMI)</span><i>→</i><span>토픽 write_text</span><i>→</i><span>칸 배치·mm 변환 (25 mm, A5 6×3)</span><i>→</i><span>굵기 → 깊이 (LUT)</span><i>→</i><span>3D 궤적 (x, y, z)</span><i>→</i><span class="on">M0609 필기 (속도 options.json)</span><i>→</i><span>진행률·완료 토픽</span></div>
 </div></section>
 
 <section id="topics"><div class="wrap">
-<h2>로봇 ↔ 화면 토픽 8개 + 정지 서비스</h2>
+<h2>로봇 ↔ 화면 토픽 10개 + 정지 서비스</h2>
 <p class="lead">이름은 <code>/hanseokbot/</code> 아래로 확정했습니다(2026-12-14). 로봇 노드는 <code>ros2_ws/tools/hmi_topics.py</code>, 화면은 <code>hmi/static/js/config.js</code>에 같은 값이 있습니다. 원본: <code>hmi/INTEGRATION.md</code>.</p>
 <table class="stack"><thead><tr><th>내용</th><th>토픽</th><th>타입</th><th>방향</th><th>언제</th></tr></thead><tbody>
 <tr><td>쓸 글자</td><td><code>/hanseokbot/write_text</code></td><td>std_msgs/String</td><td>웹 → 로봇</td><td>관람객이 확인을 누를 때</td></tr>
@@ -145,7 +145,7 @@ footer{padding:24px 0 40px;color:var(--sub);font-size:13px;border-top:1px solid 
 <tr><td>붓펜 낙하</td><td><code>/hanseokbot/pen_dropped</code></td><td>std_msgs/Bool</td><td>로봇 → 웹</td><td>감지 순간부터 다시 꽂을 때까지 1초마다</td></tr>
 <tr><td>로봇 상태</td><td><code>/hanseokbot/robot_status</code></td><td>std_msgs/String</td><td>로봇 → 웹</td><td>바뀔 때 + 1초마다 (idle·writing·busy·error)</td></tr>
 <tr><td>붓 초상화</td><td><code>/hanseokbot/draw_portrait</code></td><td>std_msgs/String (JSON)</td><td>웹 → 로봇</td><td>이대로 그리기. 진행률·완료는 글씨와 공유 (로봇 노드가 받음, 12/15)</td></tr>
-<tr><td>관리자 명령</td><td><code>/hanseokbot/admin_cmd</code></td><td>std_msgs/String (JSON)</td><td>PyQt 앱 → 로봇</td><td>관리자 버튼: home·lift·pen_pick·pen_place·grip_open·grip_close·pause·resume·stop</td></tr>
+<tr><td>관리자 명령</td><td><code>/hanseokbot/admin_cmd</code></td><td>std_msgs/String (JSON)</td><td>PyQt 앱 → 로봇</td><td>관리자 버튼: home·lift·pen_pick·pen_place·grip_open·grip_close·reconnect·authority_take·authority_give·pause·resume·stop</td></tr>
 <tr><td>관리자 결과</td><td><code>/hanseokbot/admin_result</code></td><td>std_msgs/String (JSON)</td><td>로봇 → PyQt 앱</td><td>명령이 끝날 때 같은 id로 1번 (ok·msg)</td></tr>
 <tr><td>정지</td><td><code>/dsr01/dsr_controller2/motion/move_stop</code></td><td>dsr_msgs2/srv/MoveStop</td><td>PyQt 앱 → 두산 드라이버</td><td>정지 버튼, stop_mode 1 (DR_QSTOP)</td></tr>
 </tbody></table>
@@ -153,7 +153,7 @@ footer{padding:24px 0 40px;color:var(--sub);font-size:13px;border-top:1px solid 
 
 <section id="node"><div class="wrap">
 <h2>노드 구조: 프로세스 하나, 스레드 셋</h2>
-<p class="lead">원본: <code>docs/FSM_DESIGN.md</code> 6~7절. 상태 12개와 예외 E1~E17은 같은 문서에 있습니다.</p>
+<p class="lead">원본: <code>docs/FSM_DESIGN.md</code> 6~7절. 상태 12개와 예외 E1~E19은 같은 문서에 있습니다.</p>
 <div class="grid">
 <div class="card"><h3>실행기 스레드</h3><ul><li>HMI 토픽 받기 (write_text, 관리자 명령)</li><li>상태를 1초마다 발행</li><li>드라이버 오류·연결 끊김 감지</li></ul></div>
 <div class="card"><h3>FSM 스레드</h3><ul><li>주문 하나를 상태표대로 실행</li><li>로봇 서비스는 이 스레드에서만 부름</li><li>획 사이마다 정지 깃발 확인 → 획 단위로 재개</li></ul></div>
@@ -176,10 +176,10 @@ footer{padding:24px 0 40px;color:var(--sub);font-size:13px;border-top:1px solid 
 <tr><td>정지 명령</td><td><span class="st draft">확인 필요</span></td><td>노드(<code>robot_io.py</code>)는 <code>motion/move_stop</code> 서비스를 직접 부름. 획마다 로봇 상태로 보호정지 구분. <code>write_text.py</code> 단독 실행은 그대로(<code>D.stop</code> 없음)</td></tr>
 <tr><td>여러 스레드에서 로봇 호출</td><td><span class="st draft">확인 필요</span></td><td><code>DSR_ROBOT2</code>는 전역 노드 하나로 서비스를 부름. 동시에 불러도 안전한지 모름 → 로봇 호출은 FSM 스레드 하나로 제한</td></tr>
 <tr><td>로봇 PC 환경</td><td><span class="st draft">확인 필요</span></td><td>ROS 버전·rosbridge 설치 여부 (개발 PC는 Jazzy)</td></tr>
-<tr><td>Notion 「시스템 아키텍처」</td><td><span class="st weak">갱신 필요</span></td><td>속도 20 → 6 mm/s, 이 페이지 그림으로 교체</td></tr>
+<tr><td>Notion 「시스템 아키텍처」</td><td><span class="st weak">갱신 필요</span></td><td>획 속도(options.json), 이 페이지 그림으로 교체</td></tr>
 </tbody></table>
 </div></section>
 
-<footer><div class="wrap">기준 날짜 2026-12-15. 출처: <code>hmi/</code> 코드와 <code>INTEGRATION.md</code>, <code>docs/FSM_DESIGN.md</code>, <code>ros2_ws/config/robot.yaml</code>, 허브 「시스템 구조」. 숫자의 원본은 <code>docs/PERF_LOG.md</code>입니다.</div></footer>
+<footer><div class="wrap">기준 날짜 2026-12-17. 출처: <code>hmi/</code> 코드와 <code>INTEGRATION.md</code>, <code>docs/FSM_DESIGN.md</code>, <code>ros2_ws/config/robot.yaml</code>, 허브 「시스템 구조」. 숫자의 원본은 <code>docs/PERF_LOG.md</code>입니다.</div></footer>
 </body>
 </html>

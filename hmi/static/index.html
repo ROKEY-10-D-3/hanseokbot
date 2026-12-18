@@ -5,7 +5,7 @@
   구조
     #stage            1600×900 무대. 창 크기에 맞춰 비율 그대로 확대·축소 (ui.js fitStage)
       #userView       관람객 화면: 헤더 + 화면 6개 (home/name/word/star/writing/done)
-      #adminView      관리자 입구 화면: PyQt 창 상태 + ROS 연결 + 사용자 모드 복귀 (관리는 PyQt 창)
+      #adminView      관리자 창(PyQt)이 켜진 동안 첫 화면을 가리는 작은 카드
       #pinModal       톱니바퀴 → 관리자 비밀번호 창 (뒤로가기 있음, 30초 자동 닫힘)
       #lockModal      점검 잠금 창 (뒤로가기 없음)
   동작은 js/screens/*.js, 공통 동작은 js/app.js에 있다.
@@ -20,9 +20,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+KR:wght@400;500;700&family=Nanum+Myeongjo:wght@700&display=swap" rel="stylesheet">
   <!-- ?v=: 서버가 Cache-Control을 보내기 전(12/16)에 저장된 예전 파일을 버리게 하는 번호 -->
-  <link rel="stylesheet" href="css/base.css?v=1216h">
-  <link rel="stylesheet" href="css/user.css?v=1216g">
-  <link rel="stylesheet" href="css/admin.css?v=1216e">
+  <link rel="stylesheet" href="css/base.css?v=1217zh">
+  <link rel="stylesheet" href="css/user.css?v=1217zh">
+  <link rel="stylesheet" href="css/admin.css?v=1217zh">
 </head>
 <body>
 <div id="modeBar" hidden></div>
@@ -37,7 +37,7 @@
         <div class="t1">한석봇</div>
         <div class="sub">Hanseokbot · Korean Calligraphy Robot</div>
       </div>
-      <!-- 숨은 관리자 버튼 (관리자 화면 외 모든 화면 오른쪽 위) -->
+      <!-- 숨은 관리자 버튼 (모든 화면 오른쪽 위) -->
       <button id="gearBtn" class="gear" aria-label="관리자">⚙<span id="gearDot" class="gear-dot"></span></button>
     </header>
 
@@ -159,46 +159,40 @@
       <div class="screen split" id="scr-portrait">
         <div class="left">
           <div class="scr-title"><span class="gs">붓 초상화</span> <span class="sub">Brush portrait</span><button class="back-link" data-back>← 뒤로 · Back</button></div>
-          <ol class="pt-steps"><li data-step="name">글 · Text</li><li data-step="photo">사진 · Photo</li><li data-step="preview">확인 · Preview</li></ol>
+          <ol class="pt-steps"><li data-step="photo">글·사진 · Text &amp; photo</li><li data-step="preview">확인 · Preview</li></ol>
 
-          <!-- 1) 이름 -->
-          <div class="pt-pane" data-pane="name">
-            <label class="lbl" for="ptName">이름이나 짧은 글 · Your name or a short phrase <span id="ptNameCount" class="pt-counter"></span></label>
-            <input id="ptName" name="hs-ptName" type="text" autocapitalize="off" autocorrect="off" data-lpignore="true" data-1p-ignore lang="ko" class="input" autocomplete="off" spellcheck="false" maxlength="30" placeholder="Michael / 홍길동 / 사랑해">
-            <div class="hint">그림 오른쪽에 세로로 붓글씨로 써 드려요 (띄어쓰기 빼고 8글자까지, 길면 줄을 바꿔요) · Written vertically beside your portrait, up to 8 letters</div>
-            <div id="ptConvBox" class="conv" hidden>
-              <div class="arrow">↓</div>
-              <label class="lbl" for="ptNameKo">한국어 (수정 가능) · Korean, edit if needed</label>
-              <input id="ptNameKo" name="hs-ptNameKo" type="text" autocapitalize="off" autocorrect="off" data-lpignore="true" data-1p-ignore lang="ko" class="input input-edit" autocomplete="off" spellcheck="false" maxlength="30">
-              <div id="ptTrMsg" class="hint"></div>
+          <!-- 1) 글 + 범위 + 사진: 한 페이지. 오른쪽 종이에 그려질 모습이 바로 보임 -->
+          <div class="pt-pane" data-pane="photo">
+            <div class="pt-lblrow"><label class="lbl" for="ptName">이름이나 짧은 글 (안 써도 돼요) · Name or short phrase, optional</label><span id="ptNameCount" class="pt-counter"></span></div>
+            <div class="pt-names">
+              <input id="ptName" name="hs-ptName" type="text" autocapitalize="off" autocorrect="off" data-lpignore="true" data-1p-ignore lang="ko" class="input" autocomplete="off" spellcheck="false" maxlength="30" placeholder="Michael / 홍길동 / 사랑해">
+              <div id="ptConvBox" class="pt-ko" hidden>
+                <span class="arrow">→</span>
+                <input id="ptNameKo" name="hs-ptNameKo" type="text" autocapitalize="off" autocorrect="off" data-lpignore="true" data-1p-ignore lang="ko" class="input input-edit" autocomplete="off" spellcheck="false" maxlength="30" aria-label="한국어 (수정 가능) · Korean, edit if needed">
+              </div>
             </div>
-            <div id="ptNameErr" class="err"></div>
+            <div class="pt-note"><div id="ptNameErr" class="err"></div><div id="ptTrMsg" class="hint"></div></div>
+            <div class="lbl">무엇을 그릴까요 · What to draw</div>
+            <div class="pt-scope" id="ptScope" role="group" aria-label="무엇을 그릴까요 · What to draw">
+              <button data-scope="face" class="btn-2l"><span class="b-ko">얼굴만</span><span class="b-en">Face</span></button>
+              <button data-scope="shoulder" class="btn-2l"><span class="b-ko">어깨까지</span><span class="b-en">Shoulders</span></button>
+              <button data-scope="collar" class="btn-2l"><span class="b-ko">옷깃까지</span><span class="b-en">Collar</span></button>
+              <button data-scope="picture" class="btn-2l pic"><span class="b-ko">캐릭터·그림</span><span class="b-en">Character</span></button>
+            </div>
+            <button id="ptShoot" class="btn pt-shoot" disabled>📷 여기서 찍기 · Take a photo here</button>
+            <div class="pt-note"><div id="ptPhotoMsg" class="pt-msg"></div><div id="ptShootHint" class="hint"></div></div>
             <div class="grow"></div>
-            <div class="pt-btns">
-              <button id="ptNoName" class="btn btn-sub btn-2l"><span class="b-ko">이름 없이 그림만</span><span class="b-en">Portrait only</span></button>
-              <button id="ptNameOk" class="btn btn-2l" disabled><span class="b-ko">다음</span><span class="b-en">Next</span></button>
-            </div>
-          </div>
-
-          <!-- 2) 사진: 웹캠(기본) 또는 휴대폰 QR(보조) -->
-          <div class="pt-pane" data-pane="photo" hidden>
-            <button id="ptShoot" class="btn pt-shoot">📷 여기서 찍기 · Take a photo here</button>
-            <div class="hint">화면 위 카메라를 보고 정면으로 앉아 주세요 · Look at the camera above the screen</div>
-            <div class="pt-or">또는 휴대폰 사진으로 · Or use a photo from your phone</div>
             <div class="pt-qr-row">
               <div id="ptQr" class="pt-qr"></div>
               <div class="pt-qr-text">
-                <div>휴대폰 카메라로 QR을 찍고 사진 한 장을 올려 주세요</div>
-                <div class="sub">Scan the QR code and upload one photo (same Wi-Fi)</div>
+                <div>휴대폰 사진으로 하려면 QR을 찍고 한 장을 올려 주세요</div>
+                <div class="sub">Or scan to upload from your phone (same Wi&#8209;Fi)</div>
                 <div id="ptUrl" class="pt-url"></div>
               </div>
             </div>
-            <div id="ptPhotoMsg" class="pt-msg"></div>
-            <div class="grow"></div>
-            <button id="ptBackName" class="btn btn-sub">← 이름 고치기 · Change name</button>
           </div>
 
-          <!-- 3) 미리보기 -->
+          <!-- 2) 확인: 로봇이 그릴 획 그대로 -->
           <div class="pt-pane" data-pane="preview" hidden>
             <div class="gs pt-preview-ko">이렇게 그려 드릴게요</div>
             <div class="sub">This is what the robot will draw</div>
@@ -214,7 +208,8 @@
           <div class="pt-view">
             <div id="ptPaper" class="paper"></div>
             <video id="ptVideo" class="pt-video pt-src" autoplay playsinline muted hidden></video>
-            <canvas id="ptLive" class="pt-video pt-live" hidden></canvas>
+            <canvas id="ptLive" class="pt-live" hidden></canvas>
+            <div id="ptLoad" class="pt-load" hidden><i class="pt-spin"></i><div id="ptLoadMsg"></div></div>
             <div id="ptBusy" class="pt-busy" hidden>붓 그림으로 바꾸는 중… · Converting…</div>
           </div>
           <div class="below"><div id="ptBelow" class="sub"></div></div>
@@ -247,6 +242,7 @@
           </svg>
           <div class="gs writing-ko">로봇이 한 획씩 쓰고 있어요</div>
           <div class="sub writing-en">The robot is writing, stroke by stroke</div>
+          <div class="write-clock"><span id="writeClock">0:00</span><span id="writeLeft" class="sub"></span></div>
           <div class="progress"><div id="writeBar" class="progress-bar"></div></div>
           <div id="writeCount" class="sub write-count"></div>
           <div id="writeProverb" class="proverb" hidden>
@@ -270,6 +266,7 @@
             <span id="doneProverbKo" class="gs"></span>
             <span id="doneProverbKind" class="sub proverb-kind"></span>
           </div>
+          <div id="doneTook" class="sub done-took" hidden></div>
           <div id="doneCount" class="sub done-count"></div>
           <button id="doneHome" class="btn done-home">처음으로 · Home</button>
         </div>
@@ -280,37 +277,20 @@
     <svg class="wave" viewBox="0 0 1600 60" preserveAspectRatio="none"><path d="M0 40 Q200 0 400 35 T800 35 T1200 35 T1600 35" stroke="#1f7a74" stroke-width="3" fill="none"/></svg>
   </section>
 
-  <!-- ═══════════════ 관리자 화면 ═══════════════ -->
-  <section id="adminView" hidden>
-    <aside class="side">
-      <img class="logo logo-img side-logo-img" src="img/hanseokbot_logo.jpg" alt="한석봇">
-      <div class="side-title">관리자</div>
-      <button id="exitAdmin" class="side-exit">사용자 모드 복귀</button>
-    </aside>
-
-    <!-- 관리(통계·로봇·복구·작업면·콘텐츠·기록)는 PyQt 관리자 창(hmi/admin_qt)에서 한다.
-         웹 관리자 화면은 입구: 비밀번호 → PyQt 창 켜기, 연결 상태 보기, 사용자 모드 복귀(잠금 해제) -->
-    <div class="admin-main">
-      <div id="adminLockBanner" class="lock-banner" hidden></div>
-      <div class="gate">
-        <div class="gate-title">관리는 <b>PyQt 관리자 창</b>에서 합니다</div>
-        <div class="gate-sub">통계 · 로봇 · 복구 · 작업면·설정 · 콘텐츠(문구) · 기록 — 모두 그 창에 있어요.<br>
-          이 화면을 나가면(사용자 모드 복귀) 창도 같이 닫힙니다.</div>
-        <div class="stat-cards">
-          <div class="stat stat-qt">
-            <div class="stat-lbl">PyQt 관리자 창</div>
-            <div class="stat-val"><span id="qtDot" class="dot"></span> <span id="qtValue">-</span></div>
-            <div class="stat-foot"><button id="qtOpen" class="btn-sm" hidden>창 다시 열기</button></div>
-          </div>
-          <div class="stat stat-ros">
-            <div class="stat-lbl">ROS 연결</div>
-            <div class="stat-val"><span id="rosDot" class="dot"></span> <span id="rosValue">-</span></div>
-            <div class="stat-foot">로봇 상태: <b id="robotValue">-</b></div>
-          </div>
-        </div>
+  <!-- ═══════════════ 관리자 창이 켜진 동안의 가림 (관리는 PyQt 창에서, 닫으면 저절로 첫 화면) ═══════════════ -->
+  <div id="adminView" class="modal" hidden>
+    <div class="modal-card admin-card">
+      <div id="adTitle" class="modal-title"></div>
+      <div id="adSub" class="sub"></div>
+      <div id="adLock" hidden></div>
+      <ul id="adWhy" hidden></ul>
+      <div class="admin-btns">
+        <button id="adOpen" class="btn teal" hidden>관리자 창 다시 열기</button>
+        <button id="adAck" class="btn teal" hidden></button>
+        <button id="adExit" class="btn" hidden></button>
       </div>
     </div>
-  </section>
+  </div>
 
   <!-- ═══════════════ 관리자 비밀번호 창 (톱니바퀴) ═══════════════ -->
   <div id="pinModal" class="modal" hidden>
@@ -321,7 +301,7 @@
       <!-- type="password"를 쓰면 Chrome 비밀번호 관리자가 저장·자동완성을 제안하므로, 글자는 CSS(.pw)로 가린다 -->
       <input id="pinPw" name="hs-pin" class="input pw" type="text" placeholder="비밀번호 · Password" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore>
       <div id="pinMsg" class="err"></div>
-      <button id="pinOk" class="btn teal">확인 · Enter</button>
+      <button id="pinOk" class="btn teal">확인 · OK</button>
       <div class="sub small">30초 동안 입력이 없으면 자동으로 닫힘 · Auto-closes in 30s</div>
     </div>
   </div>
@@ -334,22 +314,13 @@
       <div id="lockSub" class="sub">Under maintenance · Please call a staff member</div>
       <div id="lockReason" class="lock-reason"></div>
       <div id="lockReasonEn" class="sub small"></div>
+      <div id="lockWait" class="sub small" hidden></div>
+      <div id="lockTodo" class="lock-todo"></div>
+      <div id="lockLog" class="lock-log"></div>
       <div id="lockAuto" class="sub small" hidden>다시 연결되면 자동으로 닫혀요 · Closes when reconnected</div>
       <input id="lockPw" name="hs-lock" class="input pw" type="text" placeholder="관리자 비밀번호 · Staff password" autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore>
       <div id="lockMsg" class="err"></div>
       <button id="lockOk" class="btn">확인</button>
-    </div>
-  </div>
-
-  <!-- ═══════════════ 확인 창 (관리자: 삭제·리셋) ═══════════════ -->
-  <div id="confirmModal" class="modal" hidden>
-    <div class="modal-card confirm-card">
-      <div id="confirmTitle" class="modal-title confirm-title"></div>
-      <div id="confirmMsg" class="confirm-msg"></div>
-      <div class="confirm-btns">
-        <button id="confirmNo" class="btn-ghost">취소</button>
-        <button id="confirmYes" class="btn confirm-yes">삭제</button>
-      </div>
     </div>
   </div>
 
@@ -363,26 +334,27 @@
 <script>window.ROSLIB || document.write('<script src="https://cdn.jsdelivr.net/npm/roslib@1.4.1/build/roslib.min.js"><\/script>')</script>
 
 <!-- 불러오는 순서가 중요: 설정 → 도우미 → 통신 → 화면 → app(시작) -->
-<script src="js/config.js?v=1216g"></script>
-<script src="js/ui.js?v=1216e"></script>
-<script src="js/bilingual.js?v=1216e"></script>
-<script src="js/brushlive.js?v=1216g"></script>
-<script src="js/paper.js?v=1216e"></script>
-<script src="js/api.js?v=1216g"></script>
-<script src="js/ros.js?v=1216e"></script>
-<script src="js/name_dict.js?v=1216e"></script>
-<script src="js/hangul_stories.js?v=1216e"></script>
-<script src="js/hangul.js?v=1216e"></script>
-<script src="js/translate.js?v=1216e"></script>
-<script src="js/lock.js?v=1216h"></script>
-<script src="js/screens/home.js?v=1216e"></script>
-<script src="js/screens/name.js?v=1216e"></script>
-<script src="js/screens/word.js?v=1216e"></script>
-<script src="js/screens/star.js?v=1216e"></script>
-<script src="js/screens/portrait.js?v=1217a"></script>
-<script src="js/screens/writing.js?v=1216h"></script>
-<script src="js/screens/done.js?v=1216e"></script>
-<script src="js/screens/admin.js?v=1216e"></script>
-<script src="js/app.js?v=1216e"></script>
+<script src="js/config.js?v=1217zh"></script>
+<script src="js/config.local.js"></script>
+<script src="js/ui.js?v=1217zh"></script>
+<script src="js/bilingual.js?v=1217zh"></script>
+<script src="js/brushlive.js?v=1217zh"></script>
+<script src="js/paper.js?v=1217zh"></script>
+<script src="js/api.js?v=1217zh"></script>
+<script src="js/ros.js?v=1217zh"></script>
+<script src="js/name_dict.js?v=1217zh"></script>
+<script src="js/hangul_stories.js?v=1217zh"></script>
+<script src="js/hangul.js?v=1217zh"></script>
+<script src="js/translate.js?v=1217zh"></script>
+<script src="js/lock.js?v=1217zh"></script>
+<script src="js/screens/home.js?v=1217zh"></script>
+<script src="js/screens/name.js?v=1217zh"></script>
+<script src="js/screens/word.js?v=1217zh"></script>
+<script src="js/screens/star.js?v=1217zh"></script>
+<script src="js/screens/portrait.js?v=1217zh"></script>
+<script src="js/screens/writing.js?v=1217zh"></script>
+<script src="js/screens/done.js?v=1217zh"></script>
+<script src="js/screens/admin.js?v=1217zh"></script>
+<script src="js/app.js?v=1217zh"></script>
 </body>
 </html>

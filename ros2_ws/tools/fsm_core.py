@@ -59,7 +59,8 @@ def hmi_status(state: State) -> Optional[str]:
 
 
 # 관리자 명령 (INTEGRATION §2-1). 움직이는 명령은 IDLE·ERROR에서만 받고, 제어 명령은 언제나 받는다.
-MOTION_CMDS = ('home', 'lift', 'pen_pick', 'pen_place', 'grip_open', 'grip_close')
+MOTION_CMDS = ('home', 'lift', 'pen_pick', 'pen_place', 'grip_open', 'grip_close', 'reconnect',
+               'authority_take', 'authority_give')
 CONTROL_CMDS = ('pause', 'resume', 'stop')
 
 
@@ -175,6 +176,7 @@ class Outputs:
     reject: Optional[Callable[[str], None]] = None      # 거절 전용 신호 /write_rejected (2026-12-14). 없으면 done(False)
     detail: Optional[Callable[[dict], None]] = None     # 상세 상태 /robot_detail (상태 이름·획 k/N·예외 번호)
     log: Callable[[str], None] = lambda m: None
+    error: Callable[[Any, Optional[dict]], None] = lambda f, at: None   # 오류 한 건 (RobotFault, 쓰던 획 자리) → 사건 기록
 
 
 @dataclass
@@ -186,6 +188,7 @@ class Config:
     reconnect_timeout_s: float = 30.0   # PAUSED → ERROR [기준 확인 필요]
     dry_after_s: float = 60.0           # 이보다 오래 멈췄으면 이어 쓰기 전에 길들이기 선 [기준 확인 필요]
     lift_mm: float = 100.0              # 관리자 '위로 올리기'
+    idle_check_s: float = 1.0           # 쉬는 동안 로봇 상태(비상정지·보호정지·응답 없음)를 보는 간격 (12/16)
 
 
 @dataclass
@@ -264,6 +267,7 @@ class HanseokFSM:
         self._at = self._fault_at = None    # 쓰는 획 자리 / 오류 난 획 자리 (robot_detail)
         self._job_seq = 0
         self._last_ink = 0.0
+        self._idle_t = float('-inf')
 
     # ------------------------------------------------ 상태
     @property
@@ -275,9 +279,9 @@ class HanseokFSM:
             old, self._state = self._state, s
         if old != s:
             self.out.log(f'{old.value} → {s.value}' + (f' ({why})' if why else ''))
+        self._detail()                  # 상세(오류 이유)를 먼저: 화면이 'error'를 받는 순간 이유를 알고 잠금 문구를 고름 (12/16)
         if hmi_status(s):
             self.out.status(hmi_status(s))
-        self._detail()
 
     def detail(self) -> dict:
         r = self.record
@@ -366,6 +370,11 @@ class HanseokFSM:
             return self._req_resume(cid)
         if cmd not in MOTION_CMDS:
             return self.out.admin_result(cid, cmd, False, f'모르는 명령 {cmd}')
+        if cmd == 'reconnect' and self._state != State.ERROR:
+            return self.out.admin_result(cid, cmd, False, '로봇이 정상이라 다시 연결할 필요 없음 (오류 상태에서만)'
+                                         if self._state == State.IDLE else '작업 중')
+        if cmd == 'authority_give' and self._state != State.IDLE:
+            return self.out.admin_result(cid, cmd, False, '대기 중일 때만 펜던트에 넘길 수 있음')
         with self._lock:
             st, kind = self._state, self._busy_kind
             # 점검 잠금(ERROR) 중에도 조작 버튼은 켜져 있다 (거절 규칙 6)
@@ -462,9 +471,12 @@ class HanseokFSM:
         try:
             job = self._jobs.get(timeout=timeout)
         except queue.Empty:
+            self._idle_check()
             return False
         try:
-            if job.kind == 'text':
+            if job.kind in ('text', 'portrait') and self._state != State.IDLE:
+                self._reject(f'{self._state.value} 상태')        # 줄 서 있는 사이 오류가 남 (쉬는 중 상태 확인 등)
+            elif job.kind == 'text':
                 self._run_text(job.text)
             elif job.kind == 'portrait':
                 self._run_text(job.text, portrait=job.job)
@@ -491,6 +503,17 @@ class HanseokFSM:
                         self._pause_req = None
         return True
 
+    def _idle_check(self):
+        """일이 없을 때 로봇 상태를 본다 (FSM 스레드). 쉬는 중에 비상정지를 눌러도 화면이 몰랐음 (12/16 사용자)."""
+        fn = getattr(self.io, 'idle_fault', None)
+        now = self.clock()
+        if fn is None or self._state != State.IDLE or now - self._idle_t < self.cfg.idle_check_s:
+            return
+        f = fn()
+        self._idle_t = self.clock()
+        if f is not None:
+            self._to_error(f, job=False)
+
     def run_forever(self, stop_event: threading.Event):
         self.init()
         while not stop_event.is_set():
@@ -513,8 +536,11 @@ class HanseokFSM:
             self._reject(str(e))
             return self._set(State.IDLE, '거절')
         except Exception as e:  # noqa: BLE001
-            self.out.done(False)
-            return self._to_error(e, job=False)
+            try:
+                self._to_error(e, job=False)
+            finally:
+                self.out.done(False)
+            return
 
         self._job_seq += 1
         self._at = self._fault_at = None
@@ -536,8 +562,11 @@ class HanseokFSM:
             self._fault_at = self._at       # 쓰던 획이 있으면 그 자리 (PyQt 획 단위 오류 기록, #29 요청)
             rec.status = 'failed'
             self.on_record(rec)
-            self.out.done(False)            # 진행 중이던 주문 → write_done(false) 한 번
-            return self._to_error(e, job=True)
+            try:                            # 이유(오류 상태)를 먼저: 화면은 첫 사유로 잠근다. 반대면 비상정지도 '작성 실패'로 남음 (12/17)
+                self._to_error(e, job=True)
+            finally:
+                self.out.done(False)        # 진행 중이던 주문 → write_done(false) 한 번. 오류 처리가 실패해도 보냄
+            return
         if self.cfg.place_after_job:            # 12/15: 쓸 때마다 꽂기. 실패(E7, 한 번 다시 뒤)는 ERROR → 관람객 화면 잠금
             try:
                 self._set(State.PLACE)
@@ -668,6 +697,18 @@ class HanseokFSM:
         self._set(State.IDLE)
 
     def _do_admin(self, cmd) -> str:
+        if cmd == 'reconnect':
+            return self.io.reconnect()
+        if getattr(self.io, 'connected', True) is False:
+            raise Reject("로봇에 연결되지 않음: 먼저 '로봇 다시 연결'")
+        if cmd == 'authority_take':             # 로봇은 움직이지 않는다. 오류 상태면 홈 이동까지 해야 풀린다
+            return self.io.authority_take()
+        if cmd == 'authority_give':             # 다음 쉬는 중 점검이 E19를 내어 관람객 화면을 잠근다
+            return self.io.authority_give()
+        if cmd in ('home', 'lift', 'pen_pick', 'pen_place'):       # 움직이는 도중 제어권이 넘어가지 않게 (12/17)
+            f = getattr(self.io, 'authority_fault', lambda: None)()
+            if f:
+                raise Reject(f"{f.msg}: 먼저 '제어권 가져오기'")
         if cmd == 'home':
             self.io.home(self.check)
             return '홈 도착'
@@ -710,7 +751,12 @@ class HanseokFSM:
             self.out.pen_dropped(True)
 
     def _to_error(self, e: Exception, job: bool, cid_cmd=None):
-        f = e if isinstance(e, RobotFault) else RobotFault('E9', str(e) or type(e).__name__)
+        if isinstance(e, RobotFault):
+            f = e
+        elif type(e).__name__ == 'DsrNoReply':   # 드라이버 응답 없음: 무엇이 실행됐는지 모름 → 자동 들기도 안 함
+            f = RobotFault('E3', str(e), can_move=False)
+        else:
+            f = RobotFault('E9', str(e) or type(e).__name__)
         self.error_msg = f'{f.code} {f.msg}'.strip()
         stopped = isinstance(f, StopRequested)
         if stopped or not f.can_move:
@@ -730,4 +776,5 @@ class HanseokFSM:
             self._stop.clear()
             self._pause.clear()
             self.out.admin_result(cid, 'stop', True, '남은 동작 버림')
+        self.out.error(f, self._fault_at if job else None)
         self._set(State.ERROR, self.error_msg)

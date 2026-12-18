@@ -78,7 +78,5 @@ HS.screens.star = (function () {
       renderList();
       renderPreview();
     },
-    onEnter: confirm,
-    onEsc() { HS.app.go('home'); },
   };
 })();

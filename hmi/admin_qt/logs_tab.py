@@ -1,29 +1,33 @@
-"""기록 탭: 작성 기록 / 오류 기록 / 로봇 오류(획 단위)
+"""기록 탭: 사건(무슨 일·원인·할 일) / 작성 기록 / 화면 잠금
 
-로봇 오류는 서버 DB가 아니라 <log_dir>/robot_faults.jsonl 에 한 줄씩 쌓는다 (앱을 다시 켜도 보이게).
-다른 스레드에서는 panel.robot_fault.emit(d) 로 넘기면 화면 스레드에서 add_robot_fault가 돈다.
+사건은 로봇 노드가 쓰는 <log_dir>/robot_events.jsonl 을 읽는다 (ros2_ws/tools/event_log.py). 관리자 창이 꺼져 있던 동안의 일도 보인다.
 """
 from __future__ import annotations
 
-import json
 import os
 import subprocess
+import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from PyQt5.QtCore import Qt, pyqtSignal
+from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QColor, QFont
 from PyQt5.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
-                             QLineEdit, QPushButton, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout,
+                             QLineEdit, QPushButton, QSizePolicy, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout,
                              QWidget)
 
 from .api_client import MODE_KO, REASON_KO, RESULT_KO, ApiClient, ApiError
 from .charts import GOLD, INK, MUTED, RED, TEAL
 from .content import TABLE_CSS
-from .dashboard import parse_time
+from .dashboard import page_head, parse_time
 
-FAULT_FILE = "robot_faults.jsonl"
-FAULT_KEEP = 200            # 켤 때 파일에서 읽어 올 줄 수
+_TOOLS = Path(__file__).resolve().parents[2] / "ros2_ws" / "tools"
+if str(_TOOLS) not in sys.path:
+    sys.path.insert(0, str(_TOOLS))
+import event_log  # noqa: E402
+
+KIND_KO = {"job": "글쓰기", "error": "오류", "alarm": "로봇 알람", "admin": "관리자", "system": "시작·종료"}
+LEVEL_COLOR = {"ok": TEAL, "info": MUTED, "bad": RED}
 RESULT_COLORS = {"done": TEAL, "failed": RED, "timeout": GOLD, "writing": "#4f6d8f"}
 DATE_RANGES = [("today", "오늘"), ("7d", "최근 7일"), ("all", "전체")]
 
@@ -56,27 +60,6 @@ def filter_writes(rows: list, date_range: str = "all", mode: str | None = None, 
             continue
         out.append(r)
     return out
-
-
-def mark_char(text: str, char_index: int | None) -> str:
-    """띄어쓰기 뺀 char_index번째 글자를 [ ]로 표시: '사랑해' 1 → '사[랑]해'"""
-    text = str(text or "")
-    if char_index is None or char_index < 0:
-        return text
-    n = -1
-    for i, c in enumerate(text):
-        if c.isspace():
-            continue
-        n += 1
-        if n == char_index:
-            return f"{text[:i]}[{c}]{text[i + 1:]}"
-    return text
-
-
-def _frac(a, b) -> str:
-    if a is None and b is None:
-        return "–"
-    return f"{'?' if a is None else a}/{'?' if b is None else b}"
 
 
 def _item(text, color: str | None = None, bold: bool = False, tip: str | None = None) -> QTableWidgetItem:
@@ -118,8 +101,6 @@ def open_folder(path) -> None:
 
 
 class LogsPanel(QWidget):
-    robot_fault = pyqtSignal(dict)       # 다른 스레드에서 emit 해도 됨
-
     # 테스트에서 바꿔 끼움
     save_dialog = staticmethod(ask_save_path)     # (parent, 기본 파일 이름) -> 경로 | None
     open_folder = staticmethod(open_folder)       # (경로) -> None
@@ -128,28 +109,23 @@ class LogsPanel(QWidget):
         super().__init__(parent)
         self.api = api
         self.log_dir = Path(log_dir) if log_dir else default_log_dir()
-        self.fault_path = self.log_dir / FAULT_FILE
+        self.event_path = self.log_dir / event_log.FILE
         self.now = datetime.now
         self.write_rows: list[dict] = []
         self.error_rows: list[dict] = []
-        self.faults: list[dict] = []          # 오래된 것 → 최근 순
+        self.events: list[dict] = []          # 오래된 것 → 최근 순
         self.hidden_writes = set()
         self.hidden_errors = set()
-        self.new_faults = 0
+        self.hidden_until = ""
         self._build()
-        self.robot_fault.connect(self.add_robot_fault, Qt.QueuedConnection)
-        self.load_faults()
+        self.load_events()
 
     # ───────── 화면 ─────────
     def _build(self):
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(4, 4, 4, 4)
-        lay.setSpacing(6)
-
-        top = QHBoxLayout()
         self.status = QLabel("")
         self.status.setObjectName("status")
-        self.status.setWordWrap(True)
+        self.status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)      # 긴 안내가 창을 넓히지 않게
         self.btn_refresh = QPushButton("새로고침")
         self.btn_reset = QPushButton("화면 초기화")
         self.btn_reset.setToolTip("세 탭의 이전 기록을 숨깁니다. 진행 중 작업과 잠금은 표시하며 DB·파일·CSV는 유지합니다.")
@@ -160,22 +136,16 @@ class LogsPanel(QWidget):
         self.btn_refresh.clicked.connect(self.refresh)
         self.btn_csv.clicked.connect(self.export_csv)
         self.btn_folder.clicked.connect(self.on_open_folder)
-        top.addWidget(self.status, 1)
-        for b in (self.btn_reset, self.btn_refresh, self.btn_csv, self.btn_folder):
-            top.addWidget(b)
 
         self.tabs = QTabWidget()
+        self.tabs.addTab(self._build_events(), "사건")
         self.tabs.addTab(self._build_writes(), "작성 기록")
-        self.tabs.addTab(self._build_errors(), "오류 기록")
-        self.tabs.addTab(self._build_faults(), "로봇 오류 (획 단위)")
-        lay.addLayout(top)
+        self.tabs.addTab(self._build_errors(), "화면 잠금")
+        lay.addWidget(page_head("기록·진단", self.status, self.btn_reset, self.btn_refresh, self.btn_csv, self.btn_folder))
         lay.addWidget(self.tabs, 1)
 
     def _build_writes(self) -> QWidget:
         w = QWidget()
-        w.setStyleSheet("QComboBox { background: white; border: 1px solid #ddd2bd; border-radius: 10px;"
-                        " padding: 6px 10px; min-height: 26px; min-width: 90px; }"
-                        "QComboBox::drop-down { border: none; width: 22px; }")
         v = QVBoxLayout(w)
         v.setContentsMargins(0, 6, 0, 0)
         bar = QHBoxLayout()
@@ -219,16 +189,57 @@ class LogsPanel(QWidget):
         v.addWidget(self.t_errors, 1)
         return w
 
-    def _build_faults(self) -> QWidget:
+    def _build_events(self) -> QWidget:
         w = QWidget()
         v = QVBoxLayout(w)
         v.setContentsMargins(0, 6, 0, 0)
-        self.r_count = QLabel("")
-        self.r_count.setStyleSheet(f"color: {MUTED}; font-size: 12px;")
-        v.addWidget(self.r_count)
-        self.t_faults = _table(["시각", "오류 코드", "글자", "글자 안 획", "전체 획", "내용", "정확도"])
-        v.addWidget(self.t_faults, 1)
+        bar = QHBoxLayout()
+        self.f_kind = QComboBox()
+        for t, k in (("전체", None), ("문제만", "bad"), ("글쓰기만", "job")):
+            self.f_kind.addItem(t, k)
+        self.f_kind.currentIndexChanged.connect(self._fill_events)
+        self.v_count = QLabel("")
+        self.v_count.setStyleSheet(f"color: {MUTED}; font-size: 12px;")
+        bar.addWidget(self.f_kind)
+        bar.addStretch(1)
+        bar.addWidget(self.v_count)
+        v.addLayout(bar)
+        self.t_events = _table(["시각", "구분", "무슨 일", "원인", "할 일"])
+        h = self.t_events.horizontalHeader()
+        for c in (2, 3, 4):
+            h.setSectionResizeMode(c, QHeaderView.Stretch)
+        self.t_events.setWordWrap(True)            # 할 일이 …로 잘리지 않게 줄을 바꿔 다 보임
+        v.addWidget(self.t_events, 1)
         return w
+
+    def load_events(self):
+        """로봇 노드가 남긴 사건 파일을 다시 읽는다"""
+        self.events = event_log.read(self.event_path)
+        self._fill_events()
+
+    def shown_events(self) -> list[dict]:
+        k = self.f_kind.currentData()
+        rows = [d for d in self.events if str(d.get("time", "")) > self.hidden_until]
+        # 오류의 원인 칸에 이미 붙은 알람은 따로 한 줄 더 보이지 않음
+        linked = {d.get("cause") for d in rows if d.get("kind") == "error"}
+        rows = [d for d in rows if not (d.get("kind") == "alarm" and d.get("title") in linked)]
+        return [d for d in reversed(rows) if k is None or d.get("level") == k or d.get("kind") == k]
+
+    def _fill_events(self):
+        rows, t = self.shown_events(), self.t_events
+        t.setRowCount(len(rows))
+        for i, d in enumerate(rows):
+            color = LEVEL_COLOR.get(d.get("level"), INK)
+            title, detail = d.get("title") or "", d.get("detail") or ""
+            t.setItem(i, 0, _item(str(d.get("time", ""))[5:]))
+            t.setItem(i, 1, _item(KIND_KO.get(d.get("kind"), d.get("kind")), color, True))
+            # 오류는 쉬운 말만 보이고 원문(E번호·좌표)은 마우스를 올리면, 나머지는 획 수·시간 같은 내용을 바로 보임
+            show = title if d.get("kind") in ("error", "alarm") or not detail else f"{title} · {detail}"
+            t.setItem(i, 2, _item(show, RED if d.get("level") == "bad" else INK, d.get("level") == "bad", tip=detail or None))
+            t.setItem(i, 3, _item(d.get("cause") or "", MUTED, tip=d.get("cause") or None))
+            t.setItem(i, 4, _item(d.get("todo") or "", TEAL, tip=d.get("todo") or None))
+        t.resizeRowsToContents()
+        self.v_count.setText(f"{len(rows)}건 · 문제 {sum(d.get('level') == 'bad' for d in rows)}건")
 
     def set_status(self, msg: str, error: bool = False):
         self.status.setText(msg)
@@ -236,6 +247,7 @@ class LogsPanel(QWidget):
 
     # ───────── 서버 기록 ─────────
     def refresh(self) -> bool:
+        self.load_events()                       # 파일이라 서버가 꺼져 있어도 보임
         try:
             self.write_rows = list(self.api.logs("write", 2000) or [])
             self.error_rows = list(self.api.logs("error", 2000) or [])
@@ -253,11 +265,11 @@ class LogsPanel(QWidget):
             return
         self.hidden_writes = {r["id"] for r in self.write_rows if hide and r.get("result") != "writing"}
         self.hidden_errors = {r["id"] for r in self.error_rows if hide and r.get("ended_at")}
-        self.new_faults = 0
+        self.hidden_until = f"{self.now():%Y-%m-%d %H:%M:%S}" if hide else ""
         self.btn_reset.setText("이전 기록 보기" if hide else "화면 초기화")
         self._fill_writes()
         self._fill_errors()
-        self._fill_faults()
+        self._fill_events()
 
     def filtered_writes(self) -> list[dict]:
         rows = [r for r in self.write_rows if r.get("id") not in self.hidden_writes]
@@ -311,67 +323,6 @@ class LogsPanel(QWidget):
         if s < 3600:
             return f"{s // 60}분"
         return f"{s // 3600}시간 {s % 3600 // 60}분"
-
-    # ───────── 로봇 오류 (획 단위) ─────────
-    def load_faults(self) -> int:
-        """파일의 마지막 FAULT_KEEP줄을 표에 올림"""
-        self.faults = []
-        try:
-            lines = self.fault_path.read_text(encoding="utf-8").splitlines()[-FAULT_KEEP:]
-        except FileNotFoundError:
-            lines = []
-        except OSError as e:
-            self.set_status(f"로봇 오류 기록을 못 읽음: {e}", error=True)
-            lines = []
-        for ln in lines:
-            try:
-                d = json.loads(ln)
-            except ValueError:
-                continue
-            if isinstance(d, dict):
-                self.faults.append(d)
-        self._fill_faults()
-        return len(self.faults)
-
-    def add_robot_fault(self, d: dict):
-        """로봇 오류 한 건: 표 맨 위에 추가 + jsonl 한 줄 저장"""
-        d = dict(d)
-        d.setdefault("time", f"{self.now():%Y-%m-%d %H:%M:%S}")
-        self.faults.append(d)
-        self.new_faults += 1
-        if len(self.faults) > FAULT_KEEP * 5:
-            self.faults = self.faults[-FAULT_KEEP:]
-        self._fill_faults()
-        try:
-            self.log_dir.mkdir(parents=True, exist_ok=True)
-            with open(self.fault_path, "a", encoding="utf-8") as f:
-                f.write(json.dumps(d, ensure_ascii=False) + "\n")
-        except OSError as e:
-            self.set_status(f"로봇 오류 기록 저장 실패: {e}", error=True)
-
-    def _fill_faults(self):
-        t = self.t_faults
-        rows = list(reversed(self.faults))          # 최근 것이 위
-        if self.btn_reset.isChecked():
-            rows = rows[:self.new_faults]
-        t.setRowCount(len(rows))
-        for i, d in enumerate(rows):
-            exact = bool(d.get("exact"))
-            text = d.get("text") or ""
-            ch = d.get("char")
-            shown = mark_char(text, d.get("char_index")) if text else (ch or "–")
-            if not text and not ch:
-                shown = "–"
-            t.setItem(i, 0, _item(d.get("time")))
-            t.setItem(i, 1, _item(d.get("code"), RED, True))
-            t.setItem(i, 2, _item(shown, INK, True, tip=f"글자: {ch}" if ch else None))
-            t.setItem(i, 3, _item(_frac(d.get("char_stroke"), d.get("char_strokes"))))
-            t.setItem(i, 4, _item(_frac(d.get("stroke"), d.get("strokes"))))
-            t.setItem(i, 5, _item(d.get("msg"), tip=d.get("msg") or None))
-            t.setItem(i, 6, _item("정확" if exact else "추정", TEAL if exact else GOLD, True))
-        self.r_count.setText(f"{len(rows)}건 · 저장 위치 {self.fault_path}")
-        if hasattr(self, "tabs"):
-            self.tabs.setTabText(2, "로봇 오류 (획 단위)" + (f" · {len(rows)}" if rows else ""))
 
     # ───────── 버튼 ─────────
     def export_csv(self) -> bool:

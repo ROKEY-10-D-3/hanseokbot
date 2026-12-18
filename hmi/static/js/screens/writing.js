@@ -76,7 +76,7 @@ HS.writing = (function () {
   }
 
   /* ── 진행 중 작업 저장 (localStorage) ── */
-  function saveJob() { localStorage.setItem(LS_JOB, JSON.stringify({ job, logId, startedAt: Date.now() })); }
+  function saveJob() { localStorage.setItem(LS_JOB, JSON.stringify({ job, logId, startedAt: clock.t0 })); }
   function clearJob() {
     expectResult = false;
     clearTimeout(idleTimer);
@@ -111,12 +111,13 @@ HS.writing = (function () {
       return;
     }
     // 관리자 '로봇 조작' 동작(펜 집기 등)이 끝나지 않았으면 보내지 않는다 (겹쳐 실행 방지, QA P1)
-    if (HS.ros.robotStatus() === 'busy') {
+    if (['busy', '-'].includes(HS.ros.robotStatus())) {     // '-' = 로봇 노드가 아직 안 켜짐: 보내면 사라진다 (12/16)
       HS.ui.toast('로봇이 준비 중이에요. 잠시 후 다시 눌러 주세요 · The robot is getting ready, please try again shortly', 'warn');
       return;
     }
     if (HS.ros.robotStatus() === 'error') {
-      HS.lock.lock('robot_error', '/robot_status = error');
+      const why = (HS.ros.lastDetail() || {}).error || '';
+      HS.lock.lock(HS.lock.robotReason(why), why || '/robot_status = error');
       return;
     }
     busy = true;
@@ -140,10 +141,14 @@ HS.writing = (function () {
     if (!busy) return;
     // 기록을 못 남기면(DB 서버 꺼짐) 보내지 않는다 → 기록·붓펜 횟수 누락 방지
     let id;
-    try { id = (await HS.api.startLog(j.mode, j.text || '그림만')).id; } catch (_) {
+    try { id = (await HS.api.startLog(j.mode, j.text || '그림만')).id; } catch (e) {
       if (preparing !== request) return;
       preparing = null;
       busy = false;
+      if (e && e.status === 409) {            // 관리자 창에서 작업면 보정 중 (로봇이 노드를 거치지 않고 움직임)
+        HS.ui.toast('직원이 로봇을 점검하고 있어요. 잠시 후 다시 해 주세요 · Staff is using the robot, please try again shortly', 'warn', 7000);
+        return;
+      }
       HS.lock.lock('server', '작성 기록 생성 실패');
       return;
     }
@@ -156,12 +161,12 @@ HS.writing = (function () {
     if (['writing', 'busy', 'error'].includes(HS.ros.robotStatus())) {
       busy = false;
       finishLog('failed', '전송 전 로봇 상태 변경');
-      HS.ui.toast('로봇 상태가 바뀌어 전송하지 않았습니다. 상태를 확인해 주세요.', 'warn');
+      HS.ui.toast('로봇이 잠시 바빠졌어요. 다시 눌러 주세요 · The robot just became busy, please try again', 'warn');
       return;
     }
 
     // 로봇 노드는 std_msgs/String에 한글 문자열을 그대로(공백 포함) 받는다 (hanseokbot_node, 2026-12-14 확정).
-    // 초상화: {id, name, total, job} JSON (INTEGRATION.md §2-2). 로봇 노드는 아직 초상화를 받지 않음(12/15)
+    // 초상화: {id, name, total, job} JSON (INTEGRATION.md §2-2).
     const sent = isPortrait(j)
       ? HS.ros.sendPortrait({ id: logId ?? Date.now(), name: j.text, total, job: Object.assign({}, j.portrait, { preview: undefined }) })
       : HS.ros.sendWriteText(j.text);
@@ -171,6 +176,7 @@ HS.writing = (function () {
       HS.lock.lock('network', '전송 실패');
       return;
     }
+    startClock(Date.now());
     saveJob();
     HS.app.go('writing', j);
     startTimeout(timeoutOf(j));
@@ -196,6 +202,7 @@ HS.writing = (function () {
       return false;
     }
     expectResult = true;
+    startClock(saved.startedAt);
     HS.app.go('writing', job);
     startTimeout(left);
     return true;
@@ -240,6 +247,7 @@ HS.writing = (function () {
    *  같은 문구의 상세만 쓴다. 상세가 안 오면(가짜 로봇 등) 예전처럼 글자 단위. */
   function onDetail(d) {
     if (preparing || !busy || !job || !d) return;
+    if (failWait !== null) { if (faultOf(d)) failed(); return; }
     const strip = (t) => String(t || '').split(' ').join('');
     const matches = strip(d.text) === strip(job.text);
     if (!isPortrait(job) && d.text && !matches) return;
@@ -267,6 +275,7 @@ HS.writing = (function () {
     const key = paused || state === 'PAUSED' ? 'PAUSED' : state;
     if (key === phase) return;
     phase = key;
+    pauseClock(key === 'PAUSED');
     const writingTxt = isPortrait(job) ? ['로봇이 붓으로 얼굴을 그리고 있어요', 'The robot is drawing your portrait with a brush']
       : ['로봇이 한 획씩 쓰고 있어요', 'The robot is writing, stroke by stroke'];
     const [ko, en] = key === 'PAUSED' ? ['잠시 멈췄어요. 곧 이어서 써요', 'Paused for a moment']
@@ -276,6 +285,7 @@ HS.writing = (function () {
   }
 
   function showDone() {
+    job.tookMs = elapsed();                  // 완성 화면의 '걸린 시간'
     const completed = lastDone = { job, at: Date.now() };
     setTimeout(() => {
       if (lastDone === completed && HS.app.mode() === 'user' && HS.app.current() === 'writing') {
@@ -291,7 +301,7 @@ HS.writing = (function () {
       // 잠금(타임아웃 등)으로 이미 끝낸 작업의 완료 신호가 늦게 온 경우: 붓펜은 썼으므로 횟수만 센다
       if (orphan) {
         countPen();
-        if (orphan.logId != null) {
+        if (orphan.logId != null && (ok || orphan.result !== 'failed')) {     // 이미 '실패'로 남겼고 실패 신호가 온 것은 당연 → 덧붙이지 않음
           sendOrQueue({ type: 'log', logId: orphan.logId, result: orphan.result,
             detail: `${orphan.detail} · 이후 완료 신호(${ok ? '성공' : '실패'}) 받음` });
         }
@@ -299,19 +309,36 @@ HS.writing = (function () {
       }
       return;
     }
+    if (failWait !== null) return;                       // 같은 작업의 실패 신호를 이미 받고 이유를 기다리는 중
+    countPen();
+    if (!ok && !faultOf(HS.ros.lastDetail())) {
+      // 실패 신호가 이유(/robot_detail)보다 먼저 올 수 있다 (12/17 실기: 비상정지·보호정지·붓펜 없음이 모두 '작성 실패'로 보임)
+      failWait = setTimeout(failed, FAIL_REASON_MS);
+      return;
+    }
+    if (!ok) { failed(); return; }
     busy = false;
     clearTimeout(timeoutTimer);
     clearJob();
-    countPen();
     if (ok) {
       if (strokeView) strokeView = { ...strokeView, stroke: strokeView.strokes };
       finishLog('done');                 // 화면 그리기보다 먼저: 그리다 오류가 나도 기록은 남게
       render(total);
       showDone();
-    } else {
-      finishLog('failed', '/write_done = false');
-      HS.lock.lock('write_failed', '/write_done = false');
     }
+  }
+
+  /** 실패 마무리: 이유가 왔으면 그 사유로 잠그고(기록은 abort가 사유와 함께 남김), 끝내 안 오면 '작성 실패' */
+  const FAIL_REASON_MS = 1500;
+  let failWait = null;
+  const faultOf = (d) => (d && d.status === 'error' && d.error) || '';
+  function failed() {
+    clearTimeout(failWait);
+    failWait = null;
+    if (!busy) return;
+    const why = faultOf(HS.ros.lastDetail());
+    HS.lock.lock(why ? HS.lock.robotReason(why) : 'write_failed', why || '/write_done = false');
+    orphan = null;                                       // 완료 신호는 이미 받았고 붓펜도 셌다
   }
 
   /**
@@ -324,7 +351,7 @@ HS.writing = (function () {
     clearTimeout(timeoutTimer);
     clearJob();
     finishLog('failed', `로봇이 거절: ${why}`);
-    HS.ui.toast('이 문구는 지금 쓸 수 없어요. 다른 문구로 해 주세요 · This text can\'t be written now, please try another', 'warn');
+    HS.ui.toast(HS.lock.rejectText(why), 'warn', 7000);
     HS.app.go('home');
   }
 
@@ -336,9 +363,11 @@ HS.writing = (function () {
     clearTimeout(timeoutTimer);
     clearJob();
     const result = ['timeout', 'result_unknown'].includes(lockState.reason) ? 'timeout' : 'failed';
-    const detail = HS.lock.reasonText(lockState.reason).ko;
+    const ko = HS.lock.reasonText(lockState.reason).ko;
+    const detail = /^E\d+ /.test(lockState.detail || '') ? `${ko} (${lockState.detail})` : ko;
     if (preparing) { preparing = null; return; }
     orphan = { logId, result, detail };
+    if (failWait !== null) { clearTimeout(failWait); failWait = null; orphan = null; }   // 이유를 기다리던 중 상태 신호로 먼저 잠김
     finishLog(result, detail);
   }
 
@@ -346,6 +375,64 @@ HS.writing = (function () {
    *  글씨는 서버에서 로봇이 쓸 획을 받아 획 단위로 다시 그린다 (12/15 사용자: 획별로). 못 받으면 글꼴 그대로. */
   let lastN = 0;
   let buildSeq = 0;
+
+  /* ── 타이머: 걸린 시간과 남은 시간 (12/17 사용자) ──
+   * 걸린 시간 = 로봇에 보낸 때부터 (붓 집기 포함, 일시정지는 뺌).
+   * 남은 시간 = 이번에 실제로 쓴 빠르기로 어림. 획마다 무게(획 길이 ÷ 속도 + 획 사이 이동)를 두어 긴 획과 짧은 획을 구분한다.
+   *            처음 몇 획 동안은 서버 어림값(그림만), 없으면 '계산 중'. 붓을 꽂는 시간은 넣지 않는다.
+   */
+  const GAP_S = 1.8, DRAW_MM_S = 16, GLYPH_S = 8, MIN_STEPS = 3;
+  const clock = { t0: 0, paused: 0, pauseAt: null, first: null, eta: null };
+  const elapsed = () => Math.max(0, (clock.pauseAt ?? Date.now()) - clock.t0 - clock.paused);
+  const mmss = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+  function startClock(t0) { Object.assign(clock, { t0: t0 || Date.now(), paused: 0, pauseAt: null, first: null, eta: null }); }
+  function pauseClock(on) {
+    if (on && clock.pauseAt == null) clock.pauseAt = Date.now();
+    if (!on && clock.pauseAt != null) { clock.paused += Date.now() - clock.pauseAt; clock.pauseAt = null; }
+  }
+
+  /** 앞에서 n개(그림: 획 → 이름 글자, 글씨: 획)를 끝냈을 때까지의 무게 [어림 초] */
+  function weight(n) {
+    if (!isPortrait(job)) return n;
+    const st = (job.portrait.portrait || {}).strokes || [];
+    let w = 0;
+    for (let i = 0; i < n; i++) {
+      if (i >= st.length) { w += GLYPH_S; continue; }
+      for (let k = 1; k < st[i].length; k++) w += Math.hypot(st[i][k][0] - st[i][k - 1][0], st[i][k][1] - st[i][k - 1][1]) / DRAW_MM_S;
+      w += GAP_S;
+    }
+    return w;
+  }
+
+  /** 진행이 바뀔 때마다: n / all 을 끝냄 → 남은 시간을 다시 어림 */
+  function updateEta(n, all) {
+    if (!busy || !all || (clock.first && clock.first.last === n)) return;
+    const t = elapsed();
+    if (!clock.first) {
+      clock.first = { n, t, last: n };
+      const est = n === 0 && isPortrait(job) ? (job.portrait.stats || {}).est_time_s : 0;
+      clock.eta = est ? { t, ms: est * 1000 } : null;
+      return;
+    }
+    if (n < clock.first.last) return;
+    if (clock.first.n === 0 && clock.first.last === 0) clock.first = { n, t };      // 첫 획이 끝난 때부터 잰다 (붓 집기·길들이기 빼고)
+    clock.first.last = n;
+    const did = weight(n) - weight(clock.first.n);
+    if (n - clock.first.n >= MIN_STEPS && did > 0) clock.eta = { t, ms: (t - clock.first.t) / did * (weight(all) - weight(n)) };
+  }
+
+  function showClock() {
+    const t = elapsed();
+    $('#writeClock').textContent = mmss(t);
+    if (clock.eta && ['CHECK', 'PICK', 'PREP'].includes(phase)) clock.eta.t = t;      // 아직 긋기 전: 어림값을 줄이지 않는다
+    const left = clock.eta ? clock.eta.ms - (t - clock.eta.t) : null;
+    $('#writeLeft').textContent = !busy || ['PLACE', 'DONE'].includes(phase) ? '거의 다 됐어요 · Almost done'
+      : phase === 'PAUSED' ? '일시정지 · Paused'
+        : left == null ? '남은 시간 계산 중 · Estimating'
+          : left < 8000 ? '곧 끝나요 · Almost done' : `남은 시간 약 ${mmss(left)} · About ${mmss(left)} left`;
+  }
+  let clockTimer = null;
 
   /* ── 긋는 중인 획 그려 나가기 ── */
   let timing = null;                 // 서버가 준 어림값 {speed mm/s, pre_s, post_s}
@@ -420,6 +507,7 @@ HS.writing = (function () {
 
   function render(n) {
     const d = !isPortrait(job) ? strokeView : null;
+    safely(() => { if (d) updateEta(d.stroke | 0, d.strokes); else if (isPortrait(job)) updateEta(n, total); });
     // 글자와 획 신호는 서로 다른 토픽이라 도착 순서가 달라도 이미 쓴 먹을 지우지 않는다.
     n = lastN = Math.min(total, Math.max(lastN, n, d ? d.chars | 0 : 0));
     const chars = $$('#writePaper .chg');
@@ -468,7 +556,7 @@ HS.writing = (function () {
 
   // 화면 등록
   HS.screens.writing = {
-    leave: stopAnim,
+    leave() { stopAnim(); clearInterval(clockTimer); },
     enter(j) {
       build(j);
       phase = '';
@@ -484,8 +572,10 @@ HS.writing = (function () {
       $('#writeProverbKind').textContent = hasProverb ? HS.ui.proverbKindLabel(j.proverbKind) : (st ? '— 한글 이야기 · About Hangul' : '');
       $('#writeProverb').classList.toggle('story', !hasProverb && !!st);
       render(0);
+      showClock();
+      clearInterval(clockTimer);
+      clockTimer = setInterval(showClock, 500);
     },
-    // 쓰는 중에는 Enter/Esc 모두 무시 (onEnter/onEsc 없음)
   };
 
   // ROS 이벤트 연결
@@ -497,5 +587,6 @@ HS.writing = (function () {
   HS.lock.onLock(abort);
 
   return { start, resume, flushPending, busy: () => busy, recentDone: () => lastDone,
+    mmss,
     dismissDone: () => { lastDone = null; } };
 })();

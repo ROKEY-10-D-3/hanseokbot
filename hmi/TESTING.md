@@ -14,7 +14,7 @@
 ## 0. 준비 (처음 한 번)
 
 ```bash
-cd ~/hanseokbot && git checkout feat/sbh-dboard && git pull
+cd ~/hanseokbot && git checkout main && git pull
 
 # 서버 의존성 — Ubuntu 24.04는 시스템 pip가 막혀 있으므로 apt
 sudo apt install python3-fastapi python3-uvicorn python3-websockets
@@ -48,7 +48,7 @@ python3 tools/mock_rosbridge.py --char-sec 0.5     # 터미널 2 → ws://localh
 | `f` | 쓰기 실패 (`write_done = false`) | `작성 실패` 잠금 |
 | `s` | 무응답 모드 켜기/끄기 (진행률·완료를 안 보냄) | 기본(작성 타임아웃 꺼짐, 12/15)이면 '작성 중' 그대로. `WRITE_TIMEOUT_MS`를 켜면 그 뒤 `작성 시간 초과` 잠금 |
 | `h` | 로봇 상태 1초 발행 멈춤/재개 (로봇 노드가 죽은 상황) | `ROBOT_STATUS_STALE_MS` 뒤 `로봇 응답 없음` 잠금 (`null`로 끄면 아무 일 없음) |
-| `i` | 정상으로 되돌리기 (상태 `idle`, 낙하 해제) | 이후 관리자에서 `사용자 모드 복귀` 가능 |
+| `i` | 정상으로 되돌리기 (상태 `idle`, 낙하 해제) | 이후 관리자 창을 닫으면 첫 화면으로 |
 | `q` | 종료 (Ctrl+C도 됨) | `로봇 통신 끊김` 잠금 (정상) |
 
 **`--fsm`: 진짜 로봇 노드의 두뇌로 시험 (2026-12-14)**
@@ -60,8 +60,8 @@ python3 tools/mock_rosbridge.py --char-sec 0.5     # 터미널 2 → ws://localh
 | `g` / `k` | 다음 펜 집기 파지 실패(한 번 다시 함) / 펜 없음(E2) |
 | `r` | 다음 주문 거절 → `write_rejected`, 화면은 잠그지 않고 첫 화면 |
 
-- 잠금을 풀려면: 잠금 창에 비밀번호 → 관리자 화면 → `사용자 모드 복귀`.
-- `p` 뒤에는 `i`를 먼저 보내야 합니다. 낙하 신호가 오는 동안에는 `사용자 모드 복귀`가 거부되고 안내 띠에 할 일이 나옵니다(실제 로봇도 다시 집을 때까지 낙하 신호를 반복하는 약속). `--fsm`에서는 `i`로 오류가 풀리지 않으니 PyQt `홈 이동`이 필요합니다.
+- 잠금을 풀려면: 잠금 창에 비밀번호 → 관리자 창 → 창 닫기.
+- `p` 뒤에는 `i`를 먼저 보내야 합니다. 낙하 신호가 오는 동안에는 첫 화면으로 돌아가지 않고 할 일이 나옵니다(실제 로봇도 다시 집을 때까지 낙하 신호를 반복하는 약속). `--fsm`에서는 `i`로 오류가 풀리지 않으니 PyQt `홈 이동`이 필요합니다.
 
 ---
 
@@ -116,7 +116,7 @@ await page.route('**/js/config.js', async (route) => {
 | 볼 것 | 방법 |
 |---|---|
 | 지금 화면 | `page.evaluate(() => HS.app.current())` → `home`/`name`/`word`/`star`/`writing`/`done` |
-| 잠금 | `HS.lock.isLocked()`, `HS.lock.state().reason` (`pen_drop`, `network`, `timeout`, `robot_error`, `robot_silent`, `write_failed`, `server`) |
+| 잠금 | `HS.lock.isLocked()`, `HS.lock.state().reason` (`pen_drop`, `network`, `timeout`, `robot_error`, `estop`, `admin_stop`, `pendant_control`, `robot_silent`, `write_failed`, `result_unknown`, `server`) |
 | 기록·붓펜 | `GET /api/logs?kind=write&limit=1`, `GET /api/logs?kind=error&limit=1`, `GET /api/pen-count` |
 | 밀린 기록 | `localStorage.getItem('hanseokbot.pending')` (다 보내면 `null`) |
 | 로봇에 보낸 횟수 | mock 로그의 `[수신]` 줄 수, 또는 `ros2 topic echo` 건수 |
@@ -137,7 +137,7 @@ while (await page.evaluate(() => HS.app.current()) !== 'done') await page.waitFo
 로봇 조작은 PyQt 창에만 있습니다(웹 `로봇 조작` 페이지는 2026-12-15 뺌). 확인 방법은 `admin_qt/README.md`, 켜고 끄기는 아래 C-3.
 ROS가 있으면 `python3 tools/fake_robot.py` + `server.py`(ROS·ws_dsr source)로 PyQt 창의 `명령 받는 노드 1개 · 정지 서비스 있음`과 명령 결과를 봅니다.
 
-### C-3. PyQt 관리자 앱이 관리자 페이지와 같이 켜지고 꺼지는지
+### C-3. PyQt 관리자 앱이 웹에서 켜지고 꺼지는지
 
 ```bash
 cd hmi && python3 -m pytest tests/test_admin_qt_launcher.py -q            # 켜기·ping·끄기·15초 끊김·죽었을 때 알림 (PyQt 없이)
@@ -145,10 +145,11 @@ QT_QPA_PLATFORM=offscreen python3 -m pytest admin_qt/tests -q              # PyQ
 python3 server.py --admin-qt sim                                          # 손으로: 아래 순서
 ```
 1. 첫 화면에서는 `curl localhost:8000/api/admin-qt` → `"running": false`
-2. 관리자 페이지에 들어가면 PyQt 창(제목 끝에 "웹 관리자 페이지를 나가면 닫힘")이 뜨고 `"running": true`
-3. `사용자 모드 복귀` → 창이 닫힘. 다시 들어가면 다시 뜸
-4. 관리자 페이지에서 새로고침·탭 닫기 → 바로(또는 늦어도 15초 안에) 닫힘
-5. `--admin-qt ros`인데 ROS를 source하지 않은 터미널이면 → 관리자 페이지에 "rclpy를 불러오지 못함" 알림
+2. 비밀번호를 넣으면 PyQt 창이 뜨고 `"running": true`
+   - `관람객 화면 보기` → 창이 위쪽 작은 막대로 줄고 관람객 화면이 보이고 그대로 주문할 수 있음(오류·보정 중에는 막힘) → `관리자 화면으로`로 되돌아옴
+3. 창을 닫으면 웹이 2초 안에 첫 화면. 웹의 `관리자 창 닫기`로도 같음. 비밀번호를 다시 넣으면 다시 뜸
+4. 새로고침 → 창은 그대로, 가림도 그대로. 탭 닫기 → 15초 안에 창이 닫힘
+5. `--admin-qt ros`인데 ROS를 source하지 않은 터미널이면 → 웹에 '관리자 창이 꺼져 있어요 … rclpy를 불러오지 못함'
 6. 서버를 Ctrl+C로 끄면 창도 닫힘
 
 ## D. 손으로 꼭 볼 것 (체크리스트)
@@ -163,16 +164,17 @@ python3 server.py --admin-qt sim                                          # 손�
 - [ ] 잠금 중 새로고침해도 유지, 틀린 비밀번호로는 안 풀림
 - [ ] 비밀번호 `admin`과 한글 자판으로 친 `ㅁ으ㅑㅜ` 둘 다 들어가짐
 - [ ] 쓰는 중 새로고침 → 같은 글자를 다시 안 보내고 이어서 완성
-- [ ] `붓 초상화`: 글 `사랑해 대한민국` → 오른쪽 끝 세로 두 열(사랑해 | 대한민국) 미리보기, 카운터 `7 / 8`, 9글자는 막힘
-- [ ] 웹캠 `여기서 찍기` → 3·2·1 → 미리보기(획 + 세로 글) → `다시 찍기` → QR 주소를 휴대폰(같은 와이파이)에서 열고 사진 올림 → 키오스크가 1초 안에 미리보기로 바뀜
-- [ ] 얼굴 없는 사진 → '얼굴을 찾지 못했어요' 안내, 화면은 그대로 사진 단계
+- [ ] `붓 초상화`: 글 `사랑해 대한민국` → 오른쪽 끝 세로 두 열(오른쪽부터 사랑해, 대한민국) 미리보기, 카운터 `7 / 8`, 9글자는 막힘
+- [ ] 들어가면 로딩 뒤 오른쪽 종이에 실시간 붓 그림, 범위 단추를 바꾸면 그 범위로 바뀜, 글을 비우면 그림이 가운데
+- [ ] 웹캠 `여기서 찍기` → 바로 확인 단계(획 + 세로 글) → `다시 찍기` → QR 주소를 휴대폰(같은 와이파이)에서 열고 사진 올림 → 키오스크가 1초 안에 미리보기로 바뀜 → `다시 찍기` 뒤 휴대폰 페이지를 새로 열지 않고 또 올려도 됨
+- [ ] 얼굴 없는 사진 → '얼굴을 찾지 못했어요' 안내, 화면은 그대로 글·사진 페이지
 - [ ] `이대로 그리기` → 작성 중 화면에서 획이 하나씩 먹색으로 → 완성 화면에 초상화 (가짜 로봇 획당 `--stroke-sec`, 기본 0.3초)
 - [ ] 로봇 쪽 확인: `python3 ros2_ws/tools/draw_portrait.py hmi/portraits/<최근 파일>.json --plan` (실기 전 `--hover-mm 30`)
-- [ ] `server.py` 끄기 → 10초 안에 `DB 서버 연결 끊김` 잠금. 다시 켜면 오류 기록과 밀린 작업 기록(완료·붓펜 +1)이 반영
-- [ ] `server.py`를 끈 채 `사용자 모드 복귀` → 거부
-- [ ] rosbridge(mock) 끄기 → `로봇 통신 끊김` 잠금, 관리자 `끊김 · 재시도 중` → 다시 켜고 `대기`가 3초 이어지면 잠금이 저절로 풀림. 쓰는 중에 끄면 다시 연결돼도 잠금 유지(직접 해제)
+- [ ] `server.py` 끄기 → 10초 안에 `서버 연결 끊김` 잠금. 다시 켜면 오류 기록과 밀린 작업 기록(완료·붓펜 +1)이 반영
+- [ ] `server.py`를 끈 채 관리자 창 닫기 → 첫 화면으로 안 돌아감
+- [ ] rosbridge(mock) 끄기 → `로봇 통신 끊김` 잠금 → 다시 켜고 `대기`가 3초 이어지면 잠금이 저절로 풀림. 쓰는 중에 끄면 다시 연결돼도 잠금 유지(직접 해제)
 - [ ] 예외 글자에 `복` 추가 → `행복` 입력 시 안내 + 확인 버튼 막힘
-- [ ] PyQt `콘텐츠` 탭에서 추천 문구·K-스타·예외 글자 추가·수정·삭제 → 사용자 화면에 반영 (사용자 모드 복귀 때 다시 읽음)
+- [ ] PyQt `콘텐츠` 탭에서 추천 문구·K-스타·예외 글자 추가·수정·삭제 → 사용자 화면에 반영 (첫 화면으로 돌아올 때 다시 읽음)
 - [ ] 붓펜 X를 정한 뒤: 80%에서 `교체 준비`, X에서 `붓펜을 교체하세요`, 리셋 → 0
 - [ ] CSV를 엑셀로 열었을 때 한글 정상
 - [ ] 1366×768 / 1920×1080 / F11에서 스크롤 없음
@@ -181,10 +183,10 @@ python3 server.py --admin-qt sim                                          # 손�
 - [ ] 웹 배치 = 로봇 배치: `cd hmi && python3 -m pytest tests -q` (같은 문구 15개 × center·top_left 좌표 비교). **node.js 필요**: 없으면 30개가 전부 skip되어 통과처럼 보이니 `skipped`가 0인지 확인
 - [ ] PyQt 창: `홈 이동` → (확인 창 없이) 기다림 → `완료`. 그동안 다른 움직이는 버튼은 막힘
 - [ ] PyQt 창: `명령 받는 노드 1개 · 정지 서비스 있음`. fake_robot을 끄면 노드 0개 + 정지 말고 버튼 막힘
-- [ ] PyQt 창: Esc = 정지. 명령 기록이 `hmi/logs/admin_qt.log`에 쌓임
-- [ ] 웹 관리자 입구: `PyQt 관리자 창 ● 켜짐`. 창을 닫으면 5초 안에 `꺼짐` + `창 다시 열기` → 누르면 다시 뜸. 웹에 대시보드·작업 기록·문구 관리 메뉴가 없음
+- [ ] PyQt 창: 정지 단추 = 정지(Esc 단축키 없음). 명령 기록이 `hmi/logs/admin_qt.log`에 쌓임
+- [ ] 관리자 창이 켜진 동안: 문제가 없으면 왼쪽 아래 `관리자 창 켜짐` 표시만 보이고 주문할 수 있음. 로봇 오류·잠금·작업면 보정 중에는 가운데 카드로 막힘. 창이 비정상으로 꺼지면 이유 + `관리자 창 다시 열기` → 누르면 다시 뜸
 - [ ] PyQt 창: 쓰는 중에는 움직이는 버튼이 막히고 정지·일시정지·재개만 눌림
-- [ ] `펜 들기`를 누르고 바로 `사용자 모드 복귀` → 막힘(안내). 완료 뒤에는 복귀됨. 관리자 동작 중 관람객 확인 → '로봇이 준비 중' 안내, 로봇에 안 감
+- [ ] `펜 들기`를 누르고 바로 관리자 창 닫기 → 이유를 보이고 기다렸다가, 완료되면 저절로 첫 화면. 관리자 동작 중 관람객 확인 → '로봇이 준비 중' 안내, 로봇에 안 감
 - [ ] 예외 글자(예: `복`)를 넣으면 미리보기에서 그 글자가 빨간색
 - [ ] `정지` → 명령 기록에 정지 서비스 `완료`. 정지 서비스가 없으면(fake_robot만 켬) `실패` + '펜던트·비상정지 버튼을 누르세요' 안내
 
@@ -194,7 +196,7 @@ python3 server.py --admin-qt sim                                          # 손�
 
 | 증상 | 원인 / 해결 |
 |---|---|
-| 문구 관리 저장 시 `저장 실패: 500`, 서버 로그 `model_dump` | 예전 코드 + apt의 pydantic 1.10. 최신 `feat/sbh-dboard`는 pydantic 1/2 둘 다 지원 |
+| 문구 관리 저장 시 `저장 실패: 500`, 서버 로그 `model_dump` | 예전 코드 + apt의 pydantic 1.10. 최신 `main`은 pydantic 1/2 둘 다 지원 |
 | 콘솔에 `/fonts/ChosunGs.TTF 404` | 폰트를 안 넣음. 대체 글꼴로 동작 |
 | 켜자마자 `로봇 통신 끊김` | mock 또는 rosbridge가 안 켜짐 (9090 포트) |
 | `Address already in use` | 서버가 이미 켜져 있음. 기존 프로세스를 끄거나 `python3 server.py --port 8080` |

@@ -112,6 +112,23 @@ def ask_confirm(title: str, text: str, parent=None) -> bool:
     return box.exec_() == QMessageBox.Yes
 
 
+def page_head(title, *right) -> QWidget:
+    """화면 맨 위 제목 줄: 왼쪽 제목, 오른쪽 안내·단추. 모든 화면에서 높이와 자리가 같다"""
+    w = QWidget()
+    w.setFixedHeight(40)
+    h = QHBoxLayout(w)
+    h.setContentsMargins(2, 0, 0, 0)
+    h.setSpacing(10)
+    t = QLabel(title)
+    t.setObjectName("pageTitle")
+    h.addWidget(t)
+    if not right or not isinstance(right[0], QLabel):
+        h.addStretch(1)
+    for i, x in enumerate(right):                 # 첫 안내 글이 남는 폭을 다 쓴다
+        h.addWidget(x, 1 if i == 0 and isinstance(x, QLabel) else 0)
+    return w
+
+
 class DashboardPanel(QWidget):
     # 테스트에서 바꿔 끼움: panel.confirm = lambda title, text: True
     confirm = staticmethod(ask_confirm)
@@ -131,12 +148,6 @@ class DashboardPanel(QWidget):
     # ───────── 화면 ─────────
     def _build(self):
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(4, 4, 4, 4)
-        lay.setSpacing(10)
-
-        top = QHBoxLayout()
-        head = QLabel("오늘 현황")
-        head.setStyleSheet(f"font-size: 18px; font-weight: 800; color: {INK};")
         self.updated = QLabel("")
         self.updated.setStyleSheet(f"color: {MUTED}; font-size: 12px;")
         self.btn_refresh = QPushButton("새로고침")
@@ -144,18 +155,11 @@ class DashboardPanel(QWidget):
         self.btn_reset_pen = QPushButton("붓펜 교체 (횟수 0으로)")
         self.btn_reset_pen.setProperty("kind", "primary")
         self.btn_reset_pen.clicked.connect(self.on_reset_pen)
-        top.addWidget(head)
-        top.addSpacing(8)
-        top.addWidget(self.updated)
-        top.addStretch(1)
         self.btn_record = QPushButton("작성 기록 확인 중")
         self.btn_record.setEnabled(False)
         self.btn_record.setToolTip("다음 작업부터 적용됩니다. 붓펜 횟수와 오류·조작 기록은 항상 유지합니다.")
         self.btn_record.clicked.connect(self.toggle_recording)
-        top.addWidget(self.btn_record)
-        top.addWidget(self.btn_refresh)
-        top.addWidget(self.btn_reset_pen)
-        lay.addLayout(top)
+        lay.addWidget(page_head("오늘 현황", self.updated, self.btn_record, self.btn_refresh, self.btn_reset_pen))
 
         self.banner = QLabel("")
         self.banner.setObjectName("banner")
@@ -172,7 +176,7 @@ class DashboardPanel(QWidget):
         self.card_chars = StatCard("오늘 쓴 글자", "–", "완료된 주문의 글자 수 (띄어쓰기 제외)")
         self.card_errors = StatCard("오늘 오류", "–", "")
         self.card_rate = StatCard("오늘 성공률", "–", "")
-        for c in (self.card_pen, self.card_orders, self.card_chars, self.card_errors, self.card_rate):
+        for c in (self.card_orders, self.card_chars, self.card_errors, self.card_rate, self.card_pen):   # 붓펜은 교체 단추 바로 아래 (맨 오른쪽)
             cards.addWidget(c, 1)
         lay.addLayout(cards)
 

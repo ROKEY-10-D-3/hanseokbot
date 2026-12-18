@@ -50,6 +50,10 @@ class FakeApi:
         }
         self.next_id = 100
 
+    def hold_orders(self, on):
+        self.calls.append(("hold_orders", on))
+        return {"hold": on}
+
     def _c(self, name, *a):
         self.calls.append((name,) + a)
         if self.fail:
@@ -363,18 +367,20 @@ def test_reset_view_keeps_active_and_new_records(tmp_path):
     api = FakeApi()
     p = make_logs(api, tmp_path)
     p.f_date.setCurrentIndex(p.f_date.findData("all"))
-    p.add_robot_fault({"msg": "before"})
-    original = p.fault_path.read_bytes()
+    ev = logs_tab.event_log.EventLog(p.event_path)
+    ev.add("admin", "ok", "before")
+    p.event_path.write_text(p.event_path.read_text().replace(json.loads(p.event_path.read_text())["time"], "2026-01-01 00:00:00"))
+    original = p.event_path.read_bytes()
     p.btn_reset.click()
-    assert p.fault_path.read_bytes() == original
+    assert p.event_path.read_bytes() == original
     assert [r["id"] for r in p.filtered_writes()] == [6]
-    assert p.t_errors.rowCount() == 1 and p.t_faults.rowCount() == 0
+    assert p.t_errors.rowCount() == 1 and p.t_events.rowCount() == 0
     api.writes.insert(0, dict(api.writes[1], id=7))
-    p.add_robot_fault({"msg": "after"})
+    p.event_path.open("a").write(json.dumps({"time": "2099-01-01 00:00:00", "title": "after"}) + "\n")
     assert p.refresh()
-    assert p.t_writes.rowCount() == 2 and p.t_faults.rowCount() == 1
+    assert p.t_writes.rowCount() == 2 and p.t_events.rowCount() == 1
     p.btn_reset.click()
-    assert p.t_writes.rowCount() == 7 and p.t_errors.rowCount() == 3 and p.t_faults.rowCount() == 2
+    assert p.t_writes.rowCount() == 7 and p.t_errors.rowCount() == 3 and p.t_events.rowCount() == 2
 
 
 def test_logs_filters(tmp_path):
@@ -409,50 +415,18 @@ def test_filter_writes_pure():
     assert len(logs_tab.filter_writes(WRITES, "all", None, None, "붓", NOW)) == 1   # 상세도 찾음
 
 
-def test_mark_char():
-    assert logs_tab.mark_char("사랑해 대한민국", 3) == "사랑해 [대]한민국"
-    assert logs_tab.mark_char("사랑", None) == "사랑"
-    assert logs_tab.mark_char("사랑", 9) == "사랑"
-
-
-def test_robot_fault_jsonl_and_reload(tmp_path):
-    api = FakeApi()
-    p = make_logs(api, tmp_path)
-    assert p.t_faults.rowCount() == 0
-    p.add_robot_fault(dict(time="2026-12-15 12:00:00", code="E1", msg="충돌", text="사랑해 대한민국", char="대",
-                           char_index=3, char_stroke=2, char_strokes=5, stroke=7, strokes=12, exact=True))
-    p.add_robot_fault(dict(time="2026-12-15 12:05:00", code="E2", msg="보호 정지", text="행복", char=None,
-                           char_index=None, char_stroke=None, char_strokes=None, stroke=None, strokes=9, exact=False))
-    f = tmp_path / "logs" / "robot_faults.jsonl"
-    lines = f.read_text(encoding="utf-8").splitlines()
-    assert len(lines) == 2 and json.loads(lines[0])["char"] == "대"
-    t = p.t_faults
-    assert t.item(0, 1).text() == "E2"          # 최근 것이 위
-    assert t.item(1, 2).text() == "사랑해 [대]한민국"
-    assert t.item(1, 3).text() == "2/5" and t.item(1, 4).text() == "7/12" and t.item(1, 6).text() == "정확"
-    assert t.item(0, 3).text() == "–" and t.item(0, 4).text() == "?/9" and t.item(0, 6).text() == "추정"
-    # 깨진 줄은 건너뛰고 다시 읽음
-    with open(f, "a", encoding="utf-8") as fh:
-        fh.write("{깨진 줄\n")
-    p2 = make_logs(api, tmp_path)
-    assert p2.t_faults.rowCount() == 2 and p2.t_faults.item(0, 1).text() == "E2"
-
-
-def test_robot_fault_reload_keeps_last_200(tmp_path):
-    d = tmp_path / "logs"
-    d.mkdir()
-    with open(d / "robot_faults.jsonl", "w", encoding="utf-8") as fh:
-        for i in range(250):
-            fh.write(json.dumps({"time": str(i), "code": f"E{i}", "exact": True}) + "\n")
+def test_events_tab(tmp_path):
     p = make_logs(FakeApi(), tmp_path)
-    assert p.t_faults.rowCount() == 200 and p.t_faults.item(0, 1).text() == "E249"
-
-
-def test_robot_fault_signal_queued(tmp_path):
-    p = make_logs(FakeApi(), tmp_path)
-    p.robot_fault.emit({"time": "t", "code": "SIG", "exact": False})
-    APP.processEvents()
-    assert p.t_faults.item(0, 1).text() == "SIG"
+    ev = logs_tab.event_log.EventLog(p.event_path)
+    ev.add("job", "ok", "'사랑' 쓰기 완료", detail="9획, 1분 3초")
+    ev.add("error", "bad", "'랑' 2/5획을 쓰다가 로봇이 명령대로 움직이지 않음", "로봇이 이동을 거부함", "홈 이동", "E9 …")
+    p.refresh()
+    assert p.tabs.tabText(0) == "사건" and p.t_events.rowCount() == 2
+    assert [p.t_events.item(0, c).text() for c in (3, 4)] == ["로봇이 이동을 거부함", "홈 이동"]
+    assert "E9" not in p.t_events.item(0, 2).text() and "E9" in p.t_events.item(0, 2).toolTip()
+    assert "1분 3초" in p.t_events.item(1, 2).text()
+    p.f_kind.setCurrentIndex(p.f_kind.findData("bad"))
+    assert p.t_events.rowCount() == 1
 
 
 def test_logs_csv_export_and_folder(tmp_path):

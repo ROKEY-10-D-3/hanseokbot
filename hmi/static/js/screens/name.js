@@ -81,7 +81,5 @@ HS.screens.name = (function () {
       onNameInput();
       setTimeout(() => $('#nameInput').focus(), 80);
     },
-    onEnter: confirm,
-    onEsc() { HS.app.go('home'); },
   };
 })();

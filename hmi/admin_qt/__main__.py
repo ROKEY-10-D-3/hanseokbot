@@ -1,6 +1,6 @@
 """실행: cd hmi && python3 -m admin_qt [--sim] [--stop-service 이름] [--full]
 
-  보통은 직접 켜지 않는다: server.py가 웹 관리자 페이지에 들어갈 때 --managed로 켜고, 나갈 때 SIGTERM으로 끈다.
+  보통은 직접 켜지 않는다: 웹에서 관리자 비밀번호를 넣으면 server.py가 --managed로 켜고, 끝낼 때 SIGTERM으로 끈다.
 
   (터미널에서 먼저) source /opt/ros/jazzy/setup.bash && source ~/ws_dsr/install/setup.bash (두산 드라이버 워크스페이스)
                     export ROS_DOMAIN_ID=70
@@ -24,8 +24,8 @@ def main(argv=None):
     ap.add_argument("--sim", action="store_true", help="ROS 없이 화면만 (앱 안의 가짜 로봇)")
     ap.add_argument("--sim-speed", type=float, default=1.0, help="시뮬레이션 동작 속도 배수")
     ap.add_argument("--stop-service", default=config.STOP_SERVICE)
-    ap.add_argument("--full", action="store_true", help="전체 화면")
-    ap.add_argument("--managed", action="store_true", help="server.py가 웹 관리자 페이지에 맞춰 켜고 끔")
+    ap.add_argument("--full", action="store_true", help="전체 화면 (--managed이면 늘 전체 화면)")
+    ap.add_argument("--managed", action="store_true", help="server.py가 켜고 끔")
     args, qt_args = ap.parse_known_args(argv)
 
     app = QApplication([sys.argv[0]] + qt_args)
@@ -50,16 +50,16 @@ def main(argv=None):
     from .app import AdminWindow
     win = AdminWindow(link, sim=args.sim)
     if args.managed:
-        win.setWindowTitle(win.windowTitle() + "  (웹 관리자 페이지를 나가면 닫힘)")
+        win.setWindowTitle(win.windowTitle() + "  (닫으면 관람객 첫 화면으로)")
     # 화면보다 크게 뜨지 않게 (노트북 1366×768 등): 사용 가능한 화면 크기 안으로
     scr = app.primaryScreen().availableGeometry() if app.primaryScreen() else None
     w, h = (1360, 860) if scr is None else (min(1360, scr.width() - 20), min(860, scr.height() - 40))
     win.resize(w, h)
-    win.showFullScreen() if args.full else win.show()
+    win.showFullScreen() if args.full or args.managed else win.show()   # 웹에서 켜면 전체 화면 (12/17 사용자). 닫기는 왼쪽 아래 "나가기"
 
     # Ctrl+C로 끌 수 있게: Qt 루프가 도는 동안에도 파이썬이 시그널을 처리하도록 주기적으로 깨운다
     signal.signal(signal.SIGINT, lambda *_: win.close())
-    # server.py가 '관리자 페이지 나감'에 보내는 신호. 창을 닫고 아래 finally에서 rclpy를 정리한다
+    # server.py가 관리자 끝내기에 보내는 신호. 창을 닫고 아래 finally에서 rclpy를 정리한다
     signal.signal(signal.SIGTERM, lambda *_: (win.close(), app.quit()))
     wake = QTimer(interval=200, timeout=lambda: None)
     wake.start()

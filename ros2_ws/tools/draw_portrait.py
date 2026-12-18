@@ -104,22 +104,24 @@ def name_strokes(ws, job, glyphs, press, resample=1.5):
 
 
 def plan(job, ws, cfg, glyphs=None, depth_min=0.0, depth_max=None, resample=RESAMPLE_MM, start_slope=0.5, end_hold=0.8,
-         end='needle', needle_mm=8.0):
-    """→ list of steps (stroke, progress_after or None, end_up). progress_after = n to publish after the stroke."""
+         end='needle', needle_mm=8.0, line_depth_min=None):
+    """→ list of steps (stroke, progress_after or None, end_up). progress_after = n to publish after the stroke.
+    line_depth_min: 그림 선만의 최소 깊이 [mm] (12/17, options.json portrait_depth_min). None = depth_min. 이름 글자는 depth_min."""
     check_job(job, ws)
     pz = ws['pen_zero']
     dlim = pz.get('max_depth_mm', cfg['zero']['max_depth_mm'])
     dmax = dlim if depth_max is None else depth_max
     if not 0 <= depth_min <= dmax <= dlim + 1e-9:
         raise ValueError(f'깊이 {depth_min}~{dmax} mm가 올바르지 않음 (0점 기준, 한계 {dlim} mm)')
+    line_min = min(dmax, depth_min if line_depth_min is None else max(depth_min, line_depth_min))
     lut_path = (cfg.get('writing') or {}).get('lut')
     lp = Path(lut_path) if lut_path and Path(lut_path).is_absolute() else T.ROOT / (lut_path or '')
     if lut_path and lut_path != 'none' and lp.exists():
         lut = json.loads(lp.read_text())['h']
-        press_mm = T.lut_press(lut, pz['offset_mm'], depth_min, dmax, mm_per_unit=1.0)
+        press_mm = T.lut_press(lut, pz['offset_mm'], line_min, dmax, mm_per_unit=1.0)
         press_name = T.lut_press(lut, pz['offset_mm'], depth_min, dmax)
     else:                                                       # no LUT: depth linear in width (0.5 → 2.0 mm)
-        pmin, pmax = pz['offset_mm'] + depth_min, pz['offset_mm'] + dmax
+        pmin, pmax = pz['offset_mm'] + line_min, pz['offset_mm'] + dmax
         press_mm = lambda w: T.press_of(w - 0.5, pmin, pmax, 1.5)
         press_name = None
     p_strokes, p_owner = portrait_strokes(ws, job, press_mm, resample)
@@ -155,11 +157,26 @@ def plan(job, ws, cfg, glyphs=None, depth_min=0.0, depth_max=None, resample=RESA
     return steps
 
 
-def ink_preview(steps, ws, lut, offset):
+def _smooth(pts, per=4, most=12):
+    """점이 몇 개뿐인 짧은 획(눈동자 고리 등)을 로봇이 잇는 것처럼 곡선으로 (화면용). 곧게 이으면 각져 보이고 안광이 덮인다 (12/17)"""
+    import numpy as np
+    q = np.array(pts, float)
+    d = np.linalg.norm(np.diff(q[:, :2], axis=0), axis=1)
+    if not 3 <= len(q) <= most or (d < 1e-6).any():
+        return pts
+    from scipy.interpolate import CubicSpline
+    l = np.r_[0, np.cumsum(d)]
+    t = np.interp(np.arange((len(q) - 1) * per + 1) / per, np.arange(len(q)), l)
+    z = CubicSpline(l, q[:, :2])(t)
+    return [[round(float(x), 2), round(float(y), 2), round(float(w), 2)] for (x, y), w in zip(z, np.interp(t, l, q[:, 2]))]
+
+
+def ink_preview(steps, ws, lut, offset, curve=False):
     """plan() 결과 → 종이에 남을 먹 (화면 미리보기용, 12/15 사용자: 미리보기와 실제가 다름).
     점마다 깊이 = press − 0점 → 붓펜 측정표(LUT)로 실제 먹 폭. 0점보다 얕으면(닿기 전·든 뒤) 폭 0.
     → 진행률 묶음 목록 [[stroke, ...], ...] (초상화 획 하나 = 묶음 하나, 이름 글자 하나 = 묶음 하나),
-       stroke = [[x, y, width_mm], ...] 종이 mm, 왼쪽 위 원점 (job과 같은 좌표)."""
+       stroke = [[x, y, width_mm], ...] 종이 mm, 왼쪽 위 원점 (job과 같은 좌표).
+    curve: 점이 적은 획을 로봇이 그리는 곡선대로 잘게 나눔 (초상화 화면)"""
     import numpy as np
     d = [p['depth_mm'] for p in lut]
     wd = list(np.maximum.accumulate([p['width_mm'] for p in lut]))
@@ -174,7 +191,7 @@ def ink_preview(steps, ws, lut, offset):
             pts.append([round(u, 2), round(ph - v, 2), round(w, 2)])
         if len(pts) == 1:
             pts.append(list(pts[0]))                            # 점: 화면은 길이 0 선(둥근 끝)으로 그림
-        cur.append(pts)
+        cur.append(_smooth(pts) if curve else pts)
         if done_n is not None:
             groups.append(cur)
             cur = []

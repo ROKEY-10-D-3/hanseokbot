@@ -112,3 +112,5 @@ __pycache__/
 /hmi/logs/
 # 붓 초상화: 변환 결과 작업 파일(획 좌표, 사진 아님) — hmi/portrait_api.py
 /hmi/portraits/
+# HMI 운영 PC 전용 설정 (관리자 비밀번호 등, hmi/static/js/config.local.example.js 참고)
+/hmi/static/js/config.local.js

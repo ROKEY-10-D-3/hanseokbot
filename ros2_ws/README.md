@@ -16,11 +16,15 @@ tools/dsr_robot.py       DSR_ROBOT2 래퍼 (교육 예제와 같은 방식)
 tools/gripper.py         RG2 open / close(디지털 출력 → 펜던트 그리퍼 프로그램 50·5 mm), mm(OnRobot 드라이버), width. 소유권 이전 없이 PC에서
 tools/pen_station.py     붓펜 거치대에서 집기·꽂기 (pick / place / up / home). **기본 = 기울여 깊게 잡기**(12/15), --vertical = 예전 수직
 tools/export_layout.py   글자 크기(robot.yaml writing.cell_mm) → HMI 최대 칸 수 hmi/static/layout.json (25 mm = 6 × 3 = 18칸)
-tools/write_text.py      시험용: 쓰기 영역에 글자 쓰기 (기울여 잡은 붓펜 기본·--vertical 예전 수직, --end hold/needle/off, 서예식 역입 --reverse-mm, 기본 가운데 정렬·어절 줄바꿈, --align top_left 예전 왼쪽 위 방식(--row/--col), --cell-mm 크기, --hover-mm 허공 시험, --plan 미리 보기, --resample 1 점 재분할, 속도 기록 → logs/)
+tools/write_text_tilt.py  시험용: 쓰기 영역에 글자 쓰기 (기울여 잡은 붓펜 기본·--vertical 예전 수직, --end hold/needle/off, 서예식 역입 --reverse-mm, 기본 가운데 정렬·어절 줄바꿈, --align top_left 예전 왼쪽 위 방식(--row/--col), --cell-mm 크기, --hover-mm 허공 시험, --plan 미리 보기, --resample 1 점 재분할, 속도 기록 → logs/)
 tools/draw_portrait.py   HMI 붓 초상화 작업(hmi/portraits/*.json) 그리기: 초상화 획(굵기 → 측정표 깊이) + 오른쪽 세로 글(write_text 획 처리), --plan, --hover-mm. plan()/run()은 ROS 노드가 부를 함수
 tools/write_text_vtest.py 세로획 시험: 한 글자를 칸마다 다른 끝·몸통 옵션으로 (12/14, 트러블슈팅 12/14 ①)
 tools/pen_station_tilt.py 호환용: pen_station.py를 그대로 부름 (12/14 기울여 잡기 시험 파일, 12/15 본 코드에 합침)
-tools/write_text_tilt.py  호환용: write_text.py를 그대로 부름 (--end needle·서예식 역입도 write_text.py로 옮김)
+tools/write_text.py      예전 이름: write_text_tilt.py를 그대로 부름
+tools/driver_guard.py    두산 드라이버를 맡아 남은 것 검사 → 켜기 → 로봇 노드 뒤에 끄기. --clean = scripts/stop_hanseokbot.sh
+tools/driver_probe.py    드라이버가 실제로 답하는지 확인 (로봇 노드를 켜기 전)
+tools/event_log.py       사건 기록 (hmi/logs/robot_events.jsonl, 관리자 창 기록·진단)
+driver_patch/            두산 드라이버 제어권 패치 (scripts/build_driver_patch.sh로 빌드, 선택)
 tools/paper_layout.py    A5 글자 배치 계산 (문구 → 글자별 칸 좌표 mm, 가운데 정렬). 설명: docs/2026-12-14/PAPER_LAYOUT.md
 tools/plot_paper_layout.py  배치 방식 비교 그림(SVG)
 tools/compare_log.py     속도 기록(실제 손끝) ↔ 명령 경로 비교: 명령보다 깊이 눌린 양, 닿을 때 하강 속도, xy 이탈, 획별 깊이 프로필 (로봇 없이)
@@ -42,7 +46,7 @@ launch/bringup_all.launch.py  드라이버·rosbridge·HMI 서버·노드(·키�
 scripts/run_hanseokbot.sh mode:=fake domain:=99      # 드라이버 없이, 실제 로봇과 분리 (가짜 동작 hanseokbot_node robot:=sim)
 scripts/run_hanseokbot.sh mode:=virtual               # 가상 드라이버 + 실제 동작 코드 (힘 판정은 확인 불가)
 scripts/run_hanseokbot.sh                             # 기본 = mode:=real (12/16). 붓펜을 쥐고 있으면 켜자마자 들고 홈으로 움직임. 실제 로봇 + 전체 화면 브라우저(기본, 끄려면 kiosk:=false). 사람이 비상정지 버튼 옆에 있을 때만
-#   인자: host:= domain:= rosbridge_port:= kiosk:= browser:= fake_robot:=true(예전 가짜) char_sec:= node_delay:=
+#   인자: host:= domain:= rosbridge_port:= kiosk:= browser:= fake_robot:=true(예전 가짜) char_sec:= driver_timeout:=
 #   경로: ROS_SETUP=/opt/ros/jazzy/setup.bash, WS_DSR=~/ws_cobot_pjt/ws_dsr (다르면 환경 변수로)
 
 # 노드만 따로 (드라이버·rosbridge·server.py는 따로 띄운 뒤)
@@ -50,9 +54,9 @@ python3 ros2_ws/tools/hanseokbot_node.py                               # 가짜 
 python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 로봇
 ```
 - 글씨 획 멈춤 없이 잇기는 12/17부터 켜 둠(사용자 결정). `config/options.json` `text_join`(PyQt 설정 탭 「글씨 획 멈춤 없이 잇기」)으로 켜고 끄며 다음 글씨부터 적용된다. 켜면 아래 smooth_air보다 우선한다. `write_text.py --text-join`으로 실기 1회 끝까지 썼고, **사이트(노드)에서는 가상만 확인**. 자세히: `docs/2026-12-16/TROUBLESHOOTING.md` ⑥
-- 초상화 획 멈춤 없이 잇기(12/16)는 `config/options.json` `portrait_join`(PyQt 설정 탭 「그림 획 멈춤 없이 잇기」). `portrait_smooth_air`보다 우선하고, 끄면 부드러운 이동으로 돌아간다. 가상만 확인, 실기 확인 전. 자세히: `docs/2026-12-16/TROUBLESHOOTING.md` ⑨
+- 초상화 획 멈춤 없이 잇기(12/16)는 `config/options.json` `portrait_join`(PyQt 설정 탭 「그림 획 멈춤 없이 잇기」). `portrait_smooth_air`보다 우선하고, 끄면 부드러운 이동으로 돌아간다. 12/17 실기 3장 완주. 자세히: `docs/2026-12-17/TROUBLESHOOTING.md` ⑩
 - 글씨 획 사이 부드러운 이동은 켜 둠(`text_join`이 켜져 있으면 그쪽이 우선). PyQt 설정 탭 「글씨 획 사이 부드러운 이동」(`config/options.json` `smooth_air`)으로 켜고 끄며 다음 글씨부터 적용된다(`write_text.py`도 따름). 실행 명령에 `smooth_air:=true`를 주면 설정과 상관없이 늘 켠다. 초상화는 「그림 획 사이 부드러운 이동」이 따로 있다. 첫 접근·마지막 들기·길들이기는 기존 방식이다. 실습 PC의 두산 래퍼에서 `amoveb`와 `check_motion` 동작 및 이동 중 정지·끝점 도착은 가상으로, 글씨 쓰기는 실기로 확인했다(12/16, `write_text.py`). 사이트(노드)에서는 실기 중 알람 1205로 멈춘 뒤 고쳤고, 고친 뒤의 실기는 아직이다.
-- 죽으면: 드라이버 → 전체 종료 / rosbridge·server.py·키오스크 → 2초 뒤 다시 / 로봇 노드 → **다시 띄우지 않음**(스스로 다시 움직이지 않는 규칙). Ctrl+C 한 번으로 전부 끔.
+- 죽으면: 드라이버 → 전체 종료 / rosbridge·server.py·키오스크 → 2초 뒤 다시 / 로봇 노드 → **다시 띄우지 않음**(스스로 다시 움직이지 않는 규칙). Ctrl+C 한 번으로 전부 끔. 창을 닫아 버렸거나 '이미 켜져 있습니다'가 나오면 `scripts/stop_hanseokbot.sh`.
 - 쓰기 값은 `write_text.py` CLI 기본값과 같다(`robot_io.Writer`). 쓰기가 끝나면 홈 → 완료 알림 → 붓펜을 거치대에 꽂음(12/15부터 쓸 때마다 뽑고 꽂기, 노드 파라미터라 끄려면 `--ros-args -p place_after_job:=false`, 그러면 예전처럼 쥔 채 홈 대기). 꽂기가 두 번 실패하면 완료는 그대로, 로봇은 ERROR(E7, 화면 잠금).
 - 시험: `python3 -m pytest ros2_ws/tools/tests -q` (FSM·노드 연결·실제 동작 판정·launch 구조, 로봇 없이). 화면까지: `hmi/TESTING.md` A절 `--fsm`.
 
@@ -62,7 +66,7 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
 - 12/15 8차 실기(0c84d5a): CLI 허공 `봇`(알람 0), 노드 real 종이 `봇`(52초, E5·이탈 0), PyQt 쓰는 중 정지(획 위치 정확), 돌려 꽂기, Ctrl+C 통과. 첫 시작에서 노드가 INIT에 멈춤(드라이버 첫 요청 응답 없음) → `dsr_robot.wait_dsr_clients`가 첫 DSR 호출 전 서비스를 기다림(30초 넘으면 E11), INIT 20초 넘으면 노드 로그 경고. 실기 그리퍼 노드는 `pymodbus`가 없으면 죽어 `/onrobot_joint_states`가 안 나옴(폭 감시·E6 꺼짐, 펜 상태는 기록 파일로)
 - 12/15 main #31(예외 처리·`write_text_tilt.py` 본체·돌려 꽂기) 반영: 노드 경로는 `write_text_tilt`와 같음(`write_text`는 별칭, 시험이 비교), 보정값은 workspace.json 실측(`pen_zero.pen_length_mm`·`pen_zero.offset_mm`, 바뀔 수 있어 숫자는 파일에서 확인). 붓펜을 쥐었는지는 `gripper.pen_gap_mm`(6.5~13 mm) 범위로, 폭을 못 읽으면 `ros2_ws/state/pen_state.json` 기록으로 판단하고, 집기·꽂기·빠짐 때 기록을 남김(pen_station·write_text_tilt와 같은 파일). 획마다 진입점에서 공중 기준 힘을 읽어 쓰는 중 ΔFz가 `force_guard.limit_n`(1.2 N)을 0.1 s 넘게 넘으면 멈춤(E5, 길들이기 선은 감시 안 함). 관리자 `pen_place`는 `flip_on_place`면 180° 돌려 꽂음(`flip_offset_mm` 보정, `recover.enabled`면 찾아 들어가기). 시험은 붓펜 상태 기록을 임시 폴더에 씀(`tests/conftest.py`). **실기**: 8차에서 노드 real 종이 `봇`·돌려 꽂기 통과(위 줄), 나머지 경로는 확인 전
 - 12/15 6차 QA 뒤: 획 쓰기의 공중 이동·내리기·들기를 비동기(`amovel`·`amovejx`)로 보내고 20 ms마다 지켜봄(`RealIO._watched`). 직선 이동이 선분에서 5 mm(공중 이동은 60 mm) 넘게 벗어나면 끝나기를 기다리지 않고 바로 정지 → ERROR(can_move=False). 예전엔 movel이 끝난 뒤에야 알아서 3210 알람부터 ERROR까지 1~1.8초. **가상·실기 확인 전**
-- 12/15 붓 초상화: 노드가 `/hanseokbot/draw_portrait`(JSON `{"id","name","total","job"}`)를 받아 글씨와 같은 순서(CHECK → 펜 집기 → 길들이기 선(`config/options.json` `warmup`일 때만, 12/15부터 켬. 위치는 `robot.yaml` `warmup_pad` 연습지) → 그리기 → 홈)로 그림. 경로 = `draw_portrait.plan()`(기울여 잡은 붓펜 길이), 진행률 = 초상화 획·이름 글자마다 1 … `total`, 실패·거절은 글씨와 같음(`write_rejected` 또는 `write_done(false)`). 손으로 돌리는 `draw_portrait.py` CLI는 아직 수직 잡기 자세라 노드와 다름. **12/16 실기에서 92획 완주(부드러운 이동), 멈춤 없이 잇기는 실기 확인 전**
+- 12/15 붓 초상화: 노드가 `/hanseokbot/draw_portrait`(JSON `{"id","name","total","job"}`)를 받아 글씨와 같은 순서(CHECK → 펜 집기 → 길들이기 선(`config/options.json` `warmup`일 때만, 12/15부터 켬. 위치는 `robot.yaml` `warmup_pad` 연습지) → 그리기 → 홈)로 그림. 경로 = `draw_portrait.plan()`(기울여 잡은 붓펜 길이), 진행률 = 초상화 획·이름 글자마다 1 … `total`, 실패·거절은 글씨와 같음(`write_rejected` 또는 `write_done(false)`). 손으로 돌리는 `draw_portrait.py` CLI는 아직 수직 잡기 자세라 노드와 다름. **12/16 실기에서 92획 완주(부드러운 이동), 12/17 멈춤 없이 잇기로 3장 완주**
 **ROS PC·실기에서 확인할 것** (12/14 1차 ROS PC QA: fake 6/8, virtual 4/7, real 안 함 → 아래 1·2·3 고침, 다시 확인)
 - 격리: `domain:=99`만으로는 bashrc의 `ROS_DISCOVERY_SERVER`·`ROS_SUPER_CLIENT`가 남음 → 시험 전에 `unset` (virtual도 `domain:=99` 권장)
 - 고친 것: ① 노드 홈(거치대 홈 포함) 뒤마다 팔 자세(solution space)를 다시 읽음. 접속 때 자세로 movejx가 돌아 팔이 뒤집혀 특이점·J1 속도 알람(가상 2-5) ② rosbridge·rosapi를 실행 파일로 직접 띄워 각각 다시 뜸 ③ 화면 로봇 응답 없음 잠금 5초로 켬
@@ -206,7 +210,7 @@ A5 여백 20 mm(쓸 수 있는 영역 170×108 mm, 12/15부터 여백 25 mm → 
 
 **세로획 끝처리 D2 (12/14 채택 → 12/15부터 기본은 D1 현침, D2는 `--end hold --end-hold 0.8`):** 세로획(아래로 5 mm 이상, 수직 ±22°, 거의 곧은 획: ㅣ·ㅏ·ㅓ·ㅜ 기둥, ㅁ·ㅂ 세로)은 끝 쪽 최대 깊이 × 0.8을 끝까지 유지하고 끝점 바로 위로 듦(D2 수로). 폰트 기둥 끝의 약 5 mm 꼬리를 움직이며 들 때 생기던 갈고리 꼬리를 없앰. ㅅ 삐침·ㄱ 같은 비스듬하거나 꺾인 획은 그대로(적용하면 삐침 끝이 덩어리, 깊이 2.47 mm로 한계 넘음). 시험 도구 `tools/write_text_vtest.py`(옵션 8가지·끝 깊이 문턱 C), 근거 `docs/2026-12-14/TROUBLESHOOTING.md` ①.
 
-**움직임 옵션 (12/13 저녁 채택):** 획 속도 `--speed` 6 mm/s(지금 값은 `config/options.json` `write_text.speed`), 시작 깊이 경사 `--start-slope` **0.5**(시작점에서 첫 먹 깊이로 닿고 획 안에서 점점 누름, 진입은 첫 먹 높이 위 0.5 mm — 트러블슈팅 12/13 ⑫(= ⑧ 시험 3), `docs/2026-12-13/PATH_V2_PLAN.md` B1). 이전: 획 속도 20 mm/s·`--acc` 100, 획 전 내리기·획 후 올리기 `--approach-speed` 10 mm/s·`--approach-acc` 30(전에는 `speed.fine_l` 30). `--marks`: 쓰기 영역 네 꼭짓점(여백 20 mm 선)에 안쪽으로 뻗는 ㄱ자 기준 표식(팔 4 mm) — 사진 채점용 호모그래피 기준점. 로봇은 카메라를 쓰지 않고, 사진은 오프라인 평가에만 씀. 글자와 2 mm 안이면 경고. `--exit-lead-mm MM`(시험, 기본 = `--lead-mm`): 이탈점을 끝점 뒤 MM에, 0이면 끝점 바로 위로 들기(획 끝 꼬리, PATH_V2_PLAN B1b). `--drag-k K`: 끌림 보상, 눌린 붓끝이 뒤로 처지는 만큼(K × 깊이 mm) 경로를 진행 방향으로 앞당김(기본 0 = 끔, 1.0에서 ㅇ이 원에 가까워짐, 트러블슈팅 12/13 ⑦).
+**움직임 옵션 (12/13 저녁 채택):** 획 속도 `--speed` 6 mm/s(지금 값은 `config/options.json` `write_text.speed`), 시작 깊이 경사 `--start-slope` 0.5(지금 값은 같은 파일 `start_slope`, 시작점에서 첫 먹 깊이로 닿고 획 안에서 점점 누름, 진입은 첫 먹 높이 위 0.5 mm — 트러블슈팅 12/13 ⑫(= ⑧ 시험 3), `docs/2026-12-13/PATH_V2_PLAN.md` B1). 이전: 획 속도 20 mm/s·`--acc` 100, 획 전 내리기·획 후 올리기 `--approach-speed` 10 mm/s·`--approach-acc` 30(전에는 `speed.fine_l` 30). `--marks`: 쓰기 영역 네 꼭짓점(여백 20 mm 선)에 안쪽으로 뻗는 ㄱ자 기준 표식(팔 4 mm) — 사진 채점용 호모그래피 기준점. 로봇은 카메라를 쓰지 않고, 사진은 오프라인 평가에만 씀. 글자와 2 mm 안이면 경고. `--exit-lead-mm MM`(시험, 기본 = `--lead-mm`): 이탈점을 끝점 뒤 MM에, 0이면 끝점 바로 위로 들기(획 끝 꼬리, PATH_V2_PLAN B1b). `--drag-k K`: 끌림 보상, 눌린 붓끝이 뒤로 처지는 만큼(K × 깊이 mm) 경로를 진행 방향으로 앞당김(기본 0 = 끔, 1.0에서 ㅇ이 원에 가까워짐, 트러블슈팅 12/13 ⑦).
 
 ## 실행 단축 명령 (sod · sodvir · sodreal)
 교육 환경 설정 파일(`~/ws_cobot_pjt/dsr_env.bash`, `~/.bashrc`에서 불러옴)에 들어 있는 개인 alias입니다.

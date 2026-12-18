@@ -985,3 +985,177 @@ def test_portrait_low_air_stops_before_paper(writer, monkeypatch):     # 낮게 
     with pytest.raises(F.RobotFault) as e:
         io._smooth_transfer((2, 0, 1), (12, 0, 1), lambda: None, (2.5, 30.0, 100.0))
     assert '벗어나' in e.value.msg and not e.value.can_move
+
+
+def test_preview_writer_keeps_pad_row(monkeypatch):
+    """웹 서버의 미리보기·시간 계산(advance_pad=False)은 연습지 줄을 넘기지 않고, 노드(기본)는 넘긴다."""
+    import robot_io as R
+    cfg, ws = R.load_setup()
+    w = R.Writer(cfg, ws)
+    if not w.WT.load_pad(w.cfg):
+        return
+    got = []
+    real = w.WT.pad_warmup
+    monkeypatch.setattr(w.WT, 'pad_warmup', lambda *a, advance=True, **k: got.append(advance) or real(*a, advance=False, **k))
+    d = dict(w.WARM)
+    w._pad_warm(d)
+    w.advance_pad = False
+    w._pad_warm(d)
+    assert got == [True, False]
+
+
+@pytest.mark.parametrize('state,code', [(1, None), (2, None), (3, 'E4'), (5, 'E4'), (6, 'E16')])
+def test_idle_fault(writer, state, code):
+    f = real_io(FakeD([], state=state), writer).idle_fault()
+    assert (f.code if f else None) == code and (f is None or not f.can_move)
+
+
+def test_no_reply_is_e3_and_never_moves(writer):
+    from dsr_robot import DsrNoReply
+    d = FakeD([])
+    io = real_io(d, writer)
+
+    def dead():
+        raise DsrNoReply('답 없음')
+    d.get_robot_state = dead
+    f = io.idle_fault()
+    assert f.code == 'E3' and not f.can_move and not isinstance(f, F.CommLost)     # CommLost면 다시 붙어 이어 씀 → 안 됨
+
+
+@pytest.mark.parametrize('auth,code', [(None, None), ('pc', None), ('pendant', 'E19'), ('handover', 'E19'), ('denied', 'E19')])
+def test_authority_fault(writer, auth, code):
+    io = real_io(FakeD([], state=1), writer)
+    io.watcher = type('W', (), {'authority': auth})()
+    f = io.idle_fault()
+    assert (f.code if f else None) == code and (f is None or not f.can_move)
+
+
+def test_authority_take(writer, monkeypatch):
+    io = real_io(FakeD([], state=1), writer)
+    io.watcher = type('W', (), {'authority': None})()
+    with pytest.raises(F.Reject):                                  # 원래 드라이버: 기능 없음, 오류로 가지 않음
+        io.authority_take()
+    io._auth = {'auth_take': 1}
+    io.AUTH_WAIT_S = 0.3
+    again = []
+    monkeypatch.setattr(io, 'reconnect', lambda: again.append(1))
+    for answer, ok in (('pc', True), ('denied', False), ('requesting', False)):
+        io.watcher.authority = 'pendant'
+        monkeypatch.setattr(io, '_call', lambda k, a=answer: setattr(io.watcher, 'authority', a))
+        if ok:
+            assert '가져옴' in io.authority_take() and again == [1]      # TCP·모드를 다시 맞춤
+        else:
+            with pytest.raises(F.RobotFault) as e:
+                io.authority_take()
+            assert e.value.code == 'E19' and not e.value.can_move
+
+
+def test_travel_limit_grows_with_distance(writer, monkeypatch):
+    """홈 → 종이 왼쪽 끝(382 mm)은 정상인데 62.4 mm 휘어 60 mm 한계에 걸렸다 (12/16 가상). 짧은 이동은 60 mm 그대로"""
+    io = real_io(FakeD([]), writer)
+    io.r.D.amovejx = lambda *a, **k: 0
+    io.r.D.check_motion = lambda: 0
+    io.r.speeds, io.r._posx, io.r.sol = {'travel_j': (30, 60)}, (lambda *a: a), 2
+    got = []
+    monkeypatch.setattr(io, '_monitor_path', lambda path, check, what, lim, speed, **k: got.append(lim))
+    for start, target in (((368, 67, 441), (268, 103, 74)), ((0, 0, 50), (40, 0, 50))):
+        monkeypatch.setattr(io.r, 'current', lambda s=start: s)
+        io._watched('travel', target, lambda: None, '공중 이동')
+    assert got[0] > 80 and got[1] == 60
+
+
+@pytest.mark.parametrize('why,code', [('로봇 상태가 비상정지', 'E16'), ('로봇 상태가 서보 꺼짐', 'E4'), ('로봇 상태가 복구 모드', 'E4')])
+def test_reconnect_does_not_restart_a_driver_that_answers(writer, monkeypatch, why, code):
+    import driver_probe as P
+    io = real_io(FakeD([]), writer)
+    monkeypatch.setattr(io, 'close', lambda: None)
+    monkeypatch.setattr(P, 'wait_ready', lambda *a, **k: (False, f'8초 안에 준비되지 않음 ({why})'))
+    monkeypatch.setattr(P, 'request_driver_restart', lambda: pytest.fail('드라이버는 멀쩡함'))
+    with pytest.raises(F.RobotFault) as e:
+        io.reconnect()
+    assert e.value.code == code and not e.value.can_move and not io.connected
+
+
+def test_place_no_reply_never_moves_again():
+    """12/17: 꽂는 중 드라이버가 답하지 않으면 꽂혔는지 모름 → 다시 꽂기(PlaceFailed)도 자동 들기도 하지 않는다."""
+    from dsr_robot import DsrNoReply
+    f = R._place_fault(DsrNoReply('x'), None)
+    assert f.code == 'E3' and not f.can_move and not isinstance(f, R.F.PlaceFailed)
+    assert isinstance(R._place_fault(SystemExit('안 들어감'), None), R.F.PlaceFailed)
+    e4 = R.F.RobotFault('E4', '보호정지')
+    assert R._place_fault(SystemExit('x'), e4) is e4
+
+
+def test_authority_call_failure_does_not_lift(monkeypatch):
+    import pytest
+    io = R.RealIO(log=lambda m: None)
+    io._auth = {'auth_take': 1}
+
+    def fail(key):
+        raise R.F.RobotFault('E9', '실패')
+    monkeypatch.setattr(io, '_call', fail)
+    for auth, fn in (('pendant', io.authority_take), ('pc', io.authority_give)):
+        io.watcher = type('W', (), {'authority': auth})()
+        with pytest.raises(R.F.RobotFault) as e:
+            fn()
+        assert e.value.code == 'E19' and not e.value.can_move
+
+
+def test_gripper_jitter_is_not_arm_motion():
+    from types import SimpleNamespace as NS
+    w = R.Watcher.__new__(R.Watcher)
+    w._q, w._moved_t = None, None
+    for g in (0.1, 0.2):
+        w._on_arm(NS(name=['joint_1', 'rg2_finger_joint'], position=[0.5, g]))
+    assert w.last_moved() is None
+    w._on_arm(NS(name=['joint_1', 'rg2_finger_joint'], position=[0.6, g]))
+    assert w.last_moved() is not None
+
+
+def test_reconnect_keeps_connection_without_authority(writer, monkeypatch):
+    """12/17: 펜던트가 제어권을 가진 채 '로봇 다시 연결'을 눌러도 연결을 끊지 않아 '제어권 가져오기'를 이어서 누를 수 있다"""
+    import driver_probe as P
+    io = real_io(FakeD([]), writer)
+    io._srv = {'stop': 1}
+    io.watcher = type('W', (), {'authority': 'pendant', 'disconnected': False})()
+    monkeypatch.setattr(io, 'close', lambda: pytest.fail('연결을 끊음'))
+    monkeypatch.setattr(P, 'wait_ready', lambda *a, **k: (True, '준비됨'))
+    with pytest.raises(F.RobotFault) as e:
+        io.reconnect()
+    assert e.value.code == 'E19' and io.connected
+
+
+def test_smooth_transfer_no_reply_is_e3(writer, monkeypatch):
+    """12/17: 획 사이 이동 중 드라이버 무응답은 E9가 아니라 E3 ('로봇 다시 연결' 안내)"""
+    from dsr_robot import DsrNoReply
+
+    def no_reply(*a, **k):
+        raise DsrNoReply('x')
+    _, io = _air_io(writer, monkeypatch, [])
+    monkeypatch.setattr(io, '_arrived', no_reply)
+    monkeypatch.setattr(io, 'stop_motion', lambda: None)
+    with pytest.raises(F.RobotFault) as e:
+        io._smooth_transfer((0, 0, 1), (20, 0, 1), lambda: None)
+    assert e.value.code == 'E3' and not e.value.can_move
+
+
+def test_force_limit_follows_options_per_job(writer, monkeypatch):
+    """12/17: 과도한 누름 한계는 options.json(관리자 창 설정)에서 작업마다 다시 읽는다. 누르는 시간은 그대로"""
+    io = real_io(FakeD([]), writer)
+    io.force_guard = (1.2, 0.1)
+    monkeypatch.setattr(R, 'load_setup', lambda: (writer.cfg, writer.ws))
+    monkeypatch.setattr(R, 'load_opts', lambda log=print: {**writer.opts, 'force_limit': 2.0})
+    io.reload_writer()
+    assert io.force_guard == (2.0, 0.1)
+
+
+def test_line_depth_min_only_deepens_thin_picture_lines(writer):
+    """12/17: 그림 가는 선 최소 깊이 → 가는 선만 깊게. 굵은 선·이름·획 수는 그대로"""
+    x, y = 60.0, 60.0
+    job = portrait_job(writer, [[[x, y, .3], [x + 10, y, .3], [x + 20, y, .3]], [[x, y + 10, 1.5], [x + 10, y + 10, 1.5], [x + 20, y + 10, 1.5]]])
+
+    def deepest(v):
+        w = R.Writer(writer.cfg, writer.ws, glyphs=writer.glyphs, opts={**writer.opts, 'portrait_depth_min': v})
+        return [max(w.ink_z(p[0], p[1]) - p[2] for p in s[1]) for _, g in w.plan_portrait(job).chars for s in g]
+    a, b = deepest(0.0), deepest(0.2)
+    assert len(a) == len(b) and abs(a[0]) < 1e-6 and abs(b[0] - 0.2) < 1e-6 and a[1:] == pytest.approx(b[1:])

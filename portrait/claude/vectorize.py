@@ -29,7 +29,13 @@ class Stroke:
 def skeletonize(mask: np.ndarray) -> np.ndarray:
     """mask: 선=255인 uint8. 반환: 1픽셀 두께 선=255."""
     m = (mask > 0).astype(np.uint8) * 255
-    return cv2.ximgproc.thinning(m, thinningType=cv2.ximgproc.THINNING_ZHANGSUEN)
+    out = np.zeros_like(m)
+    n, lb, st, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
+    for i in range(1, n):                                       # 덩어리마다 그 둘레만: 굵은 덩어리 하나 때문에 그림 전체를 여러 번 훑지 않게 (결과는 같음)
+        x, y, w, h, _ = st[i]
+        s = np.s_[max(0, y - 2):y + h + 2, max(0, x - 2):x + w + 2]
+        out[s] |= cv2.ximgproc.thinning((lb[s] == i).astype(np.uint8) * 255, thinningType=cv2.ximgproc.THINNING_ZHANGSUEN)
+    return out
 
 
 def trace_skeleton(skel: np.ndarray) -> list[np.ndarray]:

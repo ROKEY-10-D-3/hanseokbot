@@ -1,41 +1,20 @@
 /*
- * admin.css — 관리자 입구 화면: 왼쪽 띠(로고 + 사용자 모드 복귀), 안내 + 상태 카드 2개
- * 관리(통계·로봇·콘텐츠·기록)는 PyQt 관리자 창에서 한다.
- * 관리자 화면은 읽기 쉬운 고딕(Noto Sans KR)만 쓴다.
+ * admin.css — 관리자 창(PyQt)이 켜진 동안 첫 화면을 가리는 작은 카드 (#adminView, screens/admin.js)
  */
-#adminView { position: absolute; inset: 0; }
+.admin-card { width: 680px; gap: 12px; }
+#adSub { font-size: 19px; line-height: 1.5; overflow-wrap: anywhere; }
+#adSub:empty { display: none; }
+#adLock { font-size: 18px; color: var(--red); }
+#adWhy { margin: 4px 0 0; padding: 14px 18px 14px 38px; background: #fbe9e7; border-radius: 12px; text-align: left; font-size: 18px; line-height: 1.5; }
+#adWhy li + li { margin-top: 8px; }
+#adWhy b { color: var(--red); }
+.admin-btns { display: flex; gap: 12px; margin-top: 10px; }
+.admin-btns .btn { flex: 1; }
 
-/* 왼쪽 띠 */
-.side { position: absolute; left: 0; top: 0; bottom: 0; width: 300px; z-index: 25; background: var(--teal); color: #fff; padding: 40px 30px; display: flex; flex-direction: column; }
-.side-logo-img { width: 80px; height: 80px; margin: 4px 0 6px; }   /* 관리자 옆 띠 위 한석봇 얼굴 (base.css .logo-img) */
-.side-title { font-size: 26px; font-weight: 700; margin: 10px 0 44px; }
-.side-exit { margin-top: auto; margin-bottom: 30px; font-size: 20px; background: var(--red); color: #fff; padding: 16px 20px; border-radius: 10px; font-weight: 700; }
-.side-exit:disabled { opacity: .5; cursor: not-allowed; }
-
-/* 오른쪽 본문 */
-.admin-main { position: absolute; left: 340px; right: 50px; top: 52px; bottom: 50px; display: flex; flex-direction: column; }
-.lock-banner { background: #fbe9e7; border: 1.5px solid var(--red); color: var(--red); border-radius: 12px; padding: 14px 20px; font-size: 18px; margin-bottom: 14px; line-height: 1.5; }
-.lock-banner.ok { background: #e8f3ee; border-color: var(--teal, #1f7a6e); color: #1d1a17; }
-.lock-banner .lb-sub { font-size: 14px; opacity: .75; margin-left: 6px; }
-.lock-banner .lb-list { margin: 8px 0 0 22px; padding: 0; color: #1d1a17; }
-.lock-banner .lb-list li { margin: 6px 0; }
-.lock-banner .lb-list b { color: var(--red); }
-.lock-banner .lb-ready { margin-top: 6px; color: #1d1a17; }
-
-/* 입구 안내 */
-.gate { margin: auto 0; max-width: 1100px; }
-.gate-title { font-size: 40px; font-weight: 500; margin-bottom: 14px; }
-.gate-title b { color: var(--teal); }
-.gate-sub { font-size: 20px; color: var(--muted); line-height: 1.6; margin-bottom: 36px; }
-
-/* 상태 카드 */
-.stat-cards { display: flex; gap: 24px; }
-.stat { flex: 1; background: var(--card); border-radius: 14px; border-top: 8px solid var(--yellow); padding: 20px 22px; }
-.stat-qt { border-top-color: var(--teal); }
-.stat-ros { border-top-color: var(--green); }
-.stat-lbl { color: var(--muted); font-size: 18px; }
-.stat-val { font-size: 36px; font-weight: 700; margin: 6px 0; }
-.stat-foot { font-size: 18px; color: var(--muted); display: flex; gap: 14px; align-items: center; min-height: 40px; }
-.dot { display: inline-block; width: 22px; height: 22px; border-radius: 50%; background: #bbb; vertical-align: middle; }
-.dot.green { background: var(--green); } .dot.red { background: var(--red); } .dot.amber { background: var(--amber); }
-.btn-sm { background: var(--teal); color: #fff; border-radius: 10px; padding: 9px 20px; font-size: 18px; }
+/* 문제가 없을 때: 관람객이 평소처럼 쓰고, 왼쪽 아래에 작은 표시만 */
+.modal.peek { background: none; justify-content: flex-start; align-items: flex-end; pointer-events: none; }
+.peek .admin-card { pointer-events: auto; width: auto; margin: 0 0 14px 20px; padding: 6px 8px 6px 16px; flex-direction: row; align-items: center; gap: 12px; border: 1.5px solid var(--teal); border-radius: 999px; }
+.peek .modal-title { font-size: 16px; white-space: nowrap; color: var(--teal); }
+.peek #adSub, .peek #adLock, .peek #adWhy { display: none; }
+.peek .admin-btns { margin: 0; }
+.peek .admin-btns .btn { min-height: 34px; padding: 4px 14px; font-size: 15px; border-radius: 999px; white-space: nowrap; background: var(--teal); }

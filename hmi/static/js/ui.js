@@ -5,7 +5,6 @@
  *  HS.ui.esc(str)          HTML에 넣을 문자열 이스케이프 (DB 문구를 innerHTML로 넣을 때 필수)
  *  HS.ui.setPaper(el, txt) 화선지(A5) 미리보기에 로봇이 쓸 칸 위치 그대로 글자를 넣음 (paper.js)
  *  HS.ui.toast(msg)        화면 아래에 잠깐 뜨는 안내
- *  HS.ui.confirm(...)      화면 안 확인 창 (삭제·리셋 전에). await 하면 true/false
  *  HS.ui.fitStage()        1600×900 무대를 창 크기에 맞춰 확대·축소 (16:9 유지, 스크롤 없음)
  */
 window.HS = window.HS || {};
@@ -36,38 +35,6 @@ HS.ui = (function () {
     toastTimer = setTimeout(() => { el.className = 'toast'; }, ms);   // 할 일이 적힌 긴 안내는 길게
   }
 
-  /**
-   * 확인 창을 띄우고 사용자가 고른 결과를 돌려준다 (브라우저 기본 confirm 대신 디자인에 맞춘 창).
-   * @param {string} title   예: '이 항목을 삭제할까요?'
-   * @param {string} msg     설명 (글자로만 표시)
-   * @param {string} okLabel 확인 버튼 글자 (예: '삭제')
-   * @returns {Promise<boolean>}
-   */
-  function confirm(title, msg = '', okLabel = '확인') {
-    return new Promise((resolve) => {
-      const m = $('#confirmModal'), yes = $('#confirmYes'), no = $('#confirmNo');
-      $('#confirmTitle').textContent = title;
-      $('#confirmMsg').textContent = msg;
-      yes.textContent = okLabel;
-      m.hidden = false;
-      const done = (v) => {
-        m.hidden = true;
-        yes.onclick = no.onclick = null;
-        document.removeEventListener('keydown', onKey, true);
-        resolve(v);
-      };
-      const onKey = (e) => {
-        if (e.key === 'Escape') { e.stopPropagation(); done(false); }
-        // Enter는 포커스된 버튼이 처리 (기본 포커스 = 취소). 버튼 밖에서 Enter면 아무 일도 안 함
-        if (e.key === 'Enter' && !e.target.closest('#confirmModal button')) { e.preventDefault(); e.stopPropagation(); }
-      };
-      yes.onclick = () => done(true);
-      no.onclick = () => done(false);
-      document.addEventListener('keydown', onKey, true);
-      setTimeout(() => no.focus(), 30);
-    });
-  }
-
   /** 1600×900 기준으로 만든 화면을 창 크기에 맞춰 비율 그대로 확대·축소한다. */
   function fitStage() {
     const stage = $('#stage');
@@ -86,5 +53,5 @@ HS.ui = (function () {
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
   }
 
-  return { $, $$, esc, setPaper, toast, confirm, fitStage, nowStr, proverbKindLabel };
+  return { $, $$, esc, setPaper, toast, fitStage, nowStr, proverbKindLabel };
 })();
