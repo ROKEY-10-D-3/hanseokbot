@@ -1,7 +1,7 @@
 # 한석봇 FSM 설계 · 예외 처리 목록 (초안 2026-12-13)
 
 관람객 주문 하나를 처리하는 상태 기계(FSM)와, 각 상태에서 생길 수 있는 예외와 대응을 정리한 설계다.
-**통합 FSM은 12/14에 구현했고(`ros2_ws/tools/fsm_core.py`·`hanseokbot_node.py`) 실기 시험 중이다.** 아래 [설계] 표시는 처음 쓸 때 기준이다. 실제 주문부터 완료·실패·복귀까지의 검증은 [12/15 브리핑](2026-12-15/TEAM_BRIEFING.html)에서 구분한다. 기존 스크립트(`ros2_ws/tools/`)가 단계별로 하던 일을 하나의 흐름으로 묶었다.
+**통합 FSM은 12/14에 구현했고(`ros2_ws/tools/fsm_core.py`·`hanseokbot_node.py`) 실기 시험 중이다.** 아래 [설계] 표시는 처음 쓸 때 기준이다. 실제 주문부터 완료·실패·복귀까지의 검증은 12/15 브리핑에서 구분한다. 기존 스크립트(`ros2_ws/tools/`)가 단계별로 하던 일을 하나의 흐름으로 묶었다.
 나중에 ROS 2 노드로 옮길 때도 이 표를 그대로 코드로 옮긴다(6절).
 
 - 근거 표기: **[구현]** 이미 코드에 있음 · **[실기]** 실제 로봇에서 겪었거나 확인함 · **[설계]** 새로 제안 · **[확인 필요]** 값이나 동작을 아직 모름
@@ -135,7 +135,7 @@ HMI에 보내는 `robot_status`는 계약(`hmi/INTEGRATION.md`)대로 네 값을
 
 ## 5. 관리자 화면 = 펜던트 대신 [설계]
 
-아래 표는 목표 동작이다. 현재 PyQt 창에 표시되는 기능과 실기 검증 상태는 [통합 기록](2026-12-15/INTEGRATION_1215.md) 및 [진행 현황](STATUS.md)을 함께 확인한다.
+아래 표는 목표 동작이다. 현재 PyQt 창에 표시되는 기능과 실기 검증 상태는 통합 기록 및 [진행 현황](STATUS.md)을 함께 확인한다.
 두산 드라이버에 해당 서비스가 있는 것은 확인했다(`dsr_msgs2/srv`). 설치된 `DSR_ROBOT2.py` 래퍼에 함수가 없는 것은 서비스 클라이언트를 직접 만든다. **실제 동작은 모두 확인 필요.**
 
 | 기능 | 언제 쓸 수 있나 | 쓰는 것 | 안전 조건 |
@@ -183,7 +183,7 @@ hanseokbot_node (프로세스 1개)
 
 ## 7. 구현 순서와 확인 방법
 
-**구현 (2026-12-14)**: 1단계 `ros2_ws/tools/fsm_core.py`, 2단계 `hanseokbot_node.py`(+ `sim_io.py`, `hmi_topics.py`), 3단계 `robot_io.py`, 묶기 `ros2_ws/launch/bringup_all.launch.py` + `scripts/run_hanseokbot.sh`. 로봇 없이 pytest와 `hmi/tools/mock_rosbridge.py --fsm`(화면 ↔ FSM)으로 확인했고, ROS 노드·실제 로봇 동작은 **ROS PC·실기 확인 필요**(`ros2_ws/README.md` "로봇 노드").
+**구현 (2026-12-14)**: 1단계 `ros2_ws/tools/fsm_core.py`, 2단계 `hanseokbot_node.py`(+ `sim_io.py`, `hmi_topics.py`), 3단계 `robot_io.py`(12/18 `path_planner.py`·`real_io.py`·`robot_watch.py`로 나눔, ROS 2 패키지 입구 `ros2_ws/src/hanseokbot`), 묶기 `ros2_ws/launch/bringup_all.launch.py` + `scripts/run_hanseokbot.sh`. 로봇 없이 pytest와 `hmi/tools/mock_rosbridge.py --fsm`(화면 ↔ FSM)으로 확인했고, ROS 노드·실제 로봇 동작은 **ROS PC·실기 확인 필요**(`ros2_ws/README.md` "로봇 노드").
 
 | 단계 | 내용 | 로봇 없이 확인 |
 |---|---|---|

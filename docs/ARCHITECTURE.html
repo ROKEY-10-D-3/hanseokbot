@@ -173,7 +173,7 @@ footer{padding:24px 0 40px;color:var(--sub);font-size:13px;border-top:1px solid 
 <table class="stack"><thead><tr><th>항목</th><th>상태</th><th>내용</th></tr></thead><tbody>
 <tr><td>통합 노드</td><td><span class="st draft">실기 테스트 중</span></td><td><code>ros2_ws/tools/hanseokbot_node.py</code> (PR #20). 로봇 없이 시험·ROS PC 가짜·가상 로봇 QA 통과(가상 완료). 12/15 실기에서 글씨는 잘 씀, 관리자 페이지 문제 다수(정리 필요)</td></tr>
 <tr><td>토픽 이름</td><td><span class="st ok">확정</span></td><td><code>/hanseokbot/</code> 아래 10개 (2026-12-14, 거절·상세 상태·초상화 12/15, <code>hmi_topics.py</code> 기준)</td></tr>
-<tr><td>정지 명령</td><td><span class="st draft">확인 필요</span></td><td>노드(<code>robot_io.py</code>)는 <code>motion/move_stop</code> 서비스를 직접 부름. 획마다 로봇 상태로 보호정지 구분. <code>write_text.py</code> 단독 실행은 그대로(<code>D.stop</code> 없음)</td></tr>
+<tr><td>정지 명령</td><td><span class="st draft">확인 필요</span></td><td>노드(<code>real_io.py</code>)는 <code>motion/move_stop</code> 서비스를 직접 부름. 획마다 로봇 상태로 보호정지 구분. <code>write_text.py</code> 단독 실행은 그대로(<code>D.stop</code> 없음)</td></tr>
 <tr><td>여러 스레드에서 로봇 호출</td><td><span class="st draft">확인 필요</span></td><td><code>DSR_ROBOT2</code>는 전역 노드 하나로 서비스를 부름. 동시에 불러도 안전한지 모름 → 로봇 호출은 FSM 스레드 하나로 제한</td></tr>
 <tr><td>로봇 PC 환경</td><td><span class="st draft">확인 필요</span></td><td>ROS 버전·rosbridge 설치 여부 (개발 PC는 Jazzy)</td></tr>
 <tr><td>Notion 「시스템 아키텍처」</td><td><span class="st weak">갱신 필요</span></td><td>획 속도(options.json), 이 페이지 그림으로 교체</td></tr>

@@ -64,6 +64,8 @@ scripts/run_hanseokbot.sh mode:=fake domain:=99         # 로봇 없이 (가짜 
 
 끄기: 실행한 터미널에서 Ctrl+C 한 번. 창을 닫아 버렸거나 '이미 켜져 있습니다'가 나오면 `scripts/stop_hanseokbot.sh`
 
+ROS 2 패키지로도 실행할 수 있습니다: `cd ros2_ws && colcon build --symlink-install && source install/setup.bash` 뒤 `ros2 launch hanseokbot hanseokbot.launch.py mode:=fake domain:=99` (자세히: [ros2_ws/README.md](ros2_ws/README.md#ros-2-패키지-2026-12-18-refactorros2-package-브랜치))
+
 켜지는 것(순서대로):
 1. 두산 드라이버 + RG2 (`m0609_rg2_bringup`, real·virtual만). 꺼지면 전체 종료
 2. rosbridge(:9090) + rosapi. 죽으면 2초 뒤 다시
@@ -92,7 +94,7 @@ docs/         설치(SETUP), 개발 규칙(CONTRIBUTING), 아키텍처, 순서�
 ```
 각 폴더의 README에 무엇을 넣는지 적어 두었습니다. 로봇 브링업 단축 명령(`sod`, `sodvir`, `sodreal`)은 [ros2_ws/README.md](ros2_ws/README.md#실행-단축-명령-sod--sodvir--sodreal). 세부 구조는 작업하면서 그 폴더 안에서 정합니다.
 
-**[진행 상황과 다음 작업](docs/STATUS.md)** · **[프로젝트 허브](docs/index.html)** · **[12월 15일 팀 브리핑](https://rokey-10-d-3.github.io/hanseokbot/docs/2026-12-15/TEAM_BRIEFING.html)**
+**[진행 상황과 다음 작업](docs/STATUS.md)** · **[프로젝트 허브](docs/index.html)** · **12월 15일 팀 브리핑**
 
 ## 역할 분담 (2026-12-11 기준, 잠정)
 | 역할 | 담당 | 구역 | 주요 일 |

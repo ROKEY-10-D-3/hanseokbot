@@ -83,8 +83,8 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 | `pen_place` | 펜 꽂기 (거치대에 넣기) | `pen_station.py place` (기본 = 기울여 깊게 잡기) | 기울여 잡기 실기 성공 1회(12/14) → 결과 msg에 바닥 판정값 |
 | `grip_open` / `grip_close` | 그리퍼 열기·닫기 | `gripper.py open/close` (DO1·DO2) | 열면 쥔 펜이 떨어짐 (화면이 확인 창을 띄움) |
 | `pause` / `resume` | 일시정지·재개 | `motion/move_pause`·`move_resume` 서비스 | 쓰는 중에도 받음 |
-| `reconnect` | 로봇 다시 연결 | `robot_io.reconnect` | 오류 상태에서만. 로봇은 움직이지 않음. 드라이버가 답하지 않으면 드라이버만 다시 켬 |
-| `authority_take` / `authority_give` | 제어권 가져오기·펜던트에 넘기기 | `robot_io.authority_take`·`authority_give` | 패치한 드라이버(`scripts/build_driver_patch.sh`)에서만. 넘기기는 대기 중일 때만 |
+| `reconnect` | 로봇 다시 연결 | `real_io.RealIO.reconnect` | 오류 상태에서만. 로봇은 움직이지 않음. 드라이버가 답하지 않으면 드라이버만 다시 켬 |
+| `authority_take` / `authority_give` | 제어권 가져오기·펜던트에 넘기기 | `real_io.RealIO.authority_take`·`authority_give` | 패치한 드라이버(`scripts/build_driver_patch.sh`)에서만. 넘기기는 대기 중일 때만 |
 | `stop` | 정지 버튼 (서비스와 함께 옴) | — | 남은 동작 순서를 버리고 ERROR. **스스로 다시 움직이지 않음** |
 
 약속
@@ -93,7 +93,7 @@ ROS2 쪽(`ros2_ws/`)을 HMI 화면에 연결할 때 이 문서만 보면 됩니�
 2. DSR 호출은 노드의 한 스레드에서만 (`docs/FSM_DESIGN.md` 5절). 스크립트를 따로 실행하면 노드가 두 개가 되어 충돌함.
 3. 결과는 앱이 `ADMIN_CMD_TIMEOUT_S`(명령별 값은 `ADMIN_CMD_TIMEOUT_BY_CMD`, `admin_qt/config.py`) 안에 받아야 함. 넘으면 화면에 `응답 없음`.
 4. 정지 버튼은 **소프트웨어 정지**입니다. 안전 등급 비상정지는 펜던트·비상정지 버튼이고, 그 해제·전원은 로봇에서 직접 합니다.
-5. 노드 경로(`ros2_ws/tools/robot_io.py` `_watched`)는 `amovesx` 폴링 중 정지·일시정지·감시 깃발을 보고, 획이 끝나면 `get_robot_state`로 보호정지·비상정지를 확인합니다(FSM_DESIGN E4/E16). 노드 없이 `write_text.py`·`dsr_robot.py`로 직접 쓸 때는 여전히 정지와 "끝남"을 구분하지 못합니다. `get_robot_state` 값(5·6 외)은 확인 필요.
+5. 노드 경로(`ros2_ws/tools/real_io.py` `_watched`)는 `amovesx` 폴링 중 정지·일시정지·감시 깃발을 보고, 획이 끝나면 `get_robot_state`로 보호정지·비상정지를 확인합니다(FSM_DESIGN E4/E16). 노드 없이 `write_text.py`·`dsr_robot.py`로 직접 쓸 때는 여전히 정지와 "끝남"을 구분하지 못합니다. `get_robot_state` 값(5·6 외)은 확인 필요.
 6. **점검 잠금 중에도 로봇 조작 버튼은 켜져 있습니다**(의도한 동작: 붓펜 낙하·오류 뒤 펜던트 대신 복구하려고). 잠금은 관리자 창을 닫거나 운영 화면의 `관람객 화면 잠금 풀기`를 누르면 풀립니다.
 6-1. 앱은 rclpy로 `/admin_cmd` 구독 노드 수와 정지 서비스가 보이는지를 확인해 표시합니다. **구독 노드가 0개면 정지 말고 버튼을 막습니다**(로봇 노드가 꺼진 것).
 6-2. 정지는 단추로만(키보드 단축키 없음, 12/17). 정지 서비스가 실패하면 경고 창을 띄웁니다. 명령·결과는 `hmi/logs/admin_qt.log`에 남습니다.
@@ -362,7 +362,7 @@ python3 tools/mock_rosbridge.py         # 터미널 2 (ws://localhost:9090)
 | GET/POST, PUT | `/api/logs?kind=write\|error`, `/api/logs/{id}` | 작성 기록 생성(`mode`: name/word/star/portrait, `text`: 한글)·결과, 기록 조회 |
 | GET, POST, PUT, DELETE | `/api/portrait/status`, `/api/portrait/layout?name=`, `/api/portrait/sessions`, `/api/portrait/sessions/{token}`, `…/{token}/photo`, `…/{token}/name`, `…/{token}/scope` | 붓 초상화: 준비 여부, 배치, 세션(QR) 만들기·상태·닫기, 웹캠 사진 변환, 글 바꾸기(그림이 이미 있으면 배치만 다시), 그리는 범위 `scope` = `face`·`shoulder`·`collar`·`picture`(캐릭터·그림) |
 | GET, POST | `:8001/p/{key}` (LAN, `portrait_api.upload_app`) | 휴대폰 사진 올리기 페이지 (경로 둘뿐, 주소 고정. 사진은 지금 열린 세션으로, 기다리는 중이 아니면 409) |
-| GET | `/api/text-preview?text=` | 글씨 작성 중 화면용 글자별·획별 먹 `{"chars": [[stroke…]…]}`(종이 mm, 로봇과 같은 계획 `robot_io.Writer.text_preview`). 못 만들면 503 → 화면은 글꼴로 (#48) |
+| GET | `/api/text-preview?text=` | 글씨 작성 중 화면용 글자별·획별 먹 `{"chars": [[stroke…]…]}`(종이 mm, 로봇과 같은 계획 `path_planner.Writer.text_preview`). 못 만들면 503 → 화면은 글꼴로 (#48) |
 | GET | `/api/logs.csv` | 작성+오류 기록 CSV |
 | GET | `/api/stats` | 오늘 작성 건수·붓펜 횟수 |
 | GET/POST | `/api/lock`, `/api/lock/release` | 잠금 상태·걸기·해제 |
