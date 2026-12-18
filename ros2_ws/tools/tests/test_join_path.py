@@ -10,6 +10,7 @@ import dsr_robot
 import fsm_core as F
 import join_path as J
 import robot_io as R
+import real_io as RIO_MOD  # noqa: E402  (2026-12-18: RealIO가 쓰는 이름은 real_io에서 갈아 끼움)
 
 
 def stroke(x, y=0.0, n=10, step=1.5):
@@ -138,7 +139,7 @@ class W:
 @pytest.fixture
 def io(monkeypatch):
     clk = Clock()
-    monkeypatch.setattr(R, 'time', clk)
+    monkeypatch.setattr(RIO_MOD, 'time', clk)
     D = Sim(clk)
     io = R.RealIO(log=lambda m: D.calls.append(('log', m)))
     io.r, io.writer, io._sol_home, io.force_guard = Bot(D), W(), True, (1.2, 0.1)

@@ -33,7 +33,10 @@ tools/fsm_core.py        로봇 노드의 두뇌: 주문 처리 상태 기계 (F
 tools/hanseokbot_node.py 로봇 노드 (화면 토픽 ↔ FSM). robot:=sim 가짜 동작 / robot:=real 실제 로봇
 tools/hmi_topics.py      화면 ↔ 노드 토픽 이름 (/hanseokbot/…, 정지 서비스 이름)
 tools/sim_io.py          가짜 로봇 동작 (시간만 흐름)
-tools/robot_io.py        실제 로봇 동작 (dsr_robot·pen_station·write_text 재사용) + 감시 일꾼
+tools/path_planner.py    경로 계산 Writer (글자 데이터 + 보정값 + 측정표 → 획 3D 경로, 화면 미리보기·획 시간). 로봇 없이 시험
+tools/real_io.py         실제 로봇 동작 RealIO (fsm_core.RobotIO 구현: 집기·쓰기·꽂기, dsr_robot·pen_station 재사용)
+tools/robot_watch.py     감시 일꾼 Watcher (그리퍼 폭·드라이버 끊김·제어권 토픽 → 깃발)
+tools/robot_io.py        예전 이름: 위 세 파일을 묶어 그대로 내보냄 (2026-12-18 나눔)
 launch/bringup_all.launch.py  드라이버·rosbridge·HMI 서버·노드(·키오스크)를 한 번에 (입구: ../scripts/run_hanseokbot.sh)
 ```
 
@@ -74,10 +77,10 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
 - 초상화 획 멈춤 없이 잇기(12/16)는 `config/options.json` `portrait_join`(PyQt 설정 탭 「그림 획 멈춤 없이 잇기」). `portrait_smooth_air`보다 우선하고, 끄면 부드러운 이동으로 돌아간다. 12/17 실기 3장 완주. 자세히: `docs/2026-12-17/TROUBLESHOOTING.md` ⑩
 - 글씨 획 사이 부드러운 이동은 켜 둠(`text_join`이 켜져 있으면 그쪽이 우선). PyQt 설정 탭 「글씨 획 사이 부드러운 이동」(`config/options.json` `smooth_air`)으로 켜고 끄며 다음 글씨부터 적용된다(`write_text.py`도 따름). 실행 명령에 `smooth_air:=true`를 주면 설정과 상관없이 늘 켠다. 초상화는 「그림 획 사이 부드러운 이동」이 따로 있다. 첫 접근·마지막 들기·길들이기는 기존 방식이다. 실습 PC의 두산 래퍼에서 `amoveb`와 `check_motion` 동작 및 이동 중 정지·끝점 도착은 가상으로, 글씨 쓰기는 실기로 확인했다(12/16, `write_text.py`). 사이트(노드)에서는 실기 중 알람 1205로 멈춘 뒤 고쳤고, 고친 뒤의 실기는 아직이다.
 - 죽으면: 드라이버 → 전체 종료 / rosbridge·server.py·키오스크 → 2초 뒤 다시 / 로봇 노드 → **다시 띄우지 않음**(스스로 다시 움직이지 않는 규칙). Ctrl+C 한 번으로 전부 끔. 창을 닫아 버렸거나 '이미 켜져 있습니다'가 나오면 `scripts/stop_hanseokbot.sh`.
-- 쓰기 값은 `write_text.py` CLI 기본값과 같다(`robot_io.Writer`). 쓰기가 끝나면 홈 → 완료 알림 → 붓펜을 거치대에 꽂음(12/15부터 쓸 때마다 뽑고 꽂기, 노드 파라미터라 끄려면 `--ros-args -p place_after_job:=false`, 그러면 예전처럼 쥔 채 홈 대기). 꽂기가 두 번 실패하면 완료는 그대로, 로봇은 ERROR(E7, 화면 잠금).
+- 쓰기 값은 `write_text.py` CLI 기본값과 같다(`path_planner.Writer`). 쓰기가 끝나면 홈 → 완료 알림 → 붓펜을 거치대에 꽂음(12/15부터 쓸 때마다 뽑고 꽂기, 노드 파라미터라 끄려면 `--ros-args -p place_after_job:=false`, 그러면 예전처럼 쥔 채 홈 대기). 꽂기가 두 번 실패하면 완료는 그대로, 로봇은 ERROR(E7, 화면 잠금).
 - 시험: `python3 -m pytest ros2_ws/tools/tests -q` (FSM·노드 연결·실제 동작 판정·launch 구조, 로봇 없이). 화면까지: `hmi/TESTING.md` A절 `--fsm`.
 
-- 12/15 main(#22~#27) 반영: 노드도 **기울여 깊게 잡기**(robot.yaml `tilt_grip`, 자세 A 90 B 150 C 90, 거치대 잡는 z `grip_z_mm`)로 집고 씀(`robot_io.Writer`가 `workspace_lib.setup_grip`을 write_text와 같이 부름). 여백 25 mm 침범 검사·길들이기 선 쓰기 영역 안도 같음. 관리자 조작은 PyQt 앱(`hmi/admin_qt`)이 `/hanseokbot/admin_cmd`로 보냄(웹 로봇 조작 없음). 붓 초상화 `/hanseokbot/draw_portrait`도 노드가 받음(12/15, 아래)
+- 12/15 main(#22~#27) 반영: 노드도 **기울여 깊게 잡기**(robot.yaml `tilt_grip`, 자세 A 90 B 150 C 90, 거치대 잡는 z `grip_z_mm`)로 집고 씀(`path_planner.Writer`가 `workspace_lib.setup_grip`을 write_text와 같이 부름). 여백 25 mm 침범 검사·길들이기 선 쓰기 영역 안도 같음. 관리자 조작은 PyQt 앱(`hmi/admin_qt`)이 `/hanseokbot/admin_cmd`로 보냄(웹 로봇 조작 없음). 붓 초상화 `/hanseokbot/draw_portrait`도 노드가 받음(12/15, 아래)
 - **12/15 세로획 끝처리 D2 → D1 기본**: `write_text_tilt.py --end` 기본이 `needle`(D1 현침: 끝 길이는 `config/options.json` `needle_mm`·명령줄 `--needle-mm`, 짧은 획은 길이의 절반에 걸쳐 깊이를 0까지 줄이며 움직이며 들기). 예전 D2(수로: 끝 깊이 × 0.8 유지 후 끝점 바로 위로 들기)는 `--end hold`. 노드·붓 초상화 이름도 같음. `config/options.json`의 `end`(needle/hold/off)·`needle_mm`·`end_hold`로 바꾸고, PyQt 작업면·설정 탭에서 고를 수 있음(다음 글씨부터)
 - 12/15 8차 실기 뒤: **그리퍼 드라이버** — real 노드가 시작 때 `pymodbus`가 없으면, 10초 동안 `/onrobot_joint_states`가 안 오면 로그 경고(E6 감시 꺼짐). 설치는 아래 "그리퍼 드라이버(pymodbus)". 누름 한계(`max_press_mm`) 자르기는 넣었다가 담당자 결정으로 뺌(12/15): 0점을 내리면 가장 굵은 획이 1.6 mm보다 깊어질 수 있음
 - 12/15 8차 실기(0c84d5a): CLI 허공 `봇`(알람 0), 노드 real 종이 `봇`(52초, E5·이탈 0), PyQt 쓰는 중 정지(획 위치 정확), 돌려 꽂기, Ctrl+C 통과. 첫 시작에서 노드가 INIT에 멈춤(드라이버 첫 요청 응답 없음) → `dsr_robot.wait_dsr_clients`가 첫 DSR 호출 전 서비스를 기다림(30초 넘으면 E11), INIT 20초 넘으면 노드 로그 경고. 실기 그리퍼 노드는 `pymodbus`가 없으면 죽어 `/onrobot_joint_states`가 안 나옴(폭 감시·E6 꺼짐, 펜 상태는 기록 파일로)
@@ -96,7 +99,7 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
 4. `ros2 topic echo /onrobot_joint_states` 가 DO 방식 그리퍼에서도 나오는지 (안 나오면 펜 위치를 모름 → 첫 작업 전에 관리자 `펜 들기` 필요, 낙하 감시 꺼짐)
 5. `mode:=real`: 먼저 `write_text.py --plan`·`--hover-mm 30`으로 경로를 본 뒤, 펜 들기 → `봇` 한 글자. 보호정지(손으로 막기, 낮은 속도)를 걸어 `error`·`write_done(false)`가 나오는지
 6. Ctrl+C 뒤 정지 서비스가 실제로 불리는지 (노드 로그 `Ctrl+C: 하던 동작이 있으면 정지하고 끝냄`)
-7. 기준값: 펜 없음 판정 폭 `no_pen_gap_mm` 4.0, 낙하 판정 `drop_mm` 1.5 (`robot_io.py`, 지름 재고 정함)
+7. 기준값: 펜 없음 판정 폭 `no_pen_gap_mm` 4.0, 낙하 판정 `drop_mm` 1.5 (`real_io.py`·`robot_watch.py`, 지름 재고 정함)
 
 ## 그리퍼 드라이버(pymodbus) (2026-12-15)
 

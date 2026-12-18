@@ -9,6 +9,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import fsm_core as F  # noqa: E402
 import robot_io as R  # noqa: E402
+import real_io as RIO_MOD  # noqa: E402  (2026-12-18: RealIO가 쓰는 이름은 real_io에서 갈아 끼움)
 import write_text as WT  # noqa: E402
 
 
@@ -444,7 +445,7 @@ def _io_with(writer, logs):
 def test_reload_applies_new_options_next_plan(writer, monkeypatch):
     logs = []
     io = _io_with(writer, logs)
-    monkeypatch.setattr(R, 'load_opts', lambda log=print: {'speed': 9.0})
+    monkeypatch.setattr(RIO_MOD, 'load_opts', lambda log=print: {'speed': 9.0})
     io.plan('가')
     assert io.writer.SPEED == 9.0 and io.writer is not writer
     assert any('speed=9.0' in m for m in logs)
@@ -454,8 +455,8 @@ def test_reload_applies_new_pen_zero(writer, monkeypatch):
     """붓 0점(오프셋)은 잡는 높이와 상관없어 바로 적용"""
     cfg, ws = R.load_setup()
     ws2 = {**ws, 'pen_zero': {**ws['pen_zero'], 'offset_mm': ws['pen_zero']['offset_mm'] - 0.1}}
-    monkeypatch.setattr(R, 'load_setup', lambda: (cfg, ws2))
-    monkeypatch.setattr(R, 'load_opts', lambda log=print: {})
+    monkeypatch.setattr(RIO_MOD, 'load_setup', lambda: (cfg, ws2))
+    monkeypatch.setattr(RIO_MOD, 'load_opts', lambda log=print: {})
     io = _io_with(writer, [])
     io.plan('가')
     assert io.writer.offset == pytest.approx(writer.offset - 0.1)
@@ -464,7 +465,7 @@ def test_reload_applies_new_pen_zero(writer, monkeypatch):
 def test_reload_keeps_old_when_grip_changes(writer, monkeypatch):
     """붓펜 길이·잡는 방식이 바뀌면 펜 집기·로봇 자세가 노드 시작 때 정해져 있어 바로 적용하지 않음"""
     logs = []
-    monkeypatch.setattr(R, 'load_opts', lambda log=print: {'vertical': not writer.opts['vertical']})
+    monkeypatch.setattr(RIO_MOD, 'load_opts', lambda log=print: {'vertical': not writer.opts['vertical']})
     io = _io_with(writer, logs)
     io.plan('가')
     assert io.writer is writer and any('다시 켜야' in m for m in logs)
@@ -474,7 +475,7 @@ def test_reload_keeps_old_on_broken_files(writer, monkeypatch):
     logs = []
     def boom():
         raise ValueError('workspace.json 깨짐')
-    monkeypatch.setattr(R, 'load_setup', boom)
+    monkeypatch.setattr(RIO_MOD, 'load_setup', boom)
     io = _io_with(writer, logs)
     assert io.plan('가').text == '가' and io.writer is writer and any('예전 값' in m for m in logs)
 
@@ -1143,8 +1144,8 @@ def test_force_limit_follows_options_per_job(writer, monkeypatch):
     """12/17: 과도한 누름 한계는 options.json(관리자 창 설정)에서 작업마다 다시 읽는다. 누르는 시간은 그대로"""
     io = real_io(FakeD([]), writer)
     io.force_guard = (1.2, 0.1)
-    monkeypatch.setattr(R, 'load_setup', lambda: (writer.cfg, writer.ws))
-    monkeypatch.setattr(R, 'load_opts', lambda log=print: {**writer.opts, 'force_limit': 2.0})
+    monkeypatch.setattr(RIO_MOD, 'load_setup', lambda: (writer.cfg, writer.ws))
+    monkeypatch.setattr(RIO_MOD, 'load_opts', lambda log=print: {**writer.opts, 'force_limit': 2.0})
     io.reload_writer()
     assert io.force_guard == (2.0, 0.1)
 
