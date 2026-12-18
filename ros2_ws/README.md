@@ -63,7 +63,7 @@ symlink 없이 설치했으면 `HANSEOKBOT_ROOT=<저장소 루트>`를 준다. `
 | `/hanseokbot/write_job` | Action `WriteJob` | 관리자·시험 도구 (웹은 roslib 1.4.1이라 토픽 유지) | 글씨·초상화 한 작업. 진행은 바뀔 때만, 취소 = 관리자 정지(E17) |
 | `/hanseokbot/status` | 토픽 `RobotStatus` | 누구나 | 바뀔 때만 발행 + 마지막 값 유지(TRANSIENT_LOCAL). 1초 살아 있음은 `robot_status` 그대로 |
 
-실행기는 `MultiThreadedExecutor`(스레드 4개 고정): 서비스·Action 콜백(ReentrantCallbackGroup)이 결과를 기다리는 동안에도 1초 상태 발행이 돈다. 로봇은 여전히 FSM 스레드 하나만 움직인다.
+실행기는 `MultiThreadedExecutor`(스레드 6개 고정, 긴 관리자 명령은 한 번에 하나): 서비스·Action 콜백(ReentrantCallbackGroup)이 결과를 기다리는 동안에도 1초 상태 발행이 돈다. 로봇은 여전히 FSM 스레드 하나만 움직인다.
 ```bash
 ros2 service call /hanseokbot/admin hanseokbot_interfaces/srv/AdminCommand "{cmd: home}"
 ros2 action send_goal --feedback /hanseokbot/write_job hanseokbot_interfaces/action/WriteJob "{kind: text, text: '가나'}"

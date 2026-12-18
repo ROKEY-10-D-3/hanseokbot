@@ -98,3 +98,69 @@ def test_status_change_sent_only_when_changed():
     assert len(sent) == 1
     hooks.out.detail(dict(d, state='CHECK'))
     assert len(sent) == 2
+
+
+# ---------------------------------------------------------------- 12/18 최종 검토에서 찾은 경합 (재현 → 고침)
+
+def test_late_reject_from_fsm_thread_ends_the_job():
+    """글자 검사·경로 계산 거절은 FSM 스레드에서 늦게 난다 → Action이 30분 기다리지 않고 바로 거절로 끝나야 함."""
+    fsm, io, hooks, got, stop, th = _run()
+    try:
+        assert hooks.start_job(fsm, 'text', 'abc!@#') is None      # 받음 (검사는 FSM 스레드에서)
+        j = hooks.job
+        assert j['event'].wait(5)
+        hooks.end_job()
+        assert j['result'][:2] == (False, 'reject') and got['reject']
+    finally:
+        stop.set(); th.join(2)
+
+
+def test_late_reject_without_reject_topic_goes_through_done():
+    io = sim_io.SimIO(char_sec=0.01, warmup_sec=0, admin_sec={k: 0.0 for k in sim_io.ADMIN_SEC}, log=lambda m: None)
+    done = []
+    out = F.Outputs(done=done.append)                               # reject 토픽 없음 → FSM이 done(False)
+    hooks = A.FsmHooks(out)
+    fsm = F.HanseokFSM(io, out, F.Config(idle_check_s=0.0))
+    stop = threading.Event()
+    th = threading.Thread(target=fsm.run_forever, args=(stop,), daemon=True); th.start()
+    try:
+        for _ in range(200):
+            if fsm.state == F.State.IDLE:
+                break
+            threading.Event().wait(0.01)
+        assert hooks.start_job(fsm, 'text', 'abc!@#') is None
+        j = hooks.job
+        assert j['event'].wait(5) and j['result'][0] is False and done == [False]
+        hooks.end_job()
+    finally:
+        stop.set(); th.join(2)
+
+
+def test_action_does_not_take_result_of_web_job():
+    """웹 토픽 작업이 쓰는 중이면 Action 주문은 거절되고, 웹 작업의 done(True)를 제 것으로 받지 않는다."""
+    fsm, io, hooks, got, stop, th = _run()
+    try:
+        assert fsm.submit_text('가나다라마바사') is True                 # 웹 작업
+        r = hooks.start_job(fsm, 'text', '가')
+        assert r[:2] == (False, 'reject') and hooks.job is None
+    finally:
+        stop.set(); th.join(2)
+
+
+def test_long_admin_commands_one_at_a_time_short_ones_pass():
+    class Slow:                                                     # 결과를 안 내는 FSM (긴 명령이 걸린 상태 흉내)
+        def __init__(self):
+            self.cmds = []
+
+        def submit_admin(self, cid, cmd):
+            self.cmds.append(cmd)
+    hooks, fsm = A.FsmHooks(F.Outputs()), Slow()
+    t = threading.Thread(target=hooks.admin, args=(fsm, 'pen_place', 0.5)); t.start()
+    threading.Event().wait(0.05)
+    ok, msg = hooks.admin(fsm, 'home', timeout_s=0.1)
+    assert ok is False and '앞 관리자 명령' in msg and 'home' not in fsm.cmds
+    hooks.admin(fsm, 'pause', timeout_s=0.05)                       # 짧은 명령은 긴 명령 도중에도 FSM까지 감
+    assert 'pause' in fsm.cmds
+    t.join()
+    hooks.admin(fsm, 'home', timeout_s=0.05)                        # 긴 명령이 끝나면 다시 받음
+    assert 'home' in fsm.cmds

@@ -25,15 +25,19 @@ SRV_ADMIN = T.srv('admin')                 # 이름은 hmi_topics.py 한 곳에�
 ACTION_WRITE = T.action('write_job')
 TOPIC_STATUS = T.STATUS_TOPIC[0]
 
-EXECUTOR_THREADS = 4            # Action 1 + 서비스 1 + 타이머·구독 2. 기본값(CPU 수)보다 적게, 고정
+EXECUTOR_THREADS = 6            # Action 1 + 긴 관리자 명령 1 + 짧은 명령(정지·일시정지·재개) 3 + 타이머·구독 1. 고정
 SRV_CID_PREFIX = 'srv:'         # 서비스로 온 명령의 id. 이 id의 결과는 admin_result 토픽에 다시 내보내지 않는다
 ADMIN_TIMEOUT_S = 90.0          # 관리자 창 config.ADMIN_CMD_TIMEOUT_S 와 같은 값
 ADMIN_TIMEOUT_BY_CMD = {'pen_place': 300.0, 'pen_pick': 120.0, 'reconnect': 180.0, 'authority_take': 200.0}
+SHORT_CMDS = ('stop', 'pause', 'resume')    # 긴 명령 도중에도 받는다. 기다리는 한도 SHORT_TIMEOUT_S
+SHORT_TIMEOUT_S = 10.0
 JOB_TIMEOUT_S = 1800.0          # 한 작업이 이보다 길면 결과를 못 받은 것으로 끝냄 (로봇은 FSM이 계속 지킨다)
 WAIT_STEP_S = 0.2               # 작업을 기다리며 취소·진행을 보는 간격
 
 
 def admin_timeout_s(cmd):
+    if cmd in SHORT_CMDS:
+        return SHORT_TIMEOUT_S
     return ADMIN_TIMEOUT_BY_CMD.get(cmd, ADMIN_TIMEOUT_S)
 
 
@@ -45,6 +49,7 @@ class FsmHooks:
         self._ids = itertools.count(1)
         self._admin = {}                         # cid → [Event, (ok, msg)]
         self._lock = threading.Lock()
+        self._long = threading.Semaphore(1)      # 긴 관리자 명령은 한 번에 하나 (실행기 스레드가 바닥나지 않게)
         self.job = None                          # 지금 기다리는 Action 작업 (한 번에 하나)
         self.on_status_change = None             # RobotStatus 발행 (바뀔 때만)
         self._last_detail = None
@@ -66,7 +71,7 @@ class FsmHooks:
 
         def _done(ok):
             j = self.job
-            if j is not None and j['submitted']:
+            if j is not None and (j['submitting'] or j['submitted']) and j['result'] is None:
                 j['result'] = (bool(ok), '' if ok else 'fail', '')
                 j['event'].set()
             done(ok)
@@ -79,13 +84,10 @@ class FsmHooks:
 
         def _reject(why):
             j = self.job
-            if j is not None and j['submitting']:
+            if j is not None and (j['submitting'] or j['submitted']) and j['result'] is None:
                 j['result'] = (False, 'reject', str(why))
                 j['event'].set()
-            if reject is not None:
-                reject(why)
-            else:
-                done(False)
+            reject(why)
 
         def _detail(d):
             j = self.job
@@ -99,11 +101,16 @@ class FsmHooks:
                 if self.on_status_change is not None:
                     self.on_status_change(d)
 
-        o.admin_result, o.done, o.progress, o.reject, o.detail = _admin_result, _done, _progress, _reject, _detail
+        o.admin_result, o.done, o.progress, o.detail = _admin_result, _done, _progress, _detail
+        if reject is not None:                   # 없으면 FSM이 done(False)를 부르고 위 _done 훅이 받는다
+            o.reject = _reject
 
     # ---------------------------------------------------------------- 서비스: 관리자 명령
     def admin(self, fsm, cmd, timeout_s=None):
         """명령 하나를 FSM에 넣고 결과를 기다린다 → (ok, message). 실행기 스레드(재진입 그룹)에서 부른다."""
+        long_cmd = cmd not in SHORT_CMDS
+        if long_cmd and not self._long.acquire(blocking=False):
+            return False, '앞 관리자 명령을 처리하는 중 (끝난 뒤 다시)'
         cid = f'{SRV_CID_PREFIX}{next(self._ids)}'
         w = [threading.Event(), (False, '')]
         with self._lock:
@@ -117,6 +124,8 @@ class FsmHooks:
         finally:
             with self._lock:
                 self._admin.pop(cid, None)
+            if long_cmd:
+                self._long.release()
 
     # ---------------------------------------------------------------- Action: 글씨·초상화 작업
     def start_job(self, fsm, kind, text, portrait=None):
@@ -126,19 +135,14 @@ class FsmHooks:
                 return False, 'reject', '다른 작업을 기다리는 중'
             self.job = j = {'event': threading.Event(), 'result': None, 'progress': 0, 'detail': None,
              'submitting': True, 'submitted': False, 't0': time.monotonic()}
-        if kind == 'portrait':
-            fsm.submit_portrait(portrait)
-        else:
-            fsm.submit_text(text)
+        taken = fsm.submit_portrait(portrait) if kind == 'portrait' else fsm.submit_text(text)
+        if not taken:                            # FSM이 이 주문을 받지 않음 (바로 거절 또는 쓰는 중이라 무시, E10)
+            self.job = None
+            r = j['result']                      # 그 사이 들어온 다른 작업의 done은 버리고 거절 이유만 쓴다
+            return r if r is not None and r[1] == 'reject' else (False, 'reject', '다른 작업 중')
+        j['submitted'] = True                    # 받은 뒤로는 done·reject가 이 주문 것 (FSM은 한 번에 한 주문)
         j['submitting'] = False
-        if j['result'] is not None:
-            self.job = None
-            return j['result']
-        if getattr(fsm, '_busy_kind', None) != 'text':           # 쓰는 중이라 조용히 무시된 주문 (E10)
-            self.job = None
-            return False, 'reject', '다른 작업 중'
-        j['submitted'] = True
-        return None
+        return None                              # 받자마자 끝났어도 결과는 job['result']에 있고 event가 켜져 있다
 
     def end_job(self):
         self.job = None

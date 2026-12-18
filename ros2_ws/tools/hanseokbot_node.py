@@ -5,12 +5,12 @@
 
   받는 일꾼 (rclpy 실행기, 스레드 4개)  write_text·admin_cmd 구독, 서비스·Action(ros_api.py) → FSM 큐에 넣기만, 1초마다 상태·낙하 발행
   일하는 일꾼 (FSM 스레드)          fsm_core.HanseokFSM.run_forever — 로봇 동작은 이 스레드에서만
-  지켜보는 일꾼 (감시 스레드)       real: 드라이버 상태 토픽 (robot_io.py)
+  지켜보는 일꾼 (감시 스레드)       real: 드라이버 상태 토픽 (robot_watch.py)
 
 실행 (ROS 2 Jazzy, ROS_DOMAIN_ID 맞추기. 화면 쪽은 rosbridge + hmi/server.py)
   python3 ros2_ws/tools/hanseokbot_node.py                         # 가짜 로봇 동작 (기본, 드라이버 필요 없음)
   python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p char_sec:=0.5
-  python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real   # 실제 로봇 (sod + 브링업 필요, robot_io.py)
+  python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real   # 실제 로봇 (sod + 브링업 필요, real_io.py)
 
 종료: Ctrl+C 한 번. 하던 동작이 있으면 정지(move_stop)를 부르고, 쓰는 중이었으면 write_done(false).
   [확인 필요] 실제 로봇에서 Ctrl+C 뒤 정지 서비스 호출이 되는지 (rclpy 신호 처리를 끄고 init해서 되도록 했음).
@@ -209,8 +209,9 @@ def main(argv=None):
     cfg = F.Config(glyphs=load_glyph_set(), place_after_job=bool(node.get_parameter('place_after_job').value))
 
     if robot == 'real':
-        import robot_io                                   # 3단계: 실제 로봇 동작 (DSR 노드는 따로 만든다)
-        watch = robot_io.Watcher(node)                    # 그리퍼 폭·드라이버 끊김 토픽 → 깃발 (받는 일꾼 스레드에서 콜백)
+        import real_io                                    # 3단계: 실제 로봇 동작 (DSR 노드는 따로 만든다)
+        import robot_watch
+        watch = robot_watch.Watcher(node)                    # 그리퍼 폭·드라이버 끊김 토픽 → 깃발 (받는 일꾼 스레드에서 콜백)
         for m in gripper_watch_warnings(None):
             node.get_logger().warning(m)
         grip_check = {}
@@ -220,20 +221,20 @@ def main(argv=None):
             for m in gripper_watch_warnings(watch):
                 node.get_logger().warning(m)
         grip_check['t'] = node.create_timer(T.GRIP_WATCH_CHECK_S, _check_grip_watch)
-        io = robot_io.RealIO(log=log, watcher=watch)
+        io = real_io.RealIO(log=log, watcher=watch)
         io.smooth_air = node.get_parameter('smooth_air').value is True
         log('글씨 획 사이 부드러운 이동: ' + ('늘 켬 (실행 명령 smooth_air:=true)' if io.smooth_air else '설정 탭(options.json smooth_air)을 따름'))
     elif robot == 'sim':
         import sim_io
-        import robot_io
+        import path_planner
         glyphs = {}
 
         def stroke_counts(text):                          # 화면 미리보기와 같은 글자 획 수 (연습에서도 획이 맞게 그려짐)
             if not glyphs:
                 import write_text as WT
                 glyphs.update(WT.load_glyphs())
-            cfg_, ws_ = robot_io.load_setup()
-            w = robot_io.Writer(cfg_, ws_, glyphs=glyphs, opts=robot_io.load_opts(lambda m: None))
+            cfg_, ws_ = path_planner.load_setup()
+            w = path_planner.Writer(cfg_, ws_, glyphs=glyphs, opts=path_planner.load_opts(lambda m: None))
             return [len(strokes) for _, strokes in w.plan(text).chars]
         io = sim_io.SimIO(char_sec=float(node.get_parameter('char_sec').value), log=log, stroke_counts=stroke_counts)
         watch = None
