@@ -184,7 +184,7 @@ HS.app = (function () {
     const rs = HS.ros.robotStatus();
     const err = (HS.ros.lastDetail() || {}).error;
     if (rs === 'error') {
-      out.push({ what: `로봇 노드가 오류 상태예요${err ? ` — ${err}` : ''}`,
+      out.push({ what: `로봇 노드가 오류 상태예요${err ? ` — ${err}` : ''}`, kind: 'robot_error', code: (err || '').split(' ')[0],
         todo: /^E(3|11)\b/.test(err || '') ? `관리자 창의 '운영' 화면: 로봇 다시 연결 → 홈 이동`
           : /^E19\b/.test(err || '') ? `펜던트 조작이 끝났으면 관리자 창의 '운영' 화면: 제어권 가져오기 → 홈 이동`
           : /^E16\b/.test(err || '') ? `눌린 비상정지 버튼을 직접 푼 뒤 관리자 창의 '운영' 화면: 서보 켜기 → 홈 이동`

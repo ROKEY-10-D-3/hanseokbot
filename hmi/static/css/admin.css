@@ -4,7 +4,9 @@
 .admin-card { width: 680px; gap: 12px; }
 #adSub { font-size: 19px; line-height: 1.5; overflow-wrap: anywhere; }
 #adSub:empty { display: none; }
-#adLock { font-size: 18px; color: var(--red); }
+#adLock { font-size: 18px; color: var(--red); line-height: 1.5; word-break: keep-all; }
+#adLock .since { display: block; font-size: 15px; color: #8a7f75; }
+#adWhy .code { font-size: 14px; color: #8a7f75; }
 #adWhy { margin: 4px 0 0; padding: 14px 18px 14px 38px; background: #fbe9e7; border-radius: 12px; text-align: left; font-size: 18px; line-height: 1.5; }
 #adWhy li + li { margin-top: 8px; }
 #adWhy b { color: var(--red); }
