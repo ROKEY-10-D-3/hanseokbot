@@ -94,7 +94,7 @@
 !/glyph_data/outputs/compare_page_v6/gungseo_compare_v16.html
 # 외부에서 받은 당시 계획 문서 사본 (현재 계획과 혼동 방지)
 /glyph_data/outputs/check_review_v1/supplied/*.md
-# ROS 2 빌드 산출물
+# ROS 2 빌드 산출물 (ros2_ws에서 colcon build)
 /ros2_ws/build/
 /ros2_ws/install/
 /ros2_ws/log/
@@ -117,9 +117,10 @@ __pycache__/
 /hmi/portraits/
 # HMI 운영 PC 전용 설정 (관리자 비밀번호 등, hmi/static/js/config.local.example.js 참고)
 /hmi/static/js/config.local.js
-
-# ROS 2 colcon 빌드 결과 (ros2_ws에서 colcon build)
-/ros2_ws/build/
-/ros2_ws/install/
-/ros2_ws/log/
+# scripts/virtual_check.py 가상 점검 결과 (저장소 맨 위 logs/)
 /logs/
+# 편집기·OS 파일
+.vscode/
+.idea/
+.DS_Store
+*.swp
