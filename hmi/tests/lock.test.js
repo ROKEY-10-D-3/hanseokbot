@@ -13,7 +13,7 @@ function setup({ local = null, remote = { locked: false } } = {}) {
   const HS = {
     CONFIG: { ADMIN_MODAL_CLOSE_MS: 1 },
     ui: { $: k => els[k] ??= el(), nowStr: () => 'now', toast() {} },
-    app: { mode: () => 'user', go: n => screens.push(n) },
+    app: { mode: () => 'user', go: n => screens.push(n), land: () => screens.push('home') },
     api: { getLock: async () => ({ ...server }),
       setLock: async (reason, detail, since) => { saved.push(reason); Object.assign(server, { locked: true, reason, detail, since }); },
       releaseLock: async () => { server.locked = false; } },

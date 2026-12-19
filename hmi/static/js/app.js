@@ -9,6 +9,7 @@
  *   - 키보드 단축키 없음 (Enter·Esc·Space로 단추가 눌리지 않음, 12/17). 조작은 마우스·터치로만
  *   - 입력 화면(name/word/star)에서 60초 동안 입력이 없으면 첫 화면으로
  *   - rosbridge 끊김·붓펜 낙하·로봇 error·DB 서버 꺼짐 → 잠금 (lock.js)
+ *   - 잠금이 풀려 돌아갈 때는 land(): 로봇이 아직 쓰는 중이면 작성 중 화면, 끝났으면 완성 화면, 아니면 첫 화면 (12/19)
  */
 window.HS = window.HS || {};
 HS.screens = HS.screens || {};
@@ -153,10 +154,16 @@ HS.app = (function () {
     } finally { sharing = false; }
   }
 
-  /** 막힌 동안 작성이 끝났으면(완성 화면 시간 안) 완성 화면, 아니면 첫 화면 */
+  /**
+   * 막혔다가 관람객 화면으로 돌아갈 때 어디로 갈지 (관리자 창 닫기·문제가 풀려 다시 열기·PyQt에서 잠금 풀기·자동 해제 모두 여기로).
+   *   1) 로봇이 끊긴 작업을 아직 쓰는 중 → 작성 중 화면에 다시 붙음 (12/19: 전에는 쓰는 중인데도 첫 화면으로 갔음)
+   *   2) 막힌 동안 작성이 끝났으면 완성 화면 (완성 화면 시간 안, 또는 잠긴 사이에 끝난 것)
+   *   3) 아니면 첫 화면
+   */
   function land() {
+    if (HS.writing.rejoin()) return;
     const d = HS.writing.recentDone();
-    if (d && Date.now() - d.at < C().DONE_HOME_MS) { if (current !== 'done') go('done', d.job); } else go('home');
+    if (d && (d.late || Date.now() - d.at < C().DONE_HOME_MS)) { if (current !== 'done') go('done', d.job); } else go('home');
   }
 
   async function refreshFromAdmin() {
@@ -178,7 +185,8 @@ HS.app = (function () {
         todo: '웹 서버(server.py)·로봇 노드가 켜져 있는지 확인하세요 (5초마다 다시 연결을 시도해요)' });
       return out;   // 연결이 없으면 아래 로봇 상태는 믿을 수 없음
     }
-    if (HS.writing.busy() || HS.ros.robotStatus() === 'writing') {
+    // 잠금으로 끊겼지만 로봇이 그 작업을 아직 쓰는 중이면 막을 이유가 아니다: 돌아가면 작성 중 화면에 다시 붙는다 (land, 12/19)
+    if ((HS.writing.busy() || HS.ros.robotStatus() === 'writing') && !HS.writing.canRejoin()) {
       out.push({ what: '로봇이 관람객 글씨를 쓰는 중이에요', todo: '끝날 때까지 기다리세요', moving: true });
     }
     const rs = HS.ros.robotStatus();
@@ -367,7 +375,7 @@ HS.app = (function () {
     }, C().CONNECT_GRACE_MS);
   }
 
-  return { go, boot, resetIdle, enterAdmin, exitAdmin, cover, share, adminOpen: () => adminOpen, returnBlockers, reloadData, updatePenIndicator, mode: () => mode, current: () => current };
+  return { go, boot, resetIdle, enterAdmin, exitAdmin, cover, share, land, adminOpen: () => adminOpen, returnBlockers, reloadData, updatePenIndicator, mode: () => mode, current: () => current };
 })();
 
 document.addEventListener('DOMContentLoaded', HS.app.boot);

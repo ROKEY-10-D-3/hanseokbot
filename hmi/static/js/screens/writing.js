@@ -10,6 +10,7 @@
  *      붓의 실제 위치가 아니라 어림값이고, 획 완료 신호가 올 때마다 맞춘다. 먼저 다 그리면 신호를 기다린다.
  *   ※ 쓰는 동안 busy=true → 새 전송 막음(중복 전송 방지)
  *   ※ WRITE_TIMEOUT_MS 안에 완료 신호가 없으면 'timeout' 잠금
+ *   ※ 잠금으로 끊긴 작업은 남겨 두고, 풀릴 때 로봇이 아직 쓰는 중이면 다시 붙고(rejoin) 잠긴 사이 끝났으면 완성 화면 (12/19)
  *
  * job 객체: { mode:'name'|'word'|'star'|'portrait', text, pron, meaning, proverb?, proverbEn?, proverbKind?, portrait? }
  *   mode 'portrait'(붓 초상화): text = 이름, portrait = hmi/portrait.py job. /draw_portrait로 보내고
@@ -32,6 +33,18 @@ HS.writing = (function () {
   let lastDone = null;               // 마지막으로 완료한 작업 {job, at} — 관리자에서 돌아올 때 완성 화면을 보여 주려고
   let expectResult = false;          // 복원했거나 로봇에서 작업 진행을 확인함
   let idleTimer = null;
+  let rejoined = '';                 // 잠금 뒤 다시 붙은 작업이면 그 잠금 사유 (완료 기록에 남김)
+
+  /* ── 잠금으로 끊긴 작업 (12/19) ──
+   * 잠금이 쓰던 작업을 끝내면(abort) 그 작업을 localStorage에 남긴다. 관람객 화면으로 돌아갈 때(app.js land)
+   *   - 로봇이 아직 그 작업을 쓰는 중(robot_status writing, 끝 신호 없음)이면 → 작성 중 화면에 다시 붙는다(rejoin)
+   *   - 잠긴 사이 성공 신호가 왔으면 → 완성 화면
+   */
+  const LS_RETRY = 'hanseokbot.interrupted';
+  function loadInterrupted() { try { return JSON.parse(localStorage.getItem(LS_RETRY)); } catch (_) { return null; } }
+  function saveInterrupted(v) {
+    if (v) localStorage.setItem(LS_RETRY, JSON.stringify(v)); else localStorage.removeItem(LS_RETRY);
+  }
 
   /* ── 나중에 보내기 대기열 (localStorage) ──
    * DB 서버가 꺼진 사이 끝난 작업의 '기록 마무리'와 '붓펜 +1'을 버리지 않고 쌓아 두었다가,
@@ -176,6 +189,8 @@ HS.writing = (function () {
       HS.lock.lock('network', '전송 실패');
       return;
     }
+    saveInterrupted(null);             // 새로 보냈다: 앞에서 끊긴 작업은 지운다
+    rejoined = '';
     startClock(Date.now());
     saveJob();
     HS.app.go('writing', j);
@@ -197,12 +212,12 @@ HS.writing = (function () {
     total = totalOf(job);
     busy = true;
     strokeView = null;                 // 새 작업: 상세가 오기 전까지 글자 단위
+    startClock(saved.startedAt);       // 잠겨 있어 끝내더라도 시작 시각은 끊긴 작업 기록에 남긴다
     if (left <= 0 || HS.lock.isLocked()) {
       HS.lock.isLocked() ? abort(HS.lock.state()) : HS.lock.lock('timeout', '새로고침 후 완료 신호 없음');
       return false;
     }
     expectResult = true;
-    startClock(saved.startedAt);
     HS.app.go('writing', job);
     startTimeout(left);
     return true;
@@ -305,6 +320,12 @@ HS.writing = (function () {
           sendOrQueue({ type: 'log', logId: orphan.logId, result: orphan.result,
             detail: `${orphan.detail} · 이후 완료 신호(${ok ? '성공' : '실패'}) 받음` });
         }
+        const it = loadInterrupted();
+        if (ok && it && it.job) {
+          // 잠긴 사이 로봇이 끝까지 썼다: 돌아갈 때 '다시 하기'가 아니라 완성 화면 (late = 10초가 지났어도 보임)
+          saveInterrupted(null);
+          lastDone = { job: it.job, at: Date.now(), late: true };
+        }
         orphan = null;
       }
       return;
@@ -322,7 +343,8 @@ HS.writing = (function () {
     clearJob();
     if (ok) {
       if (strokeView) strokeView = { ...strokeView, stroke: strokeView.strokes };
-      finishLog('done');                 // 화면 그리기보다 먼저: 그리다 오류가 나도 기록은 남게
+      finishLog('done', rejoined ? `잠금(${rejoined}) 뒤 다시 붙어 완료 신호 받음` : '');   // 화면 그리기보다 먼저: 그리다 오류가 나도 기록은 남게
+      rejoined = '';
       render(total);
       showDone();
     }
@@ -369,6 +391,38 @@ HS.writing = (function () {
     orphan = { logId, result, detail };
     if (failWait !== null) { clearTimeout(failWait); failWait = null; orphan = null; }   // 이유를 기다리던 중 상태 신호로 먼저 잠김
     finishLog(result, detail);
+    rejoined = '';
+    saveInterrupted({ job, at: Date.now(), result, detail, startedAt: clock.t0 });
+  }
+
+  /**
+   * 잠금이 풀려 관람객 화면으로 돌아갈 때(app.js land): 로봇이 끊긴 작업을 아직 쓰는 중이면 작성 중 화면에 다시 붙는다.
+   * 12/19 사용자: 쓰는 중에 관리자 창을 보다 돌아오면 첫 화면으로 가 있었음. 화면 쪽 잠금(로봇 응답 없음·통신 끊김·서버)은
+   * 로봇을 세우지 않는데도 작업을 끝난 것으로 치고 첫 화면으로 보냈다. 로봇은 움직이지 않는다(표시만 다시 붙임).
+   * @returns {boolean} 다시 붙었으면 true
+   */
+  function canRejoin() {
+    const it = loadInterrupted();
+    return !busy && !preparing && !!orphan && !!(it && it.job) && HS.ros.robotStatus() === 'writing';
+  }
+  function rejoin() {
+    if (!canRejoin()) return false;
+    const it = loadInterrupted();
+    job = it.job;
+    total = totalOf(job);
+    logId = orphan.logId;              // 끝 신호가 오면 이 기록을 결과로 고친다
+    rejoined = orphan.detail || '잠금';
+    orphan = null;
+    busy = true;
+    expectResult = true;
+    strokeView = null;
+    lastN = 0;
+    saveInterrupted(null);
+    startClock(it.startedAt);
+    saveJob();
+    HS.app.go('writing', job);
+    startTimeout(timeoutOf(job));
+    return true;
   }
 
   /** 작성 중 화면 그리기: A5 종이 칸 위치에 흐린 밑글씨(SVG), 완료한 글자는 .inked (먹색).
@@ -587,6 +641,6 @@ HS.writing = (function () {
   HS.lock.onLock(abort);
 
   return { start, resume, flushPending, busy: () => busy, recentDone: () => lastDone,
-    mmss,
+    mmss, rejoin, canRejoin,
     dismissDone: () => { lastDone = null; } };
 })();
