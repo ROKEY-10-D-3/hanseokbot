@@ -20,18 +20,6 @@
 !/glyph_data/outputs/smooth_v9/before_after.png
 !/glyph_data/outputs/smooth_v10/before_after.png
 !/glyph_data/outputs/smooth_v11/before_after.png
-# 획순 비교 페이지 v11→v12 (팀 compare_page_v1 화면 재사용, data.json은 올리지 않음)
-!/glyph_data/outputs/compare_page_v2/index.html
-!/glyph_data/outputs/compare_page_v2/gungseo_compare_v12.html
-# 획순 비교 페이지 v11→v12→v13 (compare_page_v3, data.json은 올리지 않음)
-!/glyph_data/outputs/compare_page_v3/index.html
-!/glyph_data/outputs/compare_page_v3/gungseo_compare_v13.html
-# 획순 비교 페이지 v11→v12→v13→v14 (compare_page_v4, data.json은 올리지 않음)
-!/glyph_data/outputs/compare_page_v4/index.html
-!/glyph_data/outputs/compare_page_v4/gungseo_compare_v14.html
-# 획순 비교 페이지 v13→v14→v15 (compare_page_v5, data.json은 올리지 않음)
-!/glyph_data/outputs/compare_page_v5/index.html
-!/glyph_data/outputs/compare_page_v5/gungseo_compare_v15.html
 # 12/11~12/13 실행 기록(문서가 가리키는 결과 그림·glyphData·도구, 이전부터 추적 중이던 파일)
 !/glyph_data/outputs/compare_page_v1/index.html
 !/glyph_data/outputs/compare_page_v1/gungseo_compare.html

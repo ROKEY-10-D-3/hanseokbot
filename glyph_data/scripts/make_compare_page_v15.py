@@ -6,6 +6,8 @@
 판정은 모든 버전을 지금 검사기(src/gungseo_strokes/checker.py)로 다시 채점한 값.
 usage: cd glyph_data && python3 scripts/make_compare_page_v15.py
 결과: outputs/compare_page_v5/index.html(data.json을 불러오는 틀), data.json, gungseo_compare_v15.html(데이터 포함 한 파일)
+12/19 정리: 결과 폴더(compare_page_v2~v5)와 v12~v14 스크립트는 저장소에서 지움(archive/pre-refactor-1218 브랜치에 있음).
+이 파일은 make_compare_page_v16.py가 GH·VERSIONS·load 등을 가져다 써서 남겨 둔다.
 """
 import json, sys
 from collections import Counter
