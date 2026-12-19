@@ -1,6 +1,6 @@
 """Reproduce and independently re-evaluate a supplied LLM comparison ZIP.
 
-Usage: PYTHONPATH=src python3 scripts/review_check.py /home/jung/Downloads/check.zip
+Usage: PYTHONPATH=src python3 scripts/review_check.py ~/Downloads/check.zip
 The supplied compare.py is inspected, hashed and copied, but NOT executed here.
 Its reproduction is a separate explicitly audited command.
 """

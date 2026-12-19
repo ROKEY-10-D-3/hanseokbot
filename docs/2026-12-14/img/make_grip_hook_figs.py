@@ -4,7 +4,10 @@
   grip_ratio.png      잡는 위치 변경 효과 (전 = 1): 모멘트·고무 회전·회전으로 인한 붓 끝 이동·저장 탄성에너지·붓펜 휨
   grip_photos.png     같은 문장 전후 사진 + 같은 끝처리(D1 현침) 전후 사진
 사진 원본은 사용자 보관(카카오톡 받은 파일, 노션 사진 및 영상 12/14) — 저장소에는 결과 그림만.
+사용: python3 make_grip_hook_figs.py [사진 폴더]  (기본 이 폴더/photos_src. 사진 폴더에
+  KakaoTalk_20261214_152049441.jpg · after_doldari.jpg · vtest_사_8칸_1214.jpg · jil_r90.jpg를 모아 둔다)
 """
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -123,11 +126,10 @@ fig.savefig(OUT / 'grip_ratio.png', dpi=160)
 plt.close(fig)
 
 # ------------------------------------------------------------------ 3. 사진 비교
-P = Path('/tmp/claude-1000/-home-suhyeong-rokey2026-ros2/8d239ea4-a0ae-4151-a486-2c408120f334/scratchpad')
-K = Path('/home/suhyeong/Documents/KakaoTalk Downloads')
+P = K = Path(sys.argv[1]) if len(sys.argv) > 1 else OUT / 'photos_src'   # 사진 원본 폴더 (저장소 밖, 사용자 보관)
 before = Image.open(K / 'KakaoTalk_20261214_152049441.jpg').convert('RGB')
 after = Image.open(P / 'after_doldari.jpg').convert('RGB')
-vt = Image.open(Path('/home/suhyeong/rokey2026_ros2/vtest_사_8칸_1214.jpg')).convert('RGB')
+vt = Image.open(P / 'vtest_사_8칸_1214.jpg').convert('RGB')
 w, h = vt.size
 d1_old = vt.crop((0, h // 2 + 75, w // 4, h))                               # 5 D1 (수직 잡기)
 d2_old = vt.crop((w // 4, h // 2 + 75, w // 2, h))                          # 6 D2 (수직 잡기)

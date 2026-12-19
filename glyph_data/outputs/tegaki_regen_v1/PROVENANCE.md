@@ -1,13 +1,13 @@
 # Tegaki 재생성 출처 (2026-12-11)
 
-- Tegaki: https://github.com/gkurt/tegaki @ `bf18556996d9683326e8f2130bd50e7632e9f187` (tegaki-generator 1.1.0), 로컬 `/home/jung/ws_cobot_pjt/tegaki`
+- Tegaki: https://github.com/gkurt/tegaki @ `bf18556996d9683326e8f2130bd50e7632e9f187` (tegaki-generator 1.1.0), 로컬 `~/ws_cobot_pjt/tegaki`
 - 실행기: bun 1.4.5 (`~/.bun/bin/bun`), 의존성 `bun install --filter tegaki-generator --filter tegaki`
 - 입력 TTF: `data/chosun_gs/chosun.ttf` sha256 `4e191bc30d23ce34797dcaf7a0965dedd67a2d85cc5dd87325ee96626cba7bea`
 - 글자: `data/chosun_gs/glyphData.json`의 키 650자 (순서 동일)
 
 ## default/
 ```
-cd /home/jung/ws_cobot_pjt/tegaki
+cd ~/ws_cobot_pjt/tegaki
 bun start generate --font-file <chosun.ttf> -c "<650자>" -o <out>/default
 ```
 - 모든 옵션 기본값 (pipeline=geometry, extraction=ink-graph, stroke-order=auto, han-locale=ja,

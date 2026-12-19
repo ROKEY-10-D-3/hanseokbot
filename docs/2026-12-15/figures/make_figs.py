@@ -9,7 +9,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
 
-REPO = Path('/home/suhyeong/rokey2026_ros2/hanseokbot')
+REPO = Path(__file__).resolve().parents[3]   # 저장소 맨 위
 LOGS = REPO / 'ros2_ws/logs'
 OUT = REPO / 'docs/2026-12-15/figures'
 OUT.mkdir(parents=True, exist_ok=True)
