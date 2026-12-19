@@ -10,7 +10,7 @@
  *      붓의 실제 위치가 아니라 어림값이고, 획 완료 신호가 올 때마다 맞춘다. 먼저 다 그리면 신호를 기다린다.
  *   ※ 쓰는 동안 busy=true → 새 전송 막음(중복 전송 방지)
  *   ※ WRITE_TIMEOUT_MS 안에 완료 신호가 없으면 'timeout' 잠금
- *   ※ 잠금으로 끊긴 작업은 남겨 두고, 풀릴 때 로봇이 아직 쓰는 중이면 다시 붙고(rejoin) 잠긴 사이 끝났으면 완성 화면 (12/19)
+ *   ※ 잠금으로 끊긴 작업은 남겨 두고, 풀릴 때 다시 붙기 / 완성 화면 / '다시 하기·처음으로' 중 하나 (rejoin·pendingRetry·retry, 12/19)
  *
  * job 객체: { mode:'name'|'word'|'star'|'portrait', text, pron, meaning, proverb?, proverbEn?, proverbKind?, portrait? }
  *   mode 'portrait'(붓 초상화): text = 이름, portrait = hmi/portrait.py job. /draw_portrait로 보내고
@@ -35,12 +35,15 @@ HS.writing = (function () {
   let idleTimer = null;
   let rejoined = '';                 // 잠금 뒤 다시 붙은 작업이면 그 잠금 사유 (완료 기록에 남김)
 
-  /* ── 잠금으로 끊긴 작업 (12/19) ──
+  /* ── 잠금으로 끊긴 작업 (12/19 사용자: 문제가 풀리면 '다시 하기 / 처음으로'를 고르게) ──
    * 잠금이 쓰던 작업을 끝내면(abort) 그 작업을 localStorage에 남긴다. 관람객 화면으로 돌아갈 때(app.js land)
    *   - 로봇이 아직 그 작업을 쓰는 중(robot_status writing, 끝 신호 없음)이면 → 작성 중 화면에 다시 붙는다(rejoin)
    *   - 잠긴 사이 성공 신호가 왔으면 → 완성 화면
+   *   - 아니면 → 첫 화면 위에 '다시 하기 / 처음으로'. 다시 하기 = 같은 주문을 처음부터 새로 보냄
+   *     (로봇 노드가 CHECK → 펜 집기부터 다시 한다. 이어 쓰기는 로봇 노드에 아직 없음, docs/FSM_DESIGN.md 2절 '구현 계획')
    */
   const LS_RETRY = 'hanseokbot.interrupted';
+  const RETRY_KEEP_MS = 30 * 60 * 1000;    // 이보다 오래된 끊긴 작업은 묻지 않는다
   function loadInterrupted() { try { return JSON.parse(localStorage.getItem(LS_RETRY)); } catch (_) { return null; } }
   function saveInterrupted(v) {
     if (v) localStorage.setItem(LS_RETRY, JSON.stringify(v)); else localStorage.removeItem(LS_RETRY);
@@ -189,7 +192,7 @@ HS.writing = (function () {
       HS.lock.lock('network', '전송 실패');
       return;
     }
-    saveInterrupted(null);             // 새로 보냈다: 앞에서 끊긴 작업은 지운다
+    saveInterrupted(null);             // 새로 보냈다 (다시 하기 포함): 앞에서 끊긴 작업은 더 묻지 않는다
     rejoined = '';
     startClock(Date.now());
     saveJob();
@@ -425,6 +428,24 @@ HS.writing = (function () {
     return true;
   }
 
+  /** 끊긴 작업이 있고 오래되지 않았으면 {job, at, result, detail}. 없으면 null */
+  function pendingRetry() {
+    const it = loadInterrupted();
+    if (!it || !it.job) return null;
+    if (busy || Date.now() - it.at > RETRY_KEEP_MS) { if (!busy) saveInterrupted(null); return null; }
+    return it;
+  }
+
+  /** '다시 하기': 끊긴 주문을 처음부터 새로 보낸다. 보냈으면 true (못 보냈으면 start가 이유를 안내하고 끊긴 작업은 그대로) */
+  async function retry() {
+    const it = pendingRetry();
+    if (!it) return false;
+    const j = { ...it.job };
+    delete j.tookMs;
+    await start(j);
+    return busy && job === j;
+  }
+
   /** 작성 중 화면 그리기: A5 종이 칸 위치에 흐린 밑글씨(SVG), 완료한 글자는 .inked (먹색).
    *  글씨는 서버에서 로봇이 쓸 획을 받아 획 단위로 다시 그린다 (12/15 사용자: 획별로). 못 받으면 글꼴 그대로. */
   let lastN = 0;
@@ -641,6 +662,7 @@ HS.writing = (function () {
   HS.lock.onLock(abort);
 
   return { start, resume, flushPending, busy: () => busy, recentDone: () => lastDone,
-    mmss, rejoin, canRejoin,
+    mmss, rejoin, canRejoin, pendingRetry, retry,
+    dismissRetry: () => saveInterrupted(null),
     dismissDone: () => { lastDone = null; } };
 })();

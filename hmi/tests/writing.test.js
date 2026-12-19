@@ -260,7 +260,7 @@ test('타이머: 걸린 시간은 일시정지를 빼고, 남은 시간은 실�
   assert.equal(HS.writing.mmss(job.tookMs), '0:41');
 });
 
-// ── 12/19: 잠금으로 끊긴 작업 (다시 붙기 / 완성) ──
+// ── 12/19: 잠금으로 끊긴 작업 (다시 붙기 / 완성 / 다시 하기·처음으로) ──
 
 test('화면 쪽 잠금 뒤에도 로봇이 쓰는 중이면 작성 중 화면에 다시 붙고 완료로 기록을 고침', async () => {
   const { HS, events, logs, screens, pens } = setup();
@@ -273,6 +273,7 @@ test('화면 쪽 잠금 뒤에도 로봇이 쓰는 중이면 작성 중 화면�
   assert.equal(HS.writing.rejoin(), true);
   assert.equal(HS.writing.busy(), true);
   assert.deepEqual(screens.at(-1), ['writing', '가나']);
+  assert.equal(HS.writing.pendingRetry(), null);
   events.done(true);
   assert.deepEqual(logs.at(-1).slice(0, 2), [1, 'done']);
   assert.match(logs.at(-1)[2], /다시 붙어 완료/);
@@ -280,22 +281,57 @@ test('화면 쪽 잠금 뒤에도 로봇이 쓰는 중이면 작성 중 화면�
   assert.equal(HS.writing.recentDone().job.text, '가나');
 });
 
-test('로봇이 쉬고 있으면 다시 붙지 않음', async () => {
+test('로봇이 쉬고 있으면 다시 붙지 않음 (끊긴 작업으로 남김)', async () => {
   const { HS, events } = setup();
   await HS.writing.start({ text: '가' });
   events.robot('writing');
   HS.lock.lock('network', '동작 중 rosbridge 연결 끊김');
-  assert.equal(HS.writing.canRejoin(), false);          // robotStatus 'idle'
-  assert.equal(HS.writing.rejoin(), false);
-  assert.equal(HS.writing.busy(), false);
+  assert.equal(HS.writing.rejoin(), false);             // robotStatus 'idle'
+  assert.equal(HS.writing.pendingRetry().job.text, '가');
 });
 
-test('잠긴 사이 성공 신호가 오면 완성 화면 (시간이 지나도)', async () => {
+test('잠긴 사이 성공 신호가 오면 다시 하기를 묻지 않고 완성 화면 (시간이 지나도)', async () => {
   const { HS, events, pens } = setup();
   await HS.writing.start({ text: '가' });
   HS.lock.lock('robot_silent', '동작 중 /robot_status 5초 이상 수신 없음');
   events.done(true);
   assert.equal(pens(), 1);
+  assert.equal(HS.writing.pendingRetry(), null);
   assert.equal(HS.writing.recentDone().late, true);
   assert.equal(HS.writing.recentDone().job.text, '가');
+});
+
+test('로봇 오류로 끊긴 작업: 다시 하기 = 같은 주문을 처음부터 새 기록으로 보냄, 처음으로 = 버림', async () => {
+  const { HS, events, sent, logs } = setup();
+  await HS.writing.start({ mode: 'word', text: '가나다' });
+  HS.detail = { status: 'error', error: 'E9 이어 쓰기: 길에서 3.1 mm 벗어나 멈춤' };
+  events.done(false);
+  assert.equal(HS.locked, 'robot_error');
+  assert.equal(HS.writing.rejoin(), false);
+  const it = HS.writing.pendingRetry();
+  assert.equal(it.job.text, '가나다');
+  assert.match(it.detail, /E9/);
+
+  HS.ros.robotStatus = () => 'busy';                    // 로봇이 아직 준비 안 됨 → 보내지 않고 끊긴 작업은 그대로
+  assert.equal(await HS.writing.retry(), false);
+  assert.deepEqual(sent, ['가나다']);
+  assert.ok(HS.writing.pendingRetry());
+
+  HS.ros.robotStatus = () => 'idle';
+  HS.api.startLog = async () => ({ id: 2 });
+  assert.equal(await HS.writing.retry(), true);
+  assert.deepEqual(sent, ['가나다', '가나다']);
+  assert.equal(HS.writing.pendingRetry(), null);
+  events.done(true);
+  assert.deepEqual(logs.at(-1), [2, 'done', '']);
+});
+
+test('처음으로를 고르면 끊긴 작업을 지움', async () => {
+  const { HS, events } = setup();
+  await HS.writing.start({ text: '가' });
+  HS.detail = { status: 'error', error: 'E4 보호정지' };
+  events.done(false);
+  assert.ok(HS.writing.pendingRetry());
+  HS.writing.dismissRetry();
+  assert.equal(HS.writing.pendingRetry(), null);
 });

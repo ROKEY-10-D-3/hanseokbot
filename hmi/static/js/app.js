@@ -9,7 +9,8 @@
  *   - 키보드 단축키 없음 (Enter·Esc·Space로 단추가 눌리지 않음, 12/17). 조작은 마우스·터치로만
  *   - 입력 화면(name/word/star)에서 60초 동안 입력이 없으면 첫 화면으로
  *   - rosbridge 끊김·붓펜 낙하·로봇 error·DB 서버 꺼짐 → 잠금 (lock.js)
- *   - 잠금이 풀려 돌아갈 때는 land(): 로봇이 아직 쓰는 중이면 작성 중 화면, 끝났으면 완성 화면, 아니면 첫 화면 (12/19)
+ *   - 잠금이 풀려 돌아갈 때는 land(): 로봇이 아직 쓰는 중이면 작성 중 화면, 끝났으면 완성 화면,
+ *     끊긴 작업이 있으면 첫 화면 위에 '다시 하기 / 처음으로' (12/19)
  */
 window.HS = window.HS || {};
 HS.screens = HS.screens || {};
@@ -120,6 +121,7 @@ HS.app = (function () {
     adminOpen = true;
     sessionStorage.setItem(ADMIN_KEY, '1');
     if (!['writing', 'done'].includes(current)) go('home');      // 입력하던 화면(카메라 포함)은 닫음. 쓰는 중이면 그대로
+    hideRetry();
     clearTimeout(idleTimer);
     $('#userView').inert = true;                                 // 가린 화면은 키보드로도 못 누르게
     $('#adminView').hidden = false;
@@ -134,6 +136,7 @@ HS.app = (function () {
     if (!adminOpen || mode === 'admin') return;
     mode = 'admin';
     if (!['writing', 'done'].includes(current)) go('home');
+    hideRetry();                                                 // 끊긴 작업은 남아 있다: 다시 열 때(land) 또 묻는다
     clearTimeout(idleTimer);
     $('#userView').inert = true;
     HS.lock.closePin();
@@ -158,12 +161,52 @@ HS.app = (function () {
    * 막혔다가 관람객 화면으로 돌아갈 때 어디로 갈지 (관리자 창 닫기·문제가 풀려 다시 열기·PyQt에서 잠금 풀기·자동 해제 모두 여기로).
    *   1) 로봇이 끊긴 작업을 아직 쓰는 중 → 작성 중 화면에 다시 붙음 (12/19: 전에는 쓰는 중인데도 첫 화면으로 갔음)
    *   2) 막힌 동안 작성이 끝났으면 완성 화면 (완성 화면 시간 안, 또는 잠긴 사이에 끝난 것)
-   *   3) 아니면 첫 화면
+   *   3) 아니면 첫 화면. 잠금으로 끊긴 작업이 있으면 그 위에 '다시 하기 / 처음으로' (12/19 사용자)
    */
   function land() {
     if (HS.writing.rejoin()) return;
     const d = HS.writing.recentDone();
-    if (d && (d.late || Date.now() - d.at < C().DONE_HOME_MS)) { if (current !== 'done') go('done', d.job); } else go('home');
+    if (d && (d.late || Date.now() - d.at < C().DONE_HOME_MS)) { if (current !== 'done') go('done', d.job); return; }
+    if (current !== 'home') go('home');
+    const it = HS.writing.pendingRetry();
+    if (it) offerRetry(it);
+  }
+
+  /* ── 끊긴 작업: 다시 하기 / 처음으로 (#retryModal) ──
+   * 로봇은 이 창이 뜨는 것만으로 움직이지 않는다. '다시 하기'를 눌러야 같은 주문을 처음부터 새로 보낸다
+   * (로봇 노드가 주문 검사 → 펜 집기부터 다시: 보통 주문과 같은 길. 이어 쓰기는 로봇 노드에 아직 없음).
+   * 고르지 않고 RETRY_CHOICE_MS가 지나면 처음으로 (관리자 창이 켜져 있는 동안은 기다림).
+   */
+  let retryTimer = null;
+  function offerRetry(it) {
+    const j = it.job || {};
+    const what = j.mode === 'portrait' ? `붓 초상화${j.text && j.text !== '그림만' ? ` · ${j.text}` : ''}` : `“${j.text || ''}”`;
+    $('#retryText').textContent = what;
+    $('#retryWhy').textContent = it.detail ? `멈춘 이유: ${it.detail}` : '';
+    $('#retryModal').hidden = false;
+    armRetry();
+  }
+  function armRetry() {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => (adminOpen ? armRetry() : retryHome()), C().RETRY_CHOICE_MS || 3 * 60 * 1000);
+  }
+  function hideRetry() {
+    clearTimeout(retryTimer);
+    $('#retryModal').hidden = true;
+  }
+  async function retryAgain() {
+    const b = $('#retryOk');
+    if (b.disabled) return;
+    b.disabled = true;
+    try {
+      if (await HS.writing.retry()) hideRetry();       // 보냈으면 start가 작성 중 화면으로 옮김
+      else armRetry();                                 // 못 보낸 이유는 start가 안내(로봇 준비 중 등). 창은 그대로
+    } finally { b.disabled = false; }
+  }
+  function retryHome() {
+    HS.writing.dismissRetry();
+    hideRetry();
+    if (current !== 'home') go('home');
   }
 
   async function refreshFromAdmin() {
@@ -347,6 +390,8 @@ HS.app = (function () {
     ['pointerdown', 'input'].forEach((ev) => document.addEventListener(ev, resetIdle, true));
     // 입력 화면의 '← 뒤로 · Back' 버튼 → 첫 화면
     document.addEventListener('click', (e) => { if (e.target.closest('[data-back]')) go('home'); });
+    $('#retryOk').addEventListener('click', retryAgain);
+    $('#retryHome').addEventListener('click', retryHome);
 
     // DB 서버 꺼짐 → 잠금, 다시 켜짐 → 밀린 잠금 기록 올리기
     HS.api.onHealth = (h) => showMode(h.mode);
@@ -363,7 +408,10 @@ HS.app = (function () {
     const qt = await HS.api.adminQtStatus().catch(() => null);
     go('home');
     HS.writing.flushPending();   // 서버가 꺼진 사이 밀린 작업 기록·붓펜 횟수 보내기
-    HS.writing.resume();     // 새로고침 전에 보낸 작업이 있으면 다시 보내지 않고 이어서 기다림
+    const waiting = HS.writing.resume();     // 새로고침 전에 보낸 작업이 있으면 다시 보내지 않고 이어서 기다림
+    if (!waiting && !HS.lock.isLocked() && !sessionStorage.getItem(ADMIN_KEY) && HS.writing.pendingRetry()) {
+      offerRetry(HS.writing.pendingRetry());   // '다시 하기 / 처음으로'를 고르던 중 새로고침
+    }
     HS.lock.refreshOverlay();
 
     wireRos();

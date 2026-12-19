@@ -141,3 +141,18 @@ def test_sim_fault_key_locks_robot_and_home_recovers(client):
     assert urllib.request.urlopen(req, timeout=2).status == 200
     _recv_until(ws, lambda m: m["evt"] == "pen" and m["arg"] is True)
     _recv_until(ws, lambda m: m["evt"] == "robot" and m["arg"] == "error")
+
+
+def test_sim_admin_home_key_clears_error(client):
+    """12/19: 'o' = 관리자 홈 이동 흉내. 오류(E4) → 홈 → 대기 (끊긴 작업 '다시 하기' 화면 시험에 씀)"""
+    import urllib.request
+
+    def key(k):
+        req = urllib.request.Request(f"http://127.0.0.1:{client.port}/api/sim/{k}", method="POST")
+        assert urllib.request.urlopen(req, timeout=2).status == 200
+    ws = _open(client)
+    _recv_until(ws, lambda m: m["evt"] == "robot" and m["arg"] == "idle")
+    key("e")
+    _recv_until(ws, lambda m: m["evt"] == "robot" and m["arg"] == "error")
+    key("o")
+    _recv_until(ws, lambda m: m["evt"] == "robot" and m["arg"] == "idle")
