@@ -64,7 +64,7 @@ scripts/run_hanseokbot.sh mode:=fake domain:=99         # 로봇 없이 (가짜 
 
 끄기: 실행한 터미널에서 Ctrl+C 한 번. 창을 닫아 버렸거나 '이미 켜져 있습니다'가 나오면 `scripts/stop_hanseokbot.sh`
 
-ROS 2 패키지로도 실행할 수 있습니다: `cd ros2_ws && colcon build --symlink-install && source install/setup.bash` 뒤 `ros2 launch hanseokbot hanseokbot.launch.py mode:=fake domain:=99` (자세히: [ros2_ws/README.md](ros2_ws/README.md#ros-2-패키지-2026-12-18-refactorros2-package-브랜치))
+ROS 2 패키지로도 실행할 수 있습니다: `cd ros2_ws && colcon build --symlink-install && source install/setup.bash` 뒤 `ros2 launch hanseokbot hanseokbot.launch.py mode:=fake domain:=99` (자세히: [ros2_ws/README.md](ros2_ws/README.md#ros-2-패키지-2026-12-18))
 
 켜지는 것(순서대로):
 1. 두산 드라이버 + RG2 (`m0609_rg2_bringup`, real·virtual만). 꺼지면 전체 종료
@@ -93,9 +93,9 @@ docs/         설치(SETUP), 개발 규칙(CONTRIBUTING), 아키텍처, 순서�
 ```
 각 폴더의 README에 무엇을 넣는지 적어 두었습니다. 로봇 브링업 단축 명령(`sod`, `sodvir`, `sodreal`)은 [ros2_ws/README.md](ros2_ws/README.md#실행-단축-명령-sod--sodvir--sodreal). 세부 구조는 작업하면서 그 폴더 안에서 정합니다.
 
-**[진행 상황과 다음 작업](docs/STATUS.md)** · **[프로젝트 허브](docs/index.html)** · **12월 15일 팀 브리핑**
+**[진행 상황과 다음 작업](docs/STATUS.md)** · **[프로젝트 허브](docs/index.html)** · **[문서 모음](docs/LIBRARY.html)**
 
-## 역할 분담 (2026-12-11 기준, 잠정)
+## 역할 분담 (2026-12-11 정함)
 | 역할 | 담당 | 구역 | 주요 일 |
 |---|---|---|---|
 | A. 글자 데이터 | 정제경 | `glyph_data/` | 시연 글자 확정([상태](glyph_data/docs/DEMO_GLYPHS.md)), 채택 glyphData(= glyph_db, `glyph_data/data/adopted.json`) 관리 |
@@ -103,7 +103,7 @@ docs/         설치(SETUP), 개발 규칙(CONTRIBUTING), 아키텍처, 순서�
 | C. 로봇 실행 | 박수형 | `ros2_ws/` | 인터페이스, 궤적 생성, FSM·재개, 예외 4종 |
 | D. HMI·발표 | 손병현 | `hmi/`, `docs/` | 관람객 웹앱·PyQt 관리자 앱, 로봇 게이트웨이 연결(12/18 전 rosbridge), 발표 자료 |
 
-주고받는 것: A→C 채택 glyphData(= glyph_db), B→C `workspace.json`·LUT, C→D 상태·명령 토픽.
+주고받는 것: A→C 채택 glyphData(= glyph_db), B→C `workspace.json`·LUT, C↔D 로봇 상태·주문(12/18부터 `hmi/server.py` 게이트웨이가 rclpy로 토픽·관리자 서비스·작업 Action을 주고받음).
 
 ## 프로젝트
 - **서비스명:** 한석봇 (HANSEOKBOT)
@@ -113,6 +113,9 @@ docs/         설치(SETUP), 개발 규칙(CONTRIBUTING), 아키텍처, 순서�
 
 사용자가 입력한 한글 문구를 **조선궁서체 모양 그대로, 올바른 획순으로, 굵기가 변하는 붓펜 글씨로** 종이에 쓰는 협동로봇 시스템입니다.
 DOOSAN ROKEY 협동로봇 프로젝트(1주, 팀 D-3)의 결과물입니다.
+
+## 알려진 한계
+- 관리자 비밀번호(기본 `admin`)는 **브라우저 화면 안에서만** 비교합니다(`hmi/static/js/config.js` `ADMIN_PASSWORD`, 운영 PC는 `config.local.js`로 바꿈). 서버 API에는 인증이 없어 보안 장치가 아니라 관람객 오조작 방지용입니다. 그래서 `hmi/server.py`는 기본으로 이 PC(127.0.0.1)에서만 열고, 휴대폰 사진 올리기용 업로드 앱(`/p/<키>`)만 같은 와이파이에 엽니다.
 
 ## 라이선스·자료
 - 조선궁서체(조선일보사): 무료·상업 사용 가능, 무료 재배포 가능(대가 요구·수정 판매 금지, 배포 형태 그대로). 원본 TTF를 `glyph_data/data/chosun_gs/chosun.ttf`에 수정 없이 넣었습니다. 조건과 출처: [LICENSE.md](glyph_data/data/chosun_gs/LICENSE.md). 폰트에서 뽑은 경로 데이터의 공개·상업 사용 가능 여부는 확인 필요.

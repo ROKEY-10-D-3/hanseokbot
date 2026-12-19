@@ -10,7 +10,7 @@
   python3 ros2_ws/tools/pen_station.py home --mm 50   # first straight up 50 mm, then home (near paper / holder)
   python3 ros2_ws/tools/pen_station.py place          # home → above holder → fast down to cap mouth + clear → force-push into cap → open → up → home
 
-Written in the team's real-robot pattern (ws_dsr/src/rokey/rokey/block_sort.py, verified on the robot):
+Written in the team's real-robot pattern (ws_dsr/src/rokey/rokey/block_sort.py, verified on the robot; course material, not in this repo):
 - every move is movel (straight line, BASE frame) except home (movej to robot.yaml home_posj); no movejx/sol
 - every motion's return value is checked: != 0 → stop at once (collision / protective stop)
 - gripper = controller digital outputs (DO1 close, DO2 open) + wait

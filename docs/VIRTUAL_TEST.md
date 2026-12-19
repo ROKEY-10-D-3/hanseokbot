@@ -1,6 +1,6 @@
-# 다른 노트북에서 가상 시험 (refactor/ros2-package, 2026-12-18)
+# 다른 노트북에서 가상 시험 (2026-12-18, ROS 2 패키지 리팩터링 확인용)
 
-실제 로봇 없이 두산 에뮬레이터로 브랜치 변경(서비스·Action·웹 서버 게이트웨이)을 확인한다. **로봇 PC와 실제 로봇은 쓰지 않는다.**
+실제 로봇 없이 두산 에뮬레이터로 리팩터링 변경(서비스·Action·웹 서버 게이트웨이)을 확인한다. **로봇 PC와 실제 로봇은 쓰지 않는다.**
 
 ## 1. 처음 한 번 준비
 
@@ -12,7 +12,7 @@
 4. 저장소:
    ```bash
    git clone https://github.com/ROKEY-10-D-3/hanseokbot.git
-   cd hanseokbot && git checkout refactor/ros2-package
+   cd hanseokbot   # main (refactor/ros2-package는 12/18 main에 병합됨)
    ```
 
 ## 2. 시험할 때마다

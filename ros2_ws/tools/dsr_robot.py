@@ -1,4 +1,4 @@
-"""Thin DSR_ROBOT2 wrapper (same pattern as the course example rokey/move.py). Needs `sod` + a running bringup.
+"""Thin DSR_ROBOT2 wrapper (same pattern as the course example rokey/move.py — course material, not in this repo). Needs `sod` + a running bringup.
 
 touch_down() follows the team's verified probing routine (ws_dsr/src/rokey/rokey/D_3_drl_block_pick_n_place.py):
 compliance on → desired force along base −Z (the controller moves down by itself) → stop when |ΔFz| exceeds the

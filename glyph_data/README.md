@@ -109,7 +109,7 @@ outputs/                실행 결과 (git에는 .md 문서와 점수 요약만)
 현재 채택안의 한글 전체를 다시 채점하려면 기존 결과와 겹치지 않는 새 실행명을 사용합니다.
 ```bash
 python3 -m pytest -q
-python3 scripts/evaluate.py v17_recheck outputs/smooth_v17/glyphData_best_hangul.json --iou --out outputs/v17_recheck/scores
+python3 scripts/evaluate.py v18_recheck outputs/smooth_v18/glyphData_best_hangul.json --iou --out outputs/v18_recheck/scores
 ```
 다음은 이전 650자 생성 실험의 예시입니다. v16 전체를 재현하려면 추가 글자, 획 수정, 폰트 맞춤(`scripts/fit_shape_v3.py`) 단계도 필요합니다.
 ```bash
@@ -126,7 +126,7 @@ python3 scripts/plot_glyphs.py outputs/my_run/check.png 각갈수 mine=outputs/m
 
 **채택안을 바꾸거나 glyphData_best에 글자를 추가하면** `data/adopted.json`을 고친 뒤 `python3 scripts/demo_status.py --plot`, `python3 scripts/export_available_chars.py`, `python3 scripts/export_blocked_chars.py`를 다시 실행합니다. 안 하면 HMI가 새 글자를 막거나, 없는 글자를 로봇에 보냅니다(`--check`로 최신인지 확인).
 
-이전 채택안은 smooth_v15(`outputs/smooth_v15/`, 8e61d6b)입니다. 650자 실험 당시 채택안(gungseo-sujung-fix2)은 같은 명령에서 레퍼런스만 `gungseo-sujung-fix2.strokes.json`으로, 덮기 단계 없이 재현합니다.
+이전 채택안은 smooth_v17(`outputs/smooth_v17/`, 98aed33)입니다(그 전 v16·v15는 위 구조 표). 650자 실험 당시 채택안(gungseo-sujung-fix2)은 같은 명령에서 레퍼런스만 `gungseo-sujung-fix2.strokes.json`으로, 덮기 단계 없이 재현합니다.
 
 ## 개발·커밋 규칙
 저장소 공통 규칙은 [docs/CONTRIBUTING.md](../docs/CONTRIBUTING.md)를 따릅니다. 이 폴더에서 추가로 지킬 것:

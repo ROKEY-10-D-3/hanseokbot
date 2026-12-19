@@ -46,5 +46,5 @@ python3 plot_lut.py data/2026-12-13_v20/widths_h.csv --out data/2026-12-13_v20 -
 
 ## 확인 필요 (실기 전)
 - 붓펜 사용 허용 여부(액상 재료 규정, 강사 확인).
-- `orientation` 값: 교육 예제(`rokey/move.py`)는 `posx(…, 45, 180, 45)`, 우리는 `0 180 0`(2026-12-12 결정). TCP는 예제와 같은 `GripperDA_v1` 하나를 쓰고 붓펜 길이는 `pen_z()`가 더한다.
+- `orientation` 값: 교육 예제(`rokey/move.py`, 교육 자료·저장소 밖)는 `posx(…, 45, 180, 45)`, 우리는 `0 180 0`(2026-12-12 결정). TCP는 예제와 같은 `GripperDA_v1` 하나를 쓰고 붓펜 길이는 `pen_z()`가 더한다.
 - 작업면은 붓펜 없이 그리퍼 손끝으로 힘 제어 접촉으로 잰다(`calibrate.py workspace`). 붓 끝은 부드러워 힘으로 접촉을 잡기 어렵다고 보고 먹이 묻는 선(`zero`)으로 맞춘다.

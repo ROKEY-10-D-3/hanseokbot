@@ -18,7 +18,7 @@
 
 ## 데이터와 출력
 - `glyph_data/data/`와 `.archive/`의 원본은 수정하지 않는다. 새 결과는 `glyph_data/outputs/<새 실행명>/`에 두고 기존 실행 폴더를 덮어쓰지 않는다.
-- 큰 JSON(glyphData 650자)은 통째로 출력하지 말고 필요한 글자만 읽는다. `outputs/`, `.archive/`는 정확한 경로로만 접근한다.
+- 큰 JSON(glyphData 772자)은 통째로 출력하지 말고 필요한 글자만 읽는다. `outputs/`, `.archive/`는 정확한 경로로만 접근한다.
 - 실행마다 입력 해시·명령·설정을 결과 폴더에 남긴다(`run_tegaki.sh`는 RUN.txt를 자동 기록).
 - 폰트 파일은 `glyph_data/data/chosun_gs/chosun.ttf`(조선궁서체 원본, 라이선스상 수정 금지)만 저장소에 둔다. 이 파일을 고치거나 다른 폰트를 커밋하지 않는다.
 - glyph_data의 스크립트·테스트는 `glyph_data/`에서 실행한다(경로가 그 폴더 기준).
@@ -32,7 +32,7 @@
 
 ## 로봇 코드
 - 두산 로봇 함수를 쓰기 전에 공식 매뉴얼(https://v2-manual.scroll.site/ko/v2-programming-manual/2.12.1/publish)과 설치된 `DSR_ROBOT2.py`에서 시그니처·반환값을 확인한다. 둘이 다르면 설치된 래퍼를 따르고 주석에 적는다. 확인하지 못한 함수 동작은 "확인 필요"로 표시한다.
-- 팀이 실기에서 검증한 패턴(`ws_dsr/src/rokey/rokey/` 예제)이 있으면 그것을 우선 재사용한다.
+- 팀이 실기에서 검증한 패턴(`ws_dsr/src/rokey/rokey/` 예제, 교육 자료·저장소 밖)이 있으면 그것을 우선 재사용한다.
 - 가상 모드(`sodvir`)에서는 힘·순응 제어가 실제 접촉을 만들지 않는다. 힘 관련 기능은 실제 로봇 검증 전까지 완료로 보고하지 않는다.
 
 ## 문서 갱신
