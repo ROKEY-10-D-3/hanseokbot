@@ -14,6 +14,7 @@ until ink appears; depth is measured from there, positive downward. pen_z() retu
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
 import math
@@ -387,6 +388,56 @@ def empty_workspace():
                           'poses': '거치대·판 위치를 옮겼을 때 → pose NAME (paper_pick은 판과 같이 움직임)'}}
 
 
+# ───────── 붓펜 종류 (12/18): 굵은 붓펜·얇은 붓펜마다 길이·0점·측정표를 따로 두고 바꿔 끼움 ─────────
+# 지금 쓰는 값은 예전처럼 pen.tilt·pen_zero (모든 코드가 여기를 읽음). pens.<종류>는 그 붓펜의 저장본,
+# pen_type은 지금 꽂힌 붓펜. 저장할 때마다 지금 값을 그 종류의 저장본에도 적는다 (save).
+PEN_TYPES = {'thick': '굵은 붓펜', 'thin': '얇은 붓펜'}
+
+
+def pen_type(ws):
+    return (ws or {}).get('pen_type') or 'thick'
+
+
+def remember_pen(ws):
+    """지금 값(pen.tilt·pen_zero) → pens.<지금 종류>. 측정표 경로(lut)는 그대로 둔다."""
+    tilt, pz = (ws.get('pen') or {}).get('tilt'), ws.get('pen_zero')
+    if not tilt and not pz:
+        return
+    prof = ws.setdefault('pens', {}).setdefault(pen_type(ws), {})
+    if tilt:
+        prof['tilt'] = copy.deepcopy(tilt)
+    if pz:
+        prof['pen_zero'] = copy.deepcopy(pz)
+
+
+def use_pen(ws, kind):
+    """붓펜 종류 바꾸기: 지금 값을 지금 종류에 남기고, 새 종류의 저장본을 지금 값으로. → 안내 문장 목록"""
+    if kind not in PEN_TYPES:
+        raise ValueError(f'붓펜 종류는 {", ".join(PEN_TYPES)} (받은 값 {kind!r})')
+    remember_pen(ws)
+    prof = ws.setdefault('pens', {}).get(kind) or {}
+    ws['pen_type'] = kind
+    msgs = [f'붓펜 종류: {PEN_TYPES[kind]}']
+    if prof.get('tilt'):
+        ws.setdefault('pen', {})['tilt'] = copy.deepcopy(prof['tilt'])
+        msgs.append(f"길이 {prof['tilt']['length_mm']} mm (측정 {prof['tilt'].get('measured', '-')})")
+    else:
+        msgs.append('이 붓펜 길이는 아직 안 잼 → 지금 길이를 그대로 씀, calibrate.py pen --touch 권장')
+    if prof.get('pen_zero'):
+        ws['pen_zero'] = copy.deepcopy(prof['pen_zero'])
+        msgs.append(f"0점 {prof['pen_zero']['offset_mm']:+.2f} mm (측정 {prof['pen_zero'].get('measured', '-')})")
+    else:
+        msgs.append('이 붓펜 0점은 아직 안 잼 → 붓펜 교체 점검 또는 calibrate.py zero')
+    msgs.append(f"측정표 {prof.get('lut') or '기본 (robot.yaml writing.lut)'}")
+    return msgs
+
+
+def lut_path(cfg, ws):
+    """지금 붓펜의 깊이↔굵기 측정표 경로: pens.<종류>.lut가 있으면 그것, 없으면 robot.yaml writing.lut"""
+    p = (((ws or {}).get('pens') or {}).get(pen_type(ws)) or {}).get('lut')
+    return p or (cfg.get('writing') or {}).get('lut')
+
+
 def load(path):
     path = Path(path)
     return json.loads(path.read_text()) if path.exists() else empty_workspace()
@@ -401,6 +452,7 @@ def save(path, ws, history_dir=None):
         old = json.loads(path.read_text())
         stamp = (old.get('updated') or time.strftime('%Y-%m-%dT%H:%M:%S')).replace(':', '')
         shutil.copy(path, hist / f'workspace_v{old.get("version", 0)}_{stamp}.json')
+    remember_pen(ws)
     ws['version'] = int(ws.get('version', 0)) + 1
     ws['updated'] = time.strftime('%Y-%m-%dT%H:%M:%S')
     # 임시 파일에 쓰고 바꿔치기: 로봇 노드가 글씨마다 이 파일을 읽으므로 반쯤 쓰인 파일을 읽지 않게 (12/15 QA)

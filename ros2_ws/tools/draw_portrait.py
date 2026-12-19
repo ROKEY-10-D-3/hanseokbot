@@ -114,7 +114,7 @@ def plan(job, ws, cfg, glyphs=None, depth_min=0.0, depth_max=None, resample=RESA
     if not 0 <= depth_min <= dmax <= dlim + 1e-9:
         raise ValueError(f'깊이 {depth_min}~{dmax} mm가 올바르지 않음 (0점 기준, 한계 {dlim} mm)')
     line_min = min(dmax, depth_min if line_depth_min is None else max(depth_min, line_depth_min))
-    lut_path = (cfg.get('writing') or {}).get('lut')
+    lut_path = W.lut_path(cfg, ws)                 # 지금 붓펜 종류의 측정표 (12/18)
     lp = Path(lut_path) if lut_path and Path(lut_path).is_absolute() else T.ROOT / (lut_path or '')
     if lut_path and lut_path != 'none' and lp.exists():
         lut = json.loads(lp.read_text())['h']

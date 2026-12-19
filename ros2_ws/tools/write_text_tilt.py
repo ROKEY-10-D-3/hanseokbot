@@ -950,7 +950,7 @@ def main():
     missing = sorted(set(ch for ch in a.text if ch != ' ' and ch not in glyphs))
     if missing:                                    # 2026-12-14 로컬 시험: '닳'이 KeyError traceback으로 끝남 → 한 줄로
         raise SystemExit(f"글자 데이터에 없음: {' '.join(missing)} (로봇 명령 전에 멈춤)")
-    lut_path = a.lut or wcfg.get('lut')
+    lut_path = a.lut or W.lut_path(cfg, ws)        # 지금 붓펜 종류의 측정표 (12/18)
     lut_rows = None
     press = None
     if lut_path and lut_path != 'none':

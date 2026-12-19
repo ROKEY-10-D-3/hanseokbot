@@ -5,6 +5,16 @@ ROWS = [{'depth_mm': 0.0, 'width_mm': 0.5}, {'depth_mm': 1.0, 'width_mm': 1.0},
         {'depth_mm': 2.0, 'width_mm': 2.0}]
 
 
+def _copy_ws(root, ws_file):
+    """실제 workspace.json 복사본. 붓펜 종류(pens·pen_type)는 빼서 robot.yaml 측정표로, 0점은 고정해서 시험 (12/18)"""
+    import json
+    ws = json.loads((root / 'config' / 'workspace.json').read_text())
+    ws.pop('pens', None)
+    ws.pop('pen_type', None)
+    ws['pen_zero']['offset_mm'] = -0.15                # 시험 값은 이 0점 기준 (실제 0점이 바뀌어도 그대로)
+    ws_file.write_text(json.dumps(ws))
+
+
 def test_lut_depth_interpolates_and_extends():
     assert C.lut_depth(ROWS, 1.5) == 1.5
     assert C.lut_depth(ROWS, 0.2) == 0.0
@@ -66,7 +76,7 @@ def test_no_ink_draws_deeper_second_row(monkeypatch, tmp_path):
     import yaml
     root = Path(C.__file__).resolve().parents[1]
     ws_file = tmp_path / 'ws.json'
-    shutil.copy(root / 'config' / 'workspace.json', ws_file)
+    _copy_ws(root, ws_file)
     cfg = yaml.safe_load((root / 'config' / 'robot.yaml').read_text())
     lines = []
 
@@ -99,7 +109,7 @@ def test_skip_or_empty_answer_draws_nothing_more(monkeypatch, tmp_path):
     import yaml
     root = Path(C.__file__).resolve().parents[1]
     ws_file = tmp_path / 'ws.json'
-    shutil.copy(root / 'config' / 'workspace.json', ws_file)
+    _copy_ws(root, ws_file)
     cfg = yaml.safe_load((root / 'config' / 'robot.yaml').read_text())
     for ans in ('skip', ''):
         lines = []
@@ -130,7 +140,7 @@ def test_connect_failure_still_puts_pen_back(monkeypatch, tmp_path):
     import yaml
     root = Path(C.__file__).resolve().parents[1]
     ws_file = tmp_path / 'ws.json'
-    shutil.copy(root / 'config' / 'workspace.json', ws_file)
+    _copy_ws(root, ws_file)
     cfg = yaml.safe_load((root / 'config' / 'robot.yaml').read_text())
     back = []
     monkeypatch.setattr(C, 'ensure_holding_pen', lambda *a, **k: True)

@@ -16,6 +16,7 @@ import write_text as WT  # noqa: E402
 @pytest.fixture(scope='module')
 def writer():
     cfg, ws = R.load_setup()
+    ws = {k: v for k, v in ws.items() if k not in ('pens', 'pen_type')}   # 붓펜 종류와 상관없이 robot.yaml 측정표로 (12/18)
     return R.Writer(cfg, ws)
 
 
@@ -672,6 +673,7 @@ def test_place_flips_like_pen_station(writer, monkeypatch):  # #31: place 돌려
 def test_writer_end_modes_from_options(writer):
     import write_text as WT
     cfg, ws = R.load_setup()
+    ws = writer.ws                                              # 같은 측정표 (붓펜 종류 빼고, 12/18)
     st = WT.resample(WT.plan_text(writer.ws, writer.glyphs, '가', writer.cell, writer.pmin, writer.pmax,
                                   press=writer.press, places=WT.center_places(writer.ws, '가', writer.cell, writer.line)[0])[1], 1.5)
     assert WT.vertical_stroke(st, writer.ws)                    # '가'의 ㅏ 기둥

@@ -119,7 +119,7 @@ class Writer:
         self.pmin, self.pmax = self.offset + dmin, self.offset + dmax
         self.glyphs = glyphs if glyphs is not None else WT.load_glyphs()
         self.press = self.lut_rows = None
-        lut = w.get('lut')
+        lut = W.lut_path(cfg, ws)                              # 지금 붓펜 종류의 측정표 (12/18)
         if lut and lut != 'none':
             lp = Path(lut) if Path(lut).is_absolute() else ROOT / lut
             self.lut_rows = json.loads(lp.read_text())['h']

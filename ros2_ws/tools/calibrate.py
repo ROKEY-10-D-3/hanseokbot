@@ -7,6 +7,7 @@ control. The five points are saved in workspace.json (`workspace.points`) for ot
 
   show                         현재 값, 측정 시각, 다시 잴 조건
   pen --length L               기울여 잡은 붓펜 길이 기록(pen.tilt): 그리퍼 손끝(TCP) → 붓 끝 mm (로봇 불필요, 붓펜 교체 때)
+  pen --use thick|thin         붓펜 종류 바꾸기: 그 붓펜의 길이·0점·측정표로 (재면 지금 종류에 저장됨)
   pen --touch [--at BR]        붓펜을 쥔 채 로봇이 조금씩 내려감 → 붓 끝이 닿는 순간 q → 길이 계산·저장
   anchor [X Y Z A B C]         기준점 TL 자세를 한 번 저장 (인자 없으면 현재 로봇 자세)
   workspace                    저장된 기준점으로 5점 높이 자동 측정 (기준점 없으면 손으로 잡기)
@@ -201,6 +202,7 @@ def ensure_empty_gripper(cfg, a, read=read_gap, run=run_tool, ask_fn=input, reco
 
 def cmd_show(ws, cfg):
     print(f"workspace.json v{ws.get('version')} (갱신 {ws.get('updated')})")
+    print(f"- 붓펜 종류: {W.PEN_TYPES[W.pen_type(ws)]} (바꾸기: pen --use thick|thin) · 측정표 {W.lut_path(cfg, ws)}")
     t = ws.get('pen') or {}
     tt = t.get('tilt') or {}
     print(f"- 붓펜 길이(TCP {cfg['robot']['tcp']} → 붓 끝), 기울여 잡기: " + (f"{tt['length_mm']} mm (기울기 {tt.get('tilt_deg')}°, 잡는 z {tt.get('grip_z_mm')}, "
@@ -236,6 +238,10 @@ def cmd_show(ws, cfg):
 
 
 def cmd_pen(ws, cfg, a):
+    if a.use:
+        for m in W.use_pen(ws, a.use):
+            print(m)
+        return True
     if a.touch:
         return cmd_pen_touch(ws, cfg, a)
     if not 0 < a.length < 300:
@@ -551,8 +557,8 @@ PEN_CHECK_LINE_MM = 30.0      # 그 가로선 길이 (자로 재기 쉽게)
 PEN_CHECK_MAX_FIX_MM = 0.5    # 굵기로 고치는 0점은 한 번에 이만큼까지만 (잘못 잰 값으로 크게 틀어지지 않게)
 
 
-def lut_rows(cfg):
-    p = (cfg.get('writing') or {}).get('lut')
+def lut_rows(cfg, ws=None):
+    p = W.lut_path(cfg, ws)
     if not p or p == 'none':
         return None
     p = Path(p) if Path(p).is_absolute() else Path(__file__).resolve().parents[2] / p
@@ -593,7 +599,7 @@ def cmd_pen_check(ws, cfg, a):
     need_workspace(ws)
     w, z, safe = ws['workspace'], cfg['zero'], cfg['robot']['safe_height']
     m = w['margin_mm']
-    rows = lut_rows(cfg)
+    rows = lut_rows(cfg, ws)
     if rows is None:
         raise SystemExit('붓펜 측정표(robot.yaml writing.lut)가 없어 굵기 확인을 할 수 없음 → calibrate.py zero만')
     W.pen_length(ws)
@@ -837,6 +843,7 @@ def main():
     ap.add_argument('--name')
     ap.add_argument('--length', type=float, help='pen: 그리퍼 손끝(TCP) → 붓 끝 [mm] (--touch와 같이 주면 시작 높이 기준)')
     ap.add_argument('--touch', action='store_true', help='pen: 로봇으로 대서 재기 (닿는 순간 q)')
+    ap.add_argument('--use', choices=list(W.PEN_TYPES), help='pen: 붓펜 종류 바꾸기 (thick 굵은 / thin 얇은) — 그 붓펜의 길이·0점·측정표로')
     ap.add_argument('--at', choices=list(W.PROBE_NAMES), help='pen --touch: 잴 위치 (기본 robot.yaml pen_touch.at)')
     ap.add_argument('--heights', type=int)
     ap.add_argument('--anchor', type=float, nargs='+', metavar='V')
@@ -858,8 +865,8 @@ def main():
     ws = W.load(a.file)
     if a.step == 'show':
         return cmd_show(ws, cfg)
-    if a.step == 'pen' and a.length is None and not a.touch:
-        raise SystemExit('pen: --length L (직접 입력) 또는 --touch (로봇으로 대서 재기)')
+    if a.step == 'pen' and a.length is None and not a.touch and not a.use:
+        raise SystemExit('pen: --length L (직접 입력) / --touch (로봇으로 대서 재기) / --use thick|thin (붓펜 종류)')
     if a.step == 'pose':
         a.name = a.name or (a.extra[0] if a.extra else None)
     changed = {'pen': lambda: cmd_pen(ws, cfg, a), 'workspace': lambda: cmd_workspace(ws, cfg, a),

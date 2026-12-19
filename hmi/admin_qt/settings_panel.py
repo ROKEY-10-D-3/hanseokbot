@@ -118,10 +118,22 @@ class OptionsPanel(QWidget):
             pg.addWidget(QLabel(label), i, 0)
             pg.addWidget(w, i, 1)
             self.pen_inputs[path] = w
+        # 붓펜 종류 (12/18): 굵은·얇은 붓펜마다 길이·0점·측정표를 따로 저장해 두고 바꿔 끼움 (workspace_lib.use_pen)
+        self.cb_pen = QComboBox()
+        for k, name in W.PEN_TYPES.items():
+            self.cb_pen.addItem(name, k)
+        self.btn_pen = QPushButton("이 붓펜으로 바꾸기")
+        self.btn_pen.clicked.connect(self.switch_pen)
+        kind_row = QHBoxLayout()
+        kind_row.addWidget(self.cb_pen)
+        kind_row.addWidget(self.btn_pen)
+        kind_row.addStretch(1)
+        pg.addWidget(QLabel("붓펜 종류"), len(PEN), 0)
+        pg.addLayout(kind_row, len(PEN), 1)
         self.lb_pen = QLabel("")
         self.lb_pen.setProperty("class", "k")
         self.lb_pen.setWordWrap(True)
-        pg.addWidget(self.lb_pen, len(PEN), 0, 1, 2)
+        pg.addWidget(self.lb_pen, len(PEN) + 1, 0, 1, 2)
         v.addWidget(pbox)
 
         row = QHBoxLayout()
@@ -213,8 +225,11 @@ class OptionsPanel(QWidget):
             if val is not None:
                 w.setValue(float(val))
                 self.pen_cur[p] = float(val)
+        i = self.cb_pen.findData(W.pen_type(self.ws))
+        if i >= 0:
+            self.cb_pen.setCurrentIndex(i)
         pz = self.ws.get("pen_zero") or {}
-        self.lb_pen.setText(f"0점 측정 {pz.get('measured', '-')}" + (" · 높이를 다시 재서 0점을 다시 재야 함(stale)" if pz.get("stale") else "")
+        self.lb_pen.setText(f"지금 {W.PEN_TYPES[W.pen_type(self.ws)]} · 측정표 {W.lut_path(self.cfg_robot(), self.ws)} · 0점 측정 {pz.get('measured', '-')}" + (" · 높이를 다시 재서 0점을 다시 재야 함(stale)" if pz.get("stale") else "")
                             + f" · 붓펜 길이 측정 {((self.ws.get('pen') or {}).get('tilt') or {}).get('measured', '-')}")
 
     def mark_changed(self):
@@ -231,6 +246,34 @@ class OptionsPanel(QWidget):
     def set_defaults(self):
         for k, val in O.defaults().items():
             self._put(k, val)
+
+    def cfg_robot(self):
+        try:
+            import yaml
+            return yaml.safe_load((self.ws_path.parent / "robot.yaml").read_text()) or {}
+        except (OSError, ValueError, ImportError):
+            return {}
+
+    def switch_pen(self):
+        """붓펜 종류 바꾸기: 지금 값은 지금 종류에 남기고, 고른 종류의 길이·0점·측정표로. 노드는 다시 켜야 길이가 바뀜."""
+        kind = self.cb_pen.currentData()
+        try:
+            ws = W.load(self.ws_path)
+            if W.pen_type(ws) == kind:
+                self.show_saved(f"이미 {W.PEN_TYPES[kind]}입니다", "#757575")
+                return False
+            msgs = W.use_pen(ws, kind)
+            W.save(self.ws_path, ws, self.ws_path.parent / "history")
+        except (ValueError, OSError) as e:
+            self.show_saved("바꾸기 실패", "#c62828")
+            self.lb_msg.setText(f"붓펜 종류 바꾸기 실패: {e}")
+            return False
+        if self.win is not None:
+            self.win.add_log("info", "ok", "붓펜 종류: " + " · ".join(msgs)[:200])
+        self.lb_msg.setText(" · ".join(msgs) + " — 로봇 노드를 다시 켜야 붓펜 길이가 적용됩니다")
+        self.load()
+        self.show_saved(f"✓ {W.PEN_TYPES[kind]}로 바꿈 {time.strftime('%H:%M:%S')}")
+        return True
 
     # ───────── 저장 ─────────
     def show_saved(self, text, color="#2e7d32"):
