@@ -118,8 +118,7 @@ DOOSAN ROKEY 협동로봇 프로젝트(1주, 팀 D-3)의 결과물입니다.
 - 관리자 비밀번호(기본 `admin`)는 **브라우저 화면 안에서만** 비교합니다(`hmi/static/js/config.js` `ADMIN_PASSWORD`, 운영 PC는 `config.local.js`로 바꿈). 서버 API에는 인증이 없어 보안 장치가 아니라 관람객 오조작 방지용입니다. 그래서 `hmi/server.py`는 기본으로 이 PC(127.0.0.1)에서만 열고, 휴대폰 사진 올리기용 업로드 앱(`/p/<키>`)만 같은 와이파이에 엽니다.
 
 ## 라이선스·자료
-- 조선궁서체(조선일보사): 무료·상업 사용 가능, 무료 재배포 가능(대가 요구·수정 판매 금지, 배포 형태 그대로). 원본 TTF를 `glyph_data/data/chosun_gs/chosun.ttf`에 수정 없이 넣었습니다. 조건과 출처: [LICENSE.md](glyph_data/data/chosun_gs/LICENSE.md). 폰트에서 뽑은 경로 데이터의 공개·상업 사용 가능 여부는 확인 필요.
-- Tegaki: MIT. 이 저장소는 Tegaki 코드를 포함하지 않고 저장소 옆 폴더에서 실행합니다.
-- hangul-writer(표준 획순 대조): MIT, [사본](glyph_data/data/references/hangul-writer.LICENSE). 화면의 qrcode: [qrcode](hmi/static/vendor/qrcode.LICENSE.txt).
-- FrequencyWords(글자 고르기에 쓴 단어 빈도): CC BY-SA 4.0, 출처는 [ext_v2 결과](glyph_data/outputs/ext_v2/RESULTS.md).
-- 초상화 모델(MediaPipe 등): [LICENSES.md](portrait/LICENSES.md). 모델 파일은 저장소에 없습니다. 영→한 번역 모델(Argos)의 라이선스는 확인 필요.
+쓰는 외부 자료·라이브러리와 라이선스는 **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)** 한 곳에 모았습니다. 요점:
+- 조선궁서체(조선일보사): 원본 TTF를 `glyph_data/data/chosun_gs/chosun.ttf`에 수정 없이 넣었습니다(조건: [LICENSE.md](glyph_data/data/chosun_gs/LICENSE.md)). 폰트에서 뽑은 경로 데이터의 공개·상업 사용 가능 여부는 확인 필요.
+- 획 데이터는 Tegaki(MIT, 저장소 밖에서 실행)와 hangul-writer(MIT) 레퍼런스로 만들었습니다.
+- 초상화 모델(MediaPipe)·번역 모델(Argos)은 설치 스크립트로 받으며 저장소에 없습니다. Argos 모델 라이선스는 확인 필요.
