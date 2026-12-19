@@ -32,6 +32,21 @@
 # 획순 비교 페이지 v13→v14→v15 (compare_page_v5, data.json은 올리지 않음)
 !/glyph_data/outputs/compare_page_v5/index.html
 !/glyph_data/outputs/compare_page_v5/gungseo_compare_v15.html
+# 12/11~12/13 실행 기록(문서가 가리키는 결과 그림·glyphData·도구, 이전부터 추적 중이던 파일)
+!/glyph_data/outputs/compare_page_v1/index.html
+!/glyph_data/outputs/compare_page_v1/gungseo_compare.html
+!/glyph_data/outputs/jamo_v1/survey/*.png
+!/glyph_data/outputs/jamo_v1/survey_hbm/*.png
+!/glyph_data/outputs/jamo_v1/tools/*.py
+!/glyph_data/outputs/smooth_v11/RUN.txt
+!/glyph_data/outputs/smooth_v11/*.json
+!/glyph_data/outputs/stroke_order_v1/RUN.txt
+!/glyph_data/outputs/stroke_order_v1/*.png
+!/glyph_data/outputs/stroke_order_v1/*.json
+!/glyph_data/outputs/stroke_order_v2/RUN.txt
+!/glyph_data/outputs/stroke_order_v2/*.png
+!/glyph_data/outputs/stroke_order_v2/*.json
+!/glyph_data/outputs/stroke_order_v2/tools/*.py
 # 12/14 후보·채택 smooth_v12: 로봇용 glyphData·그림·실행 기록, 중간 단계는 실행 기록만 (glyph_data/outputs/smooth_v12/RESULTS.md)
 !/glyph_data/outputs/smooth_v12/*.json
 !/glyph_data/outputs/smooth_v12/RUN.txt

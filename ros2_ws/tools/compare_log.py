@@ -1,7 +1,7 @@
 """Compare a write_text.py speed log (real TCP samples) with the commanded stroke paths (no robot needed).
 
-  python3 ros2_ws/tools/compare_log.py ros2_ws/logs/write_20261213_154537.csv
-  python3 ros2_ws/tools/compare_log.py ros2_ws/logs/write_20261213_155439.csv --row 3 --drag-k 1.0   # old log
+  python3 ros2_ws/tools/compare_log.py ros2_ws/logs/write_<time>.csv           # logs are local (git-ignored)
+  python3 ros2_ws/tools/compare_log.py ros2_ws/logs/write_<time>.csv --row 3 --drag-k 1.0   # log before 12/13 evening
   python3 ros2_ws/tools/compare_log.py LOG --strokes 2,4                                             # depth profiles
 
 The commanded path is rebuilt with write_text.py's own planning (plan_text → resample → drag_comp) from the

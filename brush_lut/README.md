@@ -9,7 +9,7 @@ draw_lines.py      깊이별 직선 긋기 (작업면 값은 ../ros2_ws/config/w
 measure_width.py   스캔·사진 → 선마다 굵기 CSV (+ 번호 확인용 그림)
 plot_lut.py        굵기 CSV → lut.json, lut.png
 lutlib.py          선 배치, 굵기 측정, LUT 역변환 (테스트: python3 -m pytest -q tests)
-data/<날짜>/        실험별 결과 (원본 스캔은 data/<날짜>/raw/, git 제외)
+data/<날짜>/        실험별 결과 (원본 스캔은 data/<날짜>/raw/, git 제외 — 팀 드라이브 보관, 12/13 사진은 archive/pre-refactor-1218 브랜치에도 있음)
 ```
 
 ## 실험 절차
