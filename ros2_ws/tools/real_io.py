@@ -49,6 +49,7 @@ def _place_fault(e, state_fault=None):
 class RealIO:
     smooth_air = False
     force_guard = None                              # (limit N, hold s): options.json force_limit + robot.yaml force_guard.hold_s, 작업마다 다시 읽음 (E5)
+    force_log = None                                # 리스트면 이어 쓰기(_follow) 중 힘을 기록 (E5 한계 재검증, 12/20). 동작은 같음
     pen_range = (6.5, 13.0)                         # 쥔 붓펜 폭 범위: connect가 robot.yaml gripper.pen_gap_mm로 채움
 
     def __init__(self, log=print, watcher=None, no_pen_gap_mm=4.0):
@@ -662,22 +663,36 @@ class RealIO:
         path = J.join(same, height, tol=J.DRAW_TOL_MM if air else 0.0)                    # 속도 비율이 묶음에 하나라 획 속도가 같은 것끼리만
         if path is None:
             return 0, previous
+        tm = [('시작', time.monotonic())]              # 묶음 사이 멈춤 단계별 시간 (force_log를 켰을 때만 출력, 12/20 ②)
         check()
         self._after_cut()
+        tm.append(('확인·끊김 처리', time.monotonic()))
         if not self._sol_home:
             self.log('- 팔 자세 확인을 위해 먼저 홈')
             self.home(check)
         first, last = path.points[0], path.points[-1]
         self._approach(previous, first, check, air)
+        tm.append(('진입점으로 이동', time.monotonic()))
         guard = self._force_base()                     # 묶음마다 한 번 (멈추지 않으므로 획마다 못 잼)
+        self._flog_base = guard.base if guard is not None else None
+        if self.force_log is not None and self._flog_base is None:      # 감시를 끄고 기록만 할 때도 같은 기준
+            self._flog_base = self.r.force_still()[0][2]
+        self._flog_group = getattr(self, '_flog_group', 0) + 1
         fast = max(travel, ink)
         low = max(1, int(100 * ink / fast))
+        tm.append(('힘 기준 읽기', time.monotonic()))
         try:
             self._speed_ratio(low)                     # 느리게 출발 (첫 획이 바로 앞)
             check()
+            tm.append(('속도 비율 낮춤', time.monotonic()))
             self._follow(path, fast, low, check, guard, done)
+            tm.append(('이어 쓰기', time.monotonic()))
             self._arrived(last, '이어 쓰기 끝', r.AIR_ARRIVE_MM)
+            tm.append(('끝 도착 확인', time.monotonic()))
             self._full_speed()
+            tm.append(('속도 비율 되돌림', time.monotonic()))
+            if self.force_log is not None:
+                self.log('묶음 단계 시간: ' + ', '.join(f'{a[0]} {a[1] - b[1]:.2f}s' for b, a in zip(tm, tm[1:])))
         except F.CommLost:
             self._ratio, self._join_cut = None, True
             try:
@@ -753,10 +768,16 @@ class RealIO:
             elif n != braked and not J.slow(path, s, slow_v + (fast - slow_v) * 0.6, slow_v):    # 곧 다시 늦춰야 할 짧은 틈이면 그대로 (붓 닿기 전 떨림)
                 self._speed_ratio(100)
                 sped = now
+            near = n < len(path.strokes) and path.strokes[n][0] - 1.0 <= s      # 종이 근처 (감시하는 구간)
+            fz = None
+            if self.force_log is not None:             # 기록: 감시와 같은 읽기 값을 씀 (한 번만 읽음)
+                fz = r.force_or_nan()[2]
+                self.force_log.append((now, self._flog_group, n + 1, round(s, 2), int(near), self._ratio,
+                                       *[round(v, 3) for v in p[:3]], fz, fz - self._flog_base))
             if guard is not None:
-                if n < len(path.strokes) and path.strokes[n][0] - 1.0 <= s:     # 종이 근처에서만
+                if near:
                     try:
-                        guard.check(time.monotonic(), r.force_or_nan()[2], p)
+                        guard.check(time.monotonic(), r.force_or_nan()[2] if fz is None else fz, p)
                     except OverPress as e:
                         raise F.RobotFault('E5', str(e))
                 else:

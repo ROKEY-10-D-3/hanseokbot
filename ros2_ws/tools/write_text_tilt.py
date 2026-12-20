@@ -1208,6 +1208,7 @@ def write_joined(r, a, safe, ink_z, paths):
     io.r, io._sol_home = r, True                           # r.home()을 이미 함
     io.stop_motion = r.stop_motion
     io.force_guard = (a.force_limit, a.force_hold) if a.force_guard else None
+    io.force_log = [] if getattr(a, 'log_force', False) else None             # 이어 쓰기 중 힘 기록 (E5 한계 재검증, 12/20)
     io.writer = SimpleNamespace(SPEED=a.speed, ACC=a.acc, APPROACH=(a.approach_speed, a.approach_acc), safe=safe, ink_z=ink_z,
                                 JOIN=True, JOIN_SPEED=a.text_join_speed, JOIN_UP=a.text_join_up_mm)
     if not io.join_for('text'):
@@ -1230,7 +1231,43 @@ def write_joined(r, a, safe, ink_z, paths):
             i, groups = i + n, groups + 1
     except F.RobotFault as e:
         raise RuntimeError(f'{e.code} {e.msg}') from e
+    finally:
+        if io.force_log:
+            save_join_force(a, io.force_log)
     print(f'멈춤 없이 잇기: 획 {len(paths)}개를 {groups}번에 나눠 씀')
+
+
+JOIN_FORCE_COLS = ('t_s', 'group', 'stroke', 's_mm', 'near_paper', 'speed_ratio', 'x', 'y', 'z', 'fz', 'dfz')
+
+
+def save_join_force(a, rows, now=None):
+    """이어 쓰기 힘 기록을 CSV로 남기고 요약을 출력 (E5 한계 재검증, 12/20).
+    dfz = fz − 묶음 시작 전 공중에 멈춰 읽은 기준. near_paper = 감시하는 구간(획 시작 1 mm 앞부터 획 끝까지).
+    공중(near_paper 0)의 +쪽 최대가 '누르지 않아도 생기는 값'이라 한계는 이보다 커야 한다."""
+    import datetime
+    now = now or datetime.datetime.now()
+    path = ROOT / 'ros2_ws/logs' / f"write_join_{now:%Y%m%d_%H%M%S}_force.csv"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    t0 = rows[0][0]
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(f'# text: {a.text}\n# speed: {a.speed}\n# hover_mm: {a.hover_mm}\n'
+                f'# force_guard: {f"+{a.force_limit:g}N/{a.force_hold:g}s" if a.force_guard else "off"}\n')
+        f.write(','.join(JOIN_FORCE_COLS) + '\n')
+        for r_ in rows:
+            f.write(','.join(f'{v:.4f}' if isinstance(v, float) else str(v) for v in (r_[0] - t0, *r_[1:])) + '\n')
+    print(f'이어 쓰기 힘 기록: {path}')
+    for name, part in summarize_join_force(rows).items():
+        if part:
+            print(f"  {name}: 표본 {part['n']}, ΔFz 최대 {part['max']:+.2f} N, 99% {part['p99']:+.2f} N, 최소 {part['min']:+.2f} N")
+
+
+def summarize_join_force(rows):
+    """rows(JOIN_FORCE_COLS 순서) → {'종이 근처': {...}, '공중': {...}}. NaN은 뺌."""
+    out = {}
+    for name, flag in (('종이 근처', 1), ('공중', 0)):
+        d = sorted(r_[10] for r_ in rows if r_[4] == flag and math.isfinite(r_[10]))
+        out[name] = {'n': len(d), 'max': d[-1], 'min': d[0], 'p99': d[min(len(d) - 1, int(0.99 * len(d)))]} if d else None
+    return out
 
 
 def stroke_chars(glyphs, places):

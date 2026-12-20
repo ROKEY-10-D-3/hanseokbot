@@ -115,6 +115,17 @@ def test_force_guard_ignores_minus_side_and_nan():
     assert g.peak == pytest.approx(-5.0)
 
 
+def test_force_guard_skips_fast_descent_but_not_steady_press():
+    """12/20: 종이로 빠르게 내려가는 동안의 + 튐은 세지 않고, 같은 높이·천천히 내려갈 때의 누름은 멈춘다."""
+    g = DR.ForceGuard(0.0, 1.2, 0.1, '획 1')
+    for i in range(30):                            # 10 mm/s down, +1.6 N for 0.3 s: skipped
+        g.check(i * 0.01, 1.6, (0, 0, 10.0 - 0.1 * i))
+    assert g.skipped > 0 and g.peak == pytest.approx(1.6)
+    with pytest.raises(DR.OverPress):              # steady depth (or 1 mm/s down), same force: stops after 0.1 s
+        for i in range(30, 60):
+            g.check(i * 0.01, 1.6, (0, 0, 7.0 - 0.001 * i))
+
+
 def test_stroke_chars_and_press_test():
     glyphs = {'가': {'s': [{'p': [(0, 0, 1)]}, {'p': [(1, 1, 1)]}]}, '나': {'s': [{'p': [(0, 0, 1)]}, {'p': []}]}}
     places = [('가', 0, 0, 25), (' ', 0, 0, 25), ('나', 0, 0, 25)]

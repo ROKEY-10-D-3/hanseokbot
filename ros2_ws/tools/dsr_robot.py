@@ -24,18 +24,39 @@ class ForceGuard:
     """Watches one stroke (E5, 12/15). base = Fz read standing still in the air at the entry point (force_still).
     Pressing makes Fz go + (12/15 step tests: +0.8~1.5 N at 2 mm, +2.5~3.8 at 3 mm, +4.5~4.7 at 3.5 mm, standing still).
     While moving, joint friction shifts the estimate by about −1.5 N (−4 ~ +0.7 N in the air, 12/15 writing log), so
-    only the + side is watched, and only when it stays above the limit for hold_s (the estimate updates ~every 30 ms)."""
+    only the + side is watched, and only when it stays above the limit for hold_s (the estimate updates ~every 30 ms).
+    12/20: samples taken while the hand goes down faster than DESCENT_MM_S are not counted. Going down into the paper
+    (start slope 1.0 at 10 mm/s → about 10 mm/s down) makes +1.0~1.65 N spikes even 30 mm above the paper; without
+    them the 12/20 maximum was +0.89 N in 8 runs (docs/2026-12-20/TROUBLESHOOTING.md ①)."""
+    DESCENT_MM_S = 3.0
+    WINDOW_S = 0.05                     # vertical speed over this much time (the hand position is read ~every 10 ms)
 
     def __init__(self, base_fz, limit, hold_s, where):
         self.base, self.limit, self.hold, self.where = base_fz, limit, hold_s, where
         self.since = None
         self.peak = -math.inf
+        self.skipped = 0
+        self._zs = []
+
+    def _descending(self, t, pos):
+        if pos is None or len(pos) < 3 or not math.isfinite(pos[2]):
+            return False
+        self._zs.append((t, pos[2]))
+        while len(self._zs) > 2 and t - self._zs[1][0] >= self.WINDOW_S:
+            self._zs.pop(0)
+        t0, z0 = self._zs[0]
+        return t - t0 >= self.WINDOW_S and (pos[2] - z0) / (t - t0) < -self.DESCENT_MM_S
 
     def check(self, t, fz, pos):
+        down = self._descending(t, pos)
         if not math.isfinite(fz):
             return
         d = fz - self.base
         self.peak = max(self.peak, d)
+        if down:
+            self.skipped += 1
+            self.since = None
+            return
         if d <= self.limit:
             self.since = None
             return
