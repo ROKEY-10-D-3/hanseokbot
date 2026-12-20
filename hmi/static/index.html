@@ -22,7 +22,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+KR:wght@400;500;700&family=Nanum+Myeongjo:wght@700&display=swap" rel="stylesheet">
   <!-- ?v=: 서버가 Cache-Control을 보내기 전(12/16)에 저장된 예전 파일을 버리게 하는 번호 -->
   <link rel="stylesheet" href="css/base.css?v=1219rt">
-  <link rel="stylesheet" href="css/user.css?v=1217zh">
+  <link rel="stylesheet" href="css/user.css?v=1220a">
   <link rel="stylesheet" href="css/admin.css?v=1218lk">
 </head>
 <body>
@@ -179,7 +179,14 @@
               <button data-scope="shoulder" class="btn-2l"><span class="b-ko">어깨까지</span><span class="b-en">Shoulders</span></button>
               <button data-scope="collar" class="btn-2l"><span class="b-ko">옷깃까지</span><span class="b-en">Collar</span></button>
               <button data-scope="picture" class="btn-2l pic"><span class="b-ko">캐릭터·그림</span><span class="b-en">Character</span></button>
+              <button data-scope="detail" class="btn-2l"><span class="b-ko">인물 정밀</span><span class="b-en">Portrait detail</span></button>
+              <button data-scope="lineart" class="btn-2l pic"><span class="b-ko">원본 선화</span><span class="b-en">Line art</span></button>
+              <button data-scope="group" class="btn-2l"><span class="b-ko">인물 사진 · 최대</span><span class="b-en">One or more people</span></button>
+              <button data-scope="sheet" class="btn-2l"><span class="b-ko">선화 · 최대</span><span class="b-en">Full sheet</span></button>
+              <button id="ptFile" class="btn-2l"><span class="b-ko">파일 선택</span><span class="b-en">Open image</span></button>
             </div>
+            <input type="file" accept="image/*" id="ptPick" hidden>
+            <label style="margin-bottom:10px"><input type="checkbox" id="ptCrop"> 그릴 영역 직접 선택 · Crop before upload</label>
             <button id="ptShoot" class="btn pt-shoot" disabled>📷 여기서 찍기 · Take a photo here</button>
             <div class="pt-note"><div id="ptPhotoMsg" class="pt-msg"></div><div id="ptShootHint" class="hint"></div></div>
             <div class="grow"></div>
@@ -198,6 +205,7 @@
             <div class="gs pt-preview-ko">이렇게 그려 드릴게요</div>
             <div class="sub">This is what the robot will draw</div>
             <div id="ptStats" class="pt-msg"></div>
+            <a id="ptDownload" class="btn btn-sub" hidden>예상 PNG 저장 · Download preview</a>
             <div class="grow"></div>
             <div class="pt-btns">
               <button id="ptRetake" class="btn btn-sub btn-2l"><span class="b-ko">다시 찍기</span><span class="b-en">Retake</span></button>
@@ -352,9 +360,10 @@
 <script src="js/config.local.js"></script>
 <script src="js/ui.js?v=1217zh"></script>
 <script src="js/bilingual.js?v=1217zh"></script>
-<script src="js/brushlive.js?v=1217zh"></script>
+<script src="js/brushlive.js?v=1220a"></script>
 <script src="js/paper.js?v=1217zh"></script>
-<script src="js/api.js?v=1217zh"></script>
+<script src="js/art_crop.js"></script>
+<script src="js/api.js?v=1220a"></script>
 <script src="js/ros.js?v=1218rv"></script>
 <script src="js/name_dict.js?v=1217zh"></script>
 <script src="js/hangul_stories.js?v=1217zh"></script>
@@ -365,7 +374,7 @@
 <script src="js/screens/name.js?v=1217zh"></script>
 <script src="js/screens/word.js?v=1217zh"></script>
 <script src="js/screens/star.js?v=1217zh"></script>
-<script src="js/screens/portrait.js?v=1217zh"></script>
+<script src="js/screens/portrait.js?v=1220a"></script>
 <script src="js/screens/writing.js?v=1219rt"></script>
 <script src="js/screens/done.js?v=1217zh"></script>
 <script src="js/screens/admin.js?v=1218lk"></script>

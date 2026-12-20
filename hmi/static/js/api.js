@@ -93,9 +93,11 @@ HS.api = (function () {
       if (!res.ok) throw new Error('live ' + res.status);
       return res.blob();
     },
-    async portraitPhoto(t, blob, shown = false, scope = 'face') {
+    portraitPreviewUrl: t => base() + '/api/portrait/sessions/' + t + '/preview.png',
+    async portraitPhoto(t, blob, shown = false, scope = 'face', filename = '') {
+      const headers = filename ? {'X-Art-Name': encodeURIComponent(filename)} : {};
       let res;
-      try { res = await fetch(base() + '/api/portrait/sessions/' + t + '/photo?scope=' + scope + (shown ? '&shown=1' : ''), { method: 'POST', body: blob }); } catch (e) {
+      try { res = await fetch(base() + '/api/portrait/sessions/' + t + '/photo?scope=' + scope + (shown ? '&shown=1' : ''), { method: 'POST', body: blob, headers }); } catch (e) {
         markDown(); throw new Error('서버에 연결할 수 없습니다');
       }
       markUp();

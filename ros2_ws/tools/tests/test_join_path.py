@@ -290,3 +290,22 @@ def test_write_text_uses_the_same_joined_code(io, monkeypatch):
     c = io.sim.calls
     assert c[0] == ('ratio', 100, False) and sum(x[0] == 'amovesx' for x in c) == 1 and c[-1] == ('lift',)
     assert max(v for p, v in io.sim.log if p[2] < 0.05) <= 10.5
+
+
+def test_portrait_cli_uses_node_join_and_reports_progress(io, monkeypatch):
+    import draw_portrait as DP
+    w, robot = io.writer, io.r
+    w.cfg, w.grip, w.FORCE_LIMIT = {}, {'ori': []}, 1.2
+    w.PORTRAIT_JOIN, w.PORTRAIT_SMOOTH = True, True
+    robot.D.amovel = lambda: None
+    robot.stop_motion, robot.pen_check = io.stop_motion, lambda where: None
+    robot.home = lambda: io.sim.calls.append(('home',))
+    robot.close = lambda: io.sim.calls.append(('closed',))
+    monkeypatch.setattr(DP.T, 'open_robot', lambda *a: robot)
+    monkeypatch.setattr(RIO_MOD, 'RealIO', lambda: io)
+    drawing = F.Plan('', [(str(i), [_drawn(s, 16.)]) for i, s in enumerate(FOUR)], kind='portrait')
+    assert DP.batch_counts([g[0] for _, g in drawing.chars], w) == (1, 0)
+    DP.run_cli(w, drawing, 0.)
+    assert sum(c[0] == 'amovesx' for c in io.sim.calls) == 1
+    assert io.sim.calls[-3:] == [('lift',), ('home',), ('closed',)]
+    assert io.sim.target == 100

@@ -15,17 +15,22 @@ Portrait strokes: width mm → depth through the brush LUT (robot.yaml writing.l
 Name: write_text.plan_text with the job's cells (per-character size), then the same treatment write_text uses by
   default: resample 1.5 mm, 세로획 끝처리 (--end-hold 0.8), start slope.
 Progress: on_progress(n) after each portrait stroke and after each name character, n = 1 … job['total'] — what the
-  HMI expects on /write_progress (INTEGRATION.md §2-2). plan() and run() are what a ROS node would call.
+  HMI expects on /write_progress (INTEGRATION.md §2-2). CLI and node share Writer.plan_portrait and RealIO. run() is the old per-stroke helper.
 """
 from __future__ import annotations
 
 import argparse
+import fcntl
+import os
 import json
 import math
 import sys
 from pathlib import Path
 
-import yaml
+import time
+
+import fsm_core as F
+import path_planner as planner
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -228,6 +233,112 @@ def run(robot, steps, ws, speed=6.0, acc=100.0, approach_speed=10.0, approach_ac
     return True
 
 
+def batch_counts(paths, writer):
+    """Predict RealIO.write_joined batches without initializing ROS."""
+    import time_model
+    i = batches = singles = 0
+    while i < len(paths):
+        n = 0
+        if writer.PORTRAIT_JOIN:
+            up, travel, _ = paths[i].air
+            n, _ = time_model.joined_seconds(paths[i:], up, travel, lambda st: st.speed or writer.SPEED)
+        if n:
+            batches += 1
+        else:
+            singles += 1
+        i += n or 1
+    return batches, singles
+
+
+def execute(io, drawing, check, progress):
+    """Same joining and fallback rules as HanseokFSM._write, without pickup or return."""
+    join = io.join_for('portrait')
+    smooth = io.smooth_for('portrait')
+    if (io.writer.PORTRAIT_JOIN and not join) or (io.writer.PORTRAIT_SMOOTH and not smooth):
+        raise RuntimeError('설정된 연속 이동을 지원하지 않는 래퍼입니다. 실행을 중단합니다.')
+    paths, marks = [], {}
+    for index, (_, strokes) in enumerate(drawing.chars):
+        paths.extend(strokes)
+        marks[len(paths)] = drawing.mark(index)
+    i = 0
+
+    def done():
+        nonlocal i
+        i += 1
+        if i in marks:
+            progress(marks[i])
+
+    previous = None
+    while i < len(paths):
+        check()
+        if join:
+            before = i
+            n, previous = io.write_joined(paths[i:], check, done, previous=previous)
+            if i - before != n:
+                raise RuntimeError('연속 이동 완료 획 수 불일치')
+            if n:
+                continue
+        stroke = paths[i]
+        if smooth or join:
+            io.write_stroke(stroke, check, previous=previous, lift=i == len(paths) - 1)
+            previous = stroke
+        else:
+            io.write_stroke(stroke, check)
+        done()
+
+
+def run_cli(writer, drawing, hover):
+    from real_io import RealIO
+    from types import SimpleNamespace
+
+    io = RealIO()
+    io.writer = writer
+    io.force_guard = (writer.FORCE_LIMIT, float((writer.cfg.get('force_guard') or {}).get('hold_s', .1)))
+    # As in write_text_tilt.write_joined, use the CLI robot's stop service and pen monitor.
+    robot = T.open_robot(SimpleNamespace(ori=writer.grip['ori'], hover_mm=hover), writer.cfg, 'hanseokbot_portrait')
+    last_check = 0.
+
+    def check():
+        nonlocal last_check
+        if hover < 5 and time.monotonic() - last_check >= .1:
+            last_check = time.monotonic()
+            robot.pen_check('초상화 그리는 중')
+
+    try:
+        io.r = robot
+        io.stop_motion = robot.stop_motion
+        if writer.PORTRAIT_JOIN and not io.join_for('portrait'):
+            raise SystemExit('획 잇기 지원 래퍼가 필요합니다')
+        if writer.PORTRAIT_SMOOTH and not io.smooth_for('portrait'):
+            raise SystemExit('부드러운 공중 이동 지원 래퍼가 필요합니다')
+        io._ratio = None if writer.PORTRAIT_JOIN else 100
+        try:
+            robot.home()
+            io._sol_home = True
+            execute(io, drawing, check, lambda n: print(f'  진행 {n}/{drawing.total}', flush=True))
+            robot.home()
+        except BaseException:
+            robot.stop_motion()
+            raise
+    finally:
+        robot.close()
+    print('완료')
+
+
+def check_other_cli():
+    """Also catch a running copy started before the CLI acquired a lock."""
+    for proc in Path('/proc').glob('[0-9]*'):
+        if proc.name == str(os.getpid()):
+            continue
+        try:
+            cmd = (proc / 'cmdline').read_bytes().split(b'\0')
+        except OSError:
+            continue
+        if (len(cmd) > 1 and os.path.basename(cmd[0]).startswith(b'python')
+                and os.path.basename(cmd[1]) == b'draw_portrait.py' and b'--plan' not in cmd):
+            raise SystemExit(f'초상화 실행 중(PID {proc.name}) — 중복 실행하지 않습니다.')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('job', help='초상화 작업 JSON (hmi/portraits/…json)')
@@ -238,45 +349,50 @@ def main():
     ap.add_argument('--depth-max', type=float, help='가장 굵은 선 깊이 [mm, 0점 기준] (기본 zero.max_depth_mm)')
     ap.add_argument('--resample', type=float, default=RESAMPLE_MM, help='초상화 획 점 간격 [mm] (기본 %(default)s)')
     a = ap.parse_args()
-    cfg = yaml.safe_load((CONFIG / 'robot.yaml').read_text())
-    ws = W.load(CONFIG / 'workspace.json')
+    import options_lib
+    import time_model
+    cfg, ws = planner.load_setup()
     if not ws.get('workspace') or not ws.get('pen_zero') or (ws.get('pen') or {}).get('length_mm') is None:
-        raise SystemExit('workspace.json에 workspace/pen/pen_zero가 없음: calibrate.py workspace → pen → zero 먼저')
-    # 기울여 잡은 붓펜 길이·자세로 계산 (12/18 실기: 빠져 있어서 예전 수직 잡기로 움직임)
-    try:
-        ws, grip, _length, msgs = W.setup_grip(ws, cfg)
-    except ValueError as e:
-        raise SystemExit(str(e))
-    for m in msgs:
-        print(m)
+        ap.error('workspace.json에 workspace/pen/pen_zero가 없습니다')
+    if not math.isfinite(a.hover_mm) or a.hover_mm < 0 or not math.isfinite(a.resample):
+        ap.error('허공 높이와 점 간격을 확인하세요')
+    opts = planner.load_opts()
+    if a.speed is not None:
+        value, error = options_lib.check('portrait_speed', a.speed)
+        if error:
+            ap.error(error)
+        opts['portrait_speed'] = value
     job = json.loads(Path(a.job).read_text(encoding='utf-8'))
     try:
-        steps = plan(job, ws, cfg, depth_min=a.depth_min, depth_max=a.depth_max, resample=a.resample)
-    except (ValueError, KeyError) as e:
+        writer = planner.Writer(cfg, ws, opts=opts)
+        writer.advance_pad = False
+        drawing = writer.plan_portrait(job, depth_min=a.depth_min, depth_max=a.depth_max, resample=a.resample)
+    except (F.Reject, F.RobotFault, ValueError, KeyError) as e:
         raise SystemExit(f'계획 실패: {e}')
-    st = job.get('stats', {})
-    n_pts = sum(len(s) for s, _, _ in steps)
-    print(f"초상화 획 {len(job['portrait']['strokes'])}개 + 이름 '{job['name']['text']}' "
-          f"{len(job['name']['cells'])}자 → movesx {len(steps)}번, 점 {n_pts}개, 진행률 끝 {job['total']}"
-          + (f", 화면 추정 {st['est_time_s'] / 60:.1f}분" if 'est_time_s' in st else ''))
     if a.hover_mm:
-        steps = [([(x, y, z + a.hover_mm, p) for x, y, z, p in s], n, u) for s, n, u in steps]
+        # Shift the complete trajectory, including approach and exit, above the paper.
+        def up(p):
+            return p[0], p[1], p[2] + a.hover_mm
+        for _, strokes in drawing.chars:
+            for i, st in enumerate(strokes):
+                raised = planner.SpeedPath((up(st[0]), list(map(up, st[1])), up(st[2])))
+                raised.speed, raised.air = st.speed, st.air
+                strokes[i] = raised
         print(f'허공 시험: 모든 점을 {a.hover_mm:g} mm 위로')
-    if a.plan:
-        return
-    from dsr_robot import Robot
-    r = Robot({**cfg['robot'], 'orientation': grip['ori']}, 'hanseokbot_portrait', tcps=cfg.get('tcps'))
-    try:
-        r.home()
-        import options_lib
-        o = options_lib.load_options()
-        ok = run(r, steps, ws, speed=a.speed or o['portrait_speed'] or o['speed'], text_speed=o['speed'],
-                 n_draw=len(job['portrait']['strokes']), safe=cfg['robot']['safe_height'],
-                 on_progress=lambda n: print(f'  진행 {n}/{job["total"]}'))
-        r.home()
-        print('완료' if ok else '중단')
-    finally:
-        r.end()
+    paths = [s for _, group in drawing.chars for s in group]
+    batches, singles = batch_counts(paths, writer)
+    print(f'초상화 {len(job["portrait"]["strokes"])}획 · 이름 {len(job["name"]["cells"])}자 · '
+          f'그림 {writer.PORTRAIT_SPEED:g} mm/s · 공중 {writer.PORTRAIT_AIR[1]:g} mm/s')
+    print(f'획 잇기 {writer.PORTRAIT_JOIN} · 부드러운 이동 {writer.PORTRAIT_SMOOTH} · '
+          f'연속 {len(paths)-singles}획/{batches}묶음 · 개별 {singles}획 · 예상 {time_model.portrait_seconds(paths, writer)/60:.1f}분')
+    if not a.plan:
+        with Path(__file__).open('rb') as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise SystemExit('다른 초상화 작업이 실행 중입니다')
+            check_other_cli()
+            run_cli(writer, drawing, a.hover_mm)
 
 
 if __name__ == '__main__':

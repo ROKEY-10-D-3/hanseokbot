@@ -304,7 +304,9 @@ def _draw_limit(limit_s, speed, lay, name):
 
 
 # 그리는 범위 (xdog_portrait.REACH) + 캐릭터·그림(얼굴 인식 없음). 화면 단추(static/js/screens/portrait.js)와 같은 이름
-SCOPES = ("face", "shoulder", "collar", "picture")
+FULL_PAGE = ("group", "sheet")
+PRECISION = ("detail", "lineart", *FULL_PAGE)
+SCOPES = ("face", "shoulder", "collar", "picture", *PRECISION)
 NO_LINE = "선을 찾지 못했어요. 검은 선이 또렷한 그림으로 해 주세요 · No lines found, try a picture with clear dark lines"
 NO_FACE = "얼굴을 찾지 못했어요. 정면을 보고 다시 찍어 주세요 · No face found, please try again"
 
@@ -318,15 +320,42 @@ def _key(data: bytes, scope: str = "face") -> str:
     return scope + hashlib.sha256(data).hexdigest()
 
 
+def _pen_range(min_w):
+    """Use the same measured horizontal LUT and portrait depth bounds as draw_portrait.plan."""
+    with _wlock:
+        w = _robot_writer()
+        if not w.lut_rows:
+            raise PortraitError("그림용 붓펜 측정표를 확인해 주세요")
+        depth = w.ws["pen_zero"].get("max_depth_mm", w.cfg["zero"]["max_depth_mm"])
+        lo, hi = w.WT.lut_press(w.lut_rows, w.offset, min(w.LINE_DEPTH, depth), depth, mm_per_unit=1.).range
+    if max(lo, min_w) > min(MAX_W_MM, hi):
+        raise PortraitError("붓펜 측정표와 최소 굵기를 확인해 주세요")
+    return max(lo, min_w), min(MAX_W_MM, hi)
+
+
 def _ink_strokes(m, img, min_w, shown=False, limit=None, scope="face"):
     """먹 그대로 (v22 계열): → ([Stroke: 칸 안 mm 좌표·mm 굵기], 1.0). 자른 사진이 정사각이 아니면 칸 가운데에."""
     np = m["np"]
     side = PORTRAIT_SIDE - 2 * INK_PAD
+    widths = _pen_range(min_w) if scope in PRECISION else (min_w, MAX_W_MM)
     with _lock:
-        _set_outline(m["ink"])
+        if scope != "lineart":
+            _set_outline(m["ink"])
         try:
-            crop, _, strokes, _, mm = m["ink"].convert(img, side, (min_w, MAX_W_MM), shown, limit=limit, scope=scope)
+            if scope in PRECISION:
+                import fidelity
+                if scope == "lineart":
+                    crop, strokes, mm = fidelity.lineart(img, side, widths)
+                elif STYLE == "ink":
+                    crop, strokes, mm = fidelity.detail(img, side, widths, m["ink"])
+                else:
+                    raise PortraitError("인물 정밀은 기본 ink 설정에서 사용할 수 있어요")
+                strokes = [(q, np.clip(w, widths[0]/mm, widths[1]/mm), kind) for q, w, kind in strokes]
+            else:
+                crop, _, strokes, _, mm = m["ink"].convert(img, side, widths, shown, limit=limit, scope=scope)
         except ValueError:
+            if scope == "lineart":
+                raise PortraitError("밝은 바탕에 검은 선이 또렷한 선화를 올려 주세요. 너무 복잡하면 일부를 확대해 주세요") from None
             raise PortraitError(NO_LINE if scope == "picture" else NO_FACE) from None
     off = (side - np.array(crop.shape[1::-1]) * mm) / 2
     return [m["Stroke"](q * mm + off, w * mm, kind) for q, w, kind in strokes], 1.0
@@ -342,11 +371,26 @@ def live(data: bytes, scope: str = "face") -> bytes | None:
     img = _decode(cv2, np, data)
     if img is None:
         return None
+    if scope == "group":
+        # Camera framing preview only. Detect all faces after capture.
+        scale = min(1., LIVE_PX / max(img.shape[:2]))
+        return cv2.imencode(".jpg", cv2.resize(img, None, fx=scale, fy=scale))[1].tobytes()
+    if scope == "sheet":
+        scope = "lineart"
     if not _lock.acquire(blocking=False):                     # 사진 변환이 먼저
         raise Busy
     try:
-        _set_outline(m["ink"])
-        out = m["ink"].live(img, scope)
+        if scope != "lineart":
+            _set_outline(m["ink"])
+        if scope == "lineart":
+            import fidelity
+            try:
+                mask = fidelity.mask_from_art(img, 640)
+            except ValueError:
+                return None
+            out = cv2.cvtColor(255 - mask * 255, cv2.COLOR_GRAY2BGR), True
+        else:
+            out = m["ink"].live(img, "face" if scope == "detail" else scope)
     finally:
         _lock.release()
     if out is None:
@@ -384,6 +428,49 @@ def _decode(cv2, np, data):
     return img
 
 
+def _full_page(img, scope, mirror):
+    import fit_art
+    features = []
+    count = 0
+    with _lock:
+        if scope == "group":
+            if STYLE != "ink":
+                raise PortraitError("여러 인물은 기본 ink 설정에서 사용할 수 있어요")
+            import group_photo
+            if mirror:
+                img = img[:, ::-1].copy()
+            try:
+                img, _, features, count = group_photo.convert(img)
+            except ValueError:
+                raise PortraitError(NO_FACE) from None
+        with _wlock:
+            writer = _robot_writer()
+        try:
+            job, preview, report = fit_art.plan(img, writer, features)
+        except ValueError as e:
+            raise PortraitError(f"그림을 배치하지 못했어요. 선과 여백을 확인해 주세요 ({e})") from None
+    if list(report["paper_mm"]) != [PAPER_W, PAPER_H] or report["margin_mm"] != MARGIN:
+        raise PortraitError("로봇과 화면의 종이 크기·여백 설정을 확인해 주세요")
+    limit = _draw_opts()[2]
+    if limit and job["stats"]["est_time_s"] > limit:
+        raise PortraitError("설정 시간을 넘어요. 영역을 좁혀 다시 시도해 주세요")
+    job["preview"] = preview
+    job["stats"].update(precision=scope, faces=count, rotation=report["clockwise_deg"],
+                        ink_mm=report["ink_mm"])
+    return job
+
+
+def preview_png(job):
+    """Render the calibrated paths in viewing orientation without writing a server file."""
+    import cv2
+    import numpy as np
+    from compare_ink import render_canvas
+    page = 255 - render_canvas(job["preview"], (round(PAPER_H*12), round(PAPER_W*12)), 12)
+    if job["stats"].get("rotation"):
+        page = np.rot90(page)
+    return cv2.imencode(".png", page)[1].tobytes()
+
+
 def convert(data: bytes, name: str, direction: str | None = None, shown: bool = False, mirror: bool = False,
             scope: str = "face") -> dict:
     """사진 바이트 → job dict. 얼굴이 없거나 사진을 못 읽으면 PortraitError.
@@ -396,8 +483,12 @@ def convert(data: bytes, name: str, direction: str | None = None, shown: bool = 
     img = _decode(cv2, np, data)
     if img is None:
         raise PortraitError("사진을 읽지 못했어요 · Could not read the photo")
+    if scope in FULL_PAGE:
+        if name.strip():
+            raise PortraitError("종이 가득 모드는 글을 비우고 사용해 주세요")
+        return _full_page(img, scope, mirror)
     h, w = img.shape[:2]
-    if max(h, w) > MAX_SIDE_PX:
+    if scope != "lineart" and max(h, w) > MAX_SIDE_PX:
         s = MAX_SIDE_PX / max(h, w)
         img = cv2.resize(img, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA)
     lay = layout(name, direction)
@@ -415,7 +506,14 @@ def convert(data: bytes, name: str, direction: str | None = None, shown: bool = 
     out = _mm(np, m, kept, mm_px, ox, oy, min_w)
     if not out:
         raise PortraitError("선을 찾지 못했어요. 밝은 곳에서 다시 찍어 주세요 · No lines found, please retry")
-    return _job(out, lay, name, m["stats"](kept, m["RobotModel"](mm_per_px=mm_px, draw_mm_s=speed)), thin)
+    stats = m["stats"](kept, m["RobotModel"](mm_per_px=mm_px, draw_mm_s=speed))
+    if scope in PRECISION:
+        stats["precision"] = scope
+        thin = False
+    job = _job(out, lay, name, stats, thin)
+    if scope in PRECISION and limit_s and job["stats"]["est_time_s"] > limit_s:
+        raise PortraitError("정밀 그림이 설정 시간을 넘어요. 더 단순한 그림이나 다른 모드를 선택해 주세요")
+    return job
 
 
 def _job(strokes: list, lay: dict, name: str, stats: dict, thin: bool = False) -> dict:
@@ -439,6 +537,8 @@ def _job(strokes: list, lay: dict, name: str, stats: dict, thin: bool = False) -
             pv[:len(strokes)] = [[_smooth(st)] for st in strokes]
             job["thin"] = True
         job["preview"] = pv
+    elif stats.get("precision"):
+        raise PortraitError("예상 먹 폭을 계산하지 못했어요. 종이와 붓펜 설정을 확인해 주세요")
     return job
 
 
