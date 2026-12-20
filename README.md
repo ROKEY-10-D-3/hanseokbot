@@ -10,13 +10,20 @@
 
 ![ROS 2 Jazzy](https://img.shields.io/badge/ROS_2-Jazzy-22314E?logo=ros&logoColor=white) ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white) ![Doosan M0609](https://img.shields.io/badge/Doosan-M0609-B82E2E) ![OnRobot RG2](https://img.shields.io/badge/OnRobot-RG2-1F7A72)
 
-[문서 사이트](https://rokey-10-d-3.github.io/hanseokbot/docs/) · [실행](#실행) · [설치](docs/SETUP.md) · [진행 상황](docs/STATUS.md) · [트러블슈팅](docs/TROUBLESHOOTING_INDEX.md) · [개발 규칙](docs/CONTRIBUTING.md)
+[실행](#실행) · [설치](docs/SETUP.md) · [아키텍처](docs/ARCHITECTURE.html) · [성능 기록](docs/PERF_LOG.md) · [트러블슈팅](docs/TROUBLESHOOTING_INDEX.md) · [개발 규칙](docs/CONTRIBUTING.md)
 
 <img src="docs/img/real_writing.jpg" width="620" alt="로봇이 종이에 붓펜으로 쓴 '사랑해 대한민국'">
 
 *로봇이 A5 종이에 쓴 글씨 (2026-12-14 실기)*
 
 </div>
+
+| 붓펜 집기 | 쓴 결과 |
+|:---:|:---:|
+| <img src="docs/img/demo_pick_1219.jpg" width="380" alt="그리퍼가 거치대에서 붓펜을 집는 장면"> | <img src="docs/img/demo_writing_1219.jpg" width="380" alt="로봇이 쓴 궁서체 '한석봇'"> |
+| 거치대에서 붓펜을 기울여 깊게 집음 | 최종 설정으로 쓴 '한석봇' |
+
+*2026-12-19 시연 영상에서 뽑은 장면*
 
 ## 화면
 
@@ -50,6 +57,35 @@
 
 ![폰트 글자에 획순을 붙이고 검사해 획 데이터로 저장하는 순서도](docs/2026-12-17/img/flow_F2.png)
 
+## 굵기를 깊이로
+
+글자 데이터에는 점마다 붓 굵기가 들어 있습니다. 로봇은 이 굵기를 "붓을 얼마나 누를지"(깊이)로 바꾸고, 깊이를 다시 손끝 높이(z)로 바꿉니다.
+
+1. **측정표 만들기** (`brush_lut/`): 깊이를 조금씩 바꿔 가며 직선을 긋고(`draw_lines.py`), 위에서 찍은 사진으로 선마다 굵기를 재서(`measure_width.py`) 깊이↔굵기 표를 만듭니다(`plot_lut.py`). 붓펜 종류마다 표가 따로 있습니다(`workspace.json` `pens.<종류>.lut`, 없으면 `robot.yaml` `writing.lut`).
+2. **0점 잡기**: 붓 끝이 종이에 처음 먹을 묻히는 높이를 0점으로 둡니다. `calibrate.py pen --touch`로 붓펜 길이를 재고, `calibrate.py zero`로 짧은 선 사다리를 그어 처음 묻은 줄을 고릅니다. 모든 깊이는 이 0점에서 잽니다.
+3. **글자 굵기 → mm**: 글자의 가장 굵은 획을 붓펜이 낼 수 있는 가장 굵은 선(`depth_max`에서의 굵기)에 맞추는 비율로 바꿉니다.
+4. **mm → 깊이**: 측정표를 거꾸로 읽고 사이값은 직선 보간한 뒤 `depth_min`~`depth_max`로 자릅니다.
+5. **획 다듬기** (순서대로): 점 간격 고르게 → 세로획 끝은 움직이면서 천천히 들기(현침) → 계속 도는 곡선(ㅇ)은 덜 누르기(`curve_k`) → 시작점에서 내리꽂지 않고 획 안에서 점점 누르기(`start_slope`).
+6. **깊이 → z**: 손끝 z = 종이 평면 높이 − (0점 + 깊이) + 붓펜 길이. 누름 한계를 넘는 점이 있으면 움직이기 전에 거부합니다.
+7. **움직이기**: 획마다 공중에서 비스듬히 들어가 멈추지 않고 쓰고 빠져나오며, 켜 두면 여러 획을 공중 길로 이어 씁니다(`text_join`).
+
+**가장 가는 선에 하한을 두는 이유:** 붓펜을 집을 때마다 0점이 조금씩 달라집니다(`docs/2026-12-15/TROUBLESHOOTING.md` ③). 아주 가는 선은 이 오차에 끊기기 쉬워서, 가장 가는 선을 살리기보다 늘 먹이 확실히 묻는 안정성을 택했습니다(`depth_min`, 초상화는 `portrait_depth_min`·`portrait_min_mm`, 끊김 사례는 `docs/2026-12-16/TROUBLESHOOTING.md` ⑦).
+
+## 결과 요약
+
+숫자마다 어떻게 얻었는지 표시했습니다. **계산** = 오프라인 채점·계산, **가상** = 두산 에뮬레이터, **실기** = 실제 로봇. 전체 이력은 [PERF_LOG](docs/PERF_LOG.md).
+
+| 항목 | 결과 | 근거 |
+|---|---|---|
+| 쓸 수 있는 한글 | 772자, 획순 오류 0자 (처음 Tegaki 기본값 650자 중 432자 오류) | 계산 — 채택안 smooth_v18 |
+| 표준 획순 일치 | 653/653자 | 계산 — hangul-writer 대조 |
+| 폰트와 겹침 IoU 평균 | 0.987 | 계산 — 772자 기준 |
+| 종이 평면 잔차 | 0.053 mm (최대 0.061) | 실기 측정 — `workspace.json` `plane` |
+| 붓펜 꽂기 | 21회 중 19회 성공 (12/16~17 기록) | 실기 — 힘 판정 자동 기록 |
+| 초상화 공중 이동 | 2,009 → 369 mm | 계산 — 60획 예시 |
+| 초상화 92획 시간 | 258.5 → 201.6초 (멈춤 없이 잇기) | 가상 |
+| 자동 테스트 | glyph_data·hmi·ros2_ws/tools·portrait·brush_lut 587개 통과 (hmi 30개는 node 없어 건너뜀) | 가짜 로봇, 2026-12-20 main |
+
 ## 실행
 
 처음 쓰는 PC라면 [설치와 실행 전 점검](docs/SETUP.md)을 먼저 합니다.
@@ -68,7 +104,7 @@ ROS 2 패키지로도 실행할 수 있습니다: `cd ros2_ws && colcon build --
 
 켜지는 것(순서대로):
 1. 두산 드라이버 + RG2 (`m0609_rg2_bringup`, real·virtual만). 꺼지면 전체 종료
-2. 웹 서버 `hmi/server.py` (:8000) — 화면 + 로봇 게이트웨이(`hmi/ros_gateway.py`, rclpy 노드 `hmi_gateway`). 죽으면 2초 뒤 다시. 12/18부터 rosbridge·rosapi는 띄우지 않음
+2. 웹 서버 `hmi/server.py` (:8000) — 화면 + 로봇 게이트웨이(`hmi/ros_gateway.py`, rclpy 노드 `hmi_gateway`). 죽으면 2초 뒤 다시
 3. 로봇 노드 `hanseokbot_node` — real·virtual은 드라이버가 **실제로 답하고 로봇이 대기 상태인 것을 확인한 뒤**(`driver_probe.py`, 최대 `driver_timeout:=`초), fake는 바로(가짜 로봇). 죽어도 다시 안 띄움
 4. 키오스크(전체 화면) 브라우저: mode real은 기본으로 켬, fake·virtual은 `kiosk:=true`일 때만. 기본 chromium(`browser:=`), 없으면 경고만 내고 건너뜀
 
@@ -78,6 +114,7 @@ ROS 2 패키지로도 실행할 수 있습니다: `cd ros2_ws && colcon build --
 
 ## 구성
 - 로봇: 두산 M0609, OnRobot RG2 그리퍼, 카트리지식 붓펜 (거치대에서 그리퍼가 기울여 깊게 잡아 씀, 쓸 때마다 뽑고 꽂음)
+- 붓펜 종류: 굵은(`thick`, 기본)·얇은(`thin`). 종류마다 길이·0점·측정표를 `ros2_ws/config/workspace.json` `pens.<종류>`에 따로 둠. 바꾸기: `calibrate.py pen --use thin` 또는 PyQt 관리자 설정 탭(노드를 다시 켜야 적용)
 - 소프트웨어: ROS 2 (doosan-robot2 / dsr_control2), Python, Tegaki(폰트 → 획 데이터)
 
 ## 저장소 구조
@@ -93,15 +130,15 @@ docs/         설치(SETUP), 개발 규칙(CONTRIBUTING), 아키텍처, 순서�
 ```
 각 폴더의 README에 무엇을 넣는지 적어 두었습니다. 로봇 브링업 단축 명령(`sod`, `sodvir`, `sodreal`)은 [ros2_ws/README.md](ros2_ws/README.md#실행-단축-명령-sod--sodvir--sodreal). 세부 구조는 작업하면서 그 폴더 안에서 정합니다.
 
-**[진행 상황과 다음 작업](docs/STATUS.md)** · **[프로젝트 허브](docs/index.html)** · **[문서 모음](docs/LIBRARY.html)**
+**[문서 목록](docs/README.md)** · **[성능 기록](docs/PERF_LOG.md)**
 
-## 역할 분담 (2026-12-11 정함)
+## 역할 분담
 | 역할 | 담당 | 구역 | 주요 일 |
 |---|---|---|---|
 | A. 글자 데이터 | 정제경 | `glyph_data/` | 시연 글자 확정([상태](glyph_data/docs/DEMO_GLYPHS.md)), 채택 glyphData(= glyph_db, `glyph_data/data/adopted.json`) 관리 |
 | B. 보정·측정 | 정성윤 | `brush_lut/`, `ros2_ws`(보정) | 작업 영역·붓 끝 0점·TCP 측정, 깊이↔굵기 측정표 |
 | C. 로봇 실행 | 박수형 | `ros2_ws/` | 인터페이스, 궤적 생성, FSM·재개, 예외 4종 |
-| D. HMI·발표 | 손병현 | `hmi/`, `docs/` | 관람객 웹앱·PyQt 관리자 앱, 로봇 게이트웨이 연결(12/18 전 rosbridge), 발표 자료 |
+| D. HMI·발표 | 손병현 | `hmi/`, `docs/` | 관람객 웹앱·PyQt 관리자 앱, 로봇 게이트웨이 연결, 발표 자료 |
 
 주고받는 것: A→C 채택 glyphData(= glyph_db), B→C `workspace.json`·LUT, C↔D 로봇 상태·주문(12/18부터 `hmi/server.py` 게이트웨이가 rclpy로 토픽·관리자 서비스·작업 Action을 주고받음).
 
@@ -111,8 +148,16 @@ docs/         설치(SETUP), 개발 규칙(CONTRIBUTING), 아키텍처, 순서�
 - **기술명:** 붓 특성 모델링 및 3차원 궤적 생성 기반 한글 서예 로봇 시스템
 - **영문명:** *Robotic Hangul Calligraphy System Based on Brush Modeling and 3D Trajectory Planning*
 
-사용자가 입력한 한글 문구를 **조선궁서체 모양 그대로, 올바른 획순으로, 굵기가 변하는 붓펜 글씨로** 종이에 쓰는 협동로봇 시스템입니다.
-DOOSAN ROKEY 협동로봇 프로젝트(1주, 팀 D-3)의 결과물입니다.
+사용자가 입력한 한글 문구를 **궁서체 모양 그대로, 올바른 획순으로, 굵기가 변하는 붓펜 글씨로** 종이에 쓰는 협동로봇 시스템입니다.
+DOOSAN ROKEY 협동로봇 프로젝트(2026-12-09 주제 구상, 12-11 확정, 12-21 발표, 팀 D-3)의 결과물입니다.
+
+## 알려진 한계
+
+- 서예가의 붓놀림(붓 비틀기·속도 리듬)은 재현하지 않습니다. 붓펜은 한 자세로 잡고 누름 깊이만 바꿉니다.
+- 최종 설정(글씨 10 mm/s + 멈춤 없이 잇기)으로 쓴 깊이 오차 실기 기록은 없습니다. 깊이 오차 +0.02 mm는 6 mm/s 기록입니다.
+- 얇은 붓펜 측정표(2026-12-18)와 힘 한계 1.2 N은 임시·시험 값입니다([PERF_LOG](docs/PERF_LOG.md)).
+- 관리자 비밀번호는 화면(브라우저) 쪽에서만 확인합니다. 전시용 한 대 PC를 전제로 합니다.
+- 초상화는 사진·조명에 따라 결과 차이가 크고, 닮음을 재는 평가는 없습니다.
 
 ## 알려진 한계
 - 관리자 비밀번호(기본 `admin`)는 **브라우저 화면 안에서만** 비교합니다(`hmi/static/js/config.js` `ADMIN_PASSWORD`, 운영 PC는 `config.local.js`로 바꿈). 서버 API에는 인증이 없어 보안 장치가 아니라 관람객 오조작 방지용입니다. 그래서 `hmi/server.py`는 기본으로 이 PC(127.0.0.1)에서만 열고, 휴대폰 사진 올리기용 업로드 앱(`/p/<키>`)만 같은 와이파이에 엽니다.
