@@ -151,6 +151,10 @@ button { font-family: inherit; font-size: inherit; color: inherit; cursor: point
 .lock-todo { background: #f1e7d4; border-radius: 10px; padding: 12px 16px; font-size: 19px; line-height: 1.5; text-align: left; word-break: keep-all; }
 .lock-todo:empty { display: none; }
 .lock-log { color: var(--faint); font-size: 15px; overflow-wrap: anywhere; }
+.retry-card { border-top: 10px solid var(--teal); }
+.retry-text { font-size: 30px; font-weight: 700; margin-top: 8px; word-break: keep-all; }
+.retry-btns { display: flex; gap: 14px; margin-top: 8px; }
+.retry-btns .btn:disabled { opacity: .5; }
 .shake { animation: shake .35s; }
 @keyframes shake { 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
 

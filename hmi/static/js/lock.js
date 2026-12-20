@@ -139,7 +139,7 @@ HS.lock = (function () {
     console.warn('[lock] 관리자(PyQt)가 잠금을 풀었음');
     refreshOverlay();
     if (HS.app.mode() === 'user') {
-      HS.app.go('home');
+      HS.app.land();                       // 쓰던 작업이 끊겼으면 다시 붙거나 '다시 하기 / 처음으로' (app.js)
       HS.ui.toast('점검이 끝났어요 · Ready again');
     }
   }
@@ -191,7 +191,7 @@ HS.lock = (function () {
     return true;
   }
 
-  /** 다시 연결된 뒤 app.js가 부름: 자동으로 풀 수 있는 잠금이면 풀고 첫 화면으로. */
+  /** 다시 연결된 뒤 app.js가 부름: 자동으로 풀 수 있는 잠금이면 풀고 첫 화면으로 (app.js land). */
   let releasing = false;
   async function autoRelease() {
     if (releasing || !autoReleasable() || HS.app.mode() !== 'user') return;
@@ -200,7 +200,7 @@ HS.lock = (function () {
       await syncToServer();                  // 서버가 꺼져 있던 동안 생긴 잠금도 오류 기록에 남긴 뒤 푼다
       if (!state.synced || !autoReleasable() || !(await release())) return;
       console.info('[lock] 다시 연결되어 자동으로 풀림');
-      HS.app.go('home');
+      HS.app.land();
       HS.ui.toast('로봇과 다시 연결됐어요 · Reconnected');
     } finally { releasing = false; }
   }

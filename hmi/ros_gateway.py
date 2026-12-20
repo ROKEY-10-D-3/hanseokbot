@@ -153,7 +153,7 @@ class Gateway:
 
     def sim_key(self, key):
         """--robot sim 고장 흉내 (예전 mock_rosbridge 키). p 낙하 · e 보호정지 · c 통신 끊김 · n 펜 없음 · g 집기 실패 ·
-        r 거절 · x 비상정지 켜기/끄기 · h 1초 상태 멈춤/재개 · s 상태 로그. sim이 아니거나 모르는 키면 False"""
+        r 거절 · x 비상정지 켜기/끄기 · h 1초 상태 멈춤/재개 · o 관리자 홈 이동(오류 풀기) · s 상태 로그. sim이 아니거나 모르는 키면 False"""
         return isinstance(self._impl, _SimLink) and self._impl.key(key)
 
     def job_failed(self, message):
@@ -325,6 +325,9 @@ class _SimLink:
         import hanseokbot_node as N
         if key == "h":
             self.silent = not self.silent
+            return True
+        if key == "o":                     # 관리자 '홈 이동' 흉내: 오류를 풀고 대기로 (PyQt sim 창은 이 FSM과 따로라서, 12/19)
+            self.fsm.submit_admin(None, "home")
             return True
         return N.sim_command(self.fsm, self.io, key, log=self.gw.log)
 
