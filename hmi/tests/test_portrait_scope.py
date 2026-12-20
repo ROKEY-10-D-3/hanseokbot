@@ -86,7 +86,7 @@ def test_scope_names_match_converter_and_screen():
     html = (root / "hmi/static/index.html").read_text(encoding="utf-8")
     src = (root / "portrait/xdog_portrait.py").read_text(encoding="utf-8")
     assert tuple(re.findall(r'data-scope="(\w+)"', html)) == PA.portrait.SCOPES
-    assert all(f"'{s}'" in src for s in PA.portrait.SCOPES)
+    assert all(f"'{s}'" in src for s in PA.portrait.SCOPES if s not in PA.portrait.PRECISION)
 
 
 def test_scope_change_clears_old_error_and_waits_for_conversion():
@@ -134,3 +134,67 @@ def test_live_busy_is_not_no_face(monkeypatch):
     assert e.value.status_code == 409
     monkeypatch.setattr(PA.portrait, "live", lambda *a: None)
     assert asyncio.run(PA.live_preview(Req())).status_code == 204
+
+
+@pytest.mark.parametrize("scope,mirror", [("lineart", False), ("detail", True)])
+def test_precision_camera_and_phone(seen, scope, mirror):
+    token = PA.create_session(PA.SessionIn(name="", scope=scope))["token"]
+    asyncio.run(PA.kiosk_photo(token, Req()))
+    PA._sessions[token]["state"] = "waiting"
+    asyncio.run(PA.mobile_photo(PA.upload_key(), Req()))
+    PA.close_session(token)
+    assert seen == [dict(scope=scope, shown=False, mirror=mirror), dict(scope=scope)]
+
+
+def test_lineart_uses_planner_preview_even_in_thin_mode(monkeypatch):
+    p = PA.portrait
+    if not p.available()[0]:
+        pytest.skip("portrait dependencies not installed")
+    import cv2
+    import numpy as np
+    image = np.zeros((250, 500, 4), np.uint8)
+    image[80:82, 40:240, 3] = 255
+    data = cv2.imencode(".png", image)[1].tobytes()
+    monkeypatch.setattr(p, "_draw_opts", lambda: (.3, 16., None, True))
+    assert p.live(data, "lineart")
+    job = p.convert(data, "", scope="lineart", shown=True)
+    assert "thin" not in job
+    assert len(job["portrait"]["strokes"]) == 1
+    assert job["preview"] == p._robot_writer().portrait_preview(job)
+    assert p.rename(job, "가")["stats"]["precision"] == "lineart"
+    monkeypatch.setattr(p, "robot_preview", lambda job: None)
+    with pytest.raises(p.PortraitError):
+        p.convert(data, "", scope="lineart")
+
+
+def test_sheet_file_download_and_orientation(tmp_path, monkeypatch):
+    if not PA.portrait.available()[0]:
+        pytest.skip("portrait dependencies not installed")
+    import cv2
+    import numpy as np
+    from urllib.parse import quote
+    monkeypatch.setattr(PA, "JOB_DIR", tmp_path / "jobs")
+    image = np.full((600, 500), 255, np.uint8)
+    cv2.line(image, (50, 40), (180, 540), 0, 4)
+
+    class File:
+        headers = {"x-art-name": quote("사진.png")}
+
+        async def body(self):
+            return cv2.imencode(".png", image)[1].tobytes()
+
+    t = PA.create_session(PA.SessionIn(name="", scope="sheet"))["token"]
+    d = asyncio.run(PA.kiosk_photo(t, File()))
+    assert d["state"] == "ready", d.get("error")
+    assert d["source"] == "file" and d["preview_name"] == "사진_예상.png"
+    assert d["job"]["stats"]["rotation"] == 90
+    response = PA.download_preview(t)
+    png = cv2.imdecode(np.frombuffer(response.body, np.uint8), 0)
+    assert png.shape[0] > png.shape[1]
+    assert quote("사진_예상.png") in response.headers["content-disposition"]
+    assert not PA.JOB_DIR.exists()
+    with pytest.raises(PA.HTTPException):
+        PA.set_name(t, PA.NameIn(name="가"))
+    PA.close_session(t)
+    with pytest.raises(PA.HTTPException):
+        PA.download_preview(t)

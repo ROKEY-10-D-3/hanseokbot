@@ -109,3 +109,53 @@ def test_portrait_points_close_but_long_stroke_not_split():      # 12/16: 점 �
     sts, owner = D.portrait_strokes(w, job([short, long_], []), lambda v: 0.5)
     assert owner == [0, 1] and len(sts[0]) >= 8 and len(sts[1]) <= D.MAX_PTS
     assert min(math.dist(a[:2], b[:2]) for s in sts for a, b in zip(s, s[1:])) >= 1.0
+
+
+@pytest.mark.parametrize('join,smooth', [(True, True), (False, True), (False, False)])
+def test_cli_continuity_and_marks(join, smooth):
+    from types import SimpleNamespace
+    paths = list(range(5))
+    drawing = D.F.Plan('가', [('#1', paths[:2]), ('#2', paths[2:3]), ('가', paths[3:])],
+                       marks=[1, 2, 3], kind='portrait')
+    calls, progress = [], []
+
+    class IO:
+        writer = SimpleNamespace(PORTRAIT_JOIN=join, PORTRAIT_SMOOTH=smooth)
+
+        def join_for(self, kind):
+            assert kind == 'portrait'
+            return join
+
+        def smooth_for(self, kind):
+            assert kind == 'portrait'
+            return smooth
+
+        def write_joined(self, remaining, check, done, previous):
+            if remaining[0] != 0:
+                return 0, previous
+            assert previous is None
+            done()
+            done()
+            return 2, 'last'
+
+        def write_stroke(self, stroke, check, previous=None, lift=True):
+            calls.append((stroke, previous, lift))
+
+    D.execute(IO(), drawing, lambda: None, progress.append)
+    assert progress == [1, 2, 3]
+    if join:
+        assert calls == [(2, 'last', False), (3, 2, False), (4, 3, True)]
+    elif smooth:
+        assert calls == [(i, i-1 if i else None, i == 4) for i in paths]
+    else:
+        assert calls == [(i, None, True) for i in paths]
+
+
+def test_cli_plan_never_opens_robot(monkeypatch, tmp_path, capsys):
+    import json
+    path = tmp_path / 'job.json'
+    path.write_text(json.dumps(job(cells=[])))
+    monkeypatch.setattr(D, 'run_cli', lambda *a: pytest.fail("opened robot"))
+    monkeypatch.setattr(sys, 'argv', ['draw_portrait.py', str(path), '--plan', '--hover-mm', '30'])
+    D.main()
+    assert '획 잇기' in capsys.readouterr().out

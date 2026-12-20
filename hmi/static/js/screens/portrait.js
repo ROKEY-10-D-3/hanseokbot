@@ -159,19 +159,31 @@ HS.screens.portrait = (function () {
 
   /* ── 범위 ── */
   function renderScope() {
-    const pic = scope === 'picture';
-    $$('#ptScope button').forEach((b) => {
+    const pic = ['picture', 'lineart', 'sheet'].includes(scope);
+    $('#ptName').disabled = $('#ptNameKo').disabled = ['sheet','group'].includes(scope);
+    $$('#ptScope [data-scope]').forEach((b) => {
       b.classList.toggle('on', b.dataset.scope === scope);
       b.setAttribute('aria-pressed', b.dataset.scope === scope);
     });
     $('#ptLive').classList.toggle('pt-flat', pic);
-    $('#ptShootHint').textContent = pic
+    $('#ptLive').style.objectFit = 'contain';
+    $('#ptShootHint').textContent = ['sheet','group'].includes(scope)
+      ? '글 없이 최대 크기 · 촬영 후 자동 배치 · Full sheet without text'
+      : scope === 'lineart'
+      ? '흰 배경의 검은 선화를 휴대폰에서 원본으로 보내 주세요 · Upload black lines on white'
+      : scope === 'detail'
+      ? '한 사람의 얼굴을 크게 담아 주세요. 촬영 후 눈과 입을 정리해요 · One face, refined after capture'
+      : pic
       ? '캐릭터 그림을 카메라 앞에 들어 주세요. 검은 선이 또렷할수록 좋아요 · Hold up a picture with clear dark lines'
       : '화면 위 카메라를 보고 정면으로 앉아 주세요 · Look at the camera above the screen';
   }
 
   async function pickScope(v) {
     if (v === scope || shooting || !session || !$('#ptBusy').hidden) return;      // 사진을 바꾸는 중이면 그대로
+    if (['sheet','group'].includes(v) && $('#ptName').value.trim()) {
+      msg('종이 가득 그리려면 글을 먼저 비워 주세요 · Clear the text first', true);
+      return;
+    }
     const old = scope;
     const use = (s) => { scope = s; renderScope(); if (live) live.setScope(s); };
     use(v);
@@ -214,11 +226,15 @@ HS.screens.portrait = (function () {
 
   function msg(t, err) { const m = $('#ptPhotoMsg'); m.textContent = t; m.classList.toggle('err', !!err); }
   function busy(on) { $('#ptBusy').hidden = !on; }
-  function renderShoot() { $('#ptShoot').disabled = !(stream && session && ready.ok && goodName !== null && !shooting); }
+  function renderShoot() {
+    const readyForFile = session && ready.ok && goodName !== null && !shooting;
+    $('#ptFile').disabled = !readyForFile;
+    $('#ptShoot').disabled = !stream || !readyForFile;
+  }
 
   /** 종이 위 안내: 첫 그림 전 로딩 / 얼굴·그림이 안 보임 / 카메라 없음. st = 'ok'면 숨김 */
   function renderLoad(st) {
-    const pic = scope === 'picture';
+    const pic = ['picture', 'lineart', 'sheet'].includes(scope);
     $('#ptLoad').hidden = st === 'ok';
     $('#ptLoad').classList.toggle('wait', st !== 'loading');
     $('#ptLoadMsg').innerHTML = {
@@ -264,13 +280,14 @@ HS.screens.portrait = (function () {
   }
 
   /** 누른 순간 종이에 떠 있던 그림 그대로 (카운트다운 없음, 12/16). 떠 있는 그림이 없으면 지금 영상을 찍어 보냄 */
-  async function shoot() {
-    if ($('#ptShoot').disabled || shooting) return;
+  async function shoot(file = null) {
+    if ($(file ? '#ptFile' : '#ptShoot').disabled || shooting || !inside || step !== 'photo') return;
+    const current = session;
     shooting = true;
     renderShoot();
     const cam = live;
-    let blob = cam ? cam.freeze() : null;
-    const shown = !!blob;
+    let blob = file || (cam ? cam.freeze() : null);
+    let shown = !file && !!blob;
     try {
       if (!blob) {
         const v = $('#ptVideo');
@@ -279,9 +296,16 @@ HS.screens.portrait = (function () {
         cv.getContext('2d').drawImage(v, 0, 0);
         blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.92));
       }
+      if ($('#ptCrop').checked) {
+        blob = await selectArtRegion(blob);
+        if (!blob) return;
+        shown = false;
+      }
+      if (!inside || session !== current) return;
       busy(true);
       await syncName();
-      await handleState(await HS.api.portraitPhoto(session.token, blob, shown, scope));
+      const result = await HS.api.portraitPhoto(current.token, blob, shown, scope, file?.name || '');
+      if (session === current) await handleState(result);
     } catch (e) {
       msg(`사진을 보내지 못했어요 · Upload failed (${e.message})`, true);
     } finally {
@@ -320,6 +344,10 @@ HS.screens.portrait = (function () {
     const renamed = await syncName();                      // 휴대폰 사진이 오는 사이 글을 바꿨으면 새 배치로
     if (step !== 'photo' || !inside) return;
     job = (renamed && renamed.job) || d.job;
+    const link = $('#ptDownload');
+    link.hidden = !job.preview;
+    link.href = HS.api.portraitPreviewUrl(session.token);
+    link.download = d.preview_name || '한석봇_예상.png';
     show('preview');
     HS.app.resetIdle();
   }
@@ -332,6 +360,9 @@ HS.screens.portrait = (function () {
     const s = job.stats || {};
     const min = s.est_time_s ? Math.max(1, Math.round(s.est_time_s / 60)) : null;
     $('#ptStats').textContent = `획 ${s.strokes ?? job.portrait.strokes.length}개` + (job.name.cells.length ? ` + 글 ${job.name.cells.length}글자` : '')
+      + (s.faces ? ' · 얼굴 ' + s.faces + '명' : '')
+      + (s.ink_mm ? ' · ' + (s.rotation ? '세로' : '가로') + ' ' + s.ink_mm.map(Math.round).join('×') + ' mm' : '')
+      + (s.precision ? ' · 붓펜 측정표 기준 예상도' : '')
       + (min ? ` · 약 ${min}분 (추정) · about ${min} min` : '');
   }
 
@@ -353,13 +384,14 @@ HS.screens.portrait = (function () {
     });
     $$('#scr-portrait .pt-pane').forEach((p) => { p.hidden = p.dataset.pane !== s; });
     busy(false);
-    $('#ptBelow').textContent = s === 'photo' ? '사진은 저장하지 않아요. 그리기를 누르면 그림 선과 이름만 PC에 남아요 · Your photo is not stored; only the drawn lines and name are kept' : '';
+    $('#ptBelow').textContent = s === 'photo' ? '원본은 저장하지 않아요 · Original photos are not stored' : 'PNG를 저장하면 이 기기에 남아요 · Downloads stay on this device';
     if (s === 'preview') showPreview();
   }
 
   /** 글·사진 페이지를 연다 (처음, 다시 찍기). 글·범위는 그대로 둔다 */
   async function openPhoto() {
     job = null;
+    $('#ptDownload').removeAttribute('href');
     msg('');
     show('photo');
     renderScope();
@@ -387,15 +419,21 @@ HS.screens.portrait = (function () {
       if (!P().ENABLED) { card.hidden = true; } else { card.parentElement.classList.add('four'); }
       $('#ptName').addEventListener('input', onNameInput);
       $('#ptNameKo').addEventListener('input', renderName);
-      $('#ptShoot').addEventListener('click', shoot);
+      $('#ptShoot').addEventListener('click', () => shoot());
+      $('#ptFile').addEventListener('click', () => $('#ptPick').click());
+      $('#ptPick').addEventListener('change', e => {
+        const file = e.target.files[0];
+        e.target.value = '';
+        if (file) shoot(file);
+      });
       // Enter = 찍기 (12/18 사용자 요청). 사진 단계에서만, 한글 조합 중·누르고 있기·잠금·관리자 가림 중에는 안 함
       document.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter' || e.isComposing || e.repeat || !inside || step !== 'photo') return;
+        if (document.querySelector('dialog[open]') || e.key !== 'Enter' || e.isComposing || e.repeat || !inside || step !== 'photo') return;
         if (HS.lock.isLocked() || HS.app.mode() === 'admin') return;
         e.preventDefault();
         shoot();                                            // 단추가 꺼져 있으면(카메라·이름 확인 전) shoot()이 그냥 돌아감
       });
-      $$('#ptScope button').forEach((b) => b.addEventListener('click', () => pickScope(b.dataset.scope)));
+      $$('#ptScope [data-scope]').forEach((b) => b.addEventListener('click', () => pickScope(b.dataset.scope)));
       $('#ptRetake').addEventListener('click', openPhoto);
       $('#ptDraw').addEventListener('click', draw);
     },
@@ -403,6 +441,7 @@ HS.screens.portrait = (function () {
       inside = true;
       $('#ptName').value = '';
       $('#ptNameKo').value = '';
+      $('#ptCrop').checked = false;
       scope = 'face';
       session = null;
       HS.paper.renderPortrait($('#ptPaper'), null);
@@ -412,6 +451,6 @@ HS.screens.portrait = (function () {
       renderName();
       await openPhoto();
     },
-    leave() { inside = false; stopCamera(); stopPoll(); shooting = false; if (step !== 'preview' || !HS.writing.busy()) closeSession(); },
+    leave() { document.getElementById('artRegion')?.close(); inside = false; stopCamera(); stopPoll(); shooting = false; if (step !== 'preview' || !HS.writing.busy()) closeSession(); },
   };
 })();

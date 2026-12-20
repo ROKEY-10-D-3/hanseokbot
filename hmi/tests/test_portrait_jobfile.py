@@ -62,6 +62,7 @@ def test_webcam_photo_keeps_shown_frame_and_mirror(monkeypatch):      # 12/16: �
 
 def test_thin_lines_stay_on_the_confirm_screen(monkeypatch):      # 12/17: 「붓보다 가는 선도 그리기」
     import portrait as P
+    P._draw_opts()  # options_lib 경로 등록
     import options_lib as O
     base = O.load_options()
     monkeypatch.setattr(O, "load_options", lambda *a, **k: {**base, "portrait_thin": True, "portrait_min_mm": .7})

@@ -55,7 +55,7 @@ HS.brushLive = (function () {
         // 그림 = 초상화 칸 전체 (정사각, portrait.py _paper)
         const n = canvas.width = canvas.height = Math.max(bmp.width, bmp.height);
         ctx.drawImage(bmp, (n - bmp.width) / 2, (n - bmp.height) / 2);
-        inkOnly(ctx, n);
+        if (asked !== 'group') inkOnly(ctx, n);
         shown = shot; shownAt = performance.now();
         set('ok');
       }
