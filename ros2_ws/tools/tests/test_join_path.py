@@ -309,3 +309,28 @@ def test_portrait_cli_uses_node_join_and_reports_progress(io, monkeypatch):
     assert sum(c[0] == 'amovesx' for c in io.sim.calls) == 1
     assert io.sim.calls[-3:] == [('lift',), ('home',), ('closed',)]
     assert io.sim.target == 100
+
+
+def test_join_force_log_records_air_and_paper(io, monkeypatch, tmp_path):
+    """E5 한계 재검증(12/20): 이어 쓰기 중 힘을 기록. 감시와 같은 값, 종이 근처·공중을 나눠 요약. 동작은 그대로."""
+    import write_text_tilt as WT
+    io.r.fz = staticmethod(lambda p: 0.8 if p[2] < 0.05 else 0.3)       # 종이에서 +0.8, 공중 +0.3 (기준 0)
+    io.force_log = []
+    n, _ = io.write_joined(FOUR, ok, ok)
+    rows = io.force_log
+    assert n == 4 and rows and len(rows[0]) == len(WT.JOIN_FORCE_COLS)
+    s = WT.summarize_join_force(rows)
+    assert s['종이 근처']['max'] == pytest.approx(0.8) and s['공중']['max'] <= 0.8
+    assert {r[4] for r in rows} == {0, 1}
+    monkeypatch.setattr(WT, 'ROOT', tmp_path)
+    from types import SimpleNamespace
+    WT.save_join_force(SimpleNamespace(text='가', speed=10.0, hover_mm=0.0, force_guard=False, force_limit=1.2,
+                                       force_hold=0.1), rows)
+    out = list((tmp_path / 'ros2_ws/logs').glob('write_join_*_force.csv'))
+    assert len(out) == 1 and out[0].read_text(encoding='utf-8').count('\n') == len(rows) + 5
+
+
+def test_join_force_log_off_by_default_changes_nothing(io):
+    assert io.force_log is None
+    io.write_joined(FOUR, ok, ok)
+    assert io.force_log is None
