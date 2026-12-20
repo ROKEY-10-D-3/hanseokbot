@@ -1,8 +1,8 @@
 {
  "note": "글씨 기본 옵션. PyQt 관리자 보정·설정 탭 또는 직접 편집. 명령줄 옵션이 이 값보다 우선. 범위는 ros2_ws/tools/options_lib.py SCHEMA",
- "version": 31,
- "updated": "2026-12-18T20:53:12",
- "changed_by": "PyQt 관리자",
+ "version": 32,
+ "updated": "2026-12-20T14:59:28",
+ "changed_by": "실기용 임시 2.0 N (12/20, 얇은 붓펜 측정 오류로 재측정 전)",
  "write_text": {
   "speed": 10.0,
   "acc": 100.0,
@@ -20,7 +20,7 @@
   "cell_mm": null,
   "warmup": false,
   "warmup_depth": 1.0,
-  "force_limit": 1.2,
+  "force_limit": 2.0,
   "smooth_air": true,
   "text_join": true,
   "text_join_speed": 30.0,
