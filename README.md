@@ -114,7 +114,7 @@ ROS 2 패키지로도 실행할 수 있습니다: `cd ros2_ws && colcon build --
 
 ## 구성
 - 로봇: 두산 M0609, OnRobot RG2 그리퍼, 카트리지식 붓펜 (거치대에서 그리퍼가 기울여 깊게 잡아 씀, 쓸 때마다 뽑고 꽂음)
-- 붓펜 종류: 굵은(`thick`, 기본)·얇은(`thin`). 종류마다 길이·0점·측정표를 `ros2_ws/config/workspace.json` `pens.<종류>`에 따로 둠. 바꾸기: `calibrate.py pen --use thin` 또는 PyQt 관리자 설정 탭(노드를 다시 켜야 적용)
+- 붓펜 종류: 굵은(`thick`)·얇은(`thin`, 현재 선택). 종류마다 길이·0점·측정표를 `ros2_ws/config/workspace.json` `pens.<종류>`에 따로 둠. 바꾸기: `calibrate.py pen --use thick` 또는 PyQt 관리자 설정 탭(노드를 다시 켜야 적용)
 - 소프트웨어: ROS 2 (doosan-robot2 / dsr_control2), Python, Tegaki(폰트 → 획 데이터)
 
 ## 저장소 구조
