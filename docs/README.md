@@ -1,13 +1,16 @@
-# docs — 팀 제출물
+# docs — 설계·기록 문서
 
-Notion 제출용 산출물의 원본을 두는 곳입니다.
-**처음 보는 사람은 [index.html](index.html)(프로젝트 한 장 요약·문서 지도·산출물 현황)부터 엽니다.**
-시스템 아키텍처, 동작 순서도, 하드웨어 구성, 네트워크 구성도, 인터페이스 정의서,
-노드 구조도, 예외·오류 처리 목록, HMI 화면 구성, 발표 자료, 결과 사진.
+프로젝트 개요와 실행은 루트 [README.md](../README.md)에 있습니다. 이 폴더에는 설계 문서와 기록을 둡니다.
 
-하위 프로젝트의 작업 기록은 각 폴더에 둡니다 (예: glyph_data/docs/).
+| 문서 | 내용 |
+|---|---|
+| [SETUP.md](SETUP.md) | 새 PC 설치와 실행 전 점검 |
+| [ARCHITECTURE.html](ARCHITECTURE.html) | 시스템 아키텍처(노드·통신·데이터) |
+| [FSM_DESIGN.md](FSM_DESIGN.md) | 작업 상태 기계와 예외 처리 |
+| [PERF_LOG.md](PERF_LOG.md) | 성능 기록(채택안·후보 비교, 구역별 마지막 '채택' 줄이 현재값) |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | 개발·커밋 규칙 |
+| [TROUBLESHOOTING_INDEX.md](TROUBLESHOOTING_INDEX.md) | 트러블슈팅 주제 색인 (발표용 요약: [PRESENTATION_TROUBLESHOOTING.md](PRESENTATION_TROUBLESHOOTING.md)) |
+| `<날짜>/` | 그날의 트러블슈팅·개발 기록·자료 조사 |
+| `notion/` | Notion 제출본 사본 |
 
-문서 목록은 따로 쌓지 않습니다 (겹치면 어긋나므로).
-- 자주 보는 문서: [index.html](index.html) 「문서 지도」
-- 전체 md·HTML: [LIBRARY.html](LIBRARY.html) (문서 모음, 검색 가능). 문서를 추가·삭제·제목 변경하면 `python3 docs/make_library.py`로 다시 만듭니다.
-- `<날짜>/`: 그날의 트러블슈팅·개발 기록·자료 조사
+글자 데이터 작업 기록은 [glyph_data/docs/](../glyph_data/docs/)에 있습니다.

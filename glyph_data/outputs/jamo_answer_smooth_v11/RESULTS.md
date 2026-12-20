@@ -1,6 +1,6 @@
 # 자모 정답 대조 결과
 
-입력 `/home/jung/ws_cobot_pjt/hangeul/glyph_data/outputs/smooth_v11/glyphData_best_hangul.json` 672자, 정답 `data/jamo/answer_table.json`.
+입력 `~/ws_cobot_pjt/hangeul/glyph_data/outputs/smooth_v11/glyphData_best_hangul.json` 672자, 정답 `data/jamo/answer_table.json`.
 - 모든 자모가 정답과 같은 글자: 635/672 (94%)
 - 검사기 통과 653자 중 모든 자모가 정답과 같은 글자: 632
 - 영역 나누기는 근사라 "다름"에는 영역이 섞인 경우도 들어 있다(그림 확인 필요).

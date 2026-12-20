@@ -27,7 +27,7 @@ if [ -f "$HB_INSTALL" ]; then
 else
   echo "알림: ros2_ws를 colcon build 하지 않음 → 관리자 서비스·Action 없이 토픽만 (cd ros2_ws && colcon build --symlink-install)"
 fi
-# rosbridge가 dsr_msgs2를 알아야 화면 정지 버튼이 된다 (No module named 'dsr_msgs2' 사고, INTEGRATION §2-1)
+# 로봇 노드·PyQt 관리자 앱이 dsr_msgs2를 알아야 정지 서비스를 부른다 (12/18 전 rosbridge 때 No module named 'dsr_msgs2' 사고, INTEGRATION §2-1)
 if ! python3 -c "import dsr_msgs2" 2>/dev/null; then
   if [ "$MODE" = "fake" ]; then
     echo "경고: ws_dsr를 찾을 수 없음 ($WS_DSR) → mode fake는 계속하지만 화면 정지 버튼은 실패함"

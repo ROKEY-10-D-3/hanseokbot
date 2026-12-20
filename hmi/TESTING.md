@@ -11,7 +11,7 @@
 
 12/18부터 화면은 rosbridge가 아니라 `server.py` 안 로봇 게이트웨이(`/ws/robot`)로 로봇과 통신합니다. `tools/mock_rosbridge.py`는 12/18 지웠습니다(대신 A의 `server.py --robot sim`, 고장 흉내는 `POST /api/sim/<키>`).
 
-가상 시험 한 번에: `python3 scripts/virtual_check.py` ([VIRTUAL_TEST](../docs/VIRTUAL_TEST.md))
+가상 시험 한 번에: `python3 scripts/virtual_check.py` (설치는 [SETUP](../docs/SETUP.md))
 
 ---
 

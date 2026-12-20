@@ -6,7 +6,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
 
-OUT = Path('/home/suhyeong/rokey2026_ros2/hanseokbot/docs/2026-12-15/figures')
+OUT = Path(__file__).resolve().parent
 SURF, INK, INK2, GRID = '#fcfcfb', '#0b0b0b', '#52514e', '#e4e3df'
 C1, C2, C3, C4 = '#2a78d6', '#eb6834', '#1baf7a', '#eda100'
 for f in font_manager.findSystemFonts():

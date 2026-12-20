@@ -102,7 +102,7 @@ HS.writing = (function () {
     if (busy) return;                                    // 중복 전송 방지
     if (HS.lock.isLocked()) { HS.lock.refreshOverlay(); return; }
     if (HS.ros.state() !== 'connected') {
-      if (HS.CONFIG.REQUIRE_ROS) HS.lock.lock('network', '전송 시점에 rosbridge 연결 없음');
+      if (HS.CONFIG.REQUIRE_ROS) HS.lock.lock('network', '전송 시점에 로봇 게이트웨이 연결 없음');
       else HS.ui.toast('로봇이 연결되어 있지 않아 보내지 않았습니다 (REQUIRE_ROS=false)', 'warn');
       return;
     }

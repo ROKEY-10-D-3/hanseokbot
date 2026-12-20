@@ -69,4 +69,4 @@
 | ㅟ | 3 | ㅜ + ㅣ (3획) | 조합 | 8/9 (89%) |  |
 | ㅢ | 2 | ㅡ + ㅣ (2획) | 조합 | 2/2 (100%) |  |
 
-대조 입력: `outputs/stroke_order_v2/glyphData_best_hangul.json` (672자), 결과 `/home/jung/ws_cobot_pjt/hangeul/glyph_data/outputs/jamo_answer_v2/RESULTS.md`. 자리별 수치·예시는 그 파일과 뷰어 '정답표'.
+대조 입력: `outputs/stroke_order_v2/glyphData_best_hangul.json` (672자), 결과 `outputs/jamo_answer_v2/RESULTS.md`. 자리별 수치·예시는 그 파일과 뷰어 '정답표'.

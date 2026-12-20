@@ -12,7 +12,7 @@ config/workspace.json    작업 영역 보정값 (calibrate.py가 씀, 손으로
 config/history/          이전 보정값 (자동 보관)
 tools/calibrate.py       작업 영역 보정 스크립트
 tools/workspace_lib.py   종이 좌표 ↔ 로봇 좌표, 작업면 높이, 누름 깊이 계산 (ROS 노드도 이것을 쓴다)
-tools/dsr_robot.py       DSR_ROBOT2 래퍼 (교육 예제와 같은 방식)
+tools/dsr_robot.py       DSR_ROBOT2 래퍼 (교육 예제 rokey/move.py와 같은 방식, 예제는 교육 자료·저장소 밖)
 tools/gripper.py         RG2 open / close(디지털 출력 → 펜던트 그리퍼 프로그램 50·5 mm), mm(OnRobot 드라이버), width. 소유권 이전 없이 PC에서
 tools/pen_station.py     붓펜 거치대에서 집기·꽂기 (pick / place / up / home). 늘 기울여 깊게 잡기 (robot.yaml tilt_grip)
 tools/export_layout.py   글자 크기(robot.yaml writing.cell_mm) → HMI 최대 칸 수 hmi/static/layout.json (25 mm = 6 × 3 = 18칸)
@@ -27,18 +27,18 @@ tools/paper_layout.py    A5 글자 배치 계산 (문구 → 글자별 칸 좌�
 tools/compare_log.py     속도 기록(실제 손끝) ↔ 명령 경로 비교: 명령보다 깊이 눌린 양, 닿을 때 하강 속도, xy 이탈, 획별 깊이 프로필 (로봇 없이)
 tools/score_photo.py     사진 ↔ 조선궁서체 채점(오프라인, 로봇은 카메라 안 씀): 기준 표식(--marks)이나 기준점으로 종이를 펴고 글자마다 위치 어긋남·IoU·넘친 먹·빠진 먹·굵기 비(먹/폰트) + overlay.png
 tools/fsm_core.py        로봇 노드의 두뇌: 주문 처리 상태 기계 (FSM_DESIGN, 순수 파이썬)
-tools/hanseokbot_node.py 로봇 노드 (화면 토픽 ↔ FSM). robot:=sim 가짜 동작 / robot:=real 실제 로봇
+tools/hanseokbot_node.py 로봇 노드 (hmi/server.py 게이트웨이의 토픽·관리자 서비스·작업 Action ↔ FSM). robot:=sim 가짜 동작 / robot:=real 실제 로봇
 tools/hmi_topics.py      화면 ↔ 노드 토픽 이름 (/hanseokbot/…, 정지 서비스 이름)
 tools/ros_api.py         관리자 서비스 /hanseokbot/admin · Action /hanseokbot/write_job · RobotStatus 상태 (interfaces 있을 때만)
 tools/sim_io.py          가짜 로봇 동작 (시간만 흐름)
 tools/path_planner.py    경로 계산 Writer (글자 데이터 + 보정값 + 측정표 → 획 3D 경로, 화면 미리보기·획 시간). 로봇 없이 시험
 tools/real_io.py         실제 로봇 동작 RealIO (fsm_core.RobotIO 구현: 집기·쓰기·꽂기, dsr_robot·pen_station 재사용)
 tools/robot_watch.py     감시 일꾼 Watcher (그리퍼 폭·드라이버 끊김·제어권 토픽 → 깃발)
-tools/robot_io.py        예전 이름: 위 세 파일을 묶어 그대로 내보냄 (2026-12-18 나눔)
+tools/robot_io.py        예전 이름: 위 세 파일을 묶어 그대로 내보냄 (2026-12-18 나눔, write_text_tilt·time_model·hmi/portrait.py·시험이 아직 이 이름으로 가져옴)
 launch/bringup_all.launch.py  드라이버·HMI 서버(게이트웨이 포함)·노드(·키오스크)를 한 번에 (입구: ../scripts/run_hanseokbot.sh)
 ```
 
-## ROS 2 패키지 (2026-12-18, refactor/ros2-package 브랜치)
+## ROS 2 패키지 (2026-12-18)
 
 `ros2_ws/src/`에 패키지 두 개. 코드 본체는 아직 `tools/`에 있고, 패키지는 `ros2 run`·`ros2 launch` 입구다(예전 `python3 ros2_ws/tools/…` 명령도 그대로 됨).
 
@@ -91,7 +91,7 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
 - 죽으면: 드라이버 → 전체 종료 / server.py·키오스크 → 2초 뒤 다시 / 로봇 노드 → **다시 띄우지 않음**(스스로 다시 움직이지 않는 규칙). Ctrl+C 한 번으로 전부 끔. 창을 닫아 버렸거나 '이미 켜져 있습니다'가 나오면 `scripts/stop_hanseokbot.sh`.
 - 쓰기 값은 `write_text.py` CLI 기본값과 같다(`path_planner.Writer`). 쓰기가 끝나면 홈 → 완료 알림 → 붓펜을 거치대에 꽂음(12/15부터 쓸 때마다 뽑고 꽂기, 노드 파라미터라 끄려면 `--ros-args -p place_after_job:=false`, 그러면 예전처럼 쥔 채 홈 대기). 꽂기가 두 번 실패하면 완료는 그대로, 로봇은 ERROR(E7, 화면 잠금).
 - 시험: `python3 -m pytest ros2_ws/tools/tests -q` (FSM·노드 연결·실제 동작 판정·launch 구조, 로봇 없이). 화면까지: `hmi/TESTING.md` A절 (`hmi/server.py --robot sim`, 12/18).
-- 가상 시험 한 번에: `python3 scripts/virtual_check.py` ([VIRTUAL_TEST](../docs/VIRTUAL_TEST.md))
+- 가상 시험 한 번에: `python3 scripts/virtual_check.py`
 
 - 12/15 main(#22~#27) 반영: 노드도 **기울여 깊게 잡기**(robot.yaml `tilt_grip`, 자세 A 90 B 150 C 90, 거치대 잡는 z `grip_z_mm`)로 집고 씀(`path_planner.Writer`가 `workspace_lib.setup_grip`을 write_text와 같이 부름). 여백 25 mm 침범 검사·길들이기 선 쓰기 영역 안도 같음. 관리자 조작은 PyQt 앱(`hmi/admin_qt`)이 `/hanseokbot/admin_cmd`로 보냄(웹 로봇 조작 없음). 붓 초상화 `/hanseokbot/draw_portrait`도 노드가 받음(12/15, 아래)
 - **12/15 세로획 끝처리 D2 → D1 기본**: `write_text_tilt.py --end` 기본이 `needle`(D1 현침: 끝 길이는 `config/options.json` `needle_mm`·명령줄 `--needle-mm`, 짧은 획은 길이의 절반에 걸쳐 깊이를 0까지 줄이며 움직이며 들기). 예전 D2(수로: 끝 깊이 × 0.8 유지 후 끝점 바로 위로 들기)는 `--end hold`. 노드·붓 초상화 이름도 같음. `config/options.json`의 `end`(needle/hold/off)·`needle_mm`·`end_hold`로 바꾸고, PyQt 작업면·설정 탭에서 고를 수 있음(다음 글씨부터)
@@ -116,7 +116,7 @@ python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real     # 실제 
 
 ## 그리퍼 드라이버(pymodbus) (2026-12-15)
 
-OnRobot RG2 드라이버(브링업의 `onrobot` 노드, 폭 토픽 `/onrobot_joint_states`·`/onrobot/sendCommand`)는 Modbus 라이브러리 `pymodbus`가 필요합니다. 없으면 드라이버가 바로 죽고, 붓펜 낙하 감시(E6)와 폭 읽기(`gripper.py mm`·`width`)가 꺼집니다. 12/15 실기 PC에서 **3.6.9**로 확인했습니다(설치 명령은 루트 [README.md](../README.md) 설치 체크리스트).
+OnRobot RG2 드라이버(브링업의 `onrobot` 노드, 폭 토픽 `/onrobot_joint_states`·`/onrobot/sendCommand`)는 Modbus 라이브러리 `pymodbus`가 필요합니다. 없으면 드라이버가 바로 죽고, 붓펜 낙하 감시(E6)와 폭 읽기(`gripper.py mm`·`width`)가 꺼집니다. 12/15 실기 PC에서 **3.6.9**로 확인했습니다(설치 명령은 [docs/SETUP.md](../docs/SETUP.md)).
 
 ```bash
 pip3 install --user --break-system-packages "pymodbus==3.6.9"   # 12/15 실기 PC 확인
@@ -193,7 +193,7 @@ grep -rn "from pymodbus" <ws_dsr>/src 2>/dev/null | head -3      # 드라이버�
 5. **`pose pen_holder`**, **`pose paper_pick`**, **`pose handover`**: 로봇을 그 자세로 옮겨 놓고 Enter.
    모든 pose는 **그리퍼 손끝 TCP `GripperDA_v1`**(robot.yaml `robot.tcp`)로 읽어 저장합니다. 펜던트 숫자를 옮겨 적지 말고
    로봇을 붓펜 잡는 자세에 두고 이 명령으로 읽으세요(2026-12-12: 옮겨 적은 값 z 371.72 → 공중에서 집음, 로봇에서 읽은 값 z 158.37 → 성공).
-6. **붓펜 집기·꽂기** (`tools/pen_station.py`, 팀 실기 패턴 `rokey/block_sort.py`: 이동은 `movel`, 홈만 `movej`, 반환값 ≠ 0이면 멈춤):
+6. **붓펜 집기·꽂기** (`tools/pen_station.py`, 팀 실기 패턴 `rokey/block_sort.py`(교육 자료, 저장소 밖): 이동은 `movel`, 홈만 `movej`, 반환값 ≠ 0이면 멈춤):
    `pen_station.py pick` (홈 → 거치대 위 100 mm → 수직 하강 → 닫기 → 80 mm 들어 올림 → 홈. 기울여 잡기: 자세 90 150 90, 잡는 z 105.87, 12/14 실기 성공),
    `pen_station.py place` (뚜껑 입구 3 mm 위까지 movel → 순응 + 힘 제어 20 N으로 한 번에 밀기 → 잡는 높이 −4~+2 mm 안에서 힘이 12 N 넘게 오르면 바로 바닥(12/14 2차: 바닥에서 붓펜이 손가락 사이로 미끄러져 "멈춤"이 안 옴) → **누른 채 그리퍼를 연 뒤 힘 해제**, 매번 `ros2_ws/logs/place_<시각>.csv`에 z·힘 기록(12/14: 힘부터 풀면 팔이 튀어 올라 붓펜이 뚜껑에서 빠짐, 글씨 쓰며 붓펜이 밀려 −2.07 mm에서 실패 → 아래 허용 4 mm). 뚜껑 깊이 15 mm 실측. 2026-12-13 실기 성공 1회, docs/2026-12-13/TROUBLESHOOTING.md ①), `pen_station.py up --mm 100` (지금 위치에서 위로).
    `--plan`이면 로봇 없이 순서·좌표만 출력. 속도·높이는 robot.yaml `pen_station`.
@@ -240,7 +240,7 @@ A5 여백 20 mm(쓸 수 있는 영역 170×108 mm, 12/15부터 여백 25 mm → 
 | 5 mm | 41 mm | 47 mm | 3 × 2 = 6 |
 
 **2026-12-13 실측과 결정:** 새 붓펜 W = 2.14 mm(깊이 2.6, 굵기가 멈추는 구간은 없었음) → 설계대로면 칸 약 20 mm지만, 20 mm는 붓펜 굵기에 비해 작아 **30 mm 칸 유지**(사용자 판단). 같은 날 기본 칸을 **25 mm**로 바꿈(사용자 결정, 6칸 × 3줄 = 18칸).
-그래서 `write_text.py`는 위치는 칸 배율(칸/1000 mm/단위), 굵기는 따로 **가장 굵은 획 110 단위 = W**(0.0195 mm/단위)로 바꾼 뒤 측정표(`robot.yaml writing.lut`)에서 깊이를 찾습니다.
+그래서 `write_text.py`는 위치는 칸 배율(칸/1000 mm/단위), 굵기는 따로 **가장 굵은 획 110 단위 = W**(0.0195 mm/단위)로 바꾼 뒤 측정표(`workspace.json` `pens.<종류>.lut`, 없으면 `robot.yaml` `writing.lut`)에서 깊이를 찾습니다.
 칸과 같은 배율로 굵기를 쓰면(`--true-width`) 30 mm 칸에서 점의 60%가 최대 깊이에 붙었습니다(12/13 측정, 지금 기본 칸은 25 mm)(ㅇ이 통째로 최대 깊이). `--lut none`은 예전 깊이 직선 비례.
 
 **세로획 끝처리 D2 (12/14 채택 → 12/15부터 기본은 D1 현침, D2는 `--end hold --end-hold 0.8`):** 세로획(아래로 5 mm 이상, 수직 ±22°, 거의 곧은 획: ㅣ·ㅏ·ㅓ·ㅜ 기둥, ㅁ·ㅂ 세로)은 끝 쪽 최대 깊이 × 0.8을 끝까지 유지하고 끝점 바로 위로 듦(D2 수로). 폰트 기둥 끝의 약 5 mm 꼬리를 움직이며 들 때 생기던 갈고리 꼬리를 없앰. ㅅ 삐침·ㄱ 같은 비스듬하거나 꺾인 획은 그대로(적용하면 삐침 끝이 덩어리, 깊이 2.47 mm로 한계 넘음). 시험 도구는 `write_text_vtest.py`(12/18 지움, git 기록에 있음), 근거 `docs/2026-12-14/TROUBLESHOOTING.md` ①.

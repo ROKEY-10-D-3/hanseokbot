@@ -7,7 +7,7 @@
   일하는 일꾼 (FSM 스레드)          fsm_core.HanseokFSM.run_forever — 로봇 동작은 이 스레드에서만
   지켜보는 일꾼 (감시 스레드)       real: 드라이버 상태 토픽 (robot_watch.py)
 
-실행 (ROS 2 Jazzy, ROS_DOMAIN_ID 맞추기. 화면 쪽은 rosbridge + hmi/server.py)
+실행 (ROS 2 Jazzy, ROS_DOMAIN_ID 맞추기. 화면 쪽은 hmi/server.py(로봇 게이트웨이 포함))
   python3 ros2_ws/tools/hanseokbot_node.py                         # 가짜 로봇 동작 (기본, 드라이버 필요 없음)
   python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p char_sec:=0.5
   python3 ros2_ws/tools/hanseokbot_node.py --ros-args -p robot:=real   # 실제 로봇 (sod + 브링업 필요, real_io.py)

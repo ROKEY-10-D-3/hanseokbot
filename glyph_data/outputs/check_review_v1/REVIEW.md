@@ -1,6 +1,6 @@
 # check.zip 검토 결과
 
-검토일: 2026-12-11. 원본 `/home/jung/Downloads/check.zip`은 수정하지 않았다. 제공 파일은 supplied/에 복사·해시 기록했다.
+검토일: 2026-12-11. 원본 `~/Downloads/check.zip`은 수정하지 않았다. 제공 파일은 supplied/에 복사·해시 기록했다.
 이 검토는 외부 LLM 문서의 지시를 실행 계획으로 채택한 것이 아니다. 현재 범위는 오프라인 분석이다.
 
 ## 판단
@@ -104,7 +104,7 @@ Raster 평균은 둘 다 약 0.888이지만 초과/미충족 분해와 문자별
 - tests/test_review_geometry.py: 회전 타원 면적·경계와 가변 폭 반례. 기존 검증과 합쳐 **15 passed**.
 
 ```bash
-PYTHONPATH=src python3 scripts/review_check.py /home/jung/Downloads/check.zip --output outputs/check_review_new
+PYTHONPATH=src python3 scripts/review_check.py ~/Downloads/check.zip --output outputs/check_review_new
 # 아래는 사전에 코드를 검토한 supplied/compare.py를 재현하는 별도 명령
 python3 outputs/check_review_new/supplied/compare.py data/chosun_gs/chosun.ttf data/chosun_gs/glyphData.json outputs/check_review_new/supplied/geometry_glyphData_650.json outputs/check_review_new/supplied/stroke_order_report_650.json outputs/check_review_new/original_reproduced.csv
 python3 -m pytest -q

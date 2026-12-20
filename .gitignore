@@ -20,18 +20,21 @@
 !/glyph_data/outputs/smooth_v9/before_after.png
 !/glyph_data/outputs/smooth_v10/before_after.png
 !/glyph_data/outputs/smooth_v11/before_after.png
-# 획순 비교 페이지 v11→v12 (팀 compare_page_v1 화면 재사용, data.json은 올리지 않음)
-!/glyph_data/outputs/compare_page_v2/index.html
-!/glyph_data/outputs/compare_page_v2/gungseo_compare_v12.html
-# 획순 비교 페이지 v11→v12→v13 (compare_page_v3, data.json은 올리지 않음)
-!/glyph_data/outputs/compare_page_v3/index.html
-!/glyph_data/outputs/compare_page_v3/gungseo_compare_v13.html
-# 획순 비교 페이지 v11→v12→v13→v14 (compare_page_v4, data.json은 올리지 않음)
-!/glyph_data/outputs/compare_page_v4/index.html
-!/glyph_data/outputs/compare_page_v4/gungseo_compare_v14.html
-# 획순 비교 페이지 v13→v14→v15 (compare_page_v5, data.json은 올리지 않음)
-!/glyph_data/outputs/compare_page_v5/index.html
-!/glyph_data/outputs/compare_page_v5/gungseo_compare_v15.html
+# 12/11~12/13 실행 기록(문서가 가리키는 결과 그림·glyphData·도구, 이전부터 추적 중이던 파일)
+!/glyph_data/outputs/compare_page_v1/index.html
+!/glyph_data/outputs/compare_page_v1/gungseo_compare.html
+!/glyph_data/outputs/jamo_v1/survey/*.png
+!/glyph_data/outputs/jamo_v1/survey_hbm/*.png
+!/glyph_data/outputs/jamo_v1/tools/*.py
+!/glyph_data/outputs/smooth_v11/RUN.txt
+!/glyph_data/outputs/smooth_v11/*.json
+!/glyph_data/outputs/stroke_order_v1/RUN.txt
+!/glyph_data/outputs/stroke_order_v1/*.png
+!/glyph_data/outputs/stroke_order_v1/*.json
+!/glyph_data/outputs/stroke_order_v2/RUN.txt
+!/glyph_data/outputs/stroke_order_v2/*.png
+!/glyph_data/outputs/stroke_order_v2/*.json
+!/glyph_data/outputs/stroke_order_v2/tools/*.py
 # 12/14 후보·채택 smooth_v12: 로봇용 glyphData·그림·실행 기록, 중간 단계는 실행 기록만 (glyph_data/outputs/smooth_v12/RESULTS.md)
 !/glyph_data/outputs/smooth_v12/*.json
 !/glyph_data/outputs/smooth_v12/RUN.txt
@@ -91,7 +94,7 @@
 !/glyph_data/outputs/compare_page_v6/gungseo_compare_v16.html
 # 외부에서 받은 당시 계획 문서 사본 (현재 계획과 혼동 방지)
 /glyph_data/outputs/check_review_v1/supplied/*.md
-# ROS 2 빌드 산출물
+# ROS 2 빌드 산출물 (ros2_ws에서 colcon build)
 /ros2_ws/build/
 /ros2_ws/install/
 /ros2_ws/log/
@@ -114,9 +117,10 @@ __pycache__/
 /hmi/portraits/
 # HMI 운영 PC 전용 설정 (관리자 비밀번호 등, hmi/static/js/config.local.example.js 참고)
 /hmi/static/js/config.local.js
-
-# ROS 2 colcon 빌드 결과 (ros2_ws에서 colcon build)
-/ros2_ws/build/
-/ros2_ws/install/
-/ros2_ws/log/
+# scripts/virtual_check.py 가상 점검 결과 (저장소 맨 위 logs/)
 /logs/
+# 편집기·OS 파일
+.vscode/
+.idea/
+.DS_Store
+*.swp
