@@ -8,6 +8,7 @@
       #adminView      관리자 창(PyQt)이 켜진 동안 첫 화면을 가리는 작은 카드
       #pinModal       톱니바퀴 → 관리자 비밀번호 창 (뒤로가기 있음, 30초 자동 닫힘)
       #lockModal      점검 잠금 창 (뒤로가기 없음)
+      #retryModal     잠금으로 끊긴 작업: 다시 하기 / 처음으로 (풀린 뒤 첫 화면 위)
   동작은 js/screens/*.js, 공통 동작은 js/app.js에 있다.
 -->
 <html lang="ko">
@@ -20,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Noto+Sans+KR:wght@400;500;700&family=Nanum+Myeongjo:wght@700&display=swap" rel="stylesheet">
   <!-- ?v=: 서버가 Cache-Control을 보내기 전(12/16)에 저장된 예전 파일을 버리게 하는 번호 -->
-  <link rel="stylesheet" href="css/base.css?v=1217zh">
+  <link rel="stylesheet" href="css/base.css?v=1219rt">
   <link rel="stylesheet" href="css/user.css?v=1217zh">
   <link rel="stylesheet" href="css/admin.css?v=1218lk">
 </head>
@@ -292,6 +293,22 @@
     </div>
   </div>
 
+  <!-- ═══════════════ 끊긴 작업: 다시 하기 / 처음으로 (잠금이 풀려 돌아올 때, app.js land, 12/19) ═══════════════ -->
+  <div id="retryModal" class="modal" hidden>
+    <div class="modal-card retry-card">
+      <div class="modal-title">작품을 다 쓰지 못했어요</div>
+      <div class="sub">The writing was interrupted</div>
+      <div id="retryText" class="retry-text"></div>
+      <div id="retryWhy" class="lock-log"></div>
+      <div class="lock-todo">다시 하기를 누르면 새 종이에 처음부터 다시 써요. 직원이 쓰던 종이를 빼고 새 종이를 놓았는지 확인해 주세요<br>
+        <span class="sub small">Retry starts over on a fresh sheet · Staff: replace the paper first</span></div>
+      <div class="retry-btns">
+        <button id="retryOk" class="btn teal">다시 하기 · Retry</button>
+        <button id="retryHome" class="btn">처음으로 · Home</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ═══════════════ 관리자 비밀번호 창 (톱니바퀴) ═══════════════ -->
   <div id="pinModal" class="modal" hidden>
     <div id="pinCard" class="modal-card pin-card">
@@ -331,7 +348,7 @@
 <script src="vendor/qrcode.js"></script>
 
 <!-- 불러오는 순서가 중요: 설정 → 도우미 → 통신 → 화면 → app(시작) -->
-<script src="js/config.js?v=1218gw"></script>
+<script src="js/config.js?v=1219rt"></script>
 <script src="js/config.local.js"></script>
 <script src="js/ui.js?v=1217zh"></script>
 <script src="js/bilingual.js?v=1217zh"></script>
@@ -343,15 +360,15 @@
 <script src="js/hangul_stories.js?v=1217zh"></script>
 <script src="js/hangul.js?v=1218bw"></script>
 <script src="js/translate.js?v=1217zh"></script>
-<script src="js/lock.js?v=1218ln"></script>
+<script src="js/lock.js?v=1219rt"></script>
 <script src="js/screens/home.js?v=1217zh"></script>
 <script src="js/screens/name.js?v=1217zh"></script>
 <script src="js/screens/word.js?v=1217zh"></script>
 <script src="js/screens/star.js?v=1217zh"></script>
 <script src="js/screens/portrait.js?v=1217zh"></script>
-<script src="js/screens/writing.js?v=1217zh"></script>
+<script src="js/screens/writing.js?v=1219rt"></script>
 <script src="js/screens/done.js?v=1217zh"></script>
 <script src="js/screens/admin.js?v=1218lk"></script>
-<script src="js/app.js?v=1218ln"></script>
+<script src="js/app.js?v=1219rt"></script>
 </body>
 </html>
