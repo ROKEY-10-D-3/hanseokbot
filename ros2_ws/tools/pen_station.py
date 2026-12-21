@@ -792,10 +792,13 @@ def run_series(st, items, g0, ps0, ori, pen, ask=input):
     return done
 
 
-def move_up(cfg, ps, mm):
+def move_up(cfg, ps, mm, plan_only=False):
     """Straight up from the current pose (relative movel, BASE +Z), orientation unchanged."""
     if not 0 < mm <= 300:
         raise SystemExit('--mm 는 0~300')
+    if plan_only:
+        print(f'- 현재 자세 유지, BASE +Z 위로 {mm:g} mm (movel)')
+        return
     st = Station(cfg, cfg['robot']['tcp'], ps['home_speed'])
     try:
         print(f'지금 {st.where()} → 위로 {mm:g} mm')
@@ -889,7 +892,7 @@ def main():
     cfg = yaml.safe_load((CONFIG / 'robot.yaml').read_text())
     ps = cfg['pen_station']
     if a.step == 'up':
-        return move_up(cfg, ps, 100.0 if a.mm is None else a.mm)
+        return move_up(cfg, ps, 100.0 if a.mm is None else a.mm, plan_only=a.plan)
     if a.step == 'home':
         try:                                      # 기울여 잡기면 붓펜 쥔 홈 (robot.home_pen_posj, 12/15)
             cfg['robot']['orientation'] = W.grip(cfg, a.tilt, a.grip_z)['ori']
