@@ -32,7 +32,7 @@ source /opt/ros/jazzy/setup.bash && export ROS_DOMAIN_ID=70
 cd hmi && python3 tools/fake_robot.py                 # 로봇 없이 시험할 때만
 
 # 터미널 3: 이 앱 — 정지 서비스 타입(dsr_msgs2) 때문에 ws_dsr도 source
-source /opt/ros/jazzy/setup.bash && source ~/ws_dsr/install/setup.bash    # 두산 드라이버 워크스페이스 위치에 맞게
+source /opt/ros/jazzy/setup.bash && source ~/ws_cobot_pjt/ws_dsr/install/setup.bash    # 두산 드라이버 워크스페이스 위치에 맞게
 export ROS_DOMAIN_ID=70
 cd hmi && python3 -m admin_qt            # 창
 python3 -m admin_qt --full               # 전체 화면 (웹에서 켜면(--managed) 늘 전체 화면, 닫기는 왼쪽 아래 「나가기」)

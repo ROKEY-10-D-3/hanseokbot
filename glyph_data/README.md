@@ -47,7 +47,7 @@ src/
   gungseo_strokes/      획순 검사기, 레퍼런스 규칙 보정, 후처리, 한글 자모 획 수
 scripts/                실행 진입점 (아래 표)
 tests/                  pytest
-outputs/                실행 결과 (git에는 .md 문서와 점수 요약만)
+outputs/                실행 결과 (git에는 문서·점수, 로봇용 글자 데이터, 일부 스크립트·그림만)
   baseline_v2/          Raster 기준선 진단 650자
   check_review_v1/      Geometry 데이터 독립 재평가
   tegaki_regen_v1/      Tegaki 재생성·출처 재현

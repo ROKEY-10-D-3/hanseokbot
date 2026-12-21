@@ -62,7 +62,7 @@ python3 portrait/compare_ink.py 선화.png portrait/captures/art01 --scope linea
 
 `comparison.png`는 사진 모드에서 기존 얼굴·인물 정밀 순서, 선화 모드에서 원본·캐릭터 그림·원본 선화 순서다. 기존 변환이 실패하면 비교 그림을 생략한다. `planned.png`는 로봇 계획 기준 예상 먹, `requested.png`는 요청한 획이다. 선화의 `overlay.png`는 일치 검정, 누락 빨강, 초과 파랑이다. `report.json`의 `iou`는 밝기 128 미만을 원본 먹으로 보고 종이 위치까지 비교한다. `bbox_iou`는 두 먹 영역의 외접 사각형을 각각 긴 변 기준으로 맞추고 중앙에 놓은 뒤 비교한다. 두 값 모두 사람의 닮은 정도를 측정하지 않는다.
 
-**사진이나 선화 한 장을 종이 여백 안에 최대한 크게 배치하기** (명령줄 전용)
+**사진이나 선화 한 장을 종이 여백 안에 최대한 크게 배치하기** (아래는 명령줄 사용법. 웹에서는 「인물 사진 · 최대」·「선화 · 최대」 단추)
 
 ```bash
 python3 portrait/fit_art.py "/경로/선화.png" --compare-pen

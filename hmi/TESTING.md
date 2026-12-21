@@ -65,7 +65,7 @@ python3 server.py --robot sim --char-sec 0.5       # 터미널 하나 → http:/
 # 모든 터미널에서 같은 ROS 환경 (팀 설정: 도메인 70 + Discovery Server 변수도 같게)
 source /opt/ros/jazzy/setup.bash
 export ROS_DOMAIN_ID=70
-source ~/ws_dsr/install/setup.bash        # 두산 메시지(dsr_msgs2). 서버 터미널은 필수: 없으면 관리자 '정지'가 안 됨
+source ~/ws_cobot_pjt/ws_dsr/install/setup.bash        # 두산 메시지(dsr_msgs2). 서버 터미널은 필수: 없으면 관리자 '정지'가 안 됨
 
 #   가짜 정지 서비스까지 보려면 터미널 1을: python3 tools/fake_robot.py --ros-args -p stop_service:=true
 python3 tools/fake_robot.py --ros-args -p char_sec:=0.5         # 터미널 1 (명령 p/e/f/s/i/q, 아래 A 옛 표와 같음)
