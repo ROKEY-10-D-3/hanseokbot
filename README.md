@@ -127,6 +127,8 @@ ros2_ws/      로봇 실행 (ROS 2): 궤적 계획, 작업 진행·예외, 그�
 portrait/     붓 초상화: 사진 → 로봇이 그릴 획
 hmi/          관람객 화면 (웹앱, server.py의 로봇 게이트웨이로 로봇과 통신) + PyQt 관리자 앱 (admin_qt/)
 docs/         설치(SETUP), 개발 규칙(CONTRIBUTING), 아키텍처, 순서도, 트러블슈팅, 발표 자료
+scripts/      전체 켜기·끄기(run_hanseokbot.sh·stop_hanseokbot.sh), 가상 점검(virtual_check.py), 드라이버 패치 빌드
+THIRD_PARTY_NOTICES.md  제3자 구성 요소·라이선스
 ```
 각 폴더의 README에 무엇을 넣는지 적어 두었습니다. 로봇 브링업 단축 명령(`sod`, `sodvir`, `sodreal`)은 [ros2_ws/README.md](ros2_ws/README.md#실행-단축-명령-sod--sodvir--sodreal). 세부 구조는 작업하면서 그 폴더 안에서 정합니다.
 

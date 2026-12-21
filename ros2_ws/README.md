@@ -7,9 +7,10 @@ M0609·RG2를 움직이는 ROS 2 워크스페이스입니다. 패키지는 `src/
 빌드 산출물(build/ install/ log/)은 커밋하지 않습니다.
 
 ```
-config/robot.yaml        로봇 공통 설정: TCP(GripperDA_v1 하나)·툴 이름, 붓 수직 자세, 속도, 종이 크기, 0점 찾기 설정
+config/robot.yaml        로봇 공통 설정: TCP(GripperDA_v1 하나)·툴 이름, 쓰는 자세(orientation)·기울여 잡기(tilt_grip), 속도, 종이 크기, 0점 찾기 설정
 config/workspace.json    작업 영역 보정값 (calibrate.py가 씀, 손으로 고치지 않음)
-config/history/          이전 보정값 (자동 보관)
+config/options.json      글씨·초상화 옵션 (text_join·portrait_*·force_limit 등, 관리자 앱에서 고침, tools/options_lib.py가 읽고 검사)
+config/history/          이전 보정값·옵션 (자동 보관)
 tools/calibrate.py       작업 영역 보정 스크립트
 tools/workspace_lib.py   종이 좌표 ↔ 로봇 좌표, 작업면 높이, 누름 깊이 계산 (ROS 노드도 이것을 쓴다)
 tools/dsr_robot.py       DSR_ROBOT2 래퍼 (교육 예제 rokey/move.py와 같은 방식, 예제는 교육 자료·저장소 밖)
@@ -31,6 +32,13 @@ tools/hanseokbot_node.py 로봇 노드 (hmi/server.py 게이트웨이의 토픽�
 tools/hmi_topics.py      화면 ↔ 노드 토픽 이름 (/hanseokbot/…, 정지 서비스 이름)
 tools/ros_api.py         관리자 서비스 /hanseokbot/admin · Action /hanseokbot/write_job · RobotStatus 상태 (interfaces 있을 때만)
 tools/sim_io.py          가짜 로봇 동작 (시간만 흐름)
+tools/options_lib.py     options.json 읽기·검사·저장 (저장 때 history에 남김)
+tools/pen_state.py       붓펜을 쥐고 있는지 판단 (E2 펜 없음·E14 재시작)
+tools/force_log.py       쓰는 중 힘 기록 (E5 과도한 누름)
+tools/join_path.py       여러 획을 멈추지 않고 잇는 공중 길 (options.json text_join)
+tools/time_model.py      쓰는 시간 어림 (로봇 없이)
+tools/place_trials.py    꽂기 시험 결과 요약 (place --trial)
+tools/tests/             pytest (로봇 없이)
 tools/path_planner.py    경로 계산 Writer (글자 데이터 + 보정값 + 측정표 → 획 3D 경로, 화면 미리보기·획 시간). 로봇 없이 시험
 tools/real_io.py         실제 로봇 동작 RealIO (fsm_core.RobotIO 구현: 집기·쓰기·꽂기, dsr_robot·pen_station 재사용)
 tools/robot_watch.py     감시 일꾼 Watcher (그리퍼 폭·드라이버 끊김·제어권 토픽 → 깃발)

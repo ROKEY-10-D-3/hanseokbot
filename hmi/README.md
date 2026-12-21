@@ -97,6 +97,8 @@ hmi/
 ├─ db.py                SQLite 테이블 생성·초기 데이터·쿼리
 ├─ portrait.py          붓 초상화: 사진 → 획(종이 mm) + 글 배치 (portrait/ 선화)
 ├─ portrait_api.py      붓 초상화: 세션·QR·웹캠 사진 API + 휴대폰 업로드 서버(:8001)
+├─ labels.py          서버 값 → 화면 글자(모드·결과·잠금 사유). 웹 lock.js와 같아야 함(tests/test_labels_match_web.py)
+├─ admin_qt_launcher.py  웹에서 관리자 비밀번호를 넣으면 PyQt 관리자 앱을 켜고, 첫 화면으로 돌아가면 끔
 ├─ translator.py        영→한 오프라인 번역 (Argos 모델 + ctranslate2, 이름은 소리대로) → /api/translate
 ├─ models/              번역 모델 (tools/setup_translate.sh가 받음, 커밋 안 함)
 ├─ seed_data.json       초기 데이터 (추천 문구·속담, K-스타 이름, 예외 글자)
@@ -105,22 +107,34 @@ hmi/
 ├─ admin_qt/           PyQt 관리자 앱 (admin_qt/README.md)
 │  ├─ app.py            창 (상태 줄·정지·조작 버튼·기록), links.py (rclpy 연결 / --sim), paper.py (A5 배치)
 │  └─ tests/            pytest (ROS 없이, QT_QPA_PLATFORM=offscreen)
-├─ tests/               pytest: 웹 paper.js 배치 = 로봇 paper_layout.py 배치 (node 필요)
+├─ tests/               pytest(게이트웨이·통신 이름·문구 검사·초상화·번역·기록, 웹 paper.js 배치 = 로봇 paper_layout.py 배치) + node 테스트 *.test.js
 ├─ tools/
 │  ├─ fake_robot.py     가짜 로봇 노드 (rclpy) — 실제 ROS2 토픽으로 확인(server.py --robot ros와 같이). 관리자 명령·busy·가짜 정지 서비스(-p stop_service:=true)
+│  ├─ setup_portrait.sh 초상화 모델 받기 (--check로 확인만)
+│  └─ setup_translate.sh 번역 모델 받기 → models/
 └─ static/              브라우저가 받는 파일
    ├─ index.html        화면 틀 (모든 화면·모달)
    ├─ available_chars.json  로봇이 쓸 수 있는 글자 (생성 파일, 위 '쓸 수 없는 글자 막기')
    ├─ blocked_chars.json    검사기 오류라 막는 글자 + 검토 글자 (생성 파일)
+   ├─ layout.json       한 장에 쓸 칸 수 (생성 파일, ros2_ws/tools/export_layout.py)
+   ├─ banned_words.json 금지어 (낱말이 똑같을 때만 막음)
+   ├─ img/              로고
+   ├─ vendor/           qrcode.js (라이선스 qrcode.LICENSE.txt)
    ├─ css/  base.css (공통·색·글꼴) / user.css (관람객) / admin.css (관리자)
    └─ js/
       ├─ config.js      ★ 설정값 모음 (GATEWAY_URL·종이/칸 크기·X·비밀번호·타임아웃. 통신 이름은 ros2_ws/tools/hmi_topics.py)
+      ├─ config.local.example.js  운영 PC 전용 설정 예시 (config.local.js로 복사, 커밋 안 함)
       ├─ ui.js          공통 도우미 (화선지 그리기 호출, 토스트, 확인 창, 화면 비율)
       ├─ paper.js       A5 종이 미리보기 (mm 단위 SVG, 로봇 write_text.py와 같은 칸 배치·최대 칸 수)
       ├─ api.js         서버 REST 호출, 서버 꺼짐 감지
       ├─ ros.js         서버 게이트웨이 /ws/robot 연결·5초 재연결·작업 보내기·상태 받기 (12/18 전 rosbridge)
       ├─ hangul.js      영→한 변환, 로마자 발음, 입력 검사 (쓸 수 있는 글자·막을 글자·최대 칸)
       ├─ name_dict.js   영어 이름 예외 사전 (Stephen → 스티븐 …)
+      ├─ translate.js   영→한 오프라인 번역 서버(/api/translate) 호출 + 이름 예외
+      ├─ bilingual.js   "한국어 · English" 안내를 두 줄로 나눠 보여 줌
+      ├─ hangul_stories.js  한글 이야기와 '아무거나' 무작위 문구
+      ├─ brushlive.js   카메라 실시간 초상화 미리보기
+      ├─ art_crop.js    그림 사진에서 그릴 부분만 잘라 보냄 (휴대폰·키오스크 공용)
       ├─ lock.js        점검 잠금 + 관리자 비밀번호 창
       ├─ app.js         시작·화면 전환·잠금 조건 연결
       └─ screens/       home, name, word, star, portrait(붓 초상화), writing(쓰기 흐름), done, admin(관리자 창 켜짐 표시)
@@ -134,11 +148,11 @@ hmi/
 | 무엇 | 파일 / 위치 | 만드는 법 | 지금 |
 |---|---|---|---|
 | ① 글자 데이터가 **없는** 글자 | `static/available_chars.json` (쓸 수 있는 글자 목록) | `cd glyph_data && python3 scripts/export_available_chars.py` | 파일의 `adopted`·`count` (12/18: smooth_v18, 772자) |
-| ② 데이터는 있지만 **자동 검사기 오류**(획 수·방향 틀림) | `static/blocked_chars.json` | `cd glyph_data && python3 scripts/export_blocked_chars.py` (채택안의 검사 결과 CSV에서 `오류`만) | 파일의 `chars` (12/17 smooth_v17: 없음) |
+| ② 데이터는 있지만 **자동 검사기 오류**(획 수·방향 틀림) | `static/blocked_chars.json` | `cd glyph_data && python3 scripts/export_blocked_chars.py` (채택안의 검사 결과 CSV에서 `오류`만) | 파일의 `chars` (12/18 smooth_v18: 없음) |
 | ③ 현장에서 관리자가 손으로 막는 글자 | DB (PyQt `콘텐츠 > 예외 글자`) | PyQt 창에서 추가·삭제 | 비어 있음 |
 
 - ①②는 **채택안이 바뀔 때마다 두 스크립트를 같이 다시 실행**합니다(손으로 고치지 않음). 글자 데이터가 고쳐져 검사기 오류가 없어지면 ②에서 자동으로 빠집니다.
-- ②의 파일에는 막지 않는 **검토 글자**(사람이 그림으로 봐야 하는 글자)도 `review`에 이유와 함께 적혀 있습니다. 육안 확인 뒤 문제가 있으면 ③으로 막으세요.
+- ②의 파일에는 막지 않는 **검토 글자**(사람이 그림으로 봐야 하는 글자)를 `review`에 이유와 함께 적습니다(smooth_v18은 없음). 육안 확인 뒤 문제가 있으면 ③으로 막으세요.
 - PyQt `예외 글자` 표에는 ③만 보입니다. ①②로 막힌 글자는 표에 없고 거기서 지울 수도 없습니다.
 - **금지어 (12/18)**: `static/banned_words.json`의 `words`. 띄어쓰기로 나눈 **낱말이 똑같을 때만** 막습니다(「시발점」처럼 낱말 안에 든 것은 통과). 시연용으로 「바보」 하나만 들어 있고, 실제 목록은 팀이 정해 추가합니다. 화면은 「쓸 수 없는 낱말이 있어요」로 막습니다.
 - **관리자 저장 검사 (12/18)**: PyQt에서 추천 문구·K-스타 이름을 저장할 때 서버가 ①②③ + 최대 칸 수 + 금지어를 같은 기준으로 봅니다. 걸리면 「저장하지 않았습니다 — 이유」가 뜹니다. 채택안·예외·금지어가 바뀐 뒤 이미 저장된 문구는 `GET /api/content/check`로 확인합니다(서버를 켤 때 로그에도 `[content]`로 나옴).
