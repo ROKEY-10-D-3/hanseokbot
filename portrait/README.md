@@ -45,7 +45,7 @@ bash hmi/tools/setup_portrait.sh --check   # 설치 없이 상태만
 - `portrait_outline` — 맨 바깥선을 한 번에 두껍게 그릴지.
 - `portrait_min_mm`·`portrait_speed`·`portrait_limit_s` — 가장 가는 획, 그림 획 속도, 한 장 목표 시간.
 
-손으로 돌리기: `python3 xdog_portrait.py 사진 ... --out <새 폴더> [--scope face|…]` (v22.5~v22.8 파일도 같은 형식). v22.9·v22.10·`xdog_default`는 명령줄 입구가 없고 사이트에서만 쓴다.
+손으로 돌리기: `python3 xdog_portrait.py 사진 ... --out <새 폴더> [--scope face|…]` (v22.5~v22.8 파일은 `--scope` 없이 `사진 ... --out <새 폴더>`만). v22.9·v22.10·`xdog_default`는 명령줄 입구가 없고 사이트에서만 쓴다.
 
 **정밀 모드 실험** (`fidelity.py`, 기본 모드는 유지)
 
@@ -84,6 +84,10 @@ python3 portrait/fit_art.py "/경로/사진.jpg" --photo --compare-pen
 | `lineart.py` | XDoG 선 응답·정리. `informative` 백엔드(torch + 가중치)는 선택 경로이고 위 사슬은 쓰지 않음, 시험 안 함 |
 | `hairflow.py` | 머릿결 방향을 재고 고른 간격의 긴 획을 긋기 |
 | `headwear.py` | 머리띠·토끼 귀처럼 머리 위 장식 찾기(GrabCut) |
+| `fidelity.py` | 정밀 모드(선택): 완성된 선화·한 사람 초상화용 경로 |
+| `fit_art.py` | 흰 바탕 검은 그림을 보정된 종이에 맞춤. `--draw`일 때만 로봇 실행 |
+| `group_photo.py` | 단체 사진 → 선화 (오프라인) |
+| `compare_ink.py` | 요청 경로와 오프라인 계획 비교 (로봇 명령 안 함) |
 
 ## 인쇄물처럼 — `print_ink.py` (12/17 시안, 로봇 제약 없음)
 - 윤곽선 대신 **사진의 명암을 가는 획과 점으로 쌓는다.** 머리카락·옷은 결을 따라가는 획(`print_ink.c`, 처음 실행할 때 gcc로 빌드), 살의 옅은 음영은 점, 속눈썹·눈썹 털은 사진에 보이는 것만 한 올씩.

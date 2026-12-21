@@ -39,7 +39,13 @@ docs/
   DEVELOPMENT_PLAN.md   확정 방식, 단계, 검증 원칙
   EVALUATION.md         획순·형상 평가 기준
   STROKE_FIX_NOTES.md   ㅈ·ㅊ·시연 글자 수정 과정, 검사기 제안
+  DEMO_GLYPHS.md        채택안 기준 시연 글자 상태 (scripts/demo_status.py가 만듦)
+  JAMO_ANSWER.md        자모 획순 정답표 대조 결과 (scripts/jamo_answer.py가 만듦)
+  JAMO_UNIFY_DESIGN.md  자모 단위 통일 설계
 data/                   입력 (수정 금지)
+  adopted.json          현재 채택안 이름·파일 경로 (채택안을 바꿀 때만 고침)
+  jamo/                 자모 획순 정답표(answer_table.json)
+  demo/                 시연 글자 목록
   chosun_gs/            조선궁서체 TTF(원본, 수정 금지·LICENSE.md), 처음 받은 Raster 출력, manifest(해시·통계)
   references/           Tegaki 획순 레퍼런스: 기준 파일(hanseokbot-best-ext), 이전 채택본(gungseo-sujung-fix2, gungseo-fix2), 수정본(stroke-fix), 외부(hangul-writer-650), 팀원 원본(rokey, sujung)
 src/
@@ -63,6 +69,11 @@ outputs/                실행 결과 (git에는 문서·점수, 로봇용 글�
   smooth_v17/           이전 채택안 (v16 + ㄹ 받침 8자의 모음 기둥을 ㄹ 위에서 끊음)
   smooth_v18/           현재 채택안 (v17 + ㄹ 받침 61자 기둥 끝 통일 + ㅌ 모양 통일)
   jamo_v1/              자모 단위 통일 조사 (설계: docs/JAMO_UNIFY_DESIGN.md)
+  ext_v2/               상용 빈도 상위 100자 생성·보정 (smooth_v15에 합침)
+  checker_r1_v1/        검사기 규칙 R1 변경 전후 비교
+  adopt_stroke_order_v2/, order_std_v11/, jieut_touch_v11/, smooth_v16_ben/  채택·단계별 보정 기록
+  jamo_answer_v1/, jamo_answer_v2/  자모 정답표 대조 결과
+  compare_page_v1/, compare_page_v6/  후보 비교 웹페이지 (12/11, v15→v16)
 .archive/               원본 ZIP 보관 (git 제외)
 ```
 
@@ -78,7 +89,7 @@ outputs/                실행 결과 (git에는 문서·점수, 로봇용 글�
 | `scripts/export_available_chars.py [--check]` | 채택안(로봇 입력)의 한글 목록 → `../hmi/static/available_chars.json` (HMI가 없는 글자 입력을 막음) |
 | `scripts/build_reference.py IN OUT NAME` | Tegaki 출력에서 규칙 보정 레퍼런스 만들기 |
 | `scripts/plot_glyphs.py OUT.png 글자 이름=파일 …` | 후보별 획 순서·방향 그림 |
-| `scripts/make_viewer.py outputs/<새 실행명> [이름=파일 …]` | 획 레퍼런스 뷰어(웹): 레퍼런스 전부 + 채택안 + 이전 채택안을 글자별로 비교, 모든 후보를 지금 검사기로 채점. 개발 도구(두 후보 판정 변화표·규칙별 증감, 판정·규칙·자모·획 수 필터, 획별 수치표, 명령 복사). 페이지는 올린 계정마다 따로: https://claude.ai/artifact/YQAX5ZEAUkcZt7BqTNwooQ (viewer_v10, 최신: smooth_v11·정답표), https://claude.ai/artifact/28WSF8KVDQRAkyw9dqwmRL (viewer_v1) |
+| `scripts/make_viewer.py outputs/<새 실행명> [이름=파일 …]` | 획 레퍼런스 뷰어(웹): 레퍼런스 전부 + 채택안 + 이전 채택안을 글자별로 비교, 모든 후보를 지금 검사기로 채점. 개발 도구(두 후보 판정 변화표·규칙별 증감, 판정·규칙·자모·획 수 필터, 획별 수치표, 명령 복사). 화면 틀은 `scripts/viewer_page.html` |
 | `scripts/smooth_strokes.py IN_glyphData.json outputs/<새 실행명> [--slope 1.0]` | 로봇용 획 다듬기(머리·꼬리 되짚기, 폭 0 돌기, 굵기 급변 제한; 획 수·순서 그대로) + 동선 지표 motion.md |
 | `scripts/fix_jamo_bars.py IN_glyphData.json outputs/<새 실행명>` | ㄷ·ㄹ·ㅌ을 정답 획(ㅡ·ㄴ / ㄱ·ㅡ·ㄴ / ㅡ·ㅡ·ㄴ)으로 다시 자름. 정답 일치·판정·IoU 관문을 통과한 글자만 바꿈(fixes.json) |
 | `scripts/jamo_answer.py outputs/<새 실행명> [glyphData]` | 자모 획순 정답표(`data/jamo/answer_table.json`)와 데이터 대조 → RESULTS.md, `docs/JAMO_ANSWER.md` 다시 만듦 |
@@ -89,7 +100,7 @@ outputs/                실행 결과 (git에는 문서·점수, 로봇용 글�
 | `scripts/fit_shape_v3.py outputs/<새 실행명>` | v15 획 개수·순서·방향 그대로 위치·폭을 폰트 먹에 맞춤(v3 내접원 중심선 + 점 조정) = smooth_v16 (opencv-contrib 필요) |
 | `scripts/fix_stroke_joins.py` | 획 경계 바로잡기(앞머리·꼬리 겹침, ㅇ 시작점 등; 획 개수·순서·방향 그대로). fit_shape_v3.py가 부름 |
 | `scripts/export_blocked_chars.py [--check]` | 채택안에서 검사기 '오류' 글자 → `../hmi/static/blocked_chars.json` (HMI가 막음) |
-| `scripts/make_compare_page_v16.py` | v15·v16 획순 + IoU 비교 페이지(`outputs/compare_page_v6/`) |
+| `scripts/make_compare_page_v16.py` | v15·v16 획순 + IoU 비교 페이지(`outputs/compare_page_v6/`). `make_compare_page.py`·`make_compare_page_v15.py`는 이전 판(v16이 v15를 불러 씀) |
 | `scripts/make_eval_page.py` | (이전) 12/11 후보 비교 페이지 데이터 |
 | `scripts/compare_variants.py`, `review_check.py`, `verify_report.py` | 이전 단계 비교·검증 (기록 재현용) |
 
@@ -97,7 +108,7 @@ outputs/                실행 결과 (git에는 문서·점수, 로봇용 글�
 1. Python 3.10+ 와 의존성: `pip install -r requirements.txt`
 2. 폰트: 조선궁서체 TTF는 저장소에 들어 있습니다(`data/chosun_gs/chosun.ttf`, 원본 그대로, 조건은 `data/chosun_gs/LICENSE.md`).
    SHA-256이 `data/chosun_gs/manifest.json`의 값과 같아야 합니다. **이 파일은 수정하지 않습니다**(라이선스: 배포 형태 그대로).
-3. Tegaki (저장소 루트 옆 폴더, 예: `hanseokbot/`과 나란히 `tegaki/`):
+3. Tegaki (저장소 루트 옆 폴더, 예: 이 저장소 폴더와 나란히 `tegaki/`):
    ```bash
    curl -fsSL https://bun.sh/install | bash          # bun 1.4.x
    git clone https://github.com/gkurt/tegaki.git ../../tegaki   # glyph_data/ 기준
