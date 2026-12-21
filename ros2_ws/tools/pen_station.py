@@ -183,10 +183,12 @@ class Station:
         self.home_v = home_speed
         self._rcfg, self.home_ori, self._home_cache = rc, list(self.ori), {}   # 붓펜 쥔 홈 (home_joints)
         self._gcfg = cfg.get('gripper')
+        from dsr_robot import select_tool, wait_dsr_clients
+        wait_dsr_clients(D, self.node)
         # set_tcp / set_tool only apply in MANUAL mode (block_sort note) → set, then back to AUTONOMOUS
         self._ok(D.set_robot_mode(D.ROBOT_MODE_MANUAL), 'set_robot_mode(MANUAL)')
         try:
-            D.set_tool(rc['tool'])
+            select_tool(D, rc['tool'])
             if D.set_tcp(tcp) != 0:
                 spec = (cfg.get('tcps') or {}).get(tcp)
                 if not spec:
@@ -790,10 +792,13 @@ def run_series(st, items, g0, ps0, ori, pen, ask=input):
     return done
 
 
-def move_up(cfg, ps, mm):
+def move_up(cfg, ps, mm, plan_only=False):
     """Straight up from the current pose (relative movel, BASE +Z), orientation unchanged."""
     if not 0 < mm <= 300:
         raise SystemExit('--mm 는 0~300')
+    if plan_only:
+        print(f'- 현재 자세 유지, BASE +Z 위로 {mm:g} mm (movel)')
+        return
     st = Station(cfg, cfg['robot']['tcp'], ps['home_speed'])
     try:
         print(f'지금 {st.where()} → 위로 {mm:g} mm')
@@ -887,7 +892,7 @@ def main():
     cfg = yaml.safe_load((CONFIG / 'robot.yaml').read_text())
     ps = cfg['pen_station']
     if a.step == 'up':
-        return move_up(cfg, ps, 100.0 if a.mm is None else a.mm)
+        return move_up(cfg, ps, 100.0 if a.mm is None else a.mm, plan_only=a.plan)
     if a.step == 'home':
         try:                                      # 기울여 잡기면 붓펜 쥔 홈 (robot.home_pen_posj, 12/15)
             cfg['robot']['orientation'] = W.grip(cfg, a.tilt, a.grip_z)['ori']

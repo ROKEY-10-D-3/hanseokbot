@@ -2,7 +2,7 @@
 robot:
   id: dsr01
   model: m0609
-  tool: "Tool Weight_1"            # 티치펜던트에 등록한 툴 무게 이름 (붓펜 홀더 기준으로 새로 등록 권장)
+  tool: "Tool Weight"              # 실기 제어기에 등록된 RG2 공구 이름. 장착 공구가 달라지면 등록값 확인
   tcp: "GripperDA_v1"              # 모든 스크립트가 쓰는 TCP 하나 = 그리퍼 손끝 (펜던트 등록, z 208.4 mm — 2026-12-11 확인).
                                    # 높이 측정·글씨·집기·pose 모두 이 TCP. 붓 끝은 손끝 아래 붓펜 길이(workspace.json pen.tilt.length_mm,
                                    # calibrate.py pen --touch)만큼: 붓펜은 늘 수직으로 매달려 z만 더하면 됨 (2026-12-12 TCP 하나로 통일)

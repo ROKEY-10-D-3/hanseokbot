@@ -69,6 +69,13 @@ ros2 service call /hanseokbot/admin hanseokbot_interfaces/srv/AdminCommand "{cmd
 ros2 action send_goal --feedback /hanseokbot/write_job hanseokbot_interfaces/action/WriteJob "{kind: text, text: '가나'}"
 ```
 
+## 붓 초상화 CLI 중단 및 재개
+
+- 실기 연결 때 `config/robot.yaml`의 `robot.tool`과 제어기 등록명이 일치해야 한다. 이미 선택돼 있으면 설정을 유지하고, 선택 실패나 조회 불일치가 발생하면 이동 전에 중단한다. TCP 이름은 `robot.tcp`에서 별도로 관리한다.
+- 초상화 CLI의 `--extra-depth-mm`은 그 실행에서 그림 획에만 깊이를 더한다. 시작 경사와 깊이 한계, 과압 감시를 유지한다. 기본은 한계를 넘으면 거절하며 `--cap-extra`를 함께 주면 추가분만 한계까지 제한한다. 보정값은 바꾸지 않는다. 중단 기록에는 추가 깊이도 저장하며 재개할 때 명시한 값이 기록보다 우선한다. `--plan`으로 경로를 미리 확인할 수 있다.
+- 초상화 CLI에서 그리기 중 예외를 처리하면 `logs/portrait-*.json`에 완료한 획·이름 글자 수와 경로 해시를 남긴다. 강제 종료나 정지 호출 무응답 때는 기록이 없을 수 있다. 같은 원본으로 `python3 tools/draw_portrait.py 원본.json --resume 기록.json --plan`을 실행해 남은 경로를 확인한다. 경로 좌표나 진행 단위가 달라지면 거절한다. 재개 시 미완료 획이나 이름 글자는 처음부터 다시 그려 일부가 겹칠 수 있다. 원인을 해소하고 펜을 종이에서 뗀 상태로 정상 복귀한 뒤에만 `--plan`을 빼고 실행한다.
+- `--lift-on-press`는 실기 미검증 옵션으로 기본은 꺼져 있다. 그리기 중 과압(E5)이 발생하면 정지 성공과 대기 상태, 그리퍼 폭, 쓰기 영역과 위치 안정성을 확인한 뒤 수직 들기를 시도한다. 통신 단절, 경로 이탈, 보호정지에는 자동으로 들지 않는다. 자동 재개와 자동 반납은 하지 않는다.
+
 ## 로봇 노드 (2026-12-14)
 
 설계 `docs/FSM_DESIGN.md`, 화면 규약 `hmi/INTEGRATION.md`. 노드 하나 안에 일꾼 셋: 받는 일꾼(토픽 → 할 일 줄, 1초마다 상태), 일하는 일꾼(FSM, 로봇을 부르는 건 여기만), 지켜보는 일꾼(그리퍼 폭·끊김 토픽 → 깃발).

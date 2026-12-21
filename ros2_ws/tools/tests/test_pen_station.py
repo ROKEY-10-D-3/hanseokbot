@@ -370,3 +370,10 @@ def test_run_home_held_follows_gripper():
         assert homes == [True, False]
     finally:
         PS.PST.save, PS.place_insert = saved, real_insert
+
+
+def test_up_plan_never_opens_station(monkeypatch, capsys):
+    monkeypatch.setattr(PS, 'Station', lambda *a: pytest.fail('plan opened robot'))
+    monkeypatch.setattr(sys, 'argv', ['pen_station.py', 'up', '--mm', '10', '--plan'])
+    PS.main()
+    assert '위로 10 mm' in capsys.readouterr().out
