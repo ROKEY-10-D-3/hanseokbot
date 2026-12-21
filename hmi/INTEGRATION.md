@@ -185,7 +185,7 @@ export ROS_DOMAIN_ID=70
 ```bash
 # 1) HMI 서버 + 로봇 게이트웨이 (처음 한 번: 아래 "파이썬 패키지 설치", fonts/에 ChosunGs.TTF 넣기)
 #    ⚠️ ROS와 두산 워크스페이스(ws_dsr)를 source한 터미널에서 띄울 것. 게이트웨이·PyQt 관리자 앱이 rclpy·dsr_msgs2를 씀
-source ~/ws_dsr/install/setup.bash
+source ~/ws_cobot_pjt/ws_dsr/install/setup.bash
 cd hmi && python3 server.py --robot ros                           # http://localhost:8000 (ros가 기본)
 
 # 2) 로봇 노드 (팀 코드)  — 로봇이 없으면 대신: python3 tools/fake_robot.py
@@ -316,7 +316,7 @@ python3 server.py --robot sim --char-sec 0.5
 | 화면은 연결됨인데 글자가 안 감 | ① `ROS_DOMAIN_ID`가 서버 터미널과 로봇 노드 터미널에서 다름(둘 다 `70`인지 `echo $ROS_DOMAIN_ID`) ② 토픽명 불일치. `ros2 topic list`에 `/hanseokbot/write_text`가 있는지, 이름이 `ros2_ws/tools/hmi_topics.py`와 같은지 |
 | 진행률이 안 채워짐 | `/write_progress`를 Int32로, **공백 제외 1부터** 보내는지. `ros2 topic echo /hanseokbot/write_progress` |
 | 다 썼는데 완성 화면이 안 나옴 | `/write_done`에 `true`를 보냈는지 (진행률만으로는 넘어가지 않음) |
-| 관리자 `정지`가 바로 `실패` + `No module named 'dsr_msgs2'` | 서버(관리자 앱)를 **ws_dsr를 source하지 않은 터미널**에서 띄움. `source ~/ws_dsr/install/setup.bash` 후 다시 실행 (12/14 QA 때는 rosbridge 터미널에서 같은 문제) |
+| 관리자 `정지`가 바로 `실패` + `No module named 'dsr_msgs2'` | 서버(관리자 앱)를 **ws_dsr를 source하지 않은 터미널**에서 띄움. `source ~/ws_cobot_pjt/ws_dsr/install/setup.bash` 후 다시 실행 (12/14 QA 때는 rosbridge 터미널에서 같은 문제) |
 | 관리자 `정지`가 `Service /dsr01/dsr_controller2/motion/move_stop does not exist` | 두산 드라이버(bringup)가 안 떠 있거나 이름공간이 다름. `ros2 service list \| grep move_stop`으로 실제 이름 확인 후 `admin_qt/config.py` `STOP_SERVICE` 수정 |
 | `작성 시간 초과` 잠김 | `WRITE_TIMEOUT_MS`를 켠 경우만. `write_done`이 안 옴. 긴 문구라 부족하면 값을 늘리거나 0(끔) |
 | (응답 없음 잠금을 켠 뒤) 몇 초 만에 `로봇 응답 없음` 잠금 | 로봇 노드가 `robot_status`를 1초마다 보내지 않음. 노드에 1초 타이머를 넣거나(§2 예시의 `heartbeat`), `ROBOT_STATUS_STALE_MS`를 다시 `null`로. `ros2 topic hz /hanseokbot/robot_status`로 주기 확인 |
