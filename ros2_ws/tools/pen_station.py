@@ -183,10 +183,12 @@ class Station:
         self.home_v = home_speed
         self._rcfg, self.home_ori, self._home_cache = rc, list(self.ori), {}   # 붓펜 쥔 홈 (home_joints)
         self._gcfg = cfg.get('gripper')
+        from dsr_robot import select_tool, wait_dsr_clients
+        wait_dsr_clients(D, self.node)
         # set_tcp / set_tool only apply in MANUAL mode (block_sort note) → set, then back to AUTONOMOUS
         self._ok(D.set_robot_mode(D.ROBOT_MODE_MANUAL), 'set_robot_mode(MANUAL)')
         try:
-            D.set_tool(rc['tool'])
+            select_tool(D, rc['tool'])
             if D.set_tcp(tcp) != 0:
                 spec = (cfg.get('tcps') or {}).get(tcp)
                 if not spec:

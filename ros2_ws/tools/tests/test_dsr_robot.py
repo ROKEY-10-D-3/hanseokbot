@@ -42,7 +42,35 @@ def test_falls_back_to_service_list():
             self.n += 1
             base = [('/dsr01/dsr_controller2/system/set_robot_mode', ['x'])]
             return base if self.n < 2 else base + [('/dsr01/dsr_controller2/tcp/set_current_tcp', ['x']),
-                                                   ('/dsr01/dsr_controller2/tool/set_current_tool', ['x'])]
+                                                   ('/dsr01/dsr_controller2/tool/set_current_tool', ['x']),
+                                                   ('/dsr01/dsr_controller2/tool/get_current_tool', ['x']),
+                                                   ('/dsr01/dsr_controller2/system/get_robot_system', ['x'])]
     nd = Node()
-    assert R.wait_dsr_clients(fake_D(), nd, timeout_s=5) == 3 and nd.n == 2
+    assert R.wait_dsr_clients(fake_D(), nd, timeout_s=5) == 5 and nd.n == 2
     assert R.wait_dsr_clients(fake_D(), None) == 0              # 확인할 방법 없음 → 그냥 진행
+
+
+@pytest.mark.parametrize('names,ret,expected', [
+    (['Tool Weight', 'Tool Weight'], 0, []),
+    (['', 'Tool Weight'], 0, ['Tool Weight']),
+])
+def test_select_registered_tool(names, ret, expected):
+    calls = []
+    d = fake_D(get_robot_system=lambda: 0, get_tool=iter(names).__next__,
+               set_tool=lambda name: calls.append(name) or ret)
+    R.select_tool(d, 'Tool Weight')
+    assert calls == expected
+
+
+@pytest.mark.parametrize('system,names,ret,reason', [
+    (-1, [], 0, '구분 조회 실패'), (0, [-1], 0, '공구 조회 실패'),
+    (0, [''], -1, '공구 선택 실패'), (0, ['', ''], 0, '조회 불일치'),
+])
+def test_invalid_tool_blocks_real_initialization(system, names, ret, reason):
+    d = fake_D(get_robot_system=lambda: system, get_tool=iter(names).__next__, set_tool=lambda name: ret)
+    with pytest.raises(RuntimeError, match=reason):
+        R.select_tool(d, 'Tool Weight')
+
+
+def test_virtual_controller_without_tool():
+    R.select_tool(fake_D(get_robot_system=lambda: 1, set_tool=lambda name: -1), 'Tool Weight')

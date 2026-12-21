@@ -66,7 +66,8 @@ class ForceGuard:
             raise OverPress(d, self.limit, self.hold, self.where, pos)
 
 
-DSR_FIRST_CALLS = ('system/set_robot_mode', 'tcp/set_current_tcp', 'tool/set_current_tool')
+DSR_FIRST_CALLS = ('system/set_robot_mode', 'tcp/set_current_tcp', 'tool/set_current_tool',
+                   'system/get_robot_system', 'tool/get_current_tool')
 
 
 def wait_dsr_clients(D, node=None, timeout_s=30.0, names=DSR_FIRST_CALLS, log=print):
@@ -138,6 +139,29 @@ class BoundedRclpy:
                 raise DsrNoReply(f'두산 드라이버가 {quiet:.0f}초 동안 응답하지 않음 (로봇도 움직이지 않음)')
 
 
+def select_tool(D, name):
+    """수동 모드에서 등록 공구 선택. 실기는 선택 후 읽은 이름까지 일치해야 한다."""
+    if not isinstance(name, str) or not name.strip():
+        raise RuntimeError('robot.yaml robot.tool 공구 이름이 비어 있음')
+    system = D.get_robot_system()
+    if system not in (0, 1):
+        raise RuntimeError(f'실기/가상 구분 조회 실패 ({system})')
+    if system == 1:  # 가상 제어기에는 등록 공구가 없을 수 있다
+        D.set_tool(name)
+        return
+    before = D.get_tool()
+    if not isinstance(before, str):
+        raise RuntimeError(f'현재 공구 조회 실패 ({before!r})')
+    if before != name:
+        result = D.set_tool(name)
+        if result != 0:
+            raise RuntimeError(f'공구 선택 실패 (set_tool={result}, 요청 {name!r}, 기존 {before!r}). '
+                               '제어기 등록명과 robot.yaml robot.tool 확인')
+    active = D.get_tool()
+    if active != name:
+        raise RuntimeError(f'공구 선택 후 조회 불일치 (기대 {name!r}, 실제 {active!r})')
+
+
 class Robot:
     def __init__(self, rcfg, node_name='hanseokbot_tool', tcps=None, last_moved=None):
         """last_moved: 주면 드라이버 응답 대기에 제한을 둔다 (BoundedRclpy, 로봇 노드). 없으면 예전처럼 끝없이 기다림."""
@@ -179,7 +203,7 @@ class Robot:
         if D.set_robot_mode(D.ROBOT_MODE_MANUAL) != 0:
             raise RuntimeError('set_robot_mode(MANUAL) failed')
         try:
-            D.set_tool(rcfg['tool'])                    # emulator may not know the tool name: not fatal
+            select_tool(D, rcfg['tool'])
             # Pendant TCP first; if the controller does not know the name (e.g. the emulator in `sodvir`),
             # register it from robot.yaml `tcps` and select it again.
             if D.set_tcp(self.tcp) != 0:
