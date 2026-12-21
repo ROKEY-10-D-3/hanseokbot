@@ -159,3 +159,98 @@ def test_cli_plan_never_opens_robot(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(sys, 'argv', ['draw_portrait.py', str(path), '--plan', '--hover-mm', '30'])
     D.main()
     assert '획 잇기' in capsys.readouterr().out
+
+
+def test_resume_keeps_split_group_and_original_marks(tmp_path):
+    import json
+    plan = D.F.Plan('', [('1', [1]), ('2', [2, 3]), ('3', [4])], [1, 2, 3], 'portrait')
+    path = D.save_progress(tmp_path, D.plan_id(plan), 1)
+    record = json.loads(path.read_text())
+    rest = D.resume_plan(plan, record)
+    assert rest.chars == plan.chars[1:] and rest.marks == [2, 3]
+    for i in (-1, True, 3, 4):
+        with pytest.raises(ValueError):
+            D.resume_plan(plan, dict(record, completed_groups=i))
+    plan.chars[0][1].append(9)
+    with pytest.raises(ValueError):
+        D.resume_plan(plan, record)
+
+
+@pytest.mark.parametrize('code,movable,stopped,state,gap,drift,enable,expect', [
+    ('E5', True, True, 1, 9., 0., True, True),
+    ('E5', True, True, 1, 9., 0., False, False),
+    ('E5', True, True, 1, 9., 497.5, True, False),
+    ('E5', True, True, 1, None, 0., True, False),
+    ('E5', True, True, 1, 61.8, 0., True, False),
+    ('E5', True, True, 6, 9., 0., True, False),
+    ('E5', True, False, 1, 9., 0., True, False),
+    ('E5', False, True, 1, 9., 0., True, False),
+    ('E9', True, True, 1, 9., 0., True, False),
+    ('E3', False, True, 1, 9., 0., True, False),
+    ('E6', True, True, 1, 9., 0., True, False),
+])
+def test_press_stop(monkeypatch, code, movable, stopped, state, gap, drift, enable, expect):
+    from types import SimpleNamespace as NS
+    monkeypatch.setattr(D.time, 'sleep', lambda t: None)
+    w = NS(ws=ws(), safe=5., dmax=2., ink_z=lambda x, y: 30.)
+    x, y = W.paper_to_base(w.ws, 55., 60.)
+    positions = iter([(x, y, 29.), (x + drift, y, 29.), (x, y, 35.)])
+    calls = []
+    robot = NS(D=NS(get_robot_state=lambda: state, check_motion=lambda: 0),
+               _gap=NS(read=lambda: gap), _pen_range=(6., 13.), current=lambda: next(positions),
+               line=lambda *p, **kw: calls.append(p) or 0, AIR_ARRIVE_MM=.5)
+    io = NS(writer=w, r=robot, authority_fault=lambda: None, stop_motion=lambda: calls.append('stop') or stopped)
+    D.handle_stop(io, D.F.RobotFault(code, can_move=movable), enable)
+    assert calls == (['stop', (x, y, 35.)] if expect else ['stop'])
+
+
+def test_deeper_portrait_preserves_land_and_name():
+    sample = job()
+    sample["portrait"]["strokes"][0][-1][2] = 1.5
+    a = D.plan(sample, ws(), CFG, glyphs=GLYPHS)
+    b = D.plan(sample, ws(), CFG, glyphs=GLYPHS, extra_depth_mm=.1)
+    assert a[0][0][0] == b[0][0][0]
+    assert a[0][0][-1][2] - b[0][0][-1][2] == pytest.approx(.1)
+    assert a[2:] == b[2:]
+    for depth in (-.1, float('nan'), 2.3):
+        with pytest.raises(ValueError):
+            D.plan(sample, ws(), CFG, glyphs=GLYPHS, extra_depth_mm=depth)
+
+
+def test_cap_extra_limits_only_added_pressure():
+    sample = job()
+    setup = ws()
+    a = D.plan(sample, setup, CFG, glyphs=GLYPHS)
+    b = D.plan(sample, setup, CFG, glyphs=GLYPHS, extra_depth_mm=.6, cap_extra=True)
+    assert a[0][0][0] == b[0][0][0]
+    assert max(pt[3] for st, _, _ in b[:2] for pt in st) == pytest.approx(3.2)
+    assert b[1][0][-1][3] == pytest.approx(a[1][0][-1][3]+.6)
+    assert a[2:] == b[2:]
+    setup['pen_zero']['max_press_mm'] = 3.
+    with pytest.raises(ValueError):
+        D.plan(sample, setup, CFG, glyphs=GLYPHS, extra_depth_mm=.6, cap_extra=True)
+
+
+def test_resume_cli_restores_capped_depth_and_absolute_progress(monkeypatch, tmp_path):
+    import json
+    sample = job(cells=[])
+    path = tmp_path / 'job.json'
+    path.write_text(json.dumps(sample))
+    writer = D.planner.Writer(*D.planner.load_setup(), opts=D.planner.load_opts())
+    writer.advance_pad = False
+    base = writer.plan_portrait(sample)
+    adjusted = writer.plan_portrait(sample, extra_depth_mm=.6, cap_extra=True)
+    progress = D.save_progress(tmp_path, D.plan_id(base), 1, .6, True)
+    monkeypatch.setattr(sys, 'argv', ['draw_portrait.py', str(path), '--resume', str(progress)])
+    monkeypatch.setattr(D, '__file__', str(path))  # 테스트 전용 잠금 파일
+    monkeypatch.setattr(D, 'check_other_cli', lambda: None)
+    captured = []
+    monkeypatch.setattr(D, 'run_cli', lambda w, plan, hover, **opts: captured.append((plan, opts)))
+    D.main()
+    plan, opts = captured.pop()
+    assert plan.marks == [2] and plan.chars == adjusted.chars[1:]
+    assert opts['completed'] == 1 and opts['signature'] == D.plan_id(base)
+    assert opts['extra_depth_mm'] == .6 and opts['cap_extra']
+    sys.argv.extend(['--extra-depth-mm', '0'])
+    D.main()
+    assert captured.pop()[0].chars == base.chars[1:]

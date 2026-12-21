@@ -204,7 +204,7 @@ class Writer:
                 v = min(v, max(math.sqrt(self.SIDE_ACC * r), self.SPEED))
         return v
 
-    def plan_portrait(self, job, *, depth_min=0., depth_max=None, resample=None) -> F.Plan:
+    def plan_portrait(self, job, *, depth_min=0., depth_max=None, resample=None, extra_depth_mm=0., cap_extra=False) -> F.Plan:
         """붓 초상화 (12/15 #27): draw_portrait.plan()을 기울여 잡은 붓펜 길이(self.ws)로 부르고, 진행률 묶음으로 나눈다.
         묶음 = draw_portrait가 진행률을 보내는 지점까지의 획들 (초상화 획 하나 = 조각 여러 개일 수 있음, 이름 글자 하나).
         경로는 draw_portrait.run과 같은 stroke_path(lead 0.5, land 0.5, 세로획이면 끝점 바로 위로)."""
@@ -212,7 +212,7 @@ class Writer:
         try:
             steps = DP.plan(job, self.ws, self.cfg, glyphs=self.glyphs, start_slope=self.SLOPE, end_hold=self.END_HOLD,
                             depth_min=depth_min, depth_max=depth_max, resample=DP.RESAMPLE_MM if resample is None else resample,
-                            end=self.END, needle_mm=self.NEEDLE, line_depth_min=self.LINE_DEPTH)
+                            end=self.END, needle_mm=self.NEEDLE, line_depth_min=self.LINE_DEPTH, extra_depth_mm=extra_depth_mm, cap_extra=cap_extra)
         except (ValueError, KeyError, TypeError) as e:
             raise F.Reject(f'초상화 계획 실패: {e}')
         if not steps:

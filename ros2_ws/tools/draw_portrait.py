@@ -21,10 +21,12 @@ from __future__ import annotations
 
 import argparse
 import fcntl
-import os
+import hashlib
 import json
 import math
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 import time
@@ -109,7 +111,7 @@ def name_strokes(ws, job, glyphs, press, resample=1.5):
 
 
 def plan(job, ws, cfg, glyphs=None, depth_min=0.0, depth_max=None, resample=RESAMPLE_MM, start_slope=0.5, end_hold=0.8,
-         end='needle', needle_mm=8.0, line_depth_min=None):
+         end='needle', needle_mm=8.0, line_depth_min=None, extra_depth_mm=0., cap_extra=False):
     """→ list of steps (stroke, progress_after or None, end_up). progress_after = n to publish after the stroke.
     line_depth_min: 그림 선만의 최소 깊이 [mm] (12/17, options.json portrait_depth_min). None = depth_min. 이름 글자는 depth_min."""
     check_job(job, ws)
@@ -129,7 +131,20 @@ def plan(job, ws, cfg, glyphs=None, depth_min=0.0, depth_max=None, resample=RESA
         pmin, pmax = pz['offset_mm'] + line_min, pz['offset_mm'] + dmax
         press_mm = lambda w: T.press_of(w - 0.5, pmin, pmax, 1.5)
         press_name = None
-    p_strokes, p_owner = portrait_strokes(ws, job, press_mm, resample)
+    if not math.isfinite(extra_depth_mm) or extra_depth_mm < 0:
+        raise ValueError('추가 깊이는 0 이상의 유한한 값이어야 합니다')
+    limit = min(pz['offset_mm'] + dmax, pz.get('max_press_mm', math.inf))
+
+    def portrait_press(width):
+        base = press_mm(width)
+        press = base + extra_depth_mm
+        if cap_extra and base <= limit:
+            press = min(press, limit)
+        if extra_depth_mm and press > limit + EPS:
+            raise ValueError(f'추가 깊이 적용 시 깊이 한계 초과 ({press - pz["offset_mm"]:.3f} mm)')
+        return press
+
+    p_strokes, p_owner = portrait_strokes(ws, job, portrait_press, resample)
     names = job['name']['cells']
     glyphs = glyphs if glyphs is not None else (T.load_glyphs() if names else {})
     missing = sorted({c['ch'] for c in names if c['ch'] not in glyphs})
@@ -287,7 +302,69 @@ def execute(io, drawing, check, progress):
         done()
 
 
-def run_cli(writer, drawing, hover):
+def plan_id(drawing):
+    # Include calibrated coordinates and original progress boundaries.
+    data = json.dumps([drawing.chars, drawing.marks], allow_nan=False, separators=(',', ':'))
+    return hashlib.sha256(data.encode()).hexdigest()
+
+
+def resume_plan(drawing, record):
+    """Keep original marks, including any split strokes, and retry the unfinished group."""
+    if record['plan'] != plan_id(drawing):
+        raise ValueError('경로 또는 보정이 중단 당시와 다름')
+    index = record['completed_groups']
+    if type(index) is not int or not 0 <= index < len(drawing.chars):
+        raise ValueError('재개할 획이 없음')
+    marks = [drawing.mark(i) for i in range(index, len(drawing.chars))]
+    return F.Plan(drawing.text, drawing.chars[index:], marks, drawing.kind)
+
+
+def save_progress(folder, signature, completed, extra_depth_mm=0., cap_extra=False):
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode='w', dir=folder, prefix='portrait-', suffix='.json', delete=False) as f:
+        json.dump(dict(plan=signature, completed_groups=completed, extra_depth_mm=extra_depth_mm, cap_extra=cap_extra), f)
+    return Path(f.name)
+
+
+def lift_after_press(io):
+    """Only after a confirmed stop during drawing. No return, homing or retry."""
+    import pen_state
+    r, w = io.r, io.writer
+    if r.D.get_robot_state() != 1 or r.D.check_motion() != 0 or io.authority_fault():
+        return False
+    if r._gap is None or pen_state.from_gap(r._gap.read(), r._pen_range) != 'held':
+        return False
+    first = r.current()
+    time.sleep(.05)
+    x, y, z = r.current()
+    if not math.dist(first, (x, y, z)) <= .1:
+        return False
+    u, v = W.base_to_paper(w.ws, x, y)
+    left, bottom, right, top = W.writing_area(w.ws)
+    ink = w.ink_z(x, y)
+    if not (left <= u <= right and bottom <= v <= top and ink - w.dmax - .05 <= z < ink + w.safe):
+        return False
+    if r.D.get_robot_state() != 1 or r.D.check_motion() != 0 or io.authority_fault():
+        return False
+    target = ink + w.safe
+    if r.line(x, y, target, vel=10., acc=30.) != 0:
+        raise RuntimeError('수직 들기 명령 실패')
+    if not math.dist(r.current(), (x, y, target)) <= r.AIR_ARRIVE_MM:
+        raise RuntimeError('수직 들기 도착 미확인')
+    return True
+
+
+def handle_stop(io, error, lift):
+    try:
+        stopped = io.stop_motion()
+        if (stopped and lift and isinstance(error, F.RobotFault)
+                and error.code == 'E5' and error.can_move and lift_after_press(io)):
+            print('과압 정지 후 수직 들기 확인', flush=True)
+    except Exception as exc:
+        print(f'정지 또는 들기 확인 실패: {exc}', file=sys.stderr)
+
+
+def run_cli(writer, drawing, hover, *, signature=None, completed=0, lift=False, extra_depth_mm=0., cap_extra=False):
     from real_io import RealIO
     from types import SimpleNamespace
 
@@ -297,6 +374,11 @@ def run_cli(writer, drawing, hover):
     # As in write_text_tilt.write_joined, use the CLI robot's stop service and pen monitor.
     robot = T.open_robot(SimpleNamespace(ori=writer.grip['ori'], hover_mm=hover), writer.cfg, 'hanseokbot_portrait')
     last_check = 0.
+
+    def progress(n):
+        nonlocal completed
+        completed += 1
+        print(f'  진행 {n}/{drawing.total}', flush=True)
 
     def check():
         nonlocal last_check
@@ -312,13 +394,23 @@ def run_cli(writer, drawing, hover):
         if writer.PORTRAIT_SMOOTH and not io.smooth_for('portrait'):
             raise SystemExit('부드러운 공중 이동 지원 래퍼가 필요합니다')
         io._ratio = None if writer.PORTRAIT_JOIN else 100
+        drawing_now = False
         try:
             robot.home()
             io._sol_home = True
-            execute(io, drawing, check, lambda n: print(f'  진행 {n}/{drawing.total}', flush=True))
+            drawing_now = True
+            execute(io, drawing, check, progress)
+            drawing_now = False
             robot.home()
-        except BaseException:
-            robot.stop_motion()
+        except BaseException as error:
+            handle_stop(io, error, drawing_now and lift and not hover)
+            if signature and not hover:
+                print(f'완료 묶음 {completed}개. 중단된 획은 처음부터 다시 그립니다.', flush=True)
+                try:
+                    path = save_progress(CONFIG.parent / 'logs', signature, completed, extra_depth_mm, cap_extra)
+                    print(f'재개 기록 {path}', flush=True)
+                except OSError as exc:
+                    print(f'재개 기록 저장 실패: {exc}', file=sys.stderr)
             raise
     finally:
         robot.close()
@@ -348,6 +440,10 @@ def main():
     ap.add_argument('--depth-min', type=float, default=0.0)
     ap.add_argument('--depth-max', type=float, help='가장 굵은 선 깊이 [mm, 0점 기준] (기본 zero.max_depth_mm)')
     ap.add_argument('--resample', type=float, default=RESAMPLE_MM, help='초상화 획 점 간격 [mm] (기본 %(default)s)')
+    ap.add_argument('--cap-extra', action='store_true', help='추가 깊이만 설정 한계까지 제한')
+    ap.add_argument('--extra-depth-mm', type=float, default=None, help='그림 획만 시작 경사 적용 전에 깊이 추가 (mm)')
+    ap.add_argument('--resume', type=Path, help='중단 기록으로 미완료 획부터 재계획 (일부 그린 획은 겹칠 수 있음)')
+    ap.add_argument('--lift-on-press', action='store_true', help='과압 정지 확인 후 조건부 수직 들기 (실기 미검증)')
     a = ap.parse_args()
     import options_lib
     import time_model
@@ -367,7 +463,29 @@ def main():
         writer = planner.Writer(cfg, ws, opts=opts)
         writer.advance_pad = False
         drawing = writer.plan_portrait(job, depth_min=a.depth_min, depth_max=a.depth_max, resample=a.resample)
-    except (F.Reject, F.RobotFault, ValueError, KeyError) as e:
+        signature = plan_id(drawing)
+        completed = 0
+        record = json.loads(a.resume.read_text()) if a.resume else {}
+        if not isinstance(record, dict):
+            raise ValueError('재개 기록 형식 오류')
+        if a.resume:
+            drawing = resume_plan(drawing, record)
+            completed = record['completed_groups']
+            print(f'재개 {drawing.mark(0)}/{drawing.total}부터 (미완료 획 전체 재시도)')
+        extra = record.get('extra_depth_mm', 0.) if a.extra_depth_mm is None else a.extra_depth_mm
+        if type(extra) not in (int, float):
+            raise ValueError('추가 깊이 형식 오류')
+        cap_extra = a.cap_extra or (a.extra_depth_mm is None and record.get('cap_extra') is True)
+        if extra:
+            adjusted = writer.plan_portrait(job, depth_min=a.depth_min, depth_max=a.depth_max,
+                                            resample=a.resample, extra_depth_mm=extra, cap_extra=cap_extra)
+            if adjusted.marks[completed:] != drawing.marks or len(adjusted.chars) - completed != len(drawing.chars):
+                raise ValueError('추가 깊이 적용 후 획 구성 변경')
+            if cap_extra:
+                print('추가 깊이는 보정된 깊이 한계까지만 적용')
+            print(f'그림 추가 깊이 {extra:g} mm (시작 경사 유지)')
+            drawing.chars = adjusted.chars[completed:]
+    except (F.Reject, F.RobotFault, ValueError, KeyError, TypeError, OSError, OverflowError) as e:
         raise SystemExit(f'계획 실패: {e}')
     if a.hover_mm:
         # Shift the complete trajectory, including approach and exit, above the paper.
@@ -381,7 +499,7 @@ def main():
         print(f'허공 시험: 모든 점을 {a.hover_mm:g} mm 위로')
     paths = [s for _, group in drawing.chars for s in group]
     batches, singles = batch_counts(paths, writer)
-    print(f'초상화 {len(job["portrait"]["strokes"])}획 · 이름 {len(job["name"]["cells"])}자 · '
+    print(f'전체 초상화 {len(job["portrait"]["strokes"])}획 · 이름 {len(job["name"]["cells"])}자 · '
           f'그림 {writer.PORTRAIT_SPEED:g} mm/s · 공중 {writer.PORTRAIT_AIR[1]:g} mm/s')
     print(f'획 잇기 {writer.PORTRAIT_JOIN} · 부드러운 이동 {writer.PORTRAIT_SMOOTH} · '
           f'연속 {len(paths)-singles}획/{batches}묶음 · 개별 {singles}획 · 예상 {time_model.portrait_seconds(paths, writer)/60:.1f}분')
@@ -392,7 +510,8 @@ def main():
             except BlockingIOError:
                 raise SystemExit('다른 초상화 작업이 실행 중입니다')
             check_other_cli()
-            run_cli(writer, drawing, a.hover_mm)
+            run_cli(writer, drawing, a.hover_mm, signature=signature, completed=completed,
+                    lift=a.lift_on_press, extra_depth_mm=extra, cap_extra=cap_extra)
 
 
 if __name__ == '__main__':
